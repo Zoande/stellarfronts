@@ -1,0 +1,124 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { generateStarMap } from "../../src/data/StarMap";
+import { Camera } from "../../src/engine/Camera";
+import { Flight, GALAXY_SCALE, ENTER_RADIUS, LEAVE_RADIUS } from "../../src/engine/Flight";
+import { Resolution } from "../../src/engine/Graphics";
+import { GRAPHICS } from "../../src/engine/Frame";
+import { Vec3 } from "../../src/engine/math";
+
+const stars=generateStarMap(600,400,20,872,28);
+const [a,b]=stars;
+function setup(){
+  const events:string[]=[];
+  const camera=new Camera();
+  const controller=new Flight(camera,{
+    prefetch:s=>events.push("prefetch-"+s.id),
+    enter:s=>events.push("enter-"+s.id),
+    leave:s=>events.push("leave-"+s.id),
+  });
+  const advance=(frames=120)=>{
+    for(let i=0;i<frames;i++)controller.update(1/60,1280,720);
+  };
+  advance(1);
+  return {events,camera,controller,advance};
+}
+
+test("reference-frame changes preserve every pixel of the projected map",()=>{
+  const {camera,controller,advance}=setup();
+  const project=(star:typeof a)=>camera.project(controller.galaxyPoint(star.x,star.z))!;
+  const before=stars.map(project);
+  const oldRadius=camera.radius;
+  controller.visit(a);
+  assert.equal(camera.radius,oldRadius);
+  assert.deepEqual(controller.galaxyPoint(a.x,a.z),new Vec3());
+  stars.map(project).forEach(({x,y,depth},i)=>{
+    assert.ok(Math.hypot(x-before[i].x,y-before[i].y,depth-before[i].depth)<1e-8);
+  });
+  advance();
+  assert.ok(camera.target.length()<1e-4);
+  controller.exit();
+  advance();
+  assert.equal(controller.star,null);
+  assert.ok(Math.abs(controller.galaxyRadius-1200)<1e-3);
+});
+
+test("inward wheel gestures prefetch once, hold the chosen star and reverse without a scene cut",()=>{
+  const {controller,camera,events,advance}=setup();
+  const point=camera.project(controller.galaxyPoint(a.x,a.z))!;
+  let previous=camera.radius;
+  for(let i=0;i<17;i++){
+    controller.zoom(-.288,point.x,point.y,i===0?a:b);
+    advance(4);
+    assert.ok(camera.radius<previous);
+    previous=camera.radius;
+  }
+  advance();
+  assert.deepEqual(events,["prefetch-"+a.id,"enter-"+a.id]);
+  assert.equal(controller.star?.id,a.id);
+  assert.equal(controller.systemMix,1);
+  const start=controller.goalRadius;
+  controller.zoom(Math.log((ENTER_RADIUS+1)/start),640,360);
+  advance();
+  assert.ok(controller.star);
+  controller.zoom(Math.log((LEAVE_RADIUS+100)/controller.goalRadius),640,360);
+  advance(1);
+  controller.zoom(-.41,640,360);
+  advance();
+  assert.equal(events.length,2);
+  controller.zoom(1,640,360);
+  advance();
+  assert.deepEqual(events,["prefetch-"+a.id,"enter-"+a.id,"leave-"+a.id]);
+  assert.equal(controller.systemMix,0);
+});
+
+test("empty or hidden space cannot enter a system. A cancelled target releases exactly once",()=>{
+  const {controller,events,advance}=setup();
+  for(let i=0;i<44;i++)controller.zoom(-.29,540,313,null);
+  advance();
+  assert.equal(events.length,0);
+  assert.ok(controller.goalRadius>=GALAXY_SCALE*40);
+  controller.zoom(-.4,540,313,a);
+  advance();
+  controller.cancel();
+  advance();
+  assert.equal(controller.star,null);
+  assert.equal(events.length,3);
+  assert.equal(controller.tracking,null);
+});
+
+test("tracking a moving object follows its orbit and releases when it leaves sensor range",()=>{
+  const {controller,camera,advance}=setup();
+  let focus:Vec3|null=new Vec3(13.71,4.8,7);
+  controller.visit(a);
+  controller.track({id:"fleet:1",position:()=>focus,radius:.52},2.1);
+  advance();
+  assert.ok(Vec3.distance(focus,camera.target)<.001);
+  focus=new Vec3(14.03,4.8,8.2);
+  advance(1);
+  assert.ok(Vec3.distance(focus,camera.target)<.001);
+  controller.zoom(-3,640,360);
+  assert.ok(controller.goalRadius>.52);
+  focus=null;
+  advance(1);
+  assert.equal(controller.tracking,null);
+  controller.rotate(.04,.3);
+  controller.pan(.015,-.03);
+  advance();
+  const ground=camera.ground(640,360,camera.target.y);
+  assert.ok(ground&&Vec3.distance(ground,camera.target)<1e-4);
+  assert.ok(camera.sphereHit(640,360,camera.target,.013));
+});
+
+test("adaptive rendering has hysteresis and respects explicit full resolution",()=>{
+  const scale=new Resolution();
+  const sample=(dt:number,n:number)=>{
+    for(let i=0;i<n;i++)scale.sample(dt,GRAPHICS.High);
+    return scale.sample(dt,GRAPHICS.High);
+  };
+  assert.equal(sample(.08,5),GRAPHICS.High.resolution);
+  const slow=sample(.044,144);
+  assert.ok(slow<GRAPHICS.High.resolution && slow>=.5);
+  assert.ok(sample(.014,840)>slow);
+  assert.equal(scale.sample(.041,GRAPHICS.Ultra),2);
+});
