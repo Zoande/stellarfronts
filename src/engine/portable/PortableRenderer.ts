@@ -73,6 +73,17 @@ export class PortableRenderer implements Renderer {
   private instances=new Map<Model,ModelInstance[]>();
   private order:boolean[]=[];
   private tick=0;
+  private fence:WebGLSync|null=null;
+
+  ready():boolean {
+    const gl=this.gl;
+    if(gl.isContextLost())return false;
+    if(!this.fence)return true;
+    if(gl.clientWaitSync(this.fence,0,0)===gl.TIMEOUT_EXPIRED)return false;
+    gl.deleteSync(this.fence);
+    this.fence=null;
+    return true;
+  }
 
   constructor(private canvas:HTMLCanvasElement) {
     const gl=canvas.getContext("webgl2",{alpha:false,antialias:true,powerPreference:"high-performance"});
@@ -87,6 +98,7 @@ export class PortableRenderer implements Renderer {
   private restore=():void=>{
     this.meshes.clear();
     this.programs.clear();
+    this.fence=null;
     this.init();
   };
 
@@ -196,6 +208,9 @@ export class PortableRenderer implements Renderer {
     this.quads("line",frame.lines.length);
     this.surfaces(frame);
     this.quads("sprite",frame.sprites.length);
+    if(this.fence)gl.deleteSync(this.fence);
+    this.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
+    gl.flush();
   }
 
   dispose():void {
@@ -207,6 +222,7 @@ export class PortableRenderer implements Renderer {
     for(const mesh of this.meshes.values()){
       gl.deleteBuffer(mesh.vertices);gl.deleteBuffer(mesh.indices);
     }
+    if(this.fence)gl.deleteSync(this.fence);
     gl.deleteTexture(this.noise);
     gl.deleteBuffer(this.uniform);
     gl.deleteBuffer(this.quad);

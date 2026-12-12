@@ -54,8 +54,8 @@ export class Resolution {
       this.reset();
       return settings.resolution;
     }
-    if(dt>.0001 && dt<.8) {
-      this.timer+=dt;
+    if(dt>.0001) {
+      this.timer+=Math.min(.6,dt);
       this.intervals++;
     }
     if(this.timer>=1.65 && this.intervals>=5) {

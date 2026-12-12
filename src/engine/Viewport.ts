@@ -98,6 +98,7 @@ export class Viewport {
     if(this.disposed)return;
     this.raf=requestAnimationFrame(this.tick);
     if(!this.renderer || !this.draw || this.pending>=2 || document.hidden)return;
+    if(this.renderer.ready && !this.renderer.ready())return;
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
     if(!w||!h)return;
     const seconds=this.last?(stamp-this.last)*.001:1/60;
@@ -120,8 +121,8 @@ export class Viewport {
     if(this.disposed)return;
     const budget=this.kind==="preview"?2.4e6:this.kind==="backdrop"?2.1e6:8.4e6;
     const maxSize=this.device?.limits.maxTextureDimension2D??4096;
-    const factor=this.kind==="backdrop"?Math.min(1,f.settings.resolution):
-      this.kind==="preview"&&!f.settings.adaptive?f.settings.resolution:this.resolution.sample(seconds,f.settings);
+    const factor=this.kind==="backdrop"?Math.min(1,this.resolution.sample(seconds*.5,f.settings)):
+      this.resolution.sample(seconds,f.settings);
     this.scale=Math.min(factor*Math.min(1.5,devicePixelRatio||1),Math.sqrt(budget/(w*h)),maxSize/w,maxSize/h);
     this.renderer.render(f,Math.max(1,Math.floor(w*this.scale)),Math.max(1,Math.floor(h*this.scale)));
     if(this.device){

@@ -200,10 +200,10 @@ fn rock(v: vec3f, seed: f32, kind: i32, towns: f32) -> Ground {
   if (towns>.001) {
     let region = fbm(p*4.2 + 19.);
     let roads = abs(fbm(p*16.)+fine*.38);
-    let density = sat(region*2.7+coast*.55+towns*.65-.36);
+    let density = sat(region*2.41+coast*.48+towns*.63-.59);
     let lights = pow(sat(field(p*181.)+.45),6.);
-    let zones = pow(sat(fbm(p*51.)+.45),5.);
-    city = sq(density)*(1.-sea)*(1.-frozen*.9)*(lights*.85+zones*1.9+.29*exp(-roads*97.));
+    let zones = pow(sat(fbm(p*51.)+.39),6.);
+    city = sq(density)*(1.-sea)*(1.-frozen*.9)*(lights*.72+zones*1.21+.11*exp(-roads*113.));
   }
   return Ground(albedo,altitude*(1.-wet),wet,city);
 }
@@ -247,7 +247,7 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
     slopeLight = max(0.,incidence-rise*sqrt(1.-sq(sat(incidence)))*smoothstep(26.,193.,px));
     let spec = sat(dot(reflect(ray,normal),light));
     specular = (.31*pow(spec,29.)+1.6*pow(spec,173.))*ground.sea*vec3f(1,.96,.78)*(.35+limb);
-    night = vec3f(1.,.423,.092)*ground.city*5.2*(1.-day);
+    night = vec3f(1.,.423,.092)*ground.city*3.1*(1.-day);
     if (kind!=BARREN) {
       let sky = cloudDensity(v,seed,kind);
       let shadow = cloudDensity(normalize(v+sun*.012),seed,kind);
@@ -315,5 +315,6 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
     }
   }
   if (result.w < .0001) { discard; }
+  if (result.w<.14) { return SpherePixel(result*b.data.w,0.); }
   return fadeBody(result,distance,ray,b);
 }

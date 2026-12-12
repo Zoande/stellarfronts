@@ -174,10 +174,6 @@ export default function LoginPage({ onLoginSubmit, onSignupSubmit }: LoginPagePr
 
   return (
     <main className="auth-experience">
-      <div className="auth-scanlines" aria-hidden="true" />
-      <div className="auth-route auth-route--one" aria-hidden="true" />
-      <div className="auth-route auth-route--two" aria-hidden="true" />
-
       <nav className="auth-community-nav" aria-label="Community navigation">
         <a href="/">Home</a>
         <a href="/news">News</a>
@@ -191,7 +187,6 @@ export default function LoginPage({ onLoginSubmit, onSignupSubmit }: LoginPagePr
 
       <section className="auth-hero" aria-label="StellarFronts command login">
         <div className="auth-hero__copy">
-          <div className="auth-relay-tag">Home Page / Login Page</div>
           <img
             className="auth-brand-logo"
             src="/branding/stellarfrontslogo.webp"
@@ -199,39 +194,12 @@ export default function LoginPage({ onLoginSubmit, onSignupSubmit }: LoginPagePr
             width="640"
             height="166"
           />
-          <div className="auth-frontier-line" aria-hidden="true">
-            <span />
-            <i />
-            <span />
-          </div>
           <h1 className="auth-hero-title">Your Empire Is Waiting</h1>
           <p className="auth-hero-copy">
             Log in to access your fleets, stations,
             colonies, and send orders. You must log in or create an
             account before you can join or enter a game.
           </p>
-
-          <div className="auth-signal-strip" aria-label="Current command signals">
-            {commandSignals.map(([title, text]) => (
-              <div className="auth-signal" key={title}>
-                <span className="auth-signal__pulse" aria-hidden="true" />
-                <strong>{title}</strong>
-                <small>{text}</small>
-              </div>
-            ))}
-          </div>
-
-          <div className="frontier-card-grid">
-            {frontierCards.map((card) => (
-              <article className="frontier-card" key={card.title}>
-                <img src={card.image} alt="" width="48" height="48" loading="eager" />
-                <div>
-                  <h2>{card.title}</h2>
-                  <p>{card.text}</p>
-                </div>
-              </article>
-            ))}
-          </div>
         </div>
 
         <aside className="auth-sticky-rail" aria-label="Login form">
@@ -522,6 +490,28 @@ export default function LoginPage({ onLoginSubmit, onSignupSubmit }: LoginPagePr
             From there you can access your empire, manage your fleets, and send orders to your colonies and starbases. 
             The galaxy is always active, so log in often to check on your empire and strike when the time is right.
           </p>
+        </div>
+
+        <div className="auth-signal-strip" aria-label="Current command signals">
+          {commandSignals.map(([title, text]) => (
+            <div className="auth-signal" key={title}>
+              <span className="auth-signal__pulse" aria-hidden="true" />
+              <strong>{title}</strong>
+              <small>{text}</small>
+            </div>
+          ))}
+        </div>
+
+        <div className="frontier-card-grid">
+          {frontierCards.map((card) => (
+            <article className="frontier-card" key={card.title}>
+              <img src={card.image} alt="" width="48" height="48" loading="eager" />
+              <div>
+                <h2>{card.title}</h2>
+                <p>{card.text}</p>
+              </div>
+            </article>
+          ))}
         </div>
 
         <div className="operation-grid">

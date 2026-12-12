@@ -34,7 +34,8 @@ fn lens(b: Body, ray: vec3f) -> vec3f {
         let accretion = smoothstep(0.,.04,ring)*(1.-smoothstep(.38,1.,ring));
         let swirl = rotateWorld(vpc,disk,2.*log(radius)-time*.74*pow(3./radius,1.5));
         let detail = fbm(swirl*4. + vec3f(0,radius*6.,0));
-        let striation = .75+.27*sin(radius*31.+detail*3.)+.55*detail;
+        let stream = field(vec3f(swirl.x,radius*14.8,swirl.z)+detail);
+        let striation = .73+.193*stream+.674*detail;
         let heat = pow(3./radius,2.15);
         let tint = mix(vec3f(1,.17,.036), vec3f(1.,.84,.61),sat(heat+.17+shift*.2));
         let emission = heat * pow(1.+shift*.61,3.) * striation * 4.2;
@@ -67,13 +68,14 @@ fn photosphere(b: Body, normal: vec3f, view: vec3f, mu: f32) -> vec3f {
   let plasma = fbm(p*1.9 + hot*1.3);
   let convection = turbulence(p*5.2 + hot*1.4 + plasma);
   let spots = smoothstep(.46,.69,hot.x+.28*hot.z+.53*plasma);
-  let granules = turbulence(p*21. + plasma*4.3 + noise3(p*8.13).xyz + vec3f(0,t*.32,0));
-  let heat = .49+plasma*.52+(convection-.68)*1.63+(granules-.68)*1.28;
+  let resolved = smoothstep(25.,183.,frequencyScale(b));
+  let granules = mix(.68,turbulence(p*21. + plasma*4.3 + noise3(p*8.13).xyz + vec3f(0,t*.32,0)),resolved);
+  let heat = .49+plasma*.52+(convection-.68)*(.59+resolved*.85)+(granules-.68)*1.06;
   let edge = pow(1.-mu,3.);
   let cold = kind == -8;
   let giant = kind == -7;
   var hue = b.tint.rgb;
-  var intensity = 1.25;
+  var intensity = 1.064;
   if (kind==-1 || kind==-2) {
     hue = vec3f(.21,.56,1.);
     intensity = 2.3;
@@ -92,7 +94,7 @@ fn photosphere(b: Body, normal: vec3f, view: vec3f, mu: f32) -> vec3f {
   let base = mix(dark,hue, smoothstep(.14,.79,heat));
   let hotWhite = mix(hue,vec3f(1),.59);
   let pattern = mix(base,hotWhite,smoothstep(.72,1.12,heat));
-  var color = pattern*intensity*(.38+1.9*max(0.,heat))*(1.-spots*.93);
+  var color = pattern*intensity*(.32+1.63*max(0.,heat))*(1.-spots*.93);
   if (cold) {
     let bands = fbm(vec3f(local.x*3.,local.y*18.+plasma,local.z*3.));
     color = mix(vec3f(.041,.009,.021),vec3f(.63,.071,.016),sat(heat*.43+bands+.07));
@@ -177,5 +179,8 @@ fn corona(b: Body, ray: vec3f, radial: vec3f, impact: f32) -> vec4f {
     if (impact > select(4.8,11.,b.data.x<=-9.)) { discard; }
     out += corona(b,ray,normalize(offset),impact)*(1.-alpha);
   }
+  // Transparent coronal gas must not write an opaque billboard into the
+  // depth map. Opaque stars still hide far-side fleets and orbital lines.
+  if (alpha<.5) { return SpherePixel(out*b.data.w,0.); }
   return fadeBody(out,centerDist-rayDepth,ray,b);
 }

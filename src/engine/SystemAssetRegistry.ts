@@ -143,10 +143,12 @@ export class SystemAssetRegistry {
       frame.sprite(origin,px*3.1+1,color,(.647+.53*power)*flicker);
       if(power>.01){
         const jet=direction.scale(power*4.8*flicker);
-        frame.line(origin,origin.add(jet.scale(.61)),[.451,.875,1],px*.83,.74,2.1);
-        frame.line(origin,origin.add(jet),color,px*1.46,.43,1.35);
-        for(let i=1;i<=5;i++){
-          frame.sprite(origin.add(jet.scale(i*.15)),px*(2.5-i*.255)+.9,color,(.6-i*.1)*power);
+        const steps=px>3?12:5;
+        for(let i=1;i<=steps;i++){
+          const t=i/steps;
+          const tail=origin.add(jet.scale(t));
+          frame.sprite(tail,px*(1.651-.964*t)+.64,color,(1.-t)**1.4*power*.591);
+          if(t<.51)frame.sprite(tail,px*(.922-.721*t)+.52,[.449,.898,1],(.54-t)*power);
         }
       }
     }

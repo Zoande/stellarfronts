@@ -43,6 +43,7 @@ class Targets {
 export interface Renderer {
   readonly name: string;
   readonly stats: { calls: number; triangles: number };
+  ready?():boolean;
   render(frame:Frame,width:number,height:number):void;
   dispose():void;
 }
