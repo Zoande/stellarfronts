@@ -87,7 +87,10 @@ export class ContextActionMenu {
     this.close();
   };
   private readonly onKeyDown = (event: KeyboardEvent): void => {
-    if (event.key === "Escape") this.close();
+    if (this.element && event.key === "Escape") {
+      event.preventDefault();
+      this.close();
+    }
   };
 
   get isOpen(): boolean {
@@ -130,6 +133,7 @@ export class ContextActionMenu {
     this.element = menu;
     // Defer global listeners so the opening click doesn't immediately dismiss.
     setTimeout(() => {
+      if (this.element !== menu) return;
       window.addEventListener("pointerdown", this.onDismiss, true);
       window.addEventListener("keydown", this.onKeyDown, true);
     }, 0);

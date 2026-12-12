@@ -1,0 +1,85 @@
+.systemLabelOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  color: #e7f3ff;
+  contain: layout paint;
+}
+.systemLabelOverlay > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  stroke-width: .8;
+  opacity: .63;
+}
+.systemLabelNode {
+  position: absolute;
+  inset: 0 auto auto 0;
+  margin: 0;
+  padding: 3px 7px 3px 24px;
+  min-height: 22px;
+  border: 1px solid color-mix(in srgb, var(--label-accent) 46%, transparent);
+  border-radius: 3px;
+  color: #eaf5ff;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--label-accent) 12%, #040c18e8), #040d1bd1);
+  box-shadow: 0 2px 6px #0005;
+  text-align: left;
+  font: 12px/14px "Trebuchet MS", sans-serif;
+  pointer-events: none !important;
+  white-space: nowrap;
+}
+.systemLabelNode[hidden],.systemLabelOverlay[hidden] { display: none; }
+.systemLabelNode:is(.hot,:focus-visible) {
+  border-color: var(--label-accent);
+  background: #0c202fff;
+}
+.systemLabelNode strong,.systemLabelNode small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.systemLabelNode strong { font-weight: 600; }
+.systemLabelNode small {
+  font-size: 10px;
+  line-height: 12px;
+  color: #a9bed1;
+}
+.systemLabelNode::before {
+  position: absolute;
+  content: "";
+  left: 7px;
+  top: 50%;
+  width: 9px;
+  height: 9px;
+  margin-top: -5px;
+  border-radius: 50%;
+  border: 1px solid var(--label-accent);
+  box-shadow: inset 3px 0 0 var(--label-accent);
+}
+.systemLabelNode.hyperlane::before, .systemLabelNode.fleet::before, .systemLabelNode.starbase::before, .systemLabelNode.star::before {
+  border-radius: 0;
+  border: none;
+  background: var(--label-accent);
+  width: 11px;
+  height: 11px;
+}
+.systemLabelNode.hyperlane::before { clip-path: polygon(0 10%, 50% 10%, 100% 50%, 50% 90%, 0 90%, 53% 50%); }
+.systemLabelNode.star::before { clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%); }
+.systemLabelNode.fleet::before { clip-path: polygon(50% 0, 100% 100%, 50% 77%, 0 100%); }
+.systemLabelNode.starbase::before { clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%); }
+.systemLabelNode.hyperlane { opacity: .83; }
+.systemRenderStats {
+  position: fixed;
+  z-index: 20;
+  top: 110px;
+  left: 50%;
+  transform: translateX(-50%);
+  color: #b2f6ec;
+  background: #041221ca;
+  font: 11px/1.6 monospace;
+  padding: 3px 8px;
+  white-space: nowrap;
+  pointer-events: none;
+}

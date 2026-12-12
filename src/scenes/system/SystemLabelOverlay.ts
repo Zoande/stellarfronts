@@ -1,341 +1,149 @@
-import { Vector3 } from "@babylonjs/core";
+import type { Camera } from "../../engine/Camera";
+import type { VisualObject } from "../../engine/SpatialIndex";
+import { clamp } from "../../engine/math";
+import "./orbital-labels.css";
 
 export interface SystemLabelOverlayItem {
-  key: string;
-  kind: "star" | "planet" | "fleet" | "starbase" | "hyperlane";
-  anchor: Vector3;
-  text: string;
-  detail?: string;
-  icon?: string;
-  accent?: string;
-  priority?: number;
-  offsetY?: number;
-  onClick?: (event: MouseEvent) => void;
+  object:VisualObject;
+  text:string;
+  detail?:string;
+  accent?:string;
+  priority:number;
+  onClick?:(event:MouseEvent)=>void;
 }
 
-export type SystemLabelProjector = (anchor: Vector3) => { x: number; y: number } | null;
+interface Rect {x:number;y:number;w:number;h:number}
+interface Label {
+  element:HTMLButtonElement;
+  title:HTMLElement;
+  detail:HTMLElement;
+  line:SVGLineElement;
+  item:SystemLabelOverlayItem;
+  rect?:Rect;
+  width:number;
+}
 
-type LabelRect = { left: number; top: number; right: number; bottom: number };
+function overlaps(a:Rect,b:Rect):boolean {
+  return Math.abs(a.x-b.x)*2<a.w+b.w+7 && Math.abs(a.y-b.y)*2<a.h+b.h+6;
+}
 
+/** Visible buttons retain keyboard focus. Pointer hit tests use the same
+ * rectangles on the canvas so a label can never swallow a wheel or pinch. */
 export class SystemLabelOverlay {
-  private static styleInstalled = false;
-  private readonly root: HTMLDivElement;
-  private readonly nodes = new Map<string, HTMLElement>();
-  private items: SystemLabelOverlayItem[] = [];
-  private visible = true;
+  private root=document.createElement("div");
+  private svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+  private nodes=new Map<string,Label>();
+  private placed:Label[]=[];
+  private measure=document.createElement("canvas").getContext("2d")!;
 
-  constructor(parent: HTMLElement = document.getElementById("spaceHudRoot") ?? document.body) {
-    SystemLabelOverlay.installStyles();
-    this.root = document.createElement("div");
-    this.root.className = "systemLabelOverlay";
-    parent.appendChild(this.root);
+  constructor(parent:HTMLElement=document.getElementById("spaceHudRoot")??document.body){
+    this.root.className="systemLabelOverlay";
+    this.svg.setAttribute("aria-hidden","true");
+    this.root.append(this.svg);
+    parent.append(this.root);
   }
 
-  setVisible(visible: boolean): void {
-    this.visible = visible;
-    this.root.style.display = visible ? "" : "none";
+  private node(item:SystemLabelOverlayItem):Label {
+    const {role,key}=item.object;
+    let label=this.nodes.get(key);
+    if(!label){
+      const element=document.createElement("button");
+      element.type="button";
+      element.className="systemLabelNode "+role;
+      element.dataset.object=key;
+      const title=document.createElement("strong"),detail=document.createElement("small");
+      element.append(title,detail);
+      const line=document.createElementNS(this.svg.namespaceURI!,"line") as SVGLineElement;
+      this.svg.append(line);
+      this.root.append(element);
+      label={element,title,detail,line,item,width:99};
+      this.nodes.set(key,label);
+    }
+    const {element,line,title,detail}=label;
+    if(title.textContent!==item.text || detail.textContent!==(item.detail??"")){
+      title.textContent=item.text;
+      detail.textContent=item.detail??"";
+      this.measure.font="600 12px 'Trebuchet MS', sans-serif";
+      const tw=this.measure.measureText(item.text).width;
+      this.measure.font="10px 'Trebuchet MS', sans-serif";
+      label.width=clamp(Math.ceil(Math.max(tw,this.measure.measureText(item.detail??"").width))+38,62,174);
+      element.style.width=label.width+"px";
+    }
+    if(!element.style.getPropertyValue("--label-accent") || label.item.accent!==item.accent){
+      const accent=item.accent??"#9fd8fa";
+      element.style.setProperty("--label-accent",accent);
+      line.setAttribute("stroke",accent);
+    }
+    element.tabIndex=item.onClick?0:-1;
+    element.onclick=item.onClick??null;
+    label.item=item;
+    return label;
   }
 
-  setInteractive(interactive: boolean): void {
-    this.root.classList.toggle("passthrough", !interactive);
-  }
-
-  setItems(items: SystemLabelOverlayItem[]): void {
-    this.items = items;
-    const liveKeys = new Set(items.map((item) => item.key));
-    for (const [key, node] of Array.from(this.nodes.entries())) {
-      if (liveKeys.has(key)) continue;
-      node.remove();
+  draw(c:Camera,items:SystemLabelOverlayItem[],opacity:number,hover?:string):void {
+    this.placed.length=0;
+    this.root.hidden=opacity<.035;
+    if(this.root.hidden)return;
+    this.root.style.opacity=opacity.toFixed(2);
+    const live=new Set(items.map(item=>item.object.key));
+    for(const [key,n] of this.nodes){
+      if(live.has(key))continue;
+      n.element.remove();
+      n.line.remove();
       this.nodes.delete(key);
     }
-
-    for (const item of items) {
-      const node = this.nodes.get(item.key) ?? this.createNode(item);
-      this.nodes.set(item.key, node);
-      if (!node.parentElement) this.root.appendChild(node);
-      this.renderNode(node, item);
-    }
-  }
-
-  update(project: SystemLabelProjector): void {
-    if (!this.visible) return;
-    const viewport = {
-      width: Math.max(1, window.innerWidth),
-      height: Math.max(1, window.innerHeight),
-      margin: 8,
-    };
-    const anchorMargin = 140;
-    const candidates = this.items
-      .map((item) => ({ item, projected: project(item.anchor) }))
-      .filter((entry): entry is { item: SystemLabelOverlayItem; projected: { x: number; y: number } } => entry.projected !== null)
-      .filter((entry) => (
-        entry.projected.x >= -anchorMargin
-        && entry.projected.x <= viewport.width + anchorMargin
-        && entry.projected.y >= -anchorMargin
-        && entry.projected.y <= viewport.height + anchorMargin
-      ))
-      .sort((a, b) => (b.item.priority ?? 0) - (a.item.priority ?? 0));
-
-    const placed: LabelRect[] = [];
-    for (const { item, projected } of candidates) {
-      const node = this.nodes.get(item.key);
-      if (!node) continue;
-      node.style.display = "grid";
-      const width = Math.max(1, node.offsetWidth || 132);
-      const height = Math.max(1, node.offsetHeight || 34);
-      const anchor = {
-        x: this.clamp(projected.x, viewport.margin, viewport.width - viewport.margin),
-        y: this.clamp(projected.y + (item.offsetY ?? 0), viewport.margin, viewport.height - viewport.margin),
-      };
-      const priority = item.priority ?? 0;
-      const maxDisplacement = priority >= 90 ? 132 : priority >= 70 ? 112 : 88;
-      const placement = this.findPlacement(anchor, width, height, placed, viewport, maxDisplacement);
-
-      if (!placement && priority < 90) {
-        node.style.display = "none";
-        continue;
+    const margin=7;
+    const occupied:Rect[]=[];
+    const candidates=items.sort((a,b)=>b.priority-a.priority).map(item=>{
+      const obj=item.object;
+      const p=c.project(obj.position);
+      const radius=p?clamp(obj.radius*c.focal/p.depth,3,c.height*.42):0;
+      if(p)occupied.push({x:p.x,y:p.y,w:2*radius,h:2*radius});
+      return {p,radius,item};
+    });
+    for(const {item,radius,p} of candidates){
+      const n=this.node(item);
+      const {element,line}=n;
+      n.rect=undefined;
+      const w=n.width,h=item.detail?34:22;
+      const hot=item.object.key===hover;
+      if(p && p.x>=0&&p.x<=c.width&&p.y>=0&&p.y<=c.height && radius<c.height*.284){
+        const above=item.object.role==="fleet"||item.object.role==="starbase";
+        const dx=radius+13+w*.5;
+        const dy=(above?-1:1)*(radius+11+h*.5);
+        for(const [x,y] of [[0,dy],[0,-dy],[dx,0],[-dx,0],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy],[0,dy*1.94]]){
+          const rect={x:Math.round(p.x+x),y:Math.round(p.y+y),w,h};
+          if(rect.x-w*.5<margin || rect.x+w*.5>c.width-margin || rect.y-h*.5<margin || rect.y+h*.5>c.height-margin)continue;
+          if(occupied.some(other=>overlaps(rect,other)))continue;
+          n.rect=rect;
+          occupied.push(rect);
+          this.placed.push(n);
+          element.style.transform="translate3d("+Math.round(rect.x-w*.5)+"px,"+Math.round(rect.y-h*.5)+"px,0)";
+          element.classList.toggle("hot",hot);
+          const length=Math.hypot(x,y);
+          const k=Math.min((radius+3)/length,1);
+          const q=1-Math.min(w*.5/(Math.abs(x)||.001),h*.5/(Math.abs(y)||.001));
+          line.setAttribute("x1",String(p.x+k*x));
+          line.setAttribute("y1",String(p.y+k*y));
+          line.setAttribute("x2",String(p.x+q*x));
+          line.setAttribute("y2",String(p.y+q*y));
+          break;
+        }
       }
-
-      const rect = placement ?? this.clampRect(
-        {
-          left: anchor.x - width / 2,
-          top: anchor.y - height / 2,
-          right: anchor.x + width / 2,
-          bottom: anchor.y + height / 2,
-        },
-        viewport,
-      );
-      placed.push(rect);
-      node.style.left = `${rect.left}px`;
-      node.style.top = `${rect.top}px`;
-    }
-
-    for (const [key, node] of this.nodes) {
-      if (candidates.some((candidate) => candidate.item.key === key)) continue;
-      node.style.display = "none";
+      element.hidden=!n.rect;
+      line.style.display=n.rect?"":"none";
     }
   }
 
-  dispose(): void {
+  hit(x:number,y:number):SystemLabelOverlayItem|undefined {
+    if(this.root.hidden)return;
+    return this.placed.find(({rect:r})=>r&&2*Math.abs(r.x-x)<r.w&&2*Math.abs(r.y-y)<r.h)?.item;
+  }
+
+  hide():void { this.root.hidden=true; }
+  dispose():void {
     this.root.remove();
     this.nodes.clear();
-    this.items = [];
-  }
-
-  private createNode(item: SystemLabelOverlayItem): HTMLElement {
-    const node = item.onClick ? document.createElement("button") : document.createElement("div");
-    node.className = "systemLabelNode";
-    if (item.onClick && node instanceof HTMLButtonElement) {
-      node.type = "button";
-    }
-    node.addEventListener("pointerdown", (event) => {
-      event.stopPropagation();
-    });
-    return node;
-  }
-
-  private renderNode(node: HTMLElement, item: SystemLabelOverlayItem): void {
-    const signature = [
-      item.kind,
-      item.text,
-      item.detail ?? "",
-      item.icon ?? "",
-      item.accent ?? "",
-      item.onClick ? "click" : "static",
-    ].join("|");
-    node.className = `systemLabelNode ${item.kind}`;
-    node.style.setProperty("--label-accent", item.accent ?? "rgba(125, 218, 255, 0.92)");
-    if (node.dataset.signature !== signature) {
-      node.innerHTML = `
-        ${item.icon ? `<span class="systemLabelIcon">${this.escapeHtml(item.icon)}</span>` : ""}
-        <span class="systemLabelCopy">
-          <strong>${this.escapeHtml(item.text)}</strong>
-          ${item.detail ? `<small>${this.escapeHtml(item.detail)}</small>` : ""}
-        </span>
-      `;
-      node.dataset.signature = signature;
-    }
-    node.onclick = item.onClick ?? null;
-  }
-
-  private findPlacement(
-    anchor: { x: number; y: number },
-    width: number,
-    height: number,
-    placed: LabelRect[],
-    viewport: { width: number; height: number; margin: number },
-    maxDisplacement: number,
-  ): LabelRect | null {
-    const gap = 8;
-    const candidates = [
-      { dx: -width / 2, dy: -height / 2 },
-      { dx: -width / 2, dy: -height - gap },
-      { dx: -width / 2, dy: gap },
-      { dx: gap, dy: -height / 2 },
-      { dx: -width - gap, dy: -height / 2 },
-      { dx: gap, dy: -height - gap },
-      { dx: -width - gap, dy: -height - gap },
-      { dx: gap, dy: gap },
-      { dx: -width - gap, dy: gap },
-    ];
-
-    let best: { rect: LabelRect; score: number } | null = null;
-    for (const candidate of candidates) {
-      const rect = this.clampRect(
-        {
-          left: anchor.x + candidate.dx,
-          top: anchor.y + candidate.dy,
-          right: anchor.x + candidate.dx + width,
-          bottom: anchor.y + candidate.dy + height,
-        },
-        viewport,
-      );
-      const centerX = (rect.left + rect.right) / 2;
-      const centerY = (rect.top + rect.bottom) / 2;
-      const displacement = Math.hypot(centerX - anchor.x, centerY - anchor.y);
-      if (displacement > maxDisplacement) continue;
-      const overlapScore = placed.reduce((total, other) => total + this.overlapArea(rect, other), 0);
-      if (overlapScore <= 0) return rect;
-      const score = overlapScore * 8 + displacement;
-      if (!best || score < best.score) best = { rect, score };
-    }
-
-    return best?.rect ?? null;
-  }
-
-  private clampRect(
-    rect: LabelRect,
-    viewport: { width: number; height: number; margin: number },
-  ): LabelRect {
-    const width = rect.right - rect.left;
-    const height = rect.bottom - rect.top;
-    const left = this.clamp(rect.left, viewport.margin, Math.max(viewport.margin, viewport.width - width - viewport.margin));
-    const top = this.clamp(rect.top, viewport.margin, Math.max(viewport.margin, viewport.height - height - viewport.margin));
-    return { left, top, right: left + width, bottom: top + height };
-  }
-
-  private overlapArea(a: LabelRect, b: LabelRect): number {
-    const width = Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left));
-    const height = Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
-    return width * height;
-  }
-
-  private clamp(value: number, min: number, max: number): number {
-    return Math.max(min, Math.min(max, value));
-  }
-
-  private escapeHtml(value: string): string {
-    return value
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  private static installStyles(): void {
-    if (SystemLabelOverlay.styleInstalled || document.getElementById("systemLabelOverlayStyles")) return;
-    const style = document.createElement("style");
-    style.id = "systemLabelOverlayStyles";
-    style.textContent = `
-.systemLabelOverlay {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 43;
-  font-family: "Orbitron", "Rajdhani", "Trebuchet MS", sans-serif;
-}
-
-.systemLabelNode {
-  --label-accent: rgba(125, 218, 255, 0.92);
-  position: fixed;
-  min-width: 88px;
-  max-width: 190px;
-  min-height: 26px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  align-items: center;
-  gap: 7px;
-  padding: 5px 8px;
-  border: 1px solid color-mix(in srgb, var(--label-accent) 58%, rgba(255, 255, 255, 0.12));
-  border-radius: 4px;
-  background: rgba(5, 12, 20, 0.76);
-  color: rgba(235, 247, 255, 0.95);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.035);
-  pointer-events: auto;
-  transform: translateZ(0);
-}
-
-.systemLabelOverlay.passthrough .systemLabelNode {
-  pointer-events: none;
-}
-
-button.systemLabelNode {
-  cursor: pointer;
-  font: inherit;
-  text-align: left;
-}
-
-button.systemLabelNode:hover {
-  border-color: var(--label-accent);
-  background: rgba(8, 20, 32, 0.88);
-}
-
-.systemLabelNode.star,
-.systemLabelNode.planet {
-  background: rgba(5, 12, 20, 0.58);
-}
-
-.systemLabelNode.hyperlane {
-  min-width: 78px;
-  opacity: 0.76;
-}
-
-.systemLabelNode.fleet,
-.systemLabelNode.starbase {
-  background: rgba(4, 10, 18, 0.9);
-}
-
-.systemLabelIcon {
-  width: 22px;
-  height: 22px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  border: 1px solid color-mix(in srgb, var(--label-accent) 62%, transparent);
-  color: #fff;
-  font-size: 9px;
-  font-weight: 900;
-  letter-spacing: 0;
-}
-
-.systemLabelCopy {
-  min-width: 0;
-  display: grid;
-  gap: 1px;
-}
-
-.systemLabelCopy strong,
-.systemLabelCopy small {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.systemLabelCopy strong {
-  font-size: 10px;
-  font-weight: 900;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.systemLabelCopy small {
-  color: rgba(204, 220, 235, 0.72);
-  font-size: 9px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-}
-`;
-    document.head.appendChild(style);
-    SystemLabelOverlay.styleInstalled = true;
+    this.placed.length=0;
   }
 }

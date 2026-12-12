@@ -4,6 +4,7 @@ import { Flight, LEAVE_RADIUS, type FlightCallbacks, type Subject } from "./Flig
 import type { Frame } from "./Frame";
 import { ORIGIN } from "./math";
 import { solarRadius } from "./Solar";
+import { SystemAssetRegistry } from "./SystemAssetRegistry";
 import { Viewport } from "./Viewport";
 
 interface Layer {
@@ -30,6 +31,7 @@ interface Navigation extends FlightCallbacks {
 /** One canvas, one frame loop and one camera from map to orbit. The local
  * layer can arrive asynchronously while the galaxy continues to animate. */
 export class Universe {
+  readonly assets=new SystemAssetRegistry();
   readonly view:Viewport;
   readonly flight:Flight;
   private controls:Controls;
@@ -203,6 +205,7 @@ export class Universe {
     this.local?.dispose();
     this.map?.dispose();
     this.local=this.map=this.navigation=undefined;
+    this.assets.dispose();
     this.view.dispose();
   }
 }

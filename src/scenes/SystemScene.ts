@@ -1,59 +1,23 @@
-/**
- * SystemScene
- * Dedicated star-system view entered from the galaxy map.
- * Escape triggers a scene-level exit callback back to GalaxyScene.
- */
-
-import {
-  Scene,
-  Vector3,
-  Color3,
-  Color4,
-  ArcRotateCamera,
-  HemisphericLight,
-  PointLight,
-  MeshBuilder,
-  StandardMaterial,
-  PBRMaterial,
-  MultiMaterial,
-  Texture,
-  GlowLayer,
-  TransformNode,
-  Material,
-  Mesh,
-  Ray,
-  Matrix,
-  PointerEventTypes,
-} from "@babylonjs/core";
-import type { AbstractEngine, AbstractMesh, LinesMesh, Observer, PointerInfo } from "@babylonjs/core";
-import type { IGameScene } from "../SceneManager";
-import { SHIP_MODEL_DEFINITIONS, STARBASE_MODEL_DEFINITIONS } from "../data/Starbase";
-import type { StarbaseLevel, StarbaseShipKind } from "../data/Starbase";
-import {
-  STAR_TYPES,
-  StarType,
-  PLANET_TYPES,
-  PlanetType,
-  applyPlanetStatesToStars,
-  createPlanetId,
-  withPlanetObjectDetails,
-} from "../data/StarMap";
-import type { PlanetConfig, StarData, StarVisualKind } from "../data/StarMap";
+import { STARBASE_MODEL_DEFINITIONS } from "../data/Starbase";
+import { PLANET_TYPES, applyPlanetStatesToStars, type PlanetConfig, type StarData, type StarType } from "../data/StarMap";
 import type { NebulaRegion } from "../data/Nebula";
 import {
-  getHyperlaneExitSystemPosition,
-  getPlanetSystemOrbitRadius,
-  getPlanetSystemPosition,
-  getPlanetVisualDiameter,
-  getSystemOrbitLayout,
-  getSystemStarOrbitPosition,
-  getSystemStarbasePosition,
-  getSystemStarbaseOrbitPosition,
-  normalizeSystemStarbasePosition,
-  SYSTEM_FLEET_Y,
-  SYSTEM_HYPERLANE_EXIT_MARKER_Y,
-  withPlanetOrbitFields,
+  getSystemFleetStagingPosition, getHyperlaneExitSystemPosition, getSystemStarOrbitPosition,
+  getSystemStarbasePosition, getSystemStarbaseOrbitPosition, normalizeSystemStarbasePosition, SYSTEM_FLEET_Y,
 } from "../data/SystemCoordinates";
+import { getCanvasPoint } from "./shared/pointerMath";
+import { SystemLabelOverlay, type SystemLabelOverlayItem } from "./system/SystemLabelOverlay";
+import { SpatialIndex, type VisualObject } from "../engine/SpatialIndex";
+import { BattleEffects } from "../engine/BattleEffects";
+import { Solar, solarRadius } from "../engine/Solar";
+import { FleetLayer } from "../engine/FleetLayer";
+import { smooth, Vec3 } from "../engine/math";
+import type { Universe } from "../engine/Universe";
+import type { Frame } from "../engine/Frame";
+import type { Subject } from "../engine/Flight";
+import type { ShipAction } from "../game/GameplayTypes";
+import { GAME_START_YEAR } from "../game/GameTime";
+import { getFleetTacticalRadius } from "../game/tacticalFormation";
 import type { SystemPosition } from "../data/SystemCoordinates";
 import type { FactionEconomyState, PlanetState } from "../data/Economy";
 import { getPlanetColonizationEligibility } from "../data/Colonization";
@@ -64,15 +28,10 @@ import type { FactionInfo } from "../data/Factions";
 import { OUTPOST_CONSTRUCTION_COST, STARBASE_LEVEL_DEFINITIONS } from "../data/Starbase";
 import { SHIP_HULL_DEFINITIONS } from "../data/ShipDesigns";
 import type { ShipDesign } from "../data/ShipDesigns";
-import { OrbitSystem } from "../systems/OrbitSystem";
-import type { GalaxyShipTransit, HyperlaneExitPoint, ShipAction } from "../game/GameplayTypes";
 import type {
   ClientCommand,
   DiplomacyMovementPayload,
-  FleetMovementSegment,
   FleetOrbitTarget,
-  ServerCombatContact,
-  ServerCombatProjectile,
   ServerFleet,
   ServerShip,
   ServerStarbase,
@@ -81,7 +40,6 @@ import type {
 } from "../game/GameProtocol";
 import type { FactionTechnologyView } from "../data/Technology";
 import { GAME_DAYS_PER_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
-import { getFleetTacticalRadius, getLayeredFleetFormationPosition } from "../game/tacticalFormation";
 import { CelestialObjectPanel } from "../ui/CelestialObjectPanel";
 import { SelectionPanel } from "../ui/SelectionPanel";
 import type { FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
@@ -89,57 +47,37 @@ import { StarbasePanel } from "../ui/StarbasePanel";
 import { computeFleetPower, computeStarbasePower } from "../game/combatPower";
 import type { FleetDoctrine, FleetEngagementRule, FleetRetreatPreset } from "../game/CombatTypes";
 import { getClientIntelField } from "../game/ClientIntelligence";
-import { SystemAssetRegistry } from "./system/SystemAssetRegistry";
-import type { SystemAssetDefinition } from "./system/SystemAssetRegistry";
-import { SystemLabelOverlay } from "./system/SystemLabelOverlay";
-import type { SystemLabelOverlayItem } from "./system/SystemLabelOverlay";
-import { SystemObjectRenderer } from "./system/SystemObjectRenderer";
-import type { SystemRenderableDefinition } from "./system/SystemObjectRenderer";
-import { SystemEffectsRenderer } from "./system/SystemEffectsRenderer";
-import { createSystemNebulaEnvironment } from "./system/SystemNebulaEnvironment";
-import type { SystemNebulaEnvironment } from "./system/SystemNebulaEnvironment";
-import { SystemInputController } from "./system/SystemInputController";
-import { SystemActionTargetRenderer } from "./system/SystemActionTargetRenderer";
-import type { SystemActionTarget } from "./system/SystemActionTargetRenderer";
 import { SystemViewStore } from "./system/SystemViewStore";
 import { ContextActionMenu } from "./shared/ContextActionMenu";
 import type { ContextMenuItem } from "./shared/ContextActionMenu";
 import type { PointerTarget } from "./shared/PointerTarget";
-import { createProceduralSpaceSkybox, getSystemSkyboxSettings } from "../utils/proceduralSpaceSkybox";
+
+export type SystemActionTargetKind = "star" | "planet" | "starbase" | "hyperlane";
+
+export interface SystemActionTarget {
+  kind: SystemActionTargetKind;
+  label: string;
+  starId: number;
+  position: SystemPosition;
+  markerPosition: SystemPosition;
+  planetId?: string;
+  starbaseId?: string;
+  connectedStarId?: number;
+}
 
 type ExitSystemHandler = () => void | Promise<void>;
 
 interface TacticalFleetView {
   id: string;
-  ownerId: number;
-  name: string;
-  shipIds: string[];
   position: SystemPosition;
-  status: string;
-  hpRatio: number;
   tacticalRadius: number;
-  maxWeaponRange: number;
 }
 
 export interface SystemSceneOptions {
-  systemPayload?: SystemDetailPayload;
-  /** The nebula covering this system, if any (themes the skybox + gates buildings). */
   nebula?: NebulaRegion | null;
-  playerShipStarId?: number;
-  playerShipSystemIds?: number[];
-  fleetSystemPositions?: Record<string, { x: number; y: number; z: number }>;
-  serverFleets?: ServerFleet[];
-  serverShips?: ServerShip[];
-  shipDesigns?: ShipDesign[];
-  recentCombatContacts?: ServerCombatContact[];
-  combatProjectiles?: ServerCombatProjectile[];
-  starbaseSystemIds?: number[];
-  starbases?: ServerStarbaseSummary[];
-  factions?: FactionInfo[];
   starOwnership?: number[];
   diplomacy?: DiplomacyMovementPayload;
   playerFactionId?: number;
-  planetStates?: PlanetState[];
   leaders?: LeaderState[];
   species?: SpeciesState[];
   armies?: ArmyUnit[];
@@ -147,11 +85,7 @@ export interface SystemSceneOptions {
   empirePlanetStates?: PlanetState[];
   technology?: FactionTechnologyView | null;
   factionEconomy?: FactionEconomyState | null;
-  shipTransit?: GalaxyShipTransit | null;
-  hyperlaneExits?: HyperlaneExitPoint[];
   clockYear?: number;
-  onGameplayFrame?: (deltaTime: number) => void;
-  selectedFleetId?: string | null;
   selectedFleetIds?: Iterable<string>;
   onSelectedFleetIdsChange?: (fleetIds: string[]) => void;
   onRequestFleetActionInGalaxy?: (fleetId: string, action: ShipAction) => void;
@@ -163,41 +97,10 @@ export interface SystemSceneOptions {
   onReleaseStarbaseDetails?: (starbaseId: string) => void;
 }
 
-const PLAYER_SHIP_TARGET_SIZE = 0.8;
-const PLAYER_SHIP_BASE_POSITION = new Vector3(23, 4.8, -19);
-const PLAYER_SHIP_MODEL_PITCH = 0.18;
-const PLAYER_SHIP_MODEL_ROLL = -0.08;
-const PLAYER_SHIP_MODEL_YAW_OFFSET = 0;
-const PLAYER_SHIP_TURN_RATE = 8;
-const PLAYER_SHIP_TRAIL_SAMPLE_INTERVAL = 0.03;
-const PLAYER_SHIP_TRAIL_TTL = 2.0;
-const PLAYER_SHIP_TRAIL_MIN_DISTANCE = 0.01;
-const PLAYER_SHIP_TRAIL_MAX_SEGMENT_DISTANCE = 2.5;
-const PLAYER_SHIP_TRAIL_RADIUS = 0.06;
-const PLAYER_SHIP_TRAIL_START_ALPHA = 0.72;
-const TACTICAL_SHIP_TRAIL_SAMPLE_INTERVAL = 0.055;
-const TACTICAL_SHIP_TRAIL_TTL = 1.45;
-const TACTICAL_SHIP_TRAIL_MIN_DISTANCE = 0.025;
-const TACTICAL_SHIP_TRAIL_MAX_SEGMENT_DISTANCE = 3.2;
-const TACTICAL_SHIP_TRAIL_RADIUS = 0.026;
-const TACTICAL_SHIP_TRAIL_START_ALPHA = 0.58;
-const TACTICAL_SHIP_TRAIL_MAX_SEGMENTS_PER_SHIP = 32;
-const SYSTEM_SHIP_DIRECT_FOLLOW_SNAP_DISTANCE = 9;
 const FLEET_VISUAL_STACK_KEY_SIZE = 0.18;
 const FLEET_VISUAL_SEPARATION_DISTANCE = 1.05;
-const SELECTED_FLEET_ROUTE_LINE_Y_OFFSET = 0.08;
-const SYSTEM_ACTION_MARKER_COLOR = new Color3(0.18, 1.0, 0.9);
-const SYSTEM_ACTION_MARKER_PULSE_SPEED = 4.2;
-const SYSTEM_ACTION_MARKER_ROTATION_SPEED = 0.42;
 const SYSTEM_ACTION_MARKER_MAX_EMPTY_MOVE_RADIUS = 72;
-
-const SHIP_EXIT_END_PROGRESS = 0.28;
-const SHIP_ENTRY_START_PROGRESS = 0.72;
 const STAR_BANNER_DIR = "/textures/planet-banners";
-
-const TACTICAL_SHIP_TARGET_SIZE = 0.65;
-const TACTICAL_RING_SEGMENTS = 144;
-
 const STAR_BANNER_TEXTURES: Record<StarType, string> = {
   B: `${STAR_BANNER_DIR}/Star_B_banner.webp`,
   A: `${STAR_BANNER_DIR}/Star_A_banner.webp`,
@@ -212,538 +115,84 @@ const STAR_BANNER_TEXTURES: Record<StarType, string> = {
   ["Black Hole"]: `${STAR_BANNER_DIR}/Star_Black_Hole_banner.webp`,
 };
 
-export class SystemScene implements IGameScene {
-  public scene: Scene;
-  private engine: AbstractEngine;
-  private star: StarData;
-  private playerShipStarId: number;
-  private playerShipSystemIds: Set<number>;
-  private fleetSystemPositions: Record<string, { x: number; y: number; z: number }>;
-  private serverFleets: ServerFleet[];
-  private serverShips: ServerShip[];
-  private shipDesigns: ShipDesign[];
-  private recentCombatContacts: ServerCombatContact[];
-  private combatProjectiles: ServerCombatProjectile[];
-  private starbaseSystemIds: Set<number>;
-  private starbases: ServerStarbaseSummary[];
-  private factions: FactionInfo[];
-  private starOwnership: number[];
-  private openBorderFactionIds = new Set<number>();
-  private warFactionIds = new Set<number>();
-  private playerFactionId: number;
-  private planetStates: PlanetState[];
-  private factionEconomy: FactionEconomyState | null;
-  private species: SpeciesState[];
-  private leaders: LeaderState[];
-  private shipTransit: GalaxyShipTransit | null;
-  private clockYear: number;
-  private hyperlaneExits: HyperlaneExitPoint[];
-  private systemStore: SystemViewStore | null = null;
-  private readonly onExitSystem: ExitSystemHandler;
-  private readonly options: SystemSceneOptions;
 
-  private camera!: ArcRotateCamera;
-  private glowLayer!: GlowLayer;
-  private starMesh: Mesh | null = null;
-  private starDetailMesh: Mesh | null = null;
-  private starCoronaMesh: Mesh | null = null;
-  private starDiameter = 1.2;
-  private starLight: PointLight | null = null;
-  private fillLight: PointLight | null = null;
-
-  private pulsarBeamPivot: TransformNode | null = null;
-  private pulsarBeamMaterial: StandardMaterial | null = null;
-
-  private blackHoleDiskOuter: Mesh | null = null;
-  private blackHoleDiskInner: Mesh | null = null;
-  private playerShipRoot: TransformNode | null = null;
-  private playerShipLight: PointLight | null = null;
-  private playerShipTrailAttachmentPoint: TransformNode | null = null;
-  private playerShipKind: StarbaseShipKind = "corvette";
-  private playerShipFleetId: string | null = null;
-  private playerShipBasePosition = PLAYER_SHIP_BASE_POSITION.clone();
-  private playerShipTargetPosition = PLAYER_SHIP_BASE_POSITION.clone();
-  private playerShipTrailTimer = 0;
-  private playerShipLastTrailPosition: Vector3 | null = null;
-  private playerShipLastTrailAttachmentPosition: Vector3 | null = null;
-  private selectedFleetRouteLine: LinesMesh | null = null;
-
-  private assetRegistry!: SystemAssetRegistry;
-  private objectRenderer!: SystemObjectRenderer;
-  private shipVisualRoots = new Map<string, TransformNode>();
-  private shipVisualTargets = new Map<string, Vector3>();
-  private shipVisualTrailTimers = new Map<string, number>();
-  private shipVisualLastTrailPositions = new Map<string, Vector3>();
-  private shipVisualRefreshVersion = 0;
-  private fleetPickMaterial: StandardMaterial | null = null;
-  private effectsRenderer: SystemEffectsRenderer | null = null;
-  private nebulaEnvironment: SystemNebulaEnvironment | null = null;
-  private combatContactSeen = new Set<string>();
-
-  private starbaseRoot: TransformNode | null = null;
-  private starbaseVisualLevel: StarbaseLevel | null = null;
-  private starbaseLight: PointLight | null = null;
-  private starbaseRangeRing: LinesMesh | null = null;
-  private starbaseRangeSignature: string | null = null;
-  private hyperlaneExitMaterial: StandardMaterial | null = null;
-
-  private orbitSystem = new OrbitSystem();
-  private orbitRings: LinesMesh[] = [];
-  private planetMeshes: Mesh[] = [];
-  private planetConfigs: PlanetConfig[] = [];
-  private planetDiameters: number[] = [];
-  private labelOverlay: SystemLabelOverlay | null = null;
-  private objectPanel!: CelestialObjectPanel;
-  private planetPanelRequestSequence = 0;
-  private selectionPanel!: SelectionPanel;
-  private starbasePanel!: StarbasePanel;
-  private inputController: SystemInputController | null = null;
-  private selectedFleetId: string | null = null;
-  private selectedFleetIds = new Set<string>();
-  private activeFleetAction: ShipAction | null = null;
-  private actionTargetRenderer: SystemActionTargetRenderer | null = null;
+/** The local interaction layer shares the galaxy camera, canvas and clock.
+ * All displayed positions come from the server timeline via SystemViewStore. */
+export class SystemScene {
+  private readonly index = new SpatialIndex();
+  private readonly solar = new Solar(this.index);
+  private readonly systemStore: SystemViewStore;
+  private readonly fleets: FleetLayer;
+  private readonly battle: BattleEffects;
   private readonly contextMenu = new ContextActionMenu();
-  private pointerObserver: Observer<PointerInfo> | null = null;
-  private starOccluded = false;
-  private renderDebugEnabled = false;
-  private renderDebugOverlay: HTMLDivElement | null = null;
-  private renderDebugState: { starOccluded: boolean; starOccluderName: string | null } = {
-    starOccluded: false,
-    starOccluderName: null,
-  };
+  private readonly labelOverlay: SystemLabelOverlay;
+  private readonly selectionPanel: SelectionPanel;
+  private readonly objectPanel: CelestialObjectPanel;
+  private readonly starbasePanel: StarbasePanel;
+  private readonly playerFactionId: number;
+  private readonly species: SpeciesState[];
+  private starOwnership: number[];
+  private leaders: LeaderState[];
+  private factionEconomy: FactionEconomyState | null;
+  private planetStates: PlanetState[];
+  private warFactionIds = new Set<number>();
+  private openBorderFactionIds = new Set<number>();
+  private selectedFleetIds: Set<string>;
+  private selectedFleetId: string | null;
+  private activeFleetAction: ShipAction | null = null;
+  private fleetSystemPositions: Record<string, SystemPosition>;
+  private clockYear: number;
   private isExiting = false;
-  private elapsed = 0;
+  private disposed = false;
+  private planetPanelRequestSequence = 0;
+  private hoverKey?: string;
   private starsVisible = true;
   private bloomEnabled = true;
   private labelsVisible = true;
   private rangesVisible = true;
   private footprintsVisible = false;
+  private debug?: HTMLElement;
+  private fleetPower = new Map<string,string>();
 
-  private starKind: StarVisualKind = "main-sequence";
-
-  // Tunable visual profile (configured per star type)
-  private glowBaseIntensity = 1.7;
-  private glowPulseAmplitude = 0.18;
-  private glowPulseSpeed = 1.3;
-
-  private coronaPulseAmplitude = 0.035;
-  private coronaPulseSpeed = 1.8;
-
-  private starRotationSpeed = 0.04;
-  private starDetailRotationSpeed = -0.09;
-  private starDetailTiltSpeed = 0.015;
-
-  private starBaseEmissiveScale = 1.75;
-  private starDetailEmissiveScale = 1.3;
-  private starDetailTextureLevel = 1.5;
-  private starDetailAlpha = 0.68;
-  private starCoronaScale = 1.22;
-  private starCoronaAlpha = 0.34;
-  private systemScaleMultiplier = 1.15;
-  private detailTexturePath = "/textures/star_surface.webp";
-
-  private ambientIntensity = 0.2;
-  private bounceIntensity = 0.08;
-  private starLightIntensity = 3.2;
-  private starLightRange = 220;
-  private fillIntensity = 0.55;
-  private fillColor = new Color3(0.32, 0.38, 0.5);
-
-  private orbitBaseOffset = 14;
-  private orbitSpacing = 11;
-  private planetNightLift = new Color3(0.12, 0.12, 0.15);
-
-  private readonly onEscapeKey = (ev: KeyboardEvent): void => {
-    if (ev.key !== "Escape") return;
-    ev.preventDefault();
-    if (this.contextMenu.isOpen) {
-      this.contextMenu.close();
-      return;
-    }
-    this.requestExit();
-  };
-
-  private readonly onCanvasContextMenu = (ev: MouseEvent): void => {
-    ev.preventDefault();
-  };
+  private get serverFleets() { return this.systemStore.getFleets(); }
+  private get serverShips() { return this.systemStore.getShips(); }
+  private get shipDesigns() { return this.systemStore.getShipDesigns(); }
+  private get factions() { return this.systemStore.getFactions(); }
+  private get starbases() { return this.systemStore.getStarbases(); }
+  private get star() { return this.systemStore.getStar(); }
+  private get planetConfigs() { return this.systemStore.getPlanetConfigs(); }
+  private get hyperlaneExits() { return this.systemStore.getHyperlaneExits(); }
 
   constructor(
-    engine: AbstractEngine,
-    star: StarData,
-    onExitSystem: ExitSystemHandler,
-    options: SystemSceneOptions = {},
+    private universe: Universe,
+    payload: SystemDetailPayload,
+    private onExitSystem: ExitSystemHandler,
+    private options: SystemSceneOptions,
   ) {
-    this.engine = engine;
-    const initialClockYear = options.clockYear ?? 2100;
-    if (options.systemPayload) {
-      this.systemStore = new SystemViewStore(
-        { ...options.systemPayload, leaders: options.leaders ?? [] },
-        initialClockYear,
-      );
-    }
-    this.star = this.systemStore?.getStar() ?? star;
-    this.playerShipStarId = options.playerShipStarId ?? -1;
-    this.playerShipSystemIds = new Set(
-      options.playerShipSystemIds
-        ?? (this.playerShipStarId >= 0 ? [this.playerShipStarId] : []),
-    );
-    this.fleetSystemPositions = this.systemStore?.getFleetSystemPositions(initialClockYear) ?? options.fleetSystemPositions ?? {};
-    this.serverFleets = this.systemStore?.getFleets() ?? options.serverFleets ?? [];
-    this.serverShips = this.systemStore?.getShips() ?? options.serverShips ?? [];
-    this.shipDesigns = this.systemStore?.getShipDesigns() ?? options.shipDesigns ?? [];
-    this.recentCombatContacts = this.systemStore?.getRecentCombatContacts() ?? options.recentCombatContacts ?? [];
-    this.combatProjectiles = this.systemStore?.getCombatProjectiles() ?? options.combatProjectiles ?? [];
-    this.starbases = this.systemStore?.getStarbases() ?? options.starbases ?? [];
-    this.starbaseSystemIds = new Set(
-      this.systemStore
-        ? this.starbases.map((starbase) => starbase.starId)
-        : (options.starbaseSystemIds ?? []),
-    );
-    this.factions = this.systemStore?.getFactions() ?? options.factions ?? [];
-    this.starOwnership = options.starOwnership ? [...options.starOwnership] : [];
-    const initialStarOwnerId = this.systemStore?.getStarOwnerId();
-    if (initialStarOwnerId !== undefined) {
-      this.starOwnership[this.star.id] = initialStarOwnerId ?? -1;
-    }
+    this.clockYear = options.clockYear ?? GAME_START_YEAR;
+    this.leaders = options.leaders ?? [];
+    this.systemStore = new SystemViewStore({ ...payload, leaders: this.leaders }, this.clockYear);
+    this.systemStore.setSelectedFleetIds(options.selectedFleetIds ?? []);
+    this.selectedFleetIds = new Set(this.systemStore.getSelectedFleetIds());
+    this.selectedFleetId = this.systemStore.getPrimarySelectedFleetId();
     this.playerFactionId = options.playerFactionId ?? 0;
-    this.applyDiplomacyMovement(options.diplomacy);
-    this.planetStates = this.systemStore?.getPlanetStates() ?? options.planetStates ?? [];
-    this.factionEconomy = options.factionEconomy ?? null;
     this.species = options.species ?? [];
-    this.leaders = this.systemStore?.getLeaders() ?? options.leaders ?? [];
+    this.factionEconomy = options.factionEconomy ?? null;
+    this.starOwnership = [...(options.starOwnership ?? [])];
+    this.starOwnership[this.star.id] = payload.starOwnerId ?? -1;
+    this.applyDiplomacyMovement(options.diplomacy);
+    this.planetStates = [...payload.planetStates];
     applyPlanetStatesToStars([this.star], this.planetStates);
-    this.shipTransit = options.shipTransit ?? null;
-    this.clockYear = initialClockYear;
-    this.hyperlaneExits = this.systemStore?.getHyperlaneExits() ?? options.hyperlaneExits ?? [];
-    this.selectedFleetId = options.selectedFleetId ?? null;
-    this.selectedFleetIds = new Set(options.selectedFleetIds ?? (this.selectedFleetId ? [this.selectedFleetId] : []));
-    this.onExitSystem = onExitSystem;
-    this.options = options;
-    this.scene = new Scene(engine);
-    this.scene.clearColor = new Color4(0.01, 0.015, 0.03, 1);
-    this.assetRegistry = new SystemAssetRegistry(this.scene);
-    this.objectRenderer = new SystemObjectRenderer(this.scene);
-    this.configureSystemObjectRenderer();
-  }
-
-  private configureSystemObjectRenderer(): void {
-    this.objectRenderer.registerFactory("fleet-pick-volume", ({ definition, root }) => {
-      const diameter = Math.max(3.2, (definition.pickRadius ?? 1.6) * 2);
-      const pickMesh = MeshBuilder.CreateSphere(
-        `fleetPickVolume-${definition.id}`,
-        { diameter, segments: 12 },
-        this.scene,
-      );
-      pickMesh.parent = root;
-      pickMesh.position.set(0, 0, 0);
-      pickMesh.material = this.getFleetPickMaterial();
-      pickMesh.isPickable = true;
-      pickMesh.alwaysSelectAsActiveMesh = true;
-      return [pickMesh];
-    });
-    this.objectRenderer.registerFactory("hyperlane-exit", ({ definition, root }) => {
-      const marker = MeshBuilder.CreateTorus(
-        `hyperlaneExit_${definition.id}`,
-        { diameter: 2.4, thickness: 0.08, tessellation: 36 },
-        this.scene,
-      );
-      marker.parent = root;
-      marker.rotation.x = Math.PI / 2;
-      marker.material = this.getHyperlaneExitMaterial();
-      marker.isPickable = false;
-      marker.alwaysSelectAsActiveMesh = true;
-      return [marker];
-    });
-  }
-
-  private getFleetRenderableId(fleetId: string): string {
-    return `fleet:${fleetId}`;
-  }
-
-  private getHyperlaneRenderableId(connectedStarId: number): string {
-    return `hyperlane:${this.star.id}:${connectedStarId}`;
-  }
-
-  private hasPlayerShipPresence(): boolean {
-    if (this.serverFleets.some((fleet) => fleet.currentStarId === this.star.id && fleet.ownerId === this.playerFactionId)) return true;
-    if (this.playerShipSystemIds.has(this.star.id)) return true;
-    if (this.playerShipStarId === this.star.id) return true;
-    return !!this.shipTransit
-      && (this.shipTransit.fromStarId === this.star.id || this.shipTransit.toStarId === this.star.id);
-  }
-
-  private getPlayerShipFleetCandidate(): ServerFleet | null {
-    const fleetsInSystem = this.serverFleets.filter((fleet) => (
-      fleet.currentStarId === this.star.id && fleet.ownerId === this.playerFactionId
-    ));
-    if (fleetsInSystem.length === 0) return null;
-
-    const selectedFleetId = this.getPrimarySelectedFleetId();
-    if (selectedFleetId) {
-      const selectedFleet = fleetsInSystem.find((fleet) => fleet.id === selectedFleetId);
-      if (selectedFleet) return selectedFleet;
+    this.fleetSystemPositions = this.systemStore.getFleetSystemPositions();
+    this.fleets = new FleetLayer(this.index, universe.assets, this.systemStore);
+    this.battle = new BattleEffects(this.fleets, strength => universe.flight.impulse(strength));
+    this.battle.sync(payload.recentCombatContacts, payload.combatProjectiles ?? [], this.clockYear);
+    const station = this.starbases[0];
+    if (station) {
+      universe.flight.frameStation(normalizeSystemStarbasePosition(station.systemPosition),
+        STARBASE_MODEL_DEFINITIONS[station.level].targetSize * .5 + solarRadius(this.star) + .64);
     }
-
-    const constructionFleet = fleetsInSystem.find((fleet) => (
-      this.getShipsForFleet(fleet.id).some((ship) => ship.shipKind === "constructionShip")
-    ));
-    return constructionFleet ?? fleetsInSystem[0];
-  }
-
-  private getPreferredShipForFleet(fleet: ServerFleet): ServerShip | null {
-    const ships = this.getShipsForFleet(fleet.id);
-    return ships.find((ship) => ship.shipKind === "constructionShip") ?? ships[0] ?? null;
-  }
-
-  private disposePlayerShipVisuals(): void {
-    this.disposePlayerShipTrail();
-    this.playerShipRoot?.dispose();
-    this.playerShipRoot = null;
-    this.playerShipFleetId = null;
-    this.playerShipLight?.dispose();
-    this.playerShipLight = null;
-    this.playerShipTrailAttachmentPoint = null;
-  }
-
-  private async refreshPlayerShipFromSelection(): Promise<void> {
-    if (!this.hasPlayerShipPresence()) return;
-    const fleet = this.getPlayerShipFleetCandidate();
-    if (!fleet) return;
-    const ship = this.getPreferredShipForFleet(fleet);
-    if (!ship) return;
-
-    if (!this.playerShipRoot) {
-      await this.createPlayerShipIfPresent();
-      return;
-    }
-
-    if (ship.shipKind !== this.playerShipKind) {
-      this.disposePlayerShipVisuals();
-      await this.createPlayerShipIfPresent();
-      return;
-    }
-
-    if (fleet.id !== this.playerShipFleetId) {
-      this.playerShipFleetId = fleet.id;
-    }
-    const position = this.getFleetRenderPosition(fleet);
-    this.playerShipTargetPosition.set(position.x, position.y, position.z);
-  }
-
-  private hasStarbasePresence(): boolean {
-    return this.starbaseSystemIds.has(this.star.id);
-  }
-
-  private getCurrentStarbaseVisualLevel(): StarbaseLevel {
-    return this.getStarbasesInCurrentSystem()[0]?.level ?? "outpost";
-  }
-
-  private getShipAssetDefinition(
-    shipKind: StarbaseShipKind,
-    keyPrefix: string,
-    targetSize: number,
-  ): SystemAssetDefinition {
-    const modelDef = SHIP_MODEL_DEFINITIONS[shipKind];
-    return {
-      key: `${keyPrefix}:${shipKind}`,
-      rootUrl: modelDef.modelPath,
-      fileName: modelDef.modelFile,
-      targetSize,
-      scaleMultiplier: modelDef.scaleMultiplier ?? 1,
-      trailSocketName: modelDef.trailSocketName,
-      configureMesh: (mesh) => {
-        this.applyBasicShipMaterialStyle(mesh.material);
-      },
-    };
-  }
-
-  private getStarbaseAssetDefinition(level = this.getCurrentStarbaseVisualLevel()): SystemAssetDefinition {
-    const modelDef = STARBASE_MODEL_DEFINITIONS[level] ?? STARBASE_MODEL_DEFINITIONS.outpost;
-    return {
-      key: `starbase:${modelDef.level}`,
-      rootUrl: modelDef.modelPath,
-      fileName: modelDef.modelFile,
-      targetSize: modelDef.targetSize,
-      configureMesh: (mesh) => {
-        this.trimStarbaseVertexData(mesh);
-        this.applyStarbaseMaterialStyle(mesh.material);
-      },
-    };
-  }
-
-  private findDescendantByName(root: TransformNode, name: string): TransformNode | null {
-    for (const node of root.getDescendants()) {
-      if (node.name === name) return node as TransformNode;
-    }
-    return null;
-  }
-
-  private disposeStarbaseVisuals(): void {
-    this.starbaseLight?.dispose();
-    this.starbaseLight = null;
-    this.starbaseRoot?.dispose(false, true);
-    this.starbaseRoot = null;
-    this.starbaseVisualLevel = null;
-  }
-
-  private async createStarbaseIfPresent(): Promise<void> {
-    if (!this.hasStarbasePresence()) return;
-
-    const starbaseLevel = this.getCurrentStarbaseVisualLevel();
-    if (this.starbaseRoot) {
-      if (this.starbaseVisualLevel === starbaseLevel) return;
-      this.disposeStarbaseVisuals();
-    }
-
-    const starbaseSystemPosition = normalizeSystemStarbasePosition(
-      this.getStarbasesInCurrentSystem()[0]?.systemPosition ?? getSystemStarbasePosition(),
-    );
-    const starbaseBasePosition = new Vector3(
-      starbaseSystemPosition.x,
-      8.5,
-      starbaseSystemPosition.z,
-    );
-    const modelDef = STARBASE_MODEL_DEFINITIONS[starbaseLevel] ?? STARBASE_MODEL_DEFINITIONS.outpost;
-    this.starbaseRoot = new TransformNode("starbaseRoot", this.scene);
-    this.starbaseVisualLevel = starbaseLevel;
-    this.starbaseRoot.position = starbaseBasePosition.clone();
-    this.starbaseRoot.rotation.set(
-      modelDef.modelPitch ?? 0.18,
-      modelDef.modelYawOffset ?? 0.2,
-      modelDef.modelRoll ?? 0.05,
-    );
-
-    try {
-      const assetRoot = await this.assetRegistry.instantiate(
-        this.getStarbaseAssetDefinition(starbaseLevel),
-        "starbaseAssetRoot",
-      );
-      if (!assetRoot) {
-        throw new Error(`${modelDef.modelFile} did not produce renderable meshes.`);
-      }
-      assetRoot.parent = this.starbaseRoot;
-      for (const mesh of assetRoot.getChildMeshes()) {
-        mesh.isPickable = false;
-        mesh.alwaysSelectAsActiveMesh = true;
-        this.glowLayer.addIncludedOnlyMesh(mesh as Mesh);
-      }
-
-      this.starbaseLight = new PointLight(
-        "starbaseInspectionLight",
-        new Vector3(0, 6, -10),
-        this.scene,
-      );
-      this.starbaseLight.parent = this.starbaseRoot;
-      this.starbaseLight.intensity = 1.45;
-      this.starbaseLight.range = 36;
-      this.starbaseLight.diffuse = new Color3(0.72, 0.92, 1.0);
-      this.starbaseLight.specular = new Color3(0.95, 0.98, 1.0);
-    } catch (err) {
-      console.warn("Failed to load starbase model, using procedural fallback.", err);
-      this.createProceduralStarbaseFallback();
-    }
-  }
-
-  private trimStarbaseVertexData(mesh: AbstractMesh): void {
-    const allowedKinds = new Set(["position", "normal", "uv"]);
-    const concreteMesh = mesh as Mesh;
-    const kinds = concreteMesh.getVerticesDataKinds();
-
-    for (const kind of kinds) {
-      if (!allowedKinds.has(kind)) {
-        concreteMesh.removeVerticesData(kind);
-      }
-    }
-  }
-
-  private createProceduralStarbaseFallback(): void {
-    if (!this.starbaseRoot) return;
-
-    const hullMat = new StandardMaterial("starbaseHullMat", this.scene);
-    hullMat.diffuseColor = new Color3(0.38, 0.43, 0.5);
-    hullMat.specularColor = new Color3(0.65, 0.7, 0.78);
-    hullMat.emissiveColor = new Color3(0.08, 0.1, 0.13);
-
-    const accentMat = new StandardMaterial("starbaseAccentMat", this.scene);
-    accentMat.diffuseColor = Color3.Black();
-    accentMat.specularColor = Color3.Black();
-    accentMat.disableLighting = true;
-    accentMat.emissiveColor = new Color3(0.48, 0.84, 1.0).scale(1.5);
-    accentMat.alpha = 0.95;
-
-    const hubMat = new StandardMaterial("starbaseHubMat", this.scene);
-    hubMat.diffuseColor = new Color3(0.48, 0.52, 0.6);
-    hubMat.specularColor = new Color3(0.76, 0.82, 0.9);
-    hubMat.emissiveColor = new Color3(0.09, 0.11, 0.15);
-
-    const core = MeshBuilder.CreateCylinder(
-      "starbaseCore",
-      {
-        height: 2.8,
-        diameterTop: 1.7,
-        diameterBottom: 1.9,
-        tessellation: 28,
-      },
-      this.scene,
-    );
-    core.parent = this.starbaseRoot;
-    core.material = hullMat;
-    core.isPickable = false;
-
-    const ring = MeshBuilder.CreateTorus(
-      "starbaseRing",
-      {
-        diameter: 5.2,
-        thickness: 0.28,
-        tessellation: 64,
-      },
-      this.scene,
-    );
-    ring.parent = this.starbaseRoot;
-    ring.rotation.x = Math.PI / 2;
-    ring.material = accentMat;
-    ring.isPickable = false;
-
-    const hub = MeshBuilder.CreateSphere(
-      "starbaseHub",
-      { diameter: 1.25, segments: 20 },
-      this.scene,
-    );
-    hub.parent = this.starbaseRoot;
-    hub.material = hubMat;
-    hub.isPickable = false;
-
-    this.glowLayer.addIncludedOnlyMesh(core);
-    this.glowLayer.addIncludedOnlyMesh(ring);
-    this.glowLayer.addIncludedOnlyMesh(hub);
-
-    this.starbaseLight = new PointLight(
-      "starbaseInspectionLight",
-      new Vector3(0, 6, -10),
-      this.scene,
-    );
-    this.starbaseLight.parent = this.starbaseRoot;
-    this.starbaseLight.intensity = 1.45;
-    this.starbaseLight.range = 36;
-    this.starbaseLight.diffuse = new Color3(0.72, 0.92, 1.0);
-    this.starbaseLight.specular = new Color3(0.95, 0.98, 1.0);
-  }
-
-  async setup(): Promise<void> {
-    const canvas = this.engine.getRenderingCanvas()!;
-
-    this.configureVisualPreset();
-    this.setupBackground();
-    this.setupCamera(canvas);
-    this.inputController = new SystemInputController(this.scene, this.camera, () => this.engine.getRenderingCanvas());
-    this.setupLighting();
-    this.nebulaEnvironment = createSystemNebulaEnvironment(
-      this.scene,
-      this.glowLayer,
-      this.options.nebula,
-      this.star.id,
-    );
-    this.buildSystemObjects();
+    const canvas = universe.canvas;
     this.objectPanel = new CelestialObjectPanel();
     this.selectionPanel = new SelectionPanel(canvas, {
       onShipAction: (action, selection) => this.handleSelectedFleetAction(action, selection),
@@ -753,544 +202,183 @@ export class SystemScene implements IGameScene {
     this.labelOverlay = new SystemLabelOverlay();
     this.renderSelectedFleetPanels();
     this.starbasePanel = new StarbasePanel();
-    this.installObjectLabelClicks();
-    await this.createPlayerShipIfPresent();
-    await this.createStarbaseIfPresent();
-    this.refreshShipVisuals();
-    this.refreshSystemEntityCards();
-    this.setStarsVisible(this.starsVisible);
-    this.setBloomEnabled(this.bloomEnabled);
-
-    window.addEventListener("keydown", this.onEscapeKey);
-    await this.scene.whenReadyAsync();
+    this.setClockYear(this.clockYear);
   }
 
-  onBeforeRender(): void {
-    const dt = this.engine.getDeltaTime() / 1000;
-    this.options.onGameplayFrame?.(dt);
-    this.elapsed += dt;
-
-    this.orbitSystem.update(dt, Date.now());
-
-    if (this.starMesh) {
-      this.starMesh.rotation.y += this.starRotationSpeed * dt;
-    }
-    if (this.starDetailMesh) {
-      this.starDetailMesh.rotation.y += this.starDetailRotationSpeed * dt;
-      this.starDetailMesh.rotation.x += this.starDetailTiltSpeed * dt;
-    }
-
-    if (this.starCoronaMesh && this.starKind !== "black-hole") {
-      const coronaPulse = 1 + this.coronaPulseAmplitude * Math.sin(this.elapsed * this.coronaPulseSpeed);
-      this.starCoronaMesh.scaling.setAll(coronaPulse);
-    }
-
-    if (this.playerShipRoot) {
-      const previousShipPosition = this.playerShipRoot.position.clone();
-      const playerFleet = this.playerShipFleetId
-        ? this.serverFleets.find((fleet) => fleet.id === this.playerShipFleetId)
-        : null;
-      const directFollow = !!playerFleet && this.shouldDirectFollowFleet(playerFleet);
-      const distanceToTarget = Vector3.Distance(this.playerShipBasePosition, this.playerShipTargetPosition);
-      if (directFollow || distanceToTarget > SYSTEM_SHIP_DIRECT_FOLLOW_SNAP_DISTANCE) {
-        this.playerShipBasePosition.copyFrom(this.playerShipTargetPosition);
-      } else {
-        const t = Math.min(1, dt * 4.5);
-        this.playerShipBasePosition.x = this.playerShipBasePosition.x + (this.playerShipTargetPosition.x - this.playerShipBasePosition.x) * t;
-        this.playerShipBasePosition.y = this.playerShipBasePosition.y + (this.playerShipTargetPosition.y - this.playerShipBasePosition.y) * t;
-        this.playerShipBasePosition.z = this.playerShipBasePosition.z + (this.playerShipTargetPosition.z - this.playerShipBasePosition.z) * t;
-      }
-      this.playerShipRoot.position.x = this.playerShipBasePosition.x;
-      this.playerShipRoot.position.y =
-        this.playerShipBasePosition.y + Math.sin(this.elapsed * 1.15) * 0.32;
-      this.playerShipRoot.position.z = this.playerShipBasePosition.z;
-      this.updatePlayerShipHeading(previousShipPosition, this.playerShipRoot.position, dt);
-      this.updatePlayerShipTrail(dt, previousShipPosition, this.playerShipRoot.position);
-    }
-    this.updateSelectedFleetRouteLine();
-    this.updateSystemActionTargetMarkers();
-
-    if (this.shipVisualRoots.size > 0) {
-      const moveT = Math.min(1, dt * 5);
-      for (const [shipId, root] of this.shipVisualRoots) {
-        const target = this.shipVisualTargets.get(shipId);
-        if (!target) continue;
-        const previousPosition = root.position.clone();
-        const fleet = this.getFleetForShipVisual(root);
-        const directFollow = fleet ? this.shouldDirectFollowFleet(fleet) : false;
-        const distanceToTarget = Vector3.Distance(root.position, target);
-        if (directFollow || distanceToTarget > SYSTEM_SHIP_DIRECT_FOLLOW_SNAP_DISTANCE) {
-          root.position.copyFrom(target);
-        } else {
-          root.position.x = root.position.x + (target.x - root.position.x) * moveT;
-          root.position.y = root.position.y + (target.y - root.position.y) * moveT;
-          root.position.z = root.position.z + (target.z - root.position.z) * moveT;
-        }
-        this.updateShipVisualHeading(root, previousPosition, root.position, dt);
-        this.updateShipVisualTrail(shipId, dt, previousPosition, root.position);
-      }
-    }
-
-    this.objectRenderer.update(dt, 3.8);
-    this.effectsRenderer?.update(dt);
-    const cameraImpulse = this.effectsRenderer?.consumeCameraImpulse() ?? 0;
-    if (cameraImpulse > 0.001 && this.camera) {
-      this.camera.inertialAlphaOffset += (Math.random() - 0.5) * cameraImpulse * 0.012;
-      this.camera.inertialBetaOffset += (Math.random() - 0.5) * cameraImpulse * 0.007;
-    }
-    this.nebulaEnvironment?.update(dt);
-
-    if (this.starKind === "pulsar") {
-      const beamPulse = 0.5 + 0.5 * Math.abs(Math.sin(this.elapsed * this.glowPulseSpeed));
-
-      if (this.pulsarBeamPivot) {
-        this.pulsarBeamPivot.rotation.y += 8.5 * dt;
-        this.pulsarBeamPivot.rotation.z = 0.25 * Math.sin(this.elapsed * 0.8);
-      }
-      if (this.pulsarBeamMaterial) {
-        this.pulsarBeamMaterial.alpha = 0.2 + 0.65 * beamPulse;
-      }
-      if (this.starLight) {
-        this.starLight.intensity = this.starLightIntensity * (0.6 + 0.95 * beamPulse);
-      }
-      if (this.fillLight) {
-        this.fillLight.intensity = this.fillIntensity * (0.5 + 0.8 * beamPulse);
-      }
-
-      this.glowLayer.intensity = this.glowBaseIntensity + this.glowPulseAmplitude * beamPulse;
-    } else if (this.starKind === "black-hole") {
-      if (this.blackHoleDiskOuter) {
-        this.blackHoleDiskOuter.rotation.y += 0.28 * dt;
-      }
-      if (this.blackHoleDiskInner) {
-        this.blackHoleDiskInner.rotation.y -= 0.4 * dt;
-      }
-
-      const diskPulse = 0.7 + 0.3 * Math.sin(this.elapsed * this.glowPulseSpeed);
-      this.glowLayer.intensity = this.glowBaseIntensity + this.glowPulseAmplitude * diskPulse;
-    } else {
-      this.glowLayer.intensity =
-        this.glowBaseIntensity + this.glowPulseAmplitude * Math.sin(this.elapsed * this.glowPulseSpeed);
-    }
-
-    if (!this.bloomEnabled) {
-      this.glowLayer.intensity = 0;
-    }
-
-    this.updateSystemLabelOverlay();
-    this.updateStarOcclusionAndGlow();
-    this.updateRenderDebugOverlay();
+  prepare(f: Frame): void {
+    this.index.objects.clear();
+    this.solar.update(this.star, this.hyperlaneExits, this.clockYear);
+    this.fleetSystemPositions = this.systemStore.getFleetSystemPositions();
+    this.fleets.update(f, this.getVisibleFleetViews());
   }
 
-  private updatePlayerShipHeading(previousPosition: Vector3, currentPosition: Vector3, deltaTime: number): void {
-    if (!this.playerShipRoot) return;
-    const dx = currentPosition.x - previousPosition.x;
-    const dz = currentPosition.z - previousPosition.z;
-    if (Math.hypot(dx, dz) < 0.0008) return;
-
-    const modelDef = SHIP_MODEL_DEFINITIONS[this.playerShipKind];
-    const pitch = typeof modelDef.modelPitch === "number" ? modelDef.modelPitch : PLAYER_SHIP_MODEL_PITCH;
-    const roll = typeof modelDef.modelRoll === "number" ? modelDef.modelRoll : PLAYER_SHIP_MODEL_ROLL;
-    const yawOffset = typeof modelDef.modelYawOffset === "number" ? modelDef.modelYawOffset : PLAYER_SHIP_MODEL_YAW_OFFSET;
-
-    const targetYaw = Math.atan2(dx, dz) + yawOffset;
-    const currentYaw = this.playerShipRoot.rotation.y;
-    const yawDelta = Math.atan2(Math.sin(targetYaw - currentYaw), Math.cos(targetYaw - currentYaw));
-    const turn = Math.min(1, deltaTime * PLAYER_SHIP_TURN_RATE);
-    this.playerShipRoot.rotation.set(
-      pitch,
-      currentYaw + yawDelta * turn,
-      roll,
-    );
-  }
-
-  private getFleetForShipVisual(root: TransformNode): ServerFleet | null {
-    const metadata = root.metadata as { fleetId?: string | null } | null;
-    const fleetId = metadata?.fleetId ?? null;
-    return fleetId ? this.serverFleets.find((fleet) => fleet.id === fleetId) ?? null : null;
-  }
-
-  private shouldDirectFollowFleet(fleet: ServerFleet): boolean {
-    if (fleet.orbitTargetPlanetId && !fleet.movementPlan) return true;
-    return this.getActiveLocalMovementSegment(fleet) !== null;
-  }
-
-  private getActiveLocalMovementSegment(fleet: ServerFleet): FleetMovementSegment | null {
-    const segment = fleet.movementPlan?.segments.find((candidate) => (
-      this.clockYear >= candidate.startYear
-      && this.clockYear < candidate.endYear
-      && candidate.kind !== "hyperlane"
-      && candidate.fromStarId === this.star.id
-      && candidate.toStarId === this.star.id
-    ));
-    return segment ?? null;
-  }
-
-  private updatePlayerShipTrail(deltaTime: number, previousPosition: Vector3, currentPosition: Vector3): void {
-    if (!this.playerShipRoot?.isEnabled()) {
-      this.playerShipLastTrailPosition = null;
-      this.playerShipLastTrailAttachmentPosition = null;
+  draw(f: Frame, cinematic: boolean): void {
+    const mix = this.universe.flight.systemMix;
+    f.backgroundStars = this.starsVisible;
+    f.settings.bloom &&= this.bloomEnabled;
+    this.solar.draw(f, this.star, this.planetStates, mix, cinematic);
+    this.fleets.draw(f, mix, this.selectedFleetIds, this.hoverKey, cinematic);
+    this.battle.draw(f, this.clockYear, mix);
+    if (this.debug) {
+      const v = this.universe.view;
+      this.debug.hidden = cinematic;
+      this.debug.textContent = `${v.name}  ·  ${v.fps.toFixed(0)} fps  ·  ${Math.round(v.scale * 100)}%  ·  ${v.stats.calls} draws  ·  ${v.stats.triangles.toLocaleString()} triangles`;
+    }
+    if (cinematic || mix < .35) {
+      this.labelOverlay.hide();
       return;
     }
-    this.playerShipTrailTimer += deltaTime;
-
-    // If attachment present, sample attachment absolute positions directly
-    if (this.playerShipTrailAttachmentPoint?.isEnabled()) {
-      const attachNow = this.getTrailSocketAnchorPosition(
-        this.playerShipTrailAttachmentPoint,
-        SHIP_MODEL_DEFINITIONS[this.playerShipKind],
-      );
-      const prevAttach = this.playerShipLastTrailAttachmentPosition ?? attachNow.clone();
-      const distance = Vector3.Distance(prevAttach, attachNow);
-      if (distance > PLAYER_SHIP_TRAIL_MAX_SEGMENT_DISTANCE) {
-        this.playerShipLastTrailAttachmentPosition = attachNow.clone();
-        this.playerShipTrailTimer = 0;
-        return;
-      }
-      if (this.playerShipTrailTimer < PLAYER_SHIP_TRAIL_SAMPLE_INTERVAL || distance < PLAYER_SHIP_TRAIL_MIN_DISTANCE) return;
-      this.playerShipTrailTimer = 0;
-      this.createPlayerShipTrailSegment(prevAttach, attachNow);
-      this.playerShipLastTrailAttachmentPosition = attachNow.clone();
-      // also update last root position to keep fallback logic consistent
-      this.playerShipLastTrailPosition = currentPosition.clone();
+    this.drawOrders(f, mix);
+    const opacity = smooth(10, 48, f.camera.radius) * smooth(.54, .96, mix);
+    if (!this.labelsVisible || opacity < .04) {
+      this.labelOverlay.hide();
       return;
     }
-
-    // Fallback to root-position-based trail sampling
-    if (!this.playerShipLastTrailPosition) {
-      this.playerShipLastTrailPosition = previousPosition.clone();
+    const items: SystemLabelOverlayItem[] = [];
+    for (const object of this.index.objects.values()) {
+      if (object.role === "ship" || !this.index.visible(f.camera, object)) continue;
+      const item = this.buildLabel(object);
+      if (item) items.push(item);
     }
-    const distance = Vector3.Distance(this.playerShipLastTrailPosition, currentPosition);
-    if (distance > PLAYER_SHIP_TRAIL_MAX_SEGMENT_DISTANCE) {
-      this.playerShipLastTrailPosition = currentPosition.clone();
-      this.playerShipTrailTimer = 0;
-      return;
-    }
-    if (this.playerShipTrailTimer < PLAYER_SHIP_TRAIL_SAMPLE_INTERVAL || distance < PLAYER_SHIP_TRAIL_MIN_DISTANCE) return;
-    this.playerShipTrailTimer = 0;
-
-    const direction = currentPosition.subtract(this.playerShipLastTrailPosition);
-    if (direction.lengthSquared() < 0.0001) return;
-
-    let trailStartPos = this.playerShipLastTrailPosition.clone();
-    const modelDef = SHIP_MODEL_DEFINITIONS[this.playerShipKind];
-    if (modelDef.trailOffsetY) {
-      trailStartPos.y += modelDef.trailOffsetY;
-    }
-    let trailEndPos = currentPosition.clone();
-    if (modelDef.trailOffsetY) {
-      trailEndPos.y += modelDef.trailOffsetY;
-    }
-    this.createPlayerShipTrailSegment(trailStartPos, trailEndPos);
-    this.playerShipLastTrailPosition = currentPosition.clone();
+    this.labelOverlay.draw(f.camera, items, opacity, this.hoverKey);
   }
 
-  private createPlayerShipTrailSegment(from: Vector3, to: Vector3): void {
-    this.effectsRenderer?.queueTrail({
-      name: "playerShipTrailSegment",
-      ownerId: "playerShip",
-      from: new Vector3(from.x, from.y - 0.22, from.z),
-      to: new Vector3(to.x, to.y - 0.22, to.z),
-      radius: PLAYER_SHIP_TRAIL_RADIUS,
-      tessellation: 8,
-      diffuse: new Color3(0.02, 0.16, 0.48),
-      emissive: new Color3(0.08, 0.75, 1.0),
-      ttl: PLAYER_SHIP_TRAIL_TTL,
-      startAlpha: PLAYER_SHIP_TRAIL_START_ALPHA,
-      fadePower: 1.35,
-      maxPerOwner: 72,
-    });
-  }
-
-  private getTrailSocketAnchorPosition(
-    attachment: TransformNode,
-    modelDef: { trailAxis?: "+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z"; trailSocketOffset?: number; trailSocketLift?: number },
-  ): Vector3 {
-    // The attachment itself is already the offset anchor; sample its world position directly.
-    return attachment.getAbsolutePosition().clone();
-  }
-
-  private createTrailSocketAnchorNode(
-    attachment: TransformNode,
-    modelDef: { trailAxis?: "+X" | "-X" | "+Y" | "-Y" | "+Z" | "-Z"; trailSocketOffset?: number; trailSocketLift?: number },
-    name: string,
-  ): TransformNode {
-    const anchor = new TransformNode(name, this.scene);
-    anchor.parent = attachment;
-
-    const offset = modelDef.trailSocketOffset ?? 0;
-    const lift = modelDef.trailSocketLift ?? 0;
-    const axis = modelDef.trailAxis ?? "+X";
-    anchor.position.set(
-      axis === "+X" ? offset : axis === "-X" ? -offset : 0,
-      (axis === "+Y" ? offset : axis === "-Y" ? -offset : 0) + lift,
-      axis === "+Z" ? offset : axis === "-Z" ? -offset : 0,
-    );
-    return anchor;
-  }
-
-  private disposePlayerShipTrail(): void {
-    this.effectsRenderer?.removeTrails("playerShip");
-    this.playerShipLastTrailPosition = null;
-    this.playerShipLastTrailAttachmentPosition = null;
-    this.playerShipTrailTimer = 0;
-  }
-
-  private updateShipVisualHeading(
-    root: TransformNode,
-    previousPosition: Vector3,
-    currentPosition: Vector3,
-    deltaTime: number,
-  ): void {
-    const dx = currentPosition.x - previousPosition.x;
-    const dz = currentPosition.z - previousPosition.z;
-    if (Math.hypot(dx, dz) < 0.002) return;
-
-    const md = (root.metadata as { shipKind?: StarbaseShipKind } | null) ?? null;
-    const shipKind = md?.shipKind ?? "corvette";
-    const modelDef = SHIP_MODEL_DEFINITIONS[shipKind];
-    const pitch = typeof modelDef.modelPitch === "number" ? modelDef.modelPitch : PLAYER_SHIP_MODEL_PITCH;
-    const roll = typeof modelDef.modelRoll === "number" ? modelDef.modelRoll : PLAYER_SHIP_MODEL_ROLL;
-    const yawOffset = typeof modelDef.modelYawOffset === "number" ? modelDef.modelYawOffset : PLAYER_SHIP_MODEL_YAW_OFFSET;
-
-    const targetYaw = Math.atan2(dx, dz) + yawOffset;
-    const currentYaw = root.rotation.y;
-    const yawDelta = Math.atan2(Math.sin(targetYaw - currentYaw), Math.cos(targetYaw - currentYaw));
-    const turn = Math.min(1, deltaTime * PLAYER_SHIP_TURN_RATE);
-    root.rotation.set(
-      pitch,
-      currentYaw + yawDelta * turn,
-      roll,
-    );
-  }
-
-  private updateShipVisualTrail(
-    shipId: string,
-    deltaTime: number,
-    previousPosition: Vector3,
-    currentPosition: Vector3,
-  ): void {
-    const root = this.shipVisualRoots.get(shipId);
-    if (!root?.isEnabled()) {
-      this.shipVisualLastTrailPositions.delete(shipId);
-      this.shipVisualTrailTimers.delete(shipId);
-      return;
-    }
-    // If the instance exposed a named trail/socket attachment, sample that node's absolute position
-    const metadata = root.metadata as any;
-    const attachment = metadata?.trailAttachment as TransformNode | null | undefined;
-    if (attachment) {
-      // Sample absolute position directly
-      const ship = this.serverShips.find((candidate) => candidate.id === shipId);
-      const attachNow = this.getTrailSocketAnchorPosition(
-        attachment,
-        SHIP_MODEL_DEFINITIONS[ship?.shipKind ?? "corvette"],
-      );
-      const prevAttach = this.shipVisualLastTrailPositions.get(shipId) ?? attachNow.clone();
-      const distance = Vector3.Distance(prevAttach, attachNow);
-      const nextTimer = (this.shipVisualTrailTimers.get(shipId) ?? 0) + deltaTime;
-      this.shipVisualTrailTimers.set(shipId, nextTimer);
-      if (distance > TACTICAL_SHIP_TRAIL_MAX_SEGMENT_DISTANCE) {
-        this.shipVisualLastTrailPositions.set(shipId, attachNow.clone());
-        this.shipVisualTrailTimers.set(shipId, 0);
-        return;
-      }
-      if (nextTimer < TACTICAL_SHIP_TRAIL_SAMPLE_INTERVAL || distance < TACTICAL_SHIP_TRAIL_MIN_DISTANCE) return;
-      this.createShipVisualTrailSegment(shipId, prevAttach, attachNow);
-      this.shipVisualLastTrailPositions.set(shipId, attachNow.clone());
-      this.shipVisualTrailTimers.set(shipId, 0);
-      return;
-    }
-
-    // Fallback: use world-root positions (existing behavior)
-    const movedThisFrame = Vector3.Distance(previousPosition, currentPosition);
-    if (movedThisFrame < 0.001) return;
-
-    const nextTimer = (this.shipVisualTrailTimers.get(shipId) ?? 0) + deltaTime;
-    this.shipVisualTrailTimers.set(shipId, nextTimer);
-    if (!this.shipVisualLastTrailPositions.has(shipId)) {
-      this.shipVisualLastTrailPositions.set(shipId, previousPosition.clone());
-    }
-    const lastPosition = this.shipVisualLastTrailPositions.get(shipId);
-    if (!lastPosition) return;
-
-    const distance = Vector3.Distance(lastPosition, currentPosition);
-    if (distance > TACTICAL_SHIP_TRAIL_MAX_SEGMENT_DISTANCE) {
-      this.shipVisualLastTrailPositions.set(shipId, currentPosition.clone());
-      this.shipVisualTrailTimers.set(shipId, 0);
-      return;
-    }
-    if (nextTimer < TACTICAL_SHIP_TRAIL_SAMPLE_INTERVAL || distance < TACTICAL_SHIP_TRAIL_MIN_DISTANCE) return;
-
-    this.createShipVisualTrailSegment(shipId, lastPosition, currentPosition);
-    this.shipVisualLastTrailPositions.set(shipId, currentPosition.clone());
-    this.shipVisualTrailTimers.set(shipId, 0);
-  }
-
-  private createShipVisualTrailSegment(shipId: string, from: Vector3, to: Vector3): void {
-    const palette = this.getShipTrailPalette(shipId);
-    // Allow model-provided trail axis to nudge the trail slightly along the socket's world direction
-    let start = new Vector3(from.x, from.y - 0.1, from.z);
-    let end = new Vector3(to.x, to.y - 0.1, to.z);
-    const ship = this.serverShips.find((s) => s.id === shipId);
-    const modelDef = SHIP_MODEL_DEFINITIONS[ship?.shipKind ?? "corvette"];
-    if (modelDef.trailAxis) {
-      // try to find instance attachment and compute world axis
-      const root = this.shipVisualRoots.get(shipId);
-      const attachment = (root?.metadata as any)?.trailAttachment as TransformNode | null | undefined;
-      if (attachment) {
-        try {
-          const localAxis = (() => {
-            switch (modelDef.trailAxis) {
-              case "+X": return new Vector3(1, 0, 0);
-              case "-X": return new Vector3(-1, 0, 0);
-              case "+Y": return new Vector3(0, 1, 0);
-              case "-Y": return new Vector3(0, -1, 0);
-              case "+Z": return new Vector3(0, 0, 1);
-              case "-Z": return new Vector3(0, 0, -1);
-              default: return new Vector3(0, 0, 0);
-            }
-          })();
-          const wm = (attachment as any).getWorldMatrix ? (attachment as any).getWorldMatrix() : attachment.computeWorldMatrix(true);
-          const worldDir = Vector3.TransformNormal(localAxis, wm).normalize();
-          const nudge = worldDir.scale(0.08);
-          start = start.add(nudge);
-          end = end.add(nudge);
-        } catch (e) {
-          // ignore fallback to unmodified path
-        }
+  private drawOrders(f: Frame, mix: number): void {
+    const alpha = smooth(6, 51, f.camera.radius) * mix;
+    if (alpha > .01 && this.rangesVisible) {
+      for (const base of this.starbases) {
+        const radius = this.getStarbaseMaxWeaponRange(base);
+        const point = this.index.get("starbase", base.id);
+        if (point && radius > 0) f.circle(point.position, radius, [.36, .7, .95], .88, .21 * alpha, true);
       }
     }
-    this.effectsRenderer?.queueTrail({
-      name: `shipTrailSegment-${shipId}`,
-      ownerId: `ship:${shipId}`,
-      from: start,
-      to: end,
-      radius: TACTICAL_SHIP_TRAIL_RADIUS,
-      tessellation: 6,
-      diffuse: palette.diffuse,
-      emissive: palette.emissive,
-      ttl: TACTICAL_SHIP_TRAIL_TTL,
-      startAlpha: TACTICAL_SHIP_TRAIL_START_ALPHA,
-      fadePower: 1.4,
-      maxPerOwner: TACTICAL_SHIP_TRAIL_MAX_SEGMENTS_PER_SHIP,
-    });
+    for (const fleet of this.serverFleets) {
+      const anchor = this.index.get("fleet", fleet.id);
+      if (!anchor) continue;
+      if (this.footprintsVisible) f.circle(anchor.position, anchor.radius, [.19, .62, 1], 1, .54 * mix);
+      if (!this.selectedFleetIds.has(fleet.id)) continue;
+      if (this.rangesVisible && fleet.maxWeaponRange && alpha > .01) {
+        f.circle(anchor.position, fleet.maxWeaponRange, [.06, .94, .7], .97, .44 * alpha, true);
+      }
+      if (!fleet.movementPlan || fleet.ownerId !== this.playerFactionId) continue;
+      let start = anchor.position;
+      for (const segment of fleet.movementPlan.segments) {
+        if (segment.endYear <= this.clockYear) continue;
+        if (segment.kind === "hyperlane" || segment.fromStarId !== this.star.id || segment.toStarId !== this.star.id) break;
+        const end = Vec3.from(segment.to);
+        f.line(start, end, [1, .334, .084], 1.48, mix * .88, .71);
+        f.sprite(Vec3.lerp(start, end, (f.time * .5) % 1), 8, [1, .576, .08], mix);
+        f.sprite(end, 11, [1, .438, .146], mix, "reticle");
+        start = end;
+      }
+    }
+    for (const target of this.getSystemActionTargets()) {
+      const o = this.marker(target);
+      if (!o || !this.index.visible(f.camera, o)) continue;
+      const radius = f.camera.extent(o.position, o.radius);
+      if (radius) f.sprite(o.position, Math.max(17, radius * 1.78), [.16, 1, .9],
+        mix * (.88 + Math.sin(f.time * 4.2) * .16), "reticle");
+    }
   }
 
-  private getShipTrailPalette(shipId: string): { diffuse: Color3; emissive: Color3 } {
-    const ship = this.serverShips.find((candidate) => candidate.id === shipId);
-    if (ship?.shipKind === "constructionShip") {
+  private buildLabel(object: VisualObject): SystemLabelOverlayItem | null {
+    const {role, id} = object;
+    const onClick = (event: MouseEvent) => this.inspect(object, event.shiftKey);
+    if (role === "fleet") {
+      const fleet = this.systemStore.getFleetById(id);
+      if (!fleet) return null;
+      if (!this.fleetPower.has(id)) this.fleetPower.set(id, this.formatFleetPower(fleet));
+      const faction = this.getFaction(fleet.ownerId);
       return {
-        diffuse: new Color3(0.42, 0.16, 0.02),
-        emissive: new Color3(1.0, 0.45, 0.08),
+        object, priority: this.selectedFleetIds.has(id) ? 105 : fleet.ownerId === this.playerFactionId ? 98 : 82,
+        text: `${this.formatFactionShipPrefix(faction, fleet.ownerId)}  ·  ${this.fleetPower.get(id)}`,
+        detail: `${fleet.shipIds.length}  /  ${this.formatFleetStatus(fleet)}`,
+        accent: this.factionColorCss(faction, "#9cdcf8"), onClick,
       };
     }
-    if (ship?.shipKind === "colonizationShip") {
+    if (role === "starbase") {
+      const base = this.systemStore.getStarbaseById(id);
+      if (!base) return null;
       return {
-        diffuse: new Color3(0.1, 0.34, 0.24),
-        emissive: new Color3(0.35, 1.0, 0.72),
+        object, priority: 93, text: STARBASE_LEVEL_DEFINITIONS[base.level].label,
+        detail: base.status === "building" ? `Building ${Math.floor(base.buildProgress * 100)}%` : this.formatStarbasePower(base),
+        accent: this.factionColorCss(this.getFaction(base.ownerId), "#fcce8b"), onClick,
       };
     }
-    return {
-      diffuse: new Color3(0.02, 0.14, 0.38),
-      emissive: new Color3(0.08, 0.68, 1.0),
-    };
-  }
-
-  private disposeShipVisualTrail(shipId: string): void {
-    this.effectsRenderer?.removeTrails(`ship:${shipId}`);
-    this.shipVisualLastTrailPositions.delete(shipId);
-    this.shipVisualTrailTimers.delete(shipId);
-  }
-
-  private disposeAllShipVisualTrails(): void {
-    const shipIds = new Set([
-      ...this.shipVisualLastTrailPositions.keys(),
-      ...this.shipVisualTrailTimers.keys(),
-    ]);
-    for (const shipId of shipIds) {
-      this.disposeShipVisualTrail(shipId);
+    if (role === "star") return {object, priority: 75, text: this.star.name, accent: "#ffd79d", onClick};
+    if (role === "planet") {
+      const planet = this.planetConfigs.find(p => p.id === id);
+      return planet ? {object, priority: planet.isHabited ? 91 : 61, text: planet.name,
+        accent: planet.isHabited ? "#6df4cd" : "#bcd9eb", onClick} : null;
     }
-    this.shipVisualLastTrailPositions.clear();
-    this.shipVisualTrailTimers.clear();
+    const gate = this.hyperlaneExits.find(exit => exit.starId === Number(id));
+    return gate ? {object, priority: 32, text: "↗ " + gate.name, accent: "#87c2ff"} : null;
   }
 
-  private updateSelectedFleetRouteLine(): void {
-    const route = this.getSelectedFleetRouteLinePoints();
-    if (!route) {
-      this.disposeSelectedFleetRouteLine();
+  private inspect(object: VisualObject, append: boolean): void {
+    const {role, id} = object;
+    if (role === "ship" || role === "fleet") {
+      const fleet = this.systemStore.getFleetById(object.fleetId ?? id);
+      if (fleet) this.selectFleetFromCard(fleet, append);
+    } else if (role === "planet") {
+      const planet = this.planetConfigs.find(p => p.id === id);
+      this.clearFleetSelection();
+      if (planet) void this.showPlanetObjectPanel(planet);
+    } else if (role === "starbase") {
+      this.selectStarbaseById(id);
+    } else if (role === "star") {
+      this.clearFleetSelection();
+      this.showStarObjectPanel();
+    }
+  }
+
+  private at(x: number, y: number, tolerance = 10): VisualObject | null {
+    return this.labelOverlay.hit(x, y)?.object ?? this.index.pick(this.universe.flight.camera, x, y, tolerance);
+  }
+
+  subject(x: number, y: number): Subject | null {
+    const object = this.at(x, y);
+    return object ? this.index.subject(object) : null;
+  }
+
+  focus(): void {
+    const selected = this.getPrimarySelectedFleetId();
+    const station = this.starbases[0];
+    const obj = (selected && this.index.get("fleet", selected))
+      || (station && this.index.get("starbase", station.id)) || this.index.get("star", this.star.id);
+    if (obj) this.universe.flight.track(this.index.subject(obj), obj.radius * 3.92);
+  }
+
+  hover(ev: PointerEvent | null): void {
+    const point = ev && getCanvasPoint(this.universe.canvas, ev);
+    const object = point && this.at(point.canvasX, point.canvasY);
+    this.hoverKey = object?.key;
+    this.universe.canvas.style.cursor = this.hoverKey ? "pointer" : "";
+  }
+
+  click(ev: PointerEvent): void {
+    const point = getCanvasPoint(this.universe.canvas, ev);
+    if (!point) return;
+    if (ev.button === 2) {
+      this.openSystemContextMenu(ev);
       return;
     }
-
-    const points = [
-      new Vector3(route.from.x, route.from.y + SELECTED_FLEET_ROUTE_LINE_Y_OFFSET, route.from.z),
-      new Vector3(route.to.x, route.to.y + SELECTED_FLEET_ROUTE_LINE_Y_OFFSET, route.to.z),
-    ];
-    this.disposeSelectedFleetRouteLine();
-    this.selectedFleetRouteLine = MeshBuilder.CreateLines("selectedFleetRouteLine", { points }, this.scene);
-    this.selectedFleetRouteLine.color = new Color3(1, 0.55, 0.08);
-    this.selectedFleetRouteLine.alpha = 0.92;
-    this.selectedFleetRouteLine.isPickable = false;
-    this.glowLayer.addIncludedOnlyMesh(this.selectedFleetRouteLine);
+    this.contextMenu.close();
+    if (this.tryIssueActiveFleetActionAtPointer(ev)) return;
+    const hit = this.at(point.canvasX, point.canvasY, ev.pointerType === "touch" ? 22 : 10);
+    if (hit) this.inspect(hit, ev.shiftKey);
+    else if (!ev.shiftKey) this.clearFleetSelection();
   }
 
-  private getSelectedFleetRouteLinePoints(): { from: Vector3; to: Vector3 } | null {
-    const selectedFleetId = this.getPrimarySelectedFleetId();
-    if (!selectedFleetId) return null;
-    const fleet = this.serverFleets.find((candidate) => candidate.id === selectedFleetId);
-    if (!fleet?.movementPlan) return null;
-
-    const currentSegment = fleet.movementPlan.segments.find((segment) => (
-      this.clockYear >= segment.startYear
-      && this.clockYear < segment.endYear
-      && segment.fromStarId === this.star.id
-      && segment.toStarId === this.star.id
-    ));
-    if (currentSegment) {
-      const progress = Math.max(
-        0,
-        Math.min(1, (this.clockYear - currentSegment.startYear) / Math.max(0.000001, currentSegment.endYear - currentSegment.startYear)),
-      );
-      const renderedFrom = this.playerShipRoot?.isEnabled()
-        ? this.playerShipRoot.position.clone()
-        : null;
-      return {
-        from: renderedFrom ?? this.vectorFromPosition({
-          x: currentSegment.from.x + (currentSegment.to.x - currentSegment.from.x) * progress,
-          y: currentSegment.from.y + (currentSegment.to.y - currentSegment.from.y) * progress,
-          z: currentSegment.from.z + (currentSegment.to.z - currentSegment.from.z) * progress,
-        }),
-        to: this.vectorFromPosition(currentSegment.to),
-      };
-    }
-
-    const nextLocalSegment = fleet.movementPlan.segments.find((segment) => (
-      segment.kind !== "hyperlane"
-      && segment.fromStarId === this.star.id
-      && segment.toStarId === this.star.id
-      && this.clockYear < segment.endYear
-    ));
-    if (!nextLocalSegment) return null;
-    return {
-      from: this.vectorFromPosition(nextLocalSegment.from),
-      to: this.vectorFromPosition(nextLocalSegment.to),
-    };
-  }
-
-  private vectorFromPosition(position: { x: number; y: number; z: number }): Vector3 {
-    return new Vector3(position.x, position.y, position.z);
+  escape(): void {
+    if (this.contextMenu.isOpen) this.contextMenu.close();
+    else if (this.activeFleetAction) this.clearFleetAction();
+    else this.requestExit();
   }
 
   private getPrimarySelectedFleetId(): string | null {
     if (this.selectedFleetId && this.selectedFleetIds.has(this.selectedFleetId)) return this.selectedFleetId;
     return this.selectedFleetIds.values().next().value ?? null;
-  }
-
-  private disposeSelectedFleetRouteLine(): void {
-    if (!this.selectedFleetRouteLine) return;
-    this.glowLayer.removeIncludedOnlyMesh(this.selectedFleetRouteLine);
-    this.selectedFleetRouteLine.dispose();
-    this.selectedFleetRouteLine = null;
   }
 
   private beginFleetAction(action: ShipAction): void {
@@ -1388,13 +476,11 @@ export class SystemScene implements IGameScene {
     }
     this.activeFleetAction = action;
     this.selectionPanel?.setActiveShipAction(action);
-    this.rebuildSystemActionTargetMarkers();
   }
 
   private clearFleetAction(): void {
     this.activeFleetAction = null;
     this.selectionPanel?.setActiveShipAction(null);
-    this.disposeSystemActionTargetMarkers();
   }
 
   private setFleetPolicy(control: FleetPolicyControl, value: FleetPolicyValue, selection?: SelectionData): void {
@@ -1504,24 +590,6 @@ export class SystemScene implements IGameScene {
     return this.openBorderFactionIds.has(owner);
   }
 
-  private rebuildSystemActionTargetMarkers(): void {
-    this.actionTargetRenderer?.setTargets(
-      this.getSystemActionTargets(),
-      (target) => this.getSystemActionMarkerRadius(target),
-    );
-  }
-
-  private updateSystemActionTargetMarkers(): void {
-    this.actionTargetRenderer?.update(
-      this.elapsed,
-      (target) => this.resolveSystemActionTargetMarkerPosition(target),
-    );
-  }
-
-  private disposeSystemActionTargetMarkers(): void {
-    this.actionTargetRenderer?.clear();
-  }
-
   private getSystemActionTargets(): SystemActionTarget[] {
     if (!this.activeFleetAction) return [];
     if (this.activeFleetAction === "build") {
@@ -1546,17 +614,17 @@ export class SystemScene implements IGameScene {
     // Planets are valid targets for both move (orbit) and colonize.
     for (let i = 0; i < this.planetConfigs.length; i++) {
       const planet = this.planetConfigs[i];
-      const mesh = this.planetMeshes[i];
+      const mesh = this.index.get("planet", planet.id);
       if (!planet || !mesh) continue;
       if (isColonize && !this.fleetCanColonizePlanet(selectedFleet, planet)) continue;
-      targets.push(this.resolveSystemActionTargetMarkerPosition({
+      targets.push({
         kind: "planet",
         label: planet.name,
         starId: this.star.id,
         planetId: planet.id,
         position: { x: mesh.position.x, y: SYSTEM_FLEET_Y, z: mesh.position.z },
         markerPosition: { x: mesh.position.x, y: SYSTEM_FLEET_Y, z: mesh.position.z },
-      }));
+      });
     }
 
     // Colonize only targets planets; everything below is movement-only.
@@ -1601,28 +669,6 @@ export class SystemScene implements IGameScene {
     return targets;
   }
 
-  private resolveSystemActionTargetMarkerPosition(target: SystemActionTarget): SystemActionTarget {
-    if (target.kind !== "planet" || !target.planetId) return target;
-    const index = this.planetConfigs.findIndex((planet) => planet.id === target.planetId);
-    const mesh = index >= 0 ? this.planetMeshes[index] : null;
-    if (!mesh) return target;
-    return {
-      ...target,
-      position: { x: mesh.position.x, y: SYSTEM_FLEET_Y, z: mesh.position.z },
-      markerPosition: { x: mesh.position.x, y: SYSTEM_FLEET_Y, z: mesh.position.z },
-    };
-  }
-
-  private getSystemActionMarkerRadius(target: SystemActionTarget): number {
-    if (target.kind === "star") return Math.max(6, this.starDiameter * 0.75);
-    if (target.kind === "planet" && target.planetId) {
-      const index = this.planetConfigs.findIndex((planet) => planet.id === target.planetId);
-      return Math.max(2.2, (this.planetDiameters[index] ?? 2) * 0.9);
-    }
-    if (target.kind === "starbase") return 6.8;
-    return 2.9;
-  }
-
   private tryIssueActiveFleetActionAtPointer(ev: PointerEvent): boolean {
     if (!this.activeFleetAction) return false;
     const markerTarget = this.pickSystemActionTarget(ev);
@@ -1643,57 +689,38 @@ export class SystemScene implements IGameScene {
     return true;
   }
 
+
+  private marker(target: SystemActionTarget): VisualObject | undefined {
+    return this.index.get(target.kind, target.planetId ?? target.starbaseId ?? target.connectedStarId ?? this.star.id);
+  }
+
   private pickSystemActionTarget(ev: PointerEvent): SystemActionTarget | null {
-    if (!this.actionTargetRenderer?.hasTargets) return null;
-
-    // Prefer the actual visible planet sphere so orbit/colonize hit what you see.
-    const planetPick = this.inputController?.pickWithTolerance(ev, (mesh) => this.planetMeshes.includes(mesh));
-    if (planetPick?.hit && planetPick.pickedMesh) {
-      const index = this.planetMeshes.findIndex((mesh) => mesh === planetPick.pickedMesh);
-      const planetId = index >= 0 ? this.planetConfigs[index]?.id : undefined;
-      const planetTarget = planetId ? this.buildPlanetActionTarget(planetId) : null;
-      if (planetTarget) return planetTarget;
+    const point = getCanvasPoint(this.universe.canvas, ev);
+    if (!point) return null;
+    const {canvasX: x, canvasY: y} = point;
+    const camera = this.universe.flight.camera;
+    const hit = this.at(x, y);
+    let closest: SystemActionTarget | null = null;
+    let distance = Infinity;
+    for (const target of this.getSystemActionTargets()) {
+      const o = this.marker(target);
+      if (!o || !this.index.visible(camera, o)) continue;
+      if (hit?.key === o.key) return target;
+      const p = camera.project(o.position);
+      if (!p) continue;
+      const d = Math.hypot(p.x - x, p.y - y);
+      const size = camera.focal * o.radius / p.depth;
+      if (d < Math.max(ev.pointerType === "touch" ? 22 : 15, size * 1.46) && d < distance) {
+        closest = target;
+        distance = d;
+      }
     }
-
-    // Then the action marker meshes themselves.
-    const pick = this.inputController?.pick(ev, (mesh) => this.actionTargetRenderer?.hasMesh(mesh) === true);
-    if (pick?.hit && pick.pickedMesh) {
-      const meshTarget = this.actionTargetRenderer.getTargetForMesh(pick.pickedMesh as Mesh);
-      if (meshTarget) return meshTarget;
-    }
-
-    // Finally a modest proximity snap (kept small so empty-space clicks aren't hijacked).
-    const hit = this.getRawPointerSystemPlanePosition(ev);
-    if (!hit) return null;
-    return this.actionTargetRenderer.findTargetNearPosition(
-      hit,
-      (target) => this.getSystemActionMarkerRadius(target),
-      { radiusScale: 1.35, minimumRadius: 3.0 },
-    );
+    return closest;
   }
 
-  private buildPlanetActionTarget(planetId: string): SystemActionTarget | null {
-    const index = this.planetConfigs.findIndex((planet) => planet.id === planetId);
-    const planet = index >= 0 ? this.planetConfigs[index] : null;
-    const mesh = index >= 0 ? this.planetMeshes[index] : null;
-    if (!planet || !mesh) return null;
-    if (this.activeFleetAction === "colonize") {
-      const fleetId = this.getPrimarySelectedFleetId();
-      const fleet = fleetId ? this.serverFleets.find((candidate) => candidate.id === fleetId) : null;
-      if (!this.fleetCanColonizePlanet(fleet, planet)) return null;
-    }
-    return {
-      kind: "planet",
-      label: planet.name,
-      starId: this.star.id,
-      planetId: planet.id,
-      position: { x: mesh.position.x, y: SYSTEM_FLEET_Y, z: mesh.position.z },
-      markerPosition: { x: mesh.position.x, y: SYSTEM_FLEET_Y, z: mesh.position.z },
-    };
-  }
-
-  private getRawPointerSystemPlanePosition(ev: PointerEvent): Vector3 | null {
-    return this.inputController?.getSystemPlanePosition(ev, SYSTEM_FLEET_Y) ?? null;
+  private getRawPointerSystemPlanePosition(ev: PointerEvent): SystemPosition | null {
+    const p = getCanvasPoint(this.universe.canvas, ev);
+    return p && this.universe.flight.camera.ground(p.canvasX, p.canvasY, SYSTEM_FLEET_Y);
   }
 
   private getPointerSystemPlanePosition(ev: PointerEvent): SystemPosition | null {
@@ -1772,129 +799,6 @@ export class SystemScene implements IGameScene {
     };
   }
 
-  private refreshSystemEntityCards(): void {
-    this.updateSystemLabelOverlay();
-  }
-
-  private updateSystemEntityCards(): void {
-    this.updateSystemLabelOverlay();
-  }
-
-  private updateSystemLabelOverlay(): void {
-    if (!this.labelOverlay) return;
-    this.labelOverlay.setVisible(this.labelsVisible);
-    this.labelOverlay.setInteractive(this.activeFleetAction === null);
-    if (!this.labelsVisible) return;
-    const items = this.createSystemLabelOverlayItems();
-    this.labelOverlay.setItems(items);
-    this.labelOverlay.update((anchor) => this.projectToScreen(anchor));
-  }
-
-  private createSystemLabelOverlayItems(): SystemLabelOverlayItem[] {
-    const items: SystemLabelOverlayItem[] = [];
-    if (this.starMesh) {
-      const [r, g, b] = this.star.color.map((channel) => Math.round(channel * 255));
-      items.push({
-        key: `star:${this.star.id}`,
-        kind: "star",
-        anchor: this.starMesh.position.add(new Vector3(0, this.starDiameter * 0.72 + 1.8, 0)),
-        text: this.star.name,
-        detail: "Star",
-        icon: "S",
-        accent: `rgba(${r}, ${g}, ${b}, 0.95)`,
-        priority: 90,
-        onClick: (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          this.clearFleetSelection();
-          this.showStarObjectPanel();
-        },
-      });
-    }
-
-    for (let i = 0; i < this.planetMeshes.length; i += 1) {
-      const mesh = this.planetMeshes[i];
-      const planet = this.planetConfigs[i];
-      const diameter = this.planetDiameters[i] ?? 2;
-      if (!mesh || !planet) continue;
-      items.push({
-        key: `planet:${planet.id}`,
-        kind: "planet",
-        anchor: mesh.position.add(new Vector3(0, diameter * 0.6 + 1.2, 0)),
-        text: planet.name,
-        detail: planet.isHabited ? "Habited planet" : "Planet",
-        icon: planet.isHabited ? "H" : "P",
-        accent: planet.isHabited ? "rgba(92, 221, 184, 0.92)" : "rgba(166, 210, 255, 0.82)",
-        priority: planet.isHabited ? 82 : 55,
-        onClick: (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          this.clearFleetSelection();
-          void this.showPlanetObjectPanel(planet);
-        },
-      });
-    }
-
-    this.getFleetsInCurrentSystem().forEach((fleet, index) => {
-      const anchor = this.getFleetCardAnchor(fleet.id);
-      if (!anchor) return;
-      const owner = this.getFaction(fleet.ownerId);
-      items.push({
-        key: `fleet:${fleet.id}`,
-        kind: "fleet",
-        anchor,
-        text: this.formatFleetPower(fleet, index),
-        detail: this.formatFleetStatus(fleet),
-        icon: "F",
-        accent: this.factionColorCss(owner, "rgba(88, 211, 255, 0.95)"),
-        priority: fleet.ownerId === this.playerFactionId ? 100 : 88,
-        offsetY: -28 - index * 14,
-        onClick: (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          this.selectFleetFromCard(fleet, event.shiftKey);
-        },
-      });
-    });
-
-    this.getStarbasesInCurrentSystem().forEach((starbase, index) => {
-      const anchor = this.getStarbaseCardAnchor(starbase.id);
-      if (!anchor) return;
-      const owner = this.getFaction(starbase.ownerId);
-      items.push({
-        key: `starbase:${starbase.id}`,
-        kind: "starbase",
-        anchor,
-        text: this.formatStarbasePower(starbase),
-        detail: starbase.status === "building" ? "Building" : "Starbase",
-        icon: "SB",
-        accent: this.factionColorCss(owner, "rgba(255, 207, 115, 0.95)"),
-        priority: 96,
-        offsetY: -16 - index * 12,
-        onClick: (event) => {
-          event.preventDefault();
-          event.stopPropagation();
-          this.openStarbasePanel(starbase);
-        },
-      });
-    });
-
-    for (const exit of this.hyperlaneExits) {
-      const position = exit.systemPosition ?? getHyperlaneExitSystemPosition(exit);
-      items.push({
-        key: `hyperlane:${this.star.id}:${exit.starId}`,
-        kind: "hyperlane",
-        anchor: new Vector3(position.x, SYSTEM_HYPERLANE_EXIT_MARKER_Y + 1.2, position.z),
-        text: exit.name,
-        detail: "Hyperlane",
-        icon: "HL",
-        accent: "rgba(92, 196, 255, 0.75)",
-        priority: 32,
-      });
-    }
-    return items;
-  }
-
   private getFleetsInCurrentSystem(): ServerFleet[] {
     return this.serverFleets.filter((fleet) => (
       fleet.currentStarId === this.star.id && fleet.phase !== "jumpingHyperlane"
@@ -1903,30 +807,17 @@ export class SystemScene implements IGameScene {
 
   private getFleetRenderPosition(fleet: ServerFleet): SystemPosition {
     const keyedPosition = this.fleetSystemPositions[fleet.id];
-    if (keyedPosition) return keyedPosition;
-    return fleet.systemPosition ?? { x: PLAYER_SHIP_BASE_POSITION.x, y: SYSTEM_FLEET_Y, z: PLAYER_SHIP_BASE_POSITION.z };
+    return keyedPosition ?? fleet.systemPosition ?? getSystemFleetStagingPosition();
   }
 
   private getVisibleFleetViews(): TacticalFleetView[] {
     const views = this.getFleetsInCurrentSystem()
-      .filter((fleet) => fleet.shipIds.length > 0)
-      .map((fleet) => {
-        const defense = this.getFleetDefense(fleet.id);
-        const current = defense.shield + defense.armor + defense.hull;
-        const max = defense.maxShield + defense.maxArmor + defense.maxHull;
-        const owner = this.getFaction(fleet.ownerId);
-        return {
-          id: fleet.id,
-          ownerId: fleet.ownerId,
-          name: owner ? `${owner.name} Fleet` : "Unidentified Fleet",
-          shipIds: [...fleet.shipIds],
-          position: this.getFleetRenderPosition(fleet),
-          status: this.formatFleetStatus(fleet),
-          hpRatio: max > 0 ? current / max : 0,
-          tacticalRadius: fleet.tacticalRadius ?? getFleetTacticalRadius(fleet.shipIds.length),
-          maxWeaponRange: fleet.maxWeaponRange ?? 0,
-        };
-      });
+      .filter(fleet => fleet.shipIds.length > 0 && fleet.phase !== "missingInAction" && fleet.combatStatus !== "destroyed")
+      .map(fleet => ({
+        id: fleet.id,
+        position: this.getFleetRenderPosition(fleet),
+        tacticalRadius: fleet.tacticalRadius ?? getFleetTacticalRadius(fleet.shipIds.length),
+      }));
     return this.applyFleetVisualSeparation(views);
   }
 
@@ -1979,48 +870,6 @@ export class SystemScene implements IGameScene {
     return this.starbases.filter((starbase) => starbase.starId === this.star.id);
   }
 
-  private getFleetCardAnchor(fleetId?: string): Vector3 | null {
-    if (!fleetId) return null;
-    const fleet = this.serverFleets.find((candidate) => candidate.id === fleetId);
-    if (!fleet || fleet.currentStarId !== this.star.id || fleet.phase === "jumpingHyperlane") return null;
-    const fleetRoot = this.objectRenderer.getRoot(this.getFleetRenderableId(fleet.id));
-    if (fleetRoot?.isEnabled()) {
-      return fleetRoot.position.add(new Vector3(0, 2.6, 0));
-    }
-    if (this.playerShipRoot?.isEnabled() && fleet.ownerId === this.playerFactionId) {
-      return this.playerShipRoot.position.add(new Vector3(0, 2.6, 0));
-    }
-    const position = this.getFleetRenderPosition(fleet);
-    return new Vector3(position.x, position.y + 2.6, position.z);
-  }
-
-  private getStarbaseCardAnchor(starbaseId?: string): Vector3 | null {
-    if (!starbaseId) return null;
-    const starbase = this.starbases.find((candidate) => candidate.id === starbaseId);
-    if (!starbase || starbase.starId !== this.star.id) return null;
-    if (this.starbaseRoot?.isEnabled()) {
-      return this.starbaseRoot.position.add(new Vector3(0, 2.8, 0));
-    }
-    const position = normalizeSystemStarbasePosition(starbase.systemPosition ?? getSystemStarbasePosition());
-    return new Vector3(position.x, 8.5 + 2.8, position.z);
-  }
-
-  private projectToScreen(world: Vector3): { x: number; y: number } | null {
-    const canvas = this.engine.getRenderingCanvas();
-    const camera = this.scene.activeCamera ?? this.camera;
-    if (!canvas || !camera) return null;
-    const viewport = camera.viewport.toGlobal(this.engine.getRenderWidth(), this.engine.getRenderHeight());
-    const projected = Vector3.Project(world, Matrix.Identity(), this.scene.getTransformMatrix(), viewport);
-    if (projected.z < 0 || projected.z > 1) return null;
-    const rect = canvas.getBoundingClientRect();
-    const xScale = rect.width / Math.max(1, this.engine.getRenderWidth());
-    const yScale = rect.height / Math.max(1, this.engine.getRenderHeight());
-    return {
-      x: rect.left + projected.x * xScale,
-      y: rect.top + projected.y * yScale,
-    };
-  }
-
   private selectFleetFromCard(fleet: ServerFleet, shiftKey: boolean): void {
     if (!shiftKey) this.selectedFleetIds.clear();
     this.selectedFleetIds.add(fleet.id);
@@ -2028,7 +877,6 @@ export class SystemScene implements IGameScene {
     this.systemStore?.setSelectedFleetIds(this.selectedFleetIds);
     this.notifyFleetSelectionChanged();
     this.selectionPanel.select(this.createFleetSelectionData(fleet), shiftKey);
-    this.refreshFleetMarkers();
   }
 
   private fleetCanBuildStarbase(fleet: ServerFleet | null | undefined): boolean {
@@ -2223,14 +1071,12 @@ export class SystemScene implements IGameScene {
     this.selectedFleetId = null;
     this.systemStore?.setSelectedFleetIds([]);
     this.selectionPanel?.clear();
-    this.disposeSelectedFleetRouteLine();
     this.clearFleetAction();
     this.notifyFleetSelectionChanged();
   }
 
   private notifyFleetSelectionChanged(): void {
     this.options.onSelectedFleetIdsChange?.(Array.from(this.selectedFleetIds));
-    void this.refreshPlayerShipFromSelection();
   }
 
   private handleSelectedFleetAction(action: ShipAction, selection?: SelectionData): void {
@@ -2265,7 +1111,7 @@ export class SystemScene implements IGameScene {
       onClose: (starbaseId) => this.options.onReleaseStarbaseDetails?.(starbaseId),
     });
     void this.options.onRequestStarbaseDetails?.(starbase.id).then((detail) => {
-      if (detail) this.starbasePanel.refreshStarbase(detail);
+      if (detail && !this.disposed) this.starbasePanel.refreshStarbase(detail);
     });
   }
 
@@ -2280,7 +1126,7 @@ export class SystemScene implements IGameScene {
   }
 
   private getShipsForFleet(fleetId: string): ServerShip[] {
-    return this.serverShips.filter((ship) => ship.fleetId === fleetId);
+    return this.systemStore.getShipsForFleet(fleetId);
   }
 
   private getFleetDefense(fleetId: string): {
@@ -2308,7 +1154,7 @@ export class SystemScene implements IGameScene {
     );
   }
 
-  private formatFleetPower(fleet: ServerFleet, index: number): string {
+  private formatFleetPower(fleet: ServerFleet): string {
     const ships = this.getShipsForFleet(fleet.id);
     const value = computeFleetPower(ships, Math.max(1, fleet.shipIds.length), undefined, this.shipDesigns);
     return value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : `${Math.round(value / 1000)}K`;
@@ -2344,541 +1190,6 @@ export class SystemScene implements IGameScene {
     }
   }
 
-  private updateStarOcclusionAndGlow(): void {
-    if (!this.starMesh || !this.camera || !this.glowLayer) return;
-
-    const camPos = this.camera.position;
-    const starPos = this.starMesh.position;
-    const dir = starPos.subtract(camPos);
-    const dist = dir.length();
-    if (dist <= 0.0001) return;
-
-    const ray = new Ray(camPos, dir.normalize(), dist - 0.001);
-    const pick = this.scene.pickWithRay(ray, (mesh) => {
-      if (!mesh) return false;
-      // Ignore star's own meshes
-      if (mesh === this.starMesh || mesh === this.starDetailMesh || mesh === this.starCoronaMesh) return false;
-      // Ignore label planes (they are UI-like and should not occlude glow)
-      if (mesh.name && (mesh.name.startsWith("planetLabel_mesh") || mesh.name.includes("Label"))) return false;
-      return true;
-    });
-
-    const occluded = !!(pick && pick.hit && pick.pickedPoint);
-    this.starOccluded = occluded;
-
-    this.renderDebugState = {
-      starOccluded: occluded,
-      starOccluderName: pick?.pickedMesh?.name ?? null,
-    };
-
-    const target = occluded ? this.glowBaseIntensity * 0.12 : this.glowBaseIntensity;
-    const current = this.glowLayer.intensity;
-    this.glowLayer.intensity = current + (target - current) * 0.18;
-  }
-
-  private configureVisualPreset(): void {
-    const typeCfg = STAR_TYPES[this.star.type];
-    this.starKind = typeCfg.kind;
-
-    // Defaults
-    this.glowBaseIntensity = 1.7;
-    this.glowPulseAmplitude = 0.18;
-    this.glowPulseSpeed = 1.3;
-
-    this.coronaPulseAmplitude = 0.035;
-    this.coronaPulseSpeed = 1.8;
-
-    this.starRotationSpeed = 0.04;
-    this.starDetailRotationSpeed = -0.09;
-    this.starDetailTiltSpeed = 0.015;
-
-    this.starBaseEmissiveScale = 1.75;
-    this.starDetailEmissiveScale = 1.3;
-    this.starDetailTextureLevel = 1.5;
-    this.starDetailAlpha = 0.68;
-    this.starCoronaScale = 1.22;
-    this.starCoronaAlpha = 0.34;
-    this.systemScaleMultiplier = 1.15;
-    this.detailTexturePath = "/textures/star_surface.webp";
-
-    this.ambientIntensity = 0.2;
-    this.bounceIntensity = 0.08;
-    this.starLightIntensity = 3.2;
-    this.starLightRange = 220;
-    this.fillIntensity = 0.55;
-    this.fillColor = new Color3(0.32, 0.38, 0.5);
-
-    this.orbitBaseOffset = 14;
-    this.orbitSpacing = 11;
-    this.planetNightLift = new Color3(0.12, 0.12, 0.15);
-
-    switch (this.star.type) {
-      case StarType.B:
-        this.starBaseEmissiveScale = 2.1;
-        this.starDetailEmissiveScale = 1.6;
-        this.starDetailTextureLevel = 1.9;
-        this.starCoronaScale = 1.38;
-        this.starCoronaAlpha = 0.46;
-
-        this.starRotationSpeed = 0.07;
-        this.starDetailRotationSpeed = -0.16;
-        this.starDetailTiltSpeed = 0.02;
-
-        this.glowBaseIntensity = 2.05;
-        this.glowPulseAmplitude = 0.24;
-        this.glowPulseSpeed = 1.9;
-
-        this.starLightIntensity = 4.2;
-        this.starLightRange = 260;
-        this.fillIntensity = 0.7;
-        this.fillColor = new Color3(0.36, 0.43, 0.62);
-        break;
-
-      case StarType.A:
-        this.starBaseEmissiveScale = 1.95;
-        this.starDetailEmissiveScale = 1.45;
-        this.starDetailTextureLevel = 1.7;
-        this.starCoronaScale = 1.32;
-        this.starCoronaAlpha = 0.4;
-
-        this.starRotationSpeed = 0.06;
-        this.starDetailRotationSpeed = -0.13;
-        this.starDetailTiltSpeed = 0.018;
-
-        this.glowBaseIntensity = 1.9;
-        this.glowPulseAmplitude = 0.18;
-        this.glowPulseSpeed = 1.6;
-
-        this.starLightIntensity = 3.8;
-        this.starLightRange = 245;
-        this.fillIntensity = 0.62;
-        this.fillColor = new Color3(0.36, 0.41, 0.56);
-        break;
-
-      case StarType.F:
-        this.starBaseEmissiveScale = 1.72;
-        this.starDetailEmissiveScale = 1.28;
-        this.starDetailTextureLevel = 1.45;
-        this.starCoronaScale = 1.24;
-        this.starCoronaAlpha = 0.34;
-
-        this.starLightIntensity = 3.3;
-        this.starLightRange = 225;
-        this.fillIntensity = 0.58;
-        this.fillColor = new Color3(0.4, 0.4, 0.45);
-        break;
-
-      case StarType.G:
-        this.starBaseEmissiveScale = 1.62;
-        this.starDetailEmissiveScale = 1.22;
-        this.starDetailTextureLevel = 1.38;
-        this.starCoronaScale = 1.2;
-        this.starCoronaAlpha = 0.3;
-
-        this.starLightIntensity = 3.0;
-        this.starLightRange = 215;
-        this.fillIntensity = 0.52;
-        this.fillColor = new Color3(0.38, 0.35, 0.32);
-        break;
-
-      case StarType.K:
-        this.starBaseEmissiveScale = 1.45;
-        this.starDetailEmissiveScale = 1.1;
-        this.starDetailTextureLevel = 1.25;
-        this.starCoronaScale = 1.16;
-        this.starCoronaAlpha = 0.28;
-
-        this.starRotationSpeed = 0.03;
-        this.starDetailRotationSpeed = -0.07;
-
-        this.glowBaseIntensity = 1.45;
-        this.glowPulseAmplitude = 0.12;
-
-        this.starLightIntensity = 2.6;
-        this.starLightRange = 200;
-        this.fillIntensity = 0.48;
-        this.fillColor = new Color3(0.4, 0.3, 0.26);
-        break;
-
-      case StarType.M:
-        this.starBaseEmissiveScale = 1.2;
-        this.starDetailEmissiveScale = 1.0;
-        this.starDetailTextureLevel = 1.18;
-        this.starDetailAlpha = 0.72;
-        this.starCoronaScale = 1.15;
-        this.starCoronaAlpha = 0.26;
-
-        this.starRotationSpeed = 0.028;
-        this.starDetailRotationSpeed = -0.05;
-
-        this.glowBaseIntensity = 1.2;
-        this.glowPulseAmplitude = 0.2;
-        this.glowPulseSpeed = 1.15;
-
-        this.starLightIntensity = 2.0;
-        this.starLightRange = 175;
-        this.fillIntensity = 0.44;
-        this.fillColor = new Color3(0.34, 0.25, 0.23);
-        break;
-
-      case StarType.MRedGiant:
-        this.starBaseEmissiveScale = 1.55;
-        this.starDetailEmissiveScale = 1.12;
-        this.starDetailTextureLevel = 1.35;
-        this.starDetailAlpha = 0.62;
-        this.starCoronaScale = 1.72;
-        this.starCoronaAlpha = 0.52;
-        this.systemScaleMultiplier = 1.75;
-
-        this.starRotationSpeed = 0.018;
-        this.starDetailRotationSpeed = -0.042;
-        this.starDetailTiltSpeed = 0.01;
-
-        this.glowBaseIntensity = 1.95;
-        this.glowPulseAmplitude = 0.28;
-        this.glowPulseSpeed = 0.75;
-
-        this.ambientIntensity = 0.24;
-        this.bounceIntensity = 0.11;
-        this.starLightIntensity = 4.0;
-        this.starLightRange = 350;
-        this.fillIntensity = 0.75;
-        this.fillColor = new Color3(0.5, 0.32, 0.22);
-
-        this.orbitBaseOffset = 28;
-        this.orbitSpacing = 16;
-        this.planetNightLift = new Color3(0.14, 0.13, 0.14);
-        break;
-
-      case StarType.TBrownDwarf:
-        this.starBaseEmissiveScale = 0.72;
-        this.starDetailEmissiveScale = 0.62;
-        this.starDetailTextureLevel = 1.0;
-        this.starDetailAlpha = 0.78;
-        this.starCoronaScale = 1.08;
-        this.starCoronaAlpha = 0.12;
-        this.systemScaleMultiplier = 1.0;
-        this.detailTexturePath = "/textures/gas_giant.webp";
-
-        this.starRotationSpeed = 0.03;
-        this.starDetailRotationSpeed = -0.05;
-
-        this.glowBaseIntensity = 0.95;
-        this.glowPulseAmplitude = 0.08;
-        this.glowPulseSpeed = 0.9;
-
-        this.ambientIntensity = 0.16;
-        this.bounceIntensity = 0.07;
-        this.starLightIntensity = 1.2;
-        this.starLightRange = 130;
-        this.fillIntensity = 0.42;
-        this.fillColor = new Color3(0.3, 0.22, 0.2);
-
-        this.orbitBaseOffset = 12;
-        this.orbitSpacing = 10;
-        this.planetNightLift = new Color3(0.16, 0.15, 0.16);
-        break;
-
-      case StarType.NeutronStar:
-        this.starBaseEmissiveScale = 3.0;
-        this.starDetailEmissiveScale = 2.3;
-        this.starDetailTextureLevel = 2.2;
-        this.starDetailAlpha = 0.45;
-        this.starCoronaScale = 1.55;
-        this.starCoronaAlpha = 0.28;
-        this.systemScaleMultiplier = 0.48;
-
-        this.starRotationSpeed = 0.34;
-        this.starDetailRotationSpeed = -0.55;
-        this.starDetailTiltSpeed = 0.03;
-
-        this.glowBaseIntensity = 2.35;
-        this.glowPulseAmplitude = 0.42;
-        this.glowPulseSpeed = 3.2;
-
-        this.ambientIntensity = 0.18;
-        this.bounceIntensity = 0.07;
-        this.starLightIntensity = 4.8;
-        this.starLightRange = 190;
-        this.fillIntensity = 0.62;
-        this.fillColor = new Color3(0.35, 0.43, 0.62);
-
-        this.orbitBaseOffset = 13;
-        this.orbitSpacing = 10;
-        this.planetNightLift = new Color3(0.14, 0.14, 0.16);
-        break;
-
-      case StarType.Pulsar:
-        this.starBaseEmissiveScale = 3.3;
-        this.starDetailEmissiveScale = 2.5;
-        this.starDetailTextureLevel = 2.4;
-        this.starDetailAlpha = 0.5;
-        this.starCoronaScale = 1.65;
-        this.starCoronaAlpha = 0.35;
-        this.systemScaleMultiplier = 0.42;
-
-        this.starRotationSpeed = 0.85;
-        this.starDetailRotationSpeed = -1.4;
-        this.starDetailTiltSpeed = 0.06;
-
-        this.glowBaseIntensity = 2.6;
-        this.glowPulseAmplitude = 0.95;
-        this.glowPulseSpeed = 7.5;
-
-        this.ambientIntensity = 0.17;
-        this.bounceIntensity = 0.07;
-        this.starLightIntensity = 3.0;
-        this.starLightRange = 220;
-        this.fillIntensity = 0.35;
-        this.fillColor = new Color3(0.3, 0.4, 0.58);
-
-        this.orbitBaseOffset = 14;
-        this.orbitSpacing = 11;
-        this.planetNightLift = new Color3(0.14, 0.14, 0.17);
-        break;
-
-      case StarType.BlackHole:
-        this.starBaseEmissiveScale = 0;
-        this.starDetailEmissiveScale = 0;
-        this.starDetailTextureLevel = 0;
-        this.starDetailAlpha = 0;
-        this.starCoronaScale = 1.0;
-        this.starCoronaAlpha = 0;
-        this.systemScaleMultiplier = 0.9;
-
-        this.starRotationSpeed = 0;
-        this.starDetailRotationSpeed = 0;
-        this.starDetailTiltSpeed = 0;
-
-        this.glowBaseIntensity = 1.25;
-        this.glowPulseAmplitude = 0.16;
-        this.glowPulseSpeed = 1.1;
-
-        this.ambientIntensity = 0.14;
-        this.bounceIntensity = 0.05;
-        this.starLightIntensity = 1.25;
-        this.starLightRange = 280;
-        this.fillIntensity = 0.55;
-        this.fillColor = new Color3(0.42, 0.34, 0.28);
-
-        this.orbitBaseOffset = 20;
-        this.orbitSpacing = 14;
-        this.planetNightLift = new Color3(0.18, 0.18, 0.2);
-        break;
-    }
-  }
-
-  private setupBackground(): void {
-    const generated = createProceduralSpaceSkybox(this.scene, {
-      name: "systemSkybox",
-      materialName: "systemSkyboxMat",
-      size: 4000,
-      render: getSystemSkyboxSettings(this.star, this.options.nebula ?? null),
-      textureLevel: 0.9,
-      environmentIntensity: 0.38,
-    });
-    if (generated) return;
-
-    const bgSphere = MeshBuilder.CreateSphere(
-      "systemBackground",
-      { diameter: 4000, segments: 20 },
-      this.scene,
-    );
-    const bgMat = new StandardMaterial("systemBackgroundMat", this.scene);
-    bgMat.emissiveTexture = new Texture("/textures/galaxy_bg.webp", this.scene);
-    bgMat.disableLighting = true;
-    bgMat.backFaceCulling = false;
-    bgSphere.material = bgMat;
-    bgSphere.isPickable = false;
-    bgSphere.infiniteDistance = true;
-  }
-
-  private setupCamera(canvas: HTMLCanvasElement): void {
-    this.camera = new ArcRotateCamera(
-      "systemCamera",
-      -Math.PI / 2,
-      Math.PI / 2.6,
-      65,
-      Vector3.Zero(),
-      this.scene,
-    );
-
-    this.camera.attachControl(canvas, true);
-    this.camera.lowerRadiusLimit = 12;
-    this.camera.upperRadiusLimit = 260;
-    this.camera.lowerBetaLimit = 0.12;
-    this.camera.upperBetaLimit = Math.PI / 2.05;
-    this.camera.wheelDeltaPercentage = 0.06;
-    this.camera.inertia = 0.84;
-
-    this.camera.panningSensibility = 0;
-    this.camera.keysUp = [];
-    this.camera.keysDown = [];
-    this.camera.keysLeft = [];
-    this.camera.keysRight = [];
-  }
-
-  private setupLighting(): void {
-    const hemi = new HemisphericLight("systemAmbient", new Vector3(0, 1, 0), this.scene);
-    hemi.intensity = this.ambientIntensity;
-    hemi.diffuse = new Color3(0.45, 0.48, 0.55);
-    hemi.specular = new Color3(0.25, 0.25, 0.3);
-
-    const bounce = new HemisphericLight("systemBounce", new Vector3(0, -1, 0), this.scene);
-    bounce.intensity = this.bounceIntensity * 1.3;
-    bounce.diffuse = new Color3(0.2, 0.22, 0.26);
-    bounce.specular = new Color3(0.05, 0.05, 0.08);
-
-    const starLightColor =
-      this.starKind === "black-hole"
-        ? new Color3(1.0, 0.82, 0.56)
-        : new Color3(this.star.color[0], this.star.color[1], this.star.color[2]);
-
-    this.starLight = new PointLight("systemStarLight", Vector3.Zero(), this.scene);
-    this.starLight.intensity = this.starLightIntensity;
-    this.starLight.range = this.starLightRange;
-    this.starLight.diffuse = starLightColor;
-    this.starLight.specular = new Color3(0.8, 0.8, 0.85);
-
-    this.fillLight = new PointLight("systemFillLight", new Vector3(0, -28, 0), this.scene);
-    this.fillLight.intensity = this.fillIntensity;
-    this.fillLight.range = 320;
-    this.fillLight.diffuse = this.fillColor;
-
-    this.glowLayer = new GlowLayer("systemGlow", this.scene, {
-      mainTextureFixedSize: 1024,
-      blurKernelSize: 48,
-    });
-    this.glowLayer.intensity = this.glowBaseIntensity;
-    this.effectsRenderer = new SystemEffectsRenderer(this.scene, this.glowLayer, {
-      maxBeams: 96,
-      maxProjectiles: 180,
-      maxPulses: 96,
-      maxParticles: 56,
-    });
-    this.actionTargetRenderer = new SystemActionTargetRenderer(this.scene, this.glowLayer, {
-      color: SYSTEM_ACTION_MARKER_COLOR,
-      pulseSpeed: SYSTEM_ACTION_MARKER_PULSE_SPEED,
-      rotationSpeed: SYSTEM_ACTION_MARKER_ROTATION_SPEED,
-    });
-    this.scene.ambientColor = new Color3(0.18, 0.2, 0.24);
-  }
-
-  private buildSystemObjects(): void {
-    const typeCfg = STAR_TYPES[this.star.type];
-    const starTint = new Color3(this.star.color[0], this.star.color[1], this.star.color[2]);
-    const starDiameter = Math.max(1.2, typeCfg.systemDiameter * this.systemScaleMultiplier);
-    this.starDiameter = starDiameter;
-
-    this.starMesh = MeshBuilder.CreateSphere(
-      "systemStar",
-      { diameter: starDiameter, segments: 40 },
-      this.scene,
-    );
-
-    const starBaseMat = new StandardMaterial("systemStarBaseMat", this.scene);
-    starBaseMat.emissiveColor =
-      this.starKind === "black-hole"
-        ? Color3.Black()
-        : starTint.scale(this.starBaseEmissiveScale);
-    starBaseMat.diffuseColor = Color3.Black();
-    starBaseMat.specularColor = Color3.Black();
-    starBaseMat.disableLighting = true;
-    this.starMesh.material = starBaseMat;
-    this.starMesh.isPickable = true;
-
-    this.starDetailMesh = MeshBuilder.CreateSphere(
-      "systemStarDetail",
-      { diameter: starDiameter * 1.008, segments: 40 },
-      this.scene,
-    );
-    this.starDetailMesh.parent = this.starMesh;
-
-    const detailMat = new StandardMaterial("systemStarDetailMat", this.scene);
-    if (this.starDetailTextureLevel > 0.01) {
-      detailMat.emissiveTexture = new Texture(this.detailTexturePath, this.scene);
-      detailMat.emissiveTexture.level = this.starDetailTextureLevel;
-    }
-    detailMat.emissiveColor =
-      this.starKind === "black-hole"
-        ? new Color3(0.05, 0.05, 0.06)
-        : starTint.scale(this.starDetailEmissiveScale);
-    detailMat.diffuseColor = Color3.Black();
-    detailMat.specularColor = Color3.Black();
-    detailMat.disableLighting = true;
-    detailMat.alpha = this.starDetailAlpha;
-    detailMat.backFaceCulling = false;
-    this.starDetailMesh.material = detailMat;
-    this.starDetailMesh.isPickable = false;
-
-    this.starCoronaMesh = MeshBuilder.CreateSphere(
-      "systemStarCorona",
-      { diameter: starDiameter * this.starCoronaScale, segments: 28 },
-      this.scene,
-    );
-    this.starCoronaMesh.parent = this.starMesh;
-
-    const coronaMat = new StandardMaterial("systemStarCoronaMat", this.scene);
-    coronaMat.emissiveColor =
-      this.starKind === "black-hole"
-        ? new Color3(0.05, 0.05, 0.07)
-        : starTint.scale(1.2);
-    coronaMat.diffuseColor = Color3.Black();
-    coronaMat.specularColor = Color3.Black();
-    coronaMat.disableLighting = true;
-    coronaMat.backFaceCulling = false;
-    coronaMat.alpha = this.starCoronaAlpha;
-    this.starCoronaMesh.material = coronaMat;
-    this.starCoronaMesh.isPickable = false;
-
-    if (this.starKind !== "black-hole") {
-      // Avoid adding the base star mesh to the glow layer — the glow render
-      // pass can cause emissive effect to appear over occluders. Only include
-      // detail/corona meshes which will be depth-checked.
-      // this.glowLayer.addIncludedOnlyMesh(this.starMesh);
-      if (this.starDetailMesh) {
-        // Ensure the detail material participates in depth tests to avoid
-        // drawing over nearer occluders like planets.
-        const detMat = this.starDetailMesh.material as StandardMaterial | null;
-        if (detMat) {
-          detMat.needDepthPrePass = true as any;
-          // Force write to depth buffer so occluders hide the detail when needed
-          (detMat as any).forceDepthWrite = true;
-        }
-        this.glowLayer.addIncludedOnlyMesh(this.starDetailMesh);
-      }
-      if (this.starCoronaMesh && this.starCoronaAlpha > 0.01) {
-        const coronaMat = this.starCoronaMesh.material as StandardMaterial | null;
-        if (coronaMat) {
-          coronaMat.needDepthPrePass = true as any;
-          (coronaMat as any).forceDepthWrite = true;
-        }
-        this.glowLayer.addIncludedOnlyMesh(this.starCoronaMesh);
-      }
-    }
-
-    if (this.starKind === "red-giant") {
-      this.createRedGiantAtmosphere(starDiameter, starTint);
-    }
-    if (this.starKind === "pulsar") {
-      this.createPulsarBeams(starDiameter, starTint);
-    }
-    if (this.starKind === "black-hole") {
-      this.createBlackHoleFeatures(starDiameter);
-    }
-
-    const planets =
-      this.star.system.planets.length > 0
-        ? this.star.system.planets
-        : this.createFallbackPlanets(this.starKind);
-
-    this.planetConfigs = planets;
-    for (let i = 0; i < planets.length; i++) {
-      this.createPlanet(i, planets[i]);
-    }
-    this.refreshHyperlaneExits();
-  }
-
   private formatFleetNavigationDetail(fleet: ServerFleet): string {
     if (!fleet.movementPlan) {
       if (fleet.phase === "orbitingPlanet" && fleet.orbitTargetPlanetId) {
@@ -2912,350 +1223,12 @@ export class SystemScene implements IGameScene {
     return "system point";
   }
 
-  private async createPlayerShipIfPresent(): Promise<void> {
-    if (!this.hasPlayerShipPresence() || this.playerShipRoot) return;
-
-    this.playerShipBasePosition = PLAYER_SHIP_BASE_POSITION.clone();
-    this.playerShipTargetPosition = PLAYER_SHIP_BASE_POSITION.clone();
-    const primaryFleet = this.getPlayerShipFleetCandidate();
-    const serverPosition = primaryFleet ? this.getFleetRenderPosition(primaryFleet) : null;
-    if (serverPosition) {
-      this.playerShipBasePosition.set(serverPosition.x, serverPosition.y, serverPosition.z);
-      this.playerShipTargetPosition.copyFrom(this.playerShipBasePosition);
-    }
-
-    if (primaryFleet) {
-      const primaryShip = this.getPreferredShipForFleet(primaryFleet);
-      if (primaryShip) {
-        this.playerShipKind = primaryShip.shipKind;
-        this.playerShipFleetId = primaryFleet.id;
-      }
-    }
-    
-    this.playerShipRoot = new TransformNode("playerShipRoot", this.scene);
-    this.playerShipRoot.position = this.playerShipBasePosition.clone();
-    // Apply initial per-model orientation if available
-    const initialModelDef = SHIP_MODEL_DEFINITIONS[this.playerShipKind];
-    const initPitch = typeof initialModelDef.modelPitch === "number" ? initialModelDef.modelPitch : PLAYER_SHIP_MODEL_PITCH;
-    const initRoll = typeof initialModelDef.modelRoll === "number" ? initialModelDef.modelRoll : PLAYER_SHIP_MODEL_ROLL;
-    const initYaw = -0.7 + (typeof initialModelDef.modelYawOffset === "number" ? initialModelDef.modelYawOffset : 0);
-    this.playerShipRoot.rotation.set(initPitch, initYaw, initRoll);
-
-    try {
-      const modelDef = SHIP_MODEL_DEFINITIONS[this.playerShipKind];
-      const assetRoot = await this.assetRegistry.instantiate(
-        this.getShipAssetDefinition(
-          this.playerShipKind,
-          "playerShip",
-          modelDef.systemTargetSize ?? PLAYER_SHIP_TARGET_SIZE,
-        ),
-        "playerShipAssetRoot",
-      );
-      if (!assetRoot) {
-        throw new Error(`${modelDef.modelFile} did not produce renderable meshes.`);
-      }
-      assetRoot.parent = this.playerShipRoot;
-      for (const mesh of assetRoot.getChildMeshes()) {
-        mesh.isPickable = false;
-        mesh.alwaysSelectAsActiveMesh = true;
-      }
-
-      if (modelDef.trailSocketName) {
-        const socket = this.findDescendantByName(assetRoot, modelDef.trailSocketName);
-        if (socket) {
-          this.playerShipTrailAttachmentPoint = this.createTrailSocketAnchorNode(socket, modelDef, "playerShipTrailAnchor");
-        } else {
-          console.warn(`Trail socket "${modelDef.trailSocketName}" not found; using configured offset.`);
-        }
-      }
-
-      this.createPlayerShipReadabilityLight();
-    } catch (err) {
-      console.warn("Failed to load player ship model; using procedural fallback.", err);
-      this.createFallbackPlayerShip();
-    }
-  }
-
-  private applyBasicShipMaterialStyle(material: Material | null): void {
-    this.applyReadableModelMaterialStyle(material, {
-      diffuse: new Color3(1.08, 1.12, 1.16),
-      ambient: new Color3(0.48, 0.54, 0.62),
-      specular: new Color3(0.92, 0.96, 1.0),
-      emissive: new Color3(0.055, 0.075, 0.095),
-      pbrEmissive: new Color3(0.075, 0.095, 0.115),
-    });
-  }
-
-  private applyStarbaseMaterialStyle(material: Material | null): void {
-    this.applyReadableModelMaterialStyle(material, {
-      diffuse: new Color3(1.12, 1.13, 1.12),
-      ambient: new Color3(0.55, 0.58, 0.62),
-      specular: new Color3(0.95, 0.94, 0.9),
-      emissive: new Color3(0.08, 0.095, 0.11),
-      pbrEmissive: new Color3(0.1, 0.115, 0.13),
-    });
-  }
-
-  private applyReadableModelMaterialStyle(
-    material: Material | null,
-    colors: {
-      diffuse: Color3;
-      ambient: Color3;
-      specular: Color3;
-      emissive: Color3;
-      pbrEmissive: Color3;
-    },
-  ): void {
-    if (!material) return;
-
-    if (material instanceof MultiMaterial) {
-      for (const subMaterial of material.subMaterials) {
-        this.applyReadableModelMaterialStyle(subMaterial, colors);
-      }
-      return;
-    }
-
-    if (material instanceof PBRMaterial) {
-      material.albedoColor = colors.diffuse;
-      material.emissiveColor = colors.pbrEmissive;
-      material.emissiveIntensity = Math.max(material.emissiveIntensity ?? 0, 0.75);
-      material.environmentIntensity = Math.max(material.environmentIntensity ?? 0, 0.9);
-      material.metallic = Math.min(material.metallic ?? 0.45, 0.65);
-      material.roughness = Math.min(material.roughness ?? 0.7, 0.62);
-      return;
-    }
-
-    if (!(material instanceof StandardMaterial)) {
-      return;
-    }
-
-    material.disableLighting = false;
-    material.diffuseColor = colors.diffuse;
-    material.ambientColor = colors.ambient;
-    material.specularColor = colors.specular;
-    material.emissiveColor = colors.emissive;
-    material.specularPower = 135;
-  }
-
-  private createPlayerShipReadabilityLight(): void {
-    if (!this.playerShipRoot || this.playerShipLight) return;
-
-    this.playerShipLight = new PointLight(
-      "playerShipSoftFill",
-      new Vector3(0, 7, -9),
-      this.scene,
-    );
-    this.playerShipLight.parent = this.playerShipRoot;
-    this.playerShipLight.intensity = 1.15;
-    this.playerShipLight.range = 38;
-    this.playerShipLight.diffuse = new Color3(0.74, 0.82, 0.92);
-    this.playerShipLight.specular = new Color3(0.9, 0.94, 1.0);
-  }
-
-  private createFallbackPlayerShip(): void {
-    if (!this.playerShipRoot) return;
-
-    const body = MeshBuilder.CreateBox(
-      "playerShipFallbackBody",
-      { width: 6.8, height: 1.1, depth: 2.4 },
-      this.scene,
-    );
-    body.parent = this.playerShipRoot;
-    body.isPickable = false;
-
-    const bodyMat = new StandardMaterial("playerShipFallbackBodyMat", this.scene);
-    bodyMat.diffuseColor = new Color3(0.28, 0.33, 0.42);
-    bodyMat.emissiveColor = new Color3(0.04, 0.06, 0.1);
-    bodyMat.specularColor = new Color3(0.65, 0.7, 0.78);
-    body.material = bodyMat;
-  }
-
   private hashString(value: string): number {
     let hash = 0;
     for (let i = 0; i < value.length; i += 1) {
       hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
     }
     return hash;
-  }
-
-  private getGroupShipFormationPosition(_groupId: string, position: SystemPosition, shipIds: string[], shipId: string): Vector3 {
-    const formed = getLayeredFleetFormationPosition(
-      position,
-      SYSTEM_FLEET_Y + 0.25,
-      shipIds,
-      shipId,
-    );
-    return new Vector3(formed.x, formed.y, formed.z);
-  }
-
-  private async ensureTacticalShipTemplate(shipKind: StarbaseShipKind): Promise<void> {
-    const modelDef = SHIP_MODEL_DEFINITIONS[shipKind];
-    const template = await this.assetRegistry.loadTemplate(
-      this.getShipAssetDefinition(
-        shipKind,
-        "tacticalShip",
-        modelDef.tacticalTargetSize ?? TACTICAL_SHIP_TARGET_SIZE,
-      ),
-    );
-    if (!template) {
-      console.warn(`Failed to load tactical ship model for ${shipKind}.`);
-    }
-  }
-
-  private createShipVisualInstance(shipId: string, shipKind: StarbaseShipKind): TransformNode | null {
-    const clone = this.assetRegistry.cloneTemplate(`tacticalShip:${shipKind}`, `shipVisual-${shipId}`);
-    if (!clone) return null;
-    clone.setEnabled(this.starsVisible);
-    // Apply per-model orientation overrides if specified
-    const modelDef = SHIP_MODEL_DEFINITIONS[shipKind];
-    const pitch = typeof modelDef.modelPitch === "number" ? modelDef.modelPitch : PLAYER_SHIP_MODEL_PITCH;
-    const roll = typeof modelDef.modelRoll === "number" ? modelDef.modelRoll : PLAYER_SHIP_MODEL_ROLL;
-    const yawOffset = typeof modelDef.modelYawOffset === "number" ? modelDef.modelYawOffset : 0;
-    clone.rotation.set(pitch, yawOffset, roll);
-
-    // Locate per-instance trail/socket in the cloned hierarchy and store on metadata for runtime sampling
-    let instanceTrailAttachment: TransformNode | null = null;
-    if (modelDef.trailSocketName) {
-      const desc = clone.getDescendants();
-      for (const d of desc) {
-        if ((d as any).name === modelDef.trailSocketName) {
-          instanceTrailAttachment = d as TransformNode;
-          break;
-        }
-      }
-    }
-    for (const mesh of clone.getChildMeshes()) {
-      mesh.isPickable = true;
-    }
-    // attach initial metadata; more metadata is added later by `setShipVisualMetadata`
-    clone.metadata = { shipId, shipKind, trailAttachment: instanceTrailAttachment } as any;
-    this.shipVisualRoots.set(shipId, clone);
-    this.shipVisualTargets.set(shipId, clone.position.clone());
-    return clone;
-  }
-
-  private setShipVisualMetadata(
-    root: TransformNode,
-    metadata: { shipId: string; fleetId?: string | null; shipKind?: StarbaseShipKind },
-  ): void {
-    // Merge existing metadata (preserve instance-specific fields like trailAttachment)
-    const prev = (root.metadata as any) ?? {};
-    const merged = { ...prev, ...metadata } as any;
-    root.metadata = merged;
-    for (const mesh of root.getChildMeshes()) {
-      mesh.metadata = merged;
-      mesh.isPickable = true;
-    }
-  }
-
-  private refreshFleetMarkers(views = this.getVisibleFleetViews()): void {
-    const definitions: SystemRenderableDefinition[] = views.map((view) => ({
-      id: this.getFleetRenderableId(view.id),
-      kind: "fleet",
-      assetKey: "fleet-pick-volume",
-      position: new Vector3(view.position.x, SYSTEM_FLEET_Y + 0.25, view.position.z),
-      pickRadius: view.tacticalRadius,
-      label: view.name,
-      ownerId: view.ownerId,
-      visible: this.starsVisible,
-      metadata: { fleetId: view.id, view },
-    }));
-    this.objectRenderer.reconcile(definitions, { scopeKinds: ["fleet"] });
-  }
-
-  private getFleetPickMaterial(): StandardMaterial {
-    if (!this.fleetPickMaterial) {
-      const material = new StandardMaterial("fleetPickVolumeMat", this.scene);
-      material.diffuseColor = Color3.Black();
-      material.specularColor = Color3.Black();
-      material.emissiveColor = Color3.Black();
-      material.alpha = this.footprintsVisible ? 0.1 : 0.001;
-      material.disableLighting = true;
-      this.fleetPickMaterial = material;
-    }
-    return this.fleetPickMaterial;
-  }
-
-  private updateFleetVisualTargetsOnly(): void {
-    const views = this.getVisibleFleetViews();
-    this.refreshFleetMarkers(views);
-
-    const viewById = new Map(views.map((view) => [view.id, view]));
-    for (const [shipId, root] of this.shipVisualRoots) {
-      const metadata = root.metadata as { fleetId?: string | null } | null;
-      const fleetId = metadata?.fleetId ?? null;
-      const view = fleetId ? viewById.get(fleetId) : undefined;
-      if (!view) continue;
-      this.shipVisualTargets.set(
-        shipId,
-        this.getGroupShipFormationPosition(`fleet:${view.id}`, view.position, view.shipIds, shipId),
-      );
-    }
-
-    const playerFleet = this.getPlayerShipFleetCandidate();
-    if (this.playerShipRoot && playerFleet) {
-      const position = this.getFleetRenderPosition(playerFleet);
-      this.playerShipTargetPosition.set(position.x, position.y, position.z);
-    }
-  }
-
-  private createSystemPlaneCircleLine(
-    name: string,
-    position: SystemPosition,
-    radius: number,
-    y: number,
-    color: Color3,
-    alpha: number,
-  ): LinesMesh {
-    const points: Vector3[] = [];
-    for (let index = 0; index <= TACTICAL_RING_SEGMENTS; index += 1) {
-      const theta = (index / TACTICAL_RING_SEGMENTS) * Math.PI * 2;
-      points.push(new Vector3(
-        position.x + Math.cos(theta) * radius,
-        y,
-        position.z + Math.sin(theta) * radius,
-      ));
-    }
-    const ring = MeshBuilder.CreateLines(name, { points }, this.scene);
-    ring.color = color;
-    ring.alpha = alpha;
-    ring.isPickable = false;
-    ring.alwaysSelectAsActiveMesh = true;
-    return ring;
-  }
-
-  private disposeStarbaseCombatRangeRing(): void {
-    this.starbaseRangeRing?.dispose();
-    this.starbaseRangeRing = null;
-    this.starbaseRangeSignature = null;
-  }
-
-  private refreshStarbaseCombatRangeRing(): void {
-    const starbase = this.getStarbasesInCurrentSystem().find((candidate) => candidate.status === "online") ?? null;
-    const position = starbase?.systemPosition ?? null;
-    const range = starbase ? this.getStarbaseMaxWeaponRange(starbase) : 0;
-    if (!position || range <= 0) {
-      this.disposeStarbaseCombatRangeRing();
-      return;
-    }
-    const signature = [
-      position.x.toFixed(2),
-      position.z.toFixed(2),
-      range.toFixed(2),
-    ].join(":");
-    if (this.starbaseRangeSignature !== signature) {
-      this.disposeStarbaseCombatRangeRing();
-      this.starbaseRangeRing = this.createSystemPlaneCircleLine(
-        "starbaseCombatRangeRing",
-        position,
-        range,
-        SYSTEM_FLEET_Y + 0.07,
-        new Color3(0.28, 0.72, 1.0),
-        0.32,
-      );
-      this.starbaseRangeSignature = signature;
-    }
-    this.starbaseRangeRing?.setEnabled(this.starsVisible && this.rangesVisible && range > 0);
   }
 
   private getStarbaseMaxWeaponRange(starbase: ServerStarbaseSummary): number {
@@ -3283,689 +1256,35 @@ export class SystemScene implements IGameScene {
     }
   }
 
-  private refreshShipVisuals(): void {
-    const refreshVersion = ++this.shipVisualRefreshVersion;
-    const visibleFleetViews = this.getVisibleFleetViews();
-    const liveServerShipIds = new Set(this.serverShips.map((ship) => ship.id));
-    const serverShipById = new Map(this.serverShips.map((ship) => [ship.id, ship]));
-    const fleetViewByShipId = new Map<string, TacticalFleetView>();
-    for (const fleet of visibleFleetViews) {
-      for (const shipId of fleet.shipIds) {
-        if (liveServerShipIds.has(shipId)) {
-          fleetViewByShipId.set(shipId, fleet);
-        }
-      }
-    }
-    const shipIds = new Set(fleetViewByShipId.keys());
-    const shipKinds = new Set<StarbaseShipKind>();
-    for (const shipId of shipIds) {
-      const ship = serverShipById.get(shipId);
-      shipKinds.add(ship?.shipKind ?? "corvette");
-    }
-    this.refreshFleetMarkers(visibleFleetViews);
-    this.refreshStarbaseCombatRangeRing();
-
-    if (shipIds.size === 0) {
-      for (const [, root] of this.shipVisualRoots) {
-        root.dispose();
-      }
-      this.shipVisualRoots.clear();
-      this.shipVisualTargets.clear();
-      this.disposeAllShipVisualTrails();
-      this.refreshFleetMarkers([]);
-      if (this.playerShipRoot) {
-        this.playerShipRoot.setEnabled(this.starsVisible);
-      }
-      return;
-    }
-
-    void Promise.all(
-      Array.from(shipKinds, (shipKind) => this.ensureTacticalShipTemplate(shipKind)),
-    ).then(() => {
-      if (refreshVersion !== this.shipVisualRefreshVersion) return;
-
-      const latestVisibleFleetViews = this.getVisibleFleetViews();
-      const latestLiveServerShipIds = new Set(this.serverShips.map((ship) => ship.id));
-      const latestServerShipById = new Map(this.serverShips.map((ship) => [ship.id, ship]));
-      const latestFleetViewByShipId = new Map<string, TacticalFleetView>();
-      for (const fleet of latestVisibleFleetViews) {
-        for (const shipId of fleet.shipIds) {
-          if (latestLiveServerShipIds.has(shipId)) {
-            latestFleetViewByShipId.set(shipId, fleet);
-          }
-        }
-      }
-      const latestShipIds = new Set(latestFleetViewByShipId.keys());
-      this.refreshFleetMarkers(latestVisibleFleetViews);
-      this.refreshStarbaseCombatRangeRing();
-
-      if (latestShipIds.size === 0) {
-        for (const [, root] of this.shipVisualRoots) {
-          root.dispose();
-        }
-        this.shipVisualRoots.clear();
-        this.shipVisualTargets.clear();
-        this.disposeAllShipVisualTrails();
-        this.refreshFleetMarkers([]);
-        if (this.playerShipRoot) {
-          this.playerShipRoot.setEnabled(this.starsVisible);
-        }
-        return;
-      }
-
-      for (const [shipId, root] of Array.from(this.shipVisualRoots.entries())) {
-        if (!latestShipIds.has(shipId)) {
-          root.dispose();
-          this.shipVisualRoots.delete(shipId);
-          this.shipVisualTargets.delete(shipId);
-          this.disposeShipVisualTrail(shipId);
-        }
-      }
-
-      for (const [shipId, fleet] of latestFleetViewByShipId) {
-        const ship = latestServerShipById.get(shipId);
-        const shipKind = ship?.shipKind ?? "corvette";
-        let existingRoot = this.shipVisualRoots.get(shipId);
-        const existingKind = (existingRoot?.metadata as { shipKind?: StarbaseShipKind } | null)?.shipKind;
-        if (existingRoot && existingKind && existingKind !== shipKind) {
-          existingRoot.dispose();
-          this.shipVisualRoots.delete(shipId);
-          this.shipVisualTargets.delete(shipId);
-          this.disposeShipVisualTrail(shipId);
-          existingRoot = undefined;
-        }
-        const root = this.shipVisualRoots.get(shipId) ?? this.createShipVisualInstance(shipId, shipKind);
-        if (!root) continue;
-        const target = this.getGroupShipFormationPosition(`fleet:${fleet.id}`, fleet.position, fleet.shipIds, shipId);
-        if (!existingRoot) {
-          root.position.copyFrom(target);
-        }
-        this.setShipVisualMetadata(root, {
-          shipId,
-          fleetId: fleet.id,
-          shipKind,
-        });
-        this.shipVisualTargets.set(shipId, target);
-      }
-
-      if (this.playerShipRoot) {
-        this.playerShipRoot.setEnabled(false);
-      }
-
-      this.queueRecentCombatContactEffects();
-    });
-  }
-
-  private getCombatEntityPosition(entityId: string): Vector3 | null {
-    const shipRoot = this.shipVisualRoots.get(entityId);
-    if (shipRoot) return shipRoot.position.clone();
-    const fleetRoot = this.objectRenderer.getRoot(this.getFleetRenderableId(entityId));
-    if (fleetRoot) return fleetRoot.position.clone();
-    for (const root of this.shipVisualRoots.values()) {
-      const metadata = root.metadata as { fleetId?: string | null } | null;
-      if (metadata?.fleetId === entityId) return root.position.clone();
-    }
-    if (this.starbaseRoot && this.starbaseRoot.isEnabled() && this.starbases.some((sb) => sb.id === entityId)) {
-      return this.starbaseRoot.position.clone();
-    }
-    return null;
-  }
-
-  private queueRecentCombatContactEffects(): void {
-    let effectsQueued = 0;
-    const maxEffects = 80;
-    for (const contact of this.recentCombatContacts) {
-      if (this.combatContactSeen.has(contact.id)) continue;
-      this.combatContactSeen.add(contact.id);
-      if (effectsQueued >= maxEffects) continue;
-      const from = this.getCombatEntityPosition(contact.sourceId)
-        ?? new Vector3(contact.sourcePosition.x, SYSTEM_FLEET_Y + 0.4, contact.sourcePosition.z);
-      const to = this.getCombatEntityPosition(contact.targetId)
-        ?? new Vector3(contact.targetPosition.x, SYSTEM_FLEET_Y + 0.4, contact.targetPosition.z);
-      this.effectsRenderer?.queueCombatContact(contact, from, to);
-      effectsQueued += 1;
-    }
-    if (this.combatContactSeen.size > 320) {
-      this.combatContactSeen = new Set(Array.from(this.combatContactSeen).slice(-160));
-    }
-  }
-
-  private createRedGiantAtmosphere(starDiameter: number, starTint: Color3): void {
-    if (!this.starMesh) return;
-
-    const haze = MeshBuilder.CreateSphere(
-      "redGiantHaze",
-      { diameter: starDiameter * 1.5, segments: 24 },
-      this.scene,
-    );
-    haze.parent = this.starMesh;
-    haze.isPickable = false;
-
-    const hazeMat = new StandardMaterial("redGiantHazeMat", this.scene);
-    hazeMat.emissiveColor = starTint.scale(0.9);
-    hazeMat.diffuseColor = Color3.Black();
-    hazeMat.specularColor = Color3.Black();
-    hazeMat.disableLighting = true;
-    hazeMat.backFaceCulling = false;
-    hazeMat.alpha = 0.22;
-    haze.material = hazeMat;
-
-    this.glowLayer.addIncludedOnlyMesh(haze);
-  }
-
-  private createPulsarBeams(starDiameter: number, starTint: Color3): void {
-    if (!this.starMesh) return;
-
-    this.pulsarBeamPivot = new TransformNode("pulsarBeamPivot", this.scene);
-    this.pulsarBeamPivot.parent = this.starMesh;
-
-    const beamLength = Math.max(18, starDiameter * 18);
-    const beamRadius = Math.max(0.08, starDiameter * 0.24);
-
-    const beamMat = new StandardMaterial("pulsarBeamMat", this.scene);
-    beamMat.emissiveColor = new Color3(
-      Math.min(1, starTint.r * 0.5 + 0.45),
-      Math.min(1, starTint.g * 0.7 + 0.45),
-      1,
-    ).scale(1.8);
-    beamMat.diffuseColor = Color3.Black();
-    beamMat.specularColor = Color3.Black();
-    beamMat.disableLighting = true;
-    beamMat.alpha = 0.45;
-    beamMat.backFaceCulling = false;
-    this.pulsarBeamMaterial = beamMat;
-
-    const upBeam = MeshBuilder.CreateCylinder(
-      "pulsarBeamUp",
-      {
-        height: beamLength,
-        diameterTop: 0.01,
-        diameterBottom: beamRadius,
-        tessellation: 18,
-      },
-      this.scene,
-    );
-    upBeam.parent = this.pulsarBeamPivot;
-    upBeam.position.y = beamLength * 0.5 + starDiameter * 0.65;
-    upBeam.material = beamMat;
-    upBeam.isPickable = false;
-
-    const downBeam = MeshBuilder.CreateCylinder(
-      "pulsarBeamDown",
-      {
-        height: beamLength,
-        diameterTop: 0.01,
-        diameterBottom: beamRadius,
-        tessellation: 18,
-      },
-      this.scene,
-    );
-    downBeam.parent = this.pulsarBeamPivot;
-    downBeam.position.y = -beamLength * 0.5 - starDiameter * 0.65;
-    downBeam.rotation.z = Math.PI;
-    downBeam.material = beamMat;
-    downBeam.isPickable = false;
-
-    this.glowLayer.addIncludedOnlyMesh(upBeam);
-    this.glowLayer.addIncludedOnlyMesh(downBeam);
-  }
-
-  private createBlackHoleFeatures(starDiameter: number): void {
-    if (!this.starMesh) return;
-
-    const outerDisk = MeshBuilder.CreateTorus(
-      "blackHoleDiskOuter",
-      {
-        diameter: starDiameter * 4.8,
-        thickness: starDiameter * 0.85,
-        tessellation: 72,
-      },
-      this.scene,
-    );
-    outerDisk.parent = this.starMesh;
-    outerDisk.rotation.x = Math.PI / 2.35;
-    outerDisk.isPickable = false;
-
-    const outerMat = new StandardMaterial("blackHoleDiskOuterMat", this.scene);
-    outerMat.emissiveTexture = new Texture("/textures/star_surface.webp", this.scene);
-    outerMat.emissiveTexture.level = 2.0;
-    outerMat.emissiveColor = new Color3(1.2, 0.78, 0.4);
-    outerMat.diffuseColor = Color3.Black();
-    outerMat.specularColor = Color3.Black();
-    outerMat.disableLighting = true;
-    outerMat.backFaceCulling = false;
-    outerMat.alpha = 0.92;
-    outerDisk.material = outerMat;
-
-    const innerDisk = MeshBuilder.CreateTorus(
-      "blackHoleDiskInner",
-      {
-        diameter: starDiameter * 3.3,
-        thickness: starDiameter * 0.38,
-        tessellation: 64,
-      },
-      this.scene,
-    );
-    innerDisk.parent = this.starMesh;
-    innerDisk.rotation.x = Math.PI / 2.35;
-    innerDisk.isPickable = false;
-
-    const innerMat = new StandardMaterial("blackHoleDiskInnerMat", this.scene);
-    innerMat.emissiveColor = new Color3(0.72, 0.86, 1.0).scale(1.35);
-    innerMat.diffuseColor = Color3.Black();
-    innerMat.specularColor = Color3.Black();
-    innerMat.disableLighting = true;
-    innerMat.backFaceCulling = false;
-    innerMat.alpha = 0.56;
-    innerDisk.material = innerMat;
-
-    const lensRing = MeshBuilder.CreateTorus(
-      "blackHoleLensRing",
-      {
-        diameter: starDiameter * 2.15,
-        thickness: starDiameter * 0.12,
-        tessellation: 56,
-      },
-      this.scene,
-    );
-    lensRing.parent = this.starMesh;
-    lensRing.rotation.x = Math.PI / 2.35;
-    lensRing.isPickable = false;
-
-    const lensMat = new StandardMaterial("blackHoleLensRingMat", this.scene);
-    lensMat.emissiveColor = new Color3(0.9, 0.92, 1.0);
-    lensMat.diffuseColor = Color3.Black();
-    lensMat.specularColor = Color3.Black();
-    lensMat.disableLighting = true;
-    lensMat.backFaceCulling = false;
-    lensMat.alpha = 0.38;
-    lensRing.material = lensMat;
-
-    const jetMat = new StandardMaterial("blackHoleJetMat", this.scene);
-    jetMat.emissiveColor = new Color3(0.65, 0.78, 1.0).scale(1.4);
-    jetMat.diffuseColor = Color3.Black();
-    jetMat.specularColor = Color3.Black();
-    jetMat.disableLighting = true;
-    jetMat.backFaceCulling = false;
-    jetMat.alpha = 0.24;
-
-    const jetLength = starDiameter * 9;
-    const jetRadius = Math.max(0.04, starDiameter * 0.16);
-
-    const topJet = MeshBuilder.CreateCylinder(
-      "blackHoleJetTop",
-      {
-        height: jetLength,
-        diameterTop: 0.01,
-        diameterBottom: jetRadius,
-        tessellation: 16,
-      },
-      this.scene,
-    );
-    topJet.parent = this.starMesh;
-    topJet.position.y = jetLength * 0.5 + starDiameter * 0.6;
-    topJet.material = jetMat;
-    topJet.isPickable = false;
-
-    const bottomJet = MeshBuilder.CreateCylinder(
-      "blackHoleJetBottom",
-      {
-        height: jetLength,
-        diameterTop: 0.01,
-        diameterBottom: jetRadius,
-        tessellation: 16,
-      },
-      this.scene,
-    );
-    bottomJet.parent = this.starMesh;
-    bottomJet.position.y = -jetLength * 0.5 - starDiameter * 0.6;
-    bottomJet.rotation.z = Math.PI;
-    bottomJet.material = jetMat;
-    bottomJet.isPickable = false;
-
-    this.blackHoleDiskOuter = outerDisk;
-    this.blackHoleDiskInner = innerDisk;
-
-    this.glowLayer.addIncludedOnlyMesh(outerDisk);
-    this.glowLayer.addIncludedOnlyMesh(innerDisk);
-    this.glowLayer.addIncludedOnlyMesh(lensRing);
-    this.glowLayer.addIncludedOnlyMesh(topJet);
-    this.glowLayer.addIncludedOnlyMesh(bottomJet);
-  }
-
-  private createPlanet(index: number, planet: PlanetConfig): void {
-    const planetCfg = PLANET_TYPES[planet.type];
-    const textureVariantNum = planet.textureVariation + 1;
-    const texturePath = `${planetCfg.texturePrefix}_0${textureVariantNum}-1024x512.webp`;
-
-    const orbitLayout = {
-      ...getSystemOrbitLayout(this.star.type),
-      orbitBaseOffset: this.orbitBaseOffset,
-      orbitSpacing: this.orbitSpacing,
-    };
-    const orbitRadius = getPlanetSystemOrbitRadius(planet, index, orbitLayout);
-    const diameter = getPlanetVisualDiameter(planet);
-
-    const mesh = MeshBuilder.CreateSphere(
-      `systemPlanet_${index}`,
-      { diameter, segments: 28 },
-      this.scene,
-    );
-
-    const mat = new StandardMaterial(`systemPlanetMat_${index}`, this.scene);
-    const typeIntel = getClientIntelField("planet", planet.id, "type");
-    if (typeIntel.status === "unknown") {
-      mat.diffuseColor = new Color3(0.28, 0.31, 0.33);
-      mat.specularColor = new Color3(0.05, 0.05, 0.05);
-    } else {
-      const planetTexture = new Texture(texturePath, this.scene);
-      planetTexture.hasAlpha = false;
-      mat.diffuseTexture = planetTexture;
-      mat.specularColor = new Color3(0.12, 0.12, 0.12);
-    }
-    // Keep a subtle baseline lift for readability without making planets
-    // look self-illuminated or washing out the sunlit side.
-    mat.emissiveColor = this.planetNightLift.scale(0.2);
-    mat.alpha = 1.0;
-    mat.useAlphaFromDiffuseTexture = false;
-    mat.transparencyMode = Material.MATERIAL_OPAQUE;
-    mat.forceDepthWrite = true;
-    mesh.material = mat;
-    mesh.isPickable = true;
-    const getSystemPosition = (nowMs: number) => getPlanetSystemPosition(planet, index, nowMs, orbitLayout);
-    const initialPosition = getSystemPosition(Date.now());
-    mesh.position.set(initialPosition.x, initialPosition.y, initialPosition.z);
-
-    // Add planet as an occluder to the glow pass so the star's bloom doesn't
-    // composite over planets. Planets have near-zero emissive above.
-    if (this.glowLayer) {
-      this.glowLayer.addIncludedOnlyMesh(mesh as Mesh);
-    }
-
-    this.createOrbitRing(index, orbitRadius);
-    this.planetMeshes.push(mesh);
-    this.planetDiameters.push(diameter);
-    const axialPhase = Number.isFinite(planet.orbitPhaseAtEpoch)
-      ? (planet.orbitPhaseAtEpoch / (Math.PI * 2)) % 1
-      : 0;
-    this.orbitSystem.addBody({
-      mesh,
-      getSystemPosition,
-      axialRotationSpeed: 0.18 + axialPhase * 0.22,
-    });
-  }
-
-  private getHyperlaneExitMaterial(): StandardMaterial {
-    if (!this.hyperlaneExitMaterial) {
-      const material = new StandardMaterial("systemHyperlaneExitMat", this.scene);
-      material.emissiveColor = new Color3(0.32, 0.75, 1.0);
-      material.diffuseColor = new Color3(0.08, 0.22, 0.32);
-      material.specularColor = new Color3(0.35, 0.75, 1.0);
-      material.alpha = 0.78;
-      this.hyperlaneExitMaterial = material;
-    }
-    return this.hyperlaneExitMaterial;
-  }
-
-  private refreshHyperlaneExits(): void {
-    const definitions: SystemRenderableDefinition[] = this.hyperlaneExits.map((exit) => {
-      const position = exit.systemPosition ?? getHyperlaneExitSystemPosition(exit);
-      return {
-        id: this.getHyperlaneRenderableId(exit.starId),
-        kind: "hyperlane",
-        assetKey: "hyperlane-exit",
-        position: new Vector3(position.x, SYSTEM_HYPERLANE_EXIT_MARKER_Y, position.z),
-        label: exit.name,
-        visible: this.starsVisible,
-        metadata: { connectedStarId: exit.starId, exit },
-      };
-    });
-    this.objectRenderer.reconcile(definitions, { scopeKinds: ["hyperlane"] });
-  }
-
-  private getHyperlaneExitSignature(exits: HyperlaneExitPoint[]): string {
-    return exits
-      .map((exit) => [
-        exit.starId,
-        exit.name,
-        exit.dx.toFixed(4),
-        exit.dz.toFixed(4),
-        exit.systemPosition?.x.toFixed(2) ?? "",
-        exit.systemPosition?.z.toFixed(2) ?? "",
-      ].join(":"))
-      .sort()
-      .join("|");
-  }
-
-  private createOrbitRing(index: number, radius: number): void {
-    const points: Vector3[] = [];
-    const segments = 144;
-    const dashCount = Math.max(18, Math.round(radius * 0.4));
-    const ringY = 0.03;
-
-    for (let i = 0; i <= segments; i++) {
-      const t = (i / segments) * Math.PI * 2;
-      points.push(new Vector3(Math.cos(t) * radius, ringY, Math.sin(t) * radius));
-    }
-
-    const ring = MeshBuilder.CreateDashedLines(
-      `systemOrbitRing_${index}`,
-      {
-        points,
-        dashSize: 3.4,
-        gapSize: 4.2,
-        dashNb: dashCount,
-      },
-      this.scene,
-    );
-    ring.color = new Color3(0.74, 0.74, 0.78);
-    ring.alpha = 0.32;
-    ring.renderingGroupId = 1;
-    ring.alwaysSelectAsActiveMesh = true;
-    ring.isPickable = false;
-    this.orbitRings.push(ring);
-  }
-
-  private installObjectLabelClicks(): void {
-    this.engine.getRenderingCanvas()?.addEventListener("contextmenu", this.onCanvasContextMenu);
-    this.pointerObserver = this.scene.onPointerObservable.add((pointerInfo) => {
-      if (pointerInfo.type !== PointerEventTypes.POINTERDOWN) return;
-      const ev = pointerInfo.event as PointerEvent;
-
-      // Right-click: open the context action menu for the resolved target.
-      if (ev.button === 2) {
-        ev.preventDefault();
-        this.openSystemContextMenu(ev);
-        return;
-      }
-      if (ev.button !== 0) return;
-      this.contextMenu.close();
-
-      if (this.tryIssueActiveFleetActionAtPointer(ev)) {
-        ev.preventDefault();
-        return;
-      }
-      if (this.trySelectShipVisualAtPointer(ev) || this.trySelectFleetMarkerAtPointer(ev)) {
-        ev.preventDefault();
-        return;
-      }
-      if (this.tryOpenObjectPanelAtPointer(ev)) {
-        ev.preventDefault();
-        return;
-      }
-      if (!ev.shiftKey) this.clearFleetSelection();
-    });
-  }
-
-  private trySelectFleetMarkerAtPointer(ev: PointerEvent): boolean {
-    const point = this.inputController?.getCanvasPoint(ev);
-    if (!point) return false;
-    const pick = this.objectRenderer.pick(
-      point.canvasX,
-      point.canvasY,
-      (definition) => definition.kind === "fleet",
-    );
-    const fleetId = pick?.entry.definition.metadata?.fleetId as string | undefined;
-    if (!fleetId) return false;
-    const fleet = this.serverFleets.find((candidate) => candidate.id === fleetId);
-    if (!fleet) return false;
-    this.selectFleetFromCard(fleet, ev.shiftKey);
-    this.refreshFleetMarkers();
-    return true;
-  }
-
-  private trySelectShipVisualAtPointer(ev: PointerEvent): boolean {
-    if (this.shipVisualRoots.size === 0) return false;
-    const shipMeshes = new Set<Mesh>();
-    for (const root of this.shipVisualRoots.values()) {
-      for (const mesh of root.getChildMeshes()) shipMeshes.add(mesh as Mesh);
-    }
-    const pick = this.inputController?.pickWithTolerance(ev, (mesh) => shipMeshes.has(mesh));
-    if (!pick?.hit || !pick.pickedMesh) return false;
-    const metadata = pick.pickedMesh.metadata as { fleetId?: string | null } | null;
-    if (metadata?.fleetId) {
-      const fleet = this.serverFleets.find((candidate) => candidate.id === metadata.fleetId);
-      if (fleet) {
-        this.selectFleetFromCard(fleet, ev.shiftKey);
-        this.refreshFleetMarkers();
-        return true;
-      }
-    }
-    return false;
-  }
-
-  private tryOpenObjectPanelAtPointer(ev: PointerEvent): boolean {
-    const objectMeshes = new Set<Mesh>([
-      ...this.planetMeshes,
-      ...(this.starMesh ? [this.starMesh] : []),
-    ]);
-    const objectPick = this.inputController?.pickWithTolerance(ev, (mesh) => objectMeshes.has(mesh));
-    if (objectPick?.hit && objectPick.pickedMesh) {
-      const planetIndex = this.planetMeshes.findIndex((mesh) => mesh === objectPick.pickedMesh);
-      if (planetIndex >= 0) {
-        const planet = this.planetConfigs[planetIndex];
-        if (planet) {
-          this.clearFleetSelection();
-          void this.showPlanetObjectPanel(planet);
-          return true;
-        }
-      }
-      if (objectPick.pickedMesh === this.starMesh) {
-        this.clearFleetSelection();
-        this.showStarObjectPanel();
-        return true;
-      }
-    }
-
-    return false;
-  }
-
-  /**
-   * Resolve "what is under the pointer" to a scene-agnostic {@link PointerTarget}.
-   * Picks the actual visible meshes (planet spheres, starbase, star, ships, fleet
-   * markers, hyperlane gates) so orbit/colonize hit the planet you can see, and
-   * falls back to an unclamped ground-plane point for empty space.
-   */
   private resolvePointerTarget(ev: PointerEvent): PointerTarget {
-    // Planet sphere first — clicking the visible planet must orbit/colonize it.
-    const planetPick = this.inputController?.pickWithTolerance(ev, (mesh) => this.planetMeshes.includes(mesh));
-    if (planetPick?.hit && planetPick.pickedMesh) {
-      const index = this.planetMeshes.findIndex((mesh) => mesh === planetPick.pickedMesh);
-      const planet = index >= 0 ? this.planetConfigs[index] : null;
-      const mesh = index >= 0 ? this.planetMeshes[index] : null;
-      if (planet && mesh) {
-        return {
-          kind: "planet",
-          id: planet.id,
-          starId: this.star.id,
-          label: planet.name,
-          position: { x: mesh.position.x, y: SYSTEM_FLEET_Y, z: mesh.position.z },
+    const point = getCanvasPoint(this.universe.canvas, ev);
+    const obj = point && this.at(point.canvasX, point.canvasY);
+    if (obj) {
+      const {id, role} = obj;
+      const starId = this.star.id;
+      const position = {x: obj.position.x, y: SYSTEM_FLEET_Y, z: obj.position.z};
+      if (role === "planet") return {
+        kind: role, id, starId, position, label: this.planetConfigs.find(p => p.id === id)?.name,
+      };
+      if (role === "star") return {kind: role, starId, label: this.star.name, position: getSystemStarOrbitPosition()};
+      if (role === "starbase") return {
+        kind: role, id, starId, position, ownerId: this.systemStore.getStarbaseById(id)?.ownerId, label: "Starbase",
+      };
+      if (role === "fleet" || role === "ship") {
+        const fleet = this.systemStore.getFleetById(obj.fleetId ?? id);
+        if (fleet) return {
+          kind: "fleet", id: fleet.id, starId, ownerId: fleet.ownerId, label: "Fleet", position: this.getFleetRenderPosition(fleet),
+        };
+      }
+      if (role === "hyperlane") {
+        const exit = this.hyperlaneExits.find(e => e.starId === Number(id));
+        if (exit) return {
+          kind: "hyperlaneGate", starId, toStarId: exit.starId, label: exit.name,
+          position: getHyperlaneExitSystemPosition({dx: -exit.dx, dz: -exit.dz}),
         };
       }
     }
-
-    // Starbase structure.
-    if (this.starbaseRoot) {
-      const starbaseMeshes = new Set<Mesh>(this.starbaseRoot.getChildMeshes().map((mesh) => mesh as Mesh));
-      const starbasePick = this.inputController?.pickWithTolerance(ev, (mesh) => starbaseMeshes.has(mesh));
-      if (starbasePick?.hit) {
-        const starbase = this.getStarbasesInCurrentSystem()[0];
-        if (starbase) {
-          const position = this.starbaseRoot.position;
-          return {
-            kind: "starbase",
-            id: starbase.id,
-            starId: this.star.id,
-            ownerId: starbase.ownerId,
-            label: "Starbase",
-            position: { x: position.x, y: SYSTEM_FLEET_Y, z: position.z },
-          };
-        }
-      }
-    }
-
-    // Ships / fleet markers.
-    const fleetTarget = this.resolveFleetPointerTarget(ev);
-    if (fleetTarget) return fleetTarget;
-
-    // Star body.
-    if (this.starMesh) {
-      const starPick = this.inputController?.pickWithTolerance(ev, (mesh) => mesh === this.starMesh);
-      if (starPick?.hit) {
-        return { kind: "star", starId: this.star.id, label: this.star.name, position: getSystemStarOrbitPosition() };
-      }
-    }
-
-    // Hyperlane gate.
-    const point = this.inputController?.getCanvasPoint(ev);
-    if (point) {
-      const gatePick = this.objectRenderer.pick(point.canvasX, point.canvasY, (definition) => definition.kind === "hyperlane");
-      const connectedStarId = gatePick?.entry.definition.metadata?.connectedStarId as number | undefined;
-      if (connectedStarId !== undefined) {
-        const exit = this.hyperlaneExits.find((candidate) => candidate.starId === connectedStarId);
-        const destination = exit
-          ? getHyperlaneExitSystemPosition({ dx: -exit.dx, dz: -exit.dz })
-          : { x: 0, y: SYSTEM_FLEET_Y, z: 0 };
-        return { kind: "hyperlaneGate", starId: this.star.id, toStarId: connectedStarId, label: exit?.name ?? "Hyperlane", position: destination };
-      }
-    }
-
-    // Empty space → ground-plane point, bounded to the system play area.
-    const plane = this.getPointerSystemPlanePosition(ev);
-    if (plane) return { kind: "empty", label: "Deep Space", position: plane };
-    return { kind: "empty", label: "Deep Space" };
-  }
-
-  private resolveFleetPointerTarget(ev: PointerEvent): PointerTarget | null {
-    const toTarget = (fleetId: string): PointerTarget | null => {
-      const fleet = this.serverFleets.find((candidate) => candidate.id === fleetId);
-      if (!fleet) return null;
-      return { kind: "fleet", id: fleet.id, ownerId: fleet.ownerId, label: "Fleet", position: this.getFleetRenderPosition(fleet) };
-    };
-
-    if (this.shipVisualRoots.size > 0) {
-      const shipMeshes = new Set<Mesh>();
-      for (const root of this.shipVisualRoots.values()) {
-        for (const mesh of root.getChildMeshes()) shipMeshes.add(mesh as Mesh);
-      }
-      const pick = this.inputController?.pickWithTolerance(ev, (mesh) => shipMeshes.has(mesh));
-      const fleetId = (pick?.pickedMesh?.metadata as { fleetId?: string | null } | null)?.fleetId;
-      if (fleetId) {
-        const target = toTarget(fleetId);
-        if (target) return target;
-      }
-    }
-
-    const point = this.inputController?.getCanvasPoint(ev);
-    if (point) {
-      const pick = this.objectRenderer.pick(point.canvasX, point.canvasY, (definition) => definition.kind === "fleet");
-      const fleetId = pick?.entry.definition.metadata?.fleetId as string | undefined;
-      if (fleetId) {
-        const target = toTarget(fleetId);
-        if (target) return target;
-      }
-    }
-    return null;
+    return { kind: "empty", label: "Deep Space", position: this.getPointerSystemPlanePosition(ev) ?? undefined };
   }
 
   private openSystemContextMenu(ev: PointerEvent): void {
@@ -4078,7 +1397,7 @@ export class SystemScene implements IGameScene {
     } else if (target.kind === "fleet" && target.id) {
       const fleet = this.serverFleets.find((candidate) => candidate.id === target.id);
       if (fleet) {
-        items.push({ label: "Select Fleet", onSelect: () => { this.selectFleetFromCard(fleet, false); this.refreshFleetMarkers(); } });
+        items.push({ label: "Select Fleet", onSelect: () => { this.selectFleetFromCard(fleet, false); } });
       }
     }
     return items;
@@ -4202,8 +1521,8 @@ export class SystemScene implements IGameScene {
   showPlanetDetails(planet: PlanetConfig, planetState: PlanetState, interactive = true): void {
     this.planetStates = this.planetStates.filter((candidate) => candidate.id !== planetState.id);
     this.planetStates.push(planetState);
-    this.star.system.planets[planetState.planetIndex] = planet;
-    this.planetConfigs = this.star.system.planets;
+    const index = this.planetConfigs.findIndex(p => p.id === planet.id);
+    if (index >= 0) this.planetConfigs[index] = planet;
     this.objectPanel.show({
       kind: "planet",
       objectId: planet.id,
@@ -4250,34 +1569,6 @@ export class SystemScene implements IGameScene {
     return STAR_BANNER_TEXTURES[this.star.type] ?? "/textures/star_surface.webp";
   }
 
-  private createFallbackPlanets(kind: StarVisualKind): PlanetConfig[] {
-    const createFallbackPlanet = (
-      index: number,
-      planet: Omit<PlanetConfig, "objectDetails" | "orbitPhaseAtEpoch" | "orbitEpochMs">,
-    ): PlanetConfig => withPlanetObjectDetails(
-      withPlanetOrbitFields(planet, this.star.id, index),
-      `${this.star.id}:fallback:${index}`,
-    );
-
-    if (kind === "black-hole") {
-      return [
-        createFallbackPlanet(0, { id: createPlanetId(this.star.id, 0), type: PlanetType.Barren, textureVariation: 0, diameter: 1.2, orbitRadius: 12, orbitSpeed: 0.32, name: `${this.star.name} I` }),
-        createFallbackPlanet(1, { id: createPlanetId(this.star.id, 1), type: PlanetType.Methane, textureVariation: 0, diameter: 2.8, orbitRadius: 20, orbitSpeed: 0.2, name: `${this.star.name} II` }),
-      ];
-    }
-    if (kind === "neutron-star" || kind === "pulsar") {
-      return [
-        createFallbackPlanet(0, { id: createPlanetId(this.star.id, 0), type: PlanetType.Barren, textureVariation: 0, diameter: 1.0, orbitRadius: 9, orbitSpeed: 0.62, name: `${this.star.name} I` }),
-        createFallbackPlanet(1, { id: createPlanetId(this.star.id, 1), type: PlanetType.Snowy, textureVariation: 0, diameter: 1.1, orbitRadius: 15, orbitSpeed: 0.46, name: `${this.star.name} II` }),
-      ];
-    }
-    return [
-      createFallbackPlanet(0, { id: createPlanetId(this.star.id, 0), type: PlanetType.Barren, textureVariation: 0, diameter: 1.4, orbitRadius: 7, orbitSpeed: 0.55, name: `${this.star.name} I` }),
-      createFallbackPlanet(1, { id: createPlanetId(this.star.id, 1), type: PlanetType.Gaseous, textureVariation: 0, diameter: 3.2, orbitRadius: 12, orbitSpeed: 0.24, name: `${this.star.name} II` }),
-      createFallbackPlanet(2, { id: createPlanetId(this.star.id, 2), type: PlanetType.Snowy, textureVariation: 0, diameter: 1.1, orbitRadius: 18, orbitSpeed: 0.4, name: `${this.star.name} III` }),
-    ];
-  }
-
   private requestExit(): void {
     if (this.isExiting) return;
     this.isExiting = true;
@@ -4292,165 +1583,28 @@ export class SystemScene implements IGameScene {
     return this.star;
   }
 
-  setStarsVisible(visible: boolean): void {
-    this.starsVisible = visible;
-    if (this.starMesh) {
-      this.starMesh.setEnabled(visible);
-    }
-    if (this.playerShipRoot) {
-      const hasTacticalFleetVisuals = this.shipVisualRoots.size > 0 || this.getVisibleFleetViews().length > 0;
-      this.playerShipRoot.setEnabled(visible && !hasTacticalFleetVisuals);
-    }
-    for (const [, root] of this.shipVisualRoots) {
-      root.setEnabled(visible);
-    }
-    this.objectRenderer.setVisibleForKind("fleet", visible);
-    this.objectRenderer.setVisibleForKind("hyperlane", visible);
-    this.refreshStarbaseCombatRangeRing();
-  }
-
-  setBloomEnabled(enabled: boolean): void {
-    this.bloomEnabled = enabled;
-    if (this.glowLayer) {
-      this.glowLayer.intensity = enabled ? this.glowLayer.intensity : 0;
-    }
-  }
-
-  setLabelsVisible(visible: boolean): void {
-    this.labelsVisible = visible;
-    this.labelOverlay?.setVisible(visible);
-    if (visible) {
-      this.updateSystemLabelOverlay();
-    }
-  }
-
-  setRangeRingsVisible(visible: boolean): void {
-    this.rangesVisible = visible;
-    this.refreshStarbaseCombatRangeRing();
-  }
-
-  setFootprintsVisible(visible: boolean): void {
-    this.footprintsVisible = visible;
-    if (this.fleetPickMaterial) {
-      this.fleetPickMaterial.alpha = visible ? 0.1 : 0.001;
-    }
-  }
+  setStarsVisible(visible: boolean): void { this.starsVisible = visible; }
+  setBloomEnabled(enabled: boolean): void { this.bloomEnabled = enabled; }
+  setLabelsVisible(visible: boolean): void { this.labelsVisible = visible; }
+  setRangeRingsVisible(visible: boolean): void { this.rangesVisible = visible; }
+  setFootprintsVisible(visible: boolean): void { this.footprintsVisible = visible; }
 
   setRenderDebugEnabled(enabled: boolean): void {
-    this.renderDebugEnabled = enabled;
     if (!enabled) {
-      this.renderDebugOverlay?.remove();
-      this.renderDebugOverlay = null;
-      return;
+      this.debug?.remove();
+      this.debug = undefined;
+    } else if (!this.debug) {
+      this.debug = document.createElement("output");
+      this.debug.className = "systemRenderStats";
+      (document.getElementById("spaceHudRoot") ?? document.body).append(this.debug);
     }
-    this.updateRenderDebugOverlay();
-  }
-
-  private updateRenderDebugOverlay(): void {
-    if (!this.renderDebugEnabled) return;
-    const overlay = this.ensureRenderDebugOverlay();
-    overlay.innerHTML = `
-      <strong>System Render</strong>
-      <span>meshes ${this.scene.meshes.length}</span>
-      <span>ships ${this.shipVisualRoots.size}</span>
-      <span>fleets ${this.getVisibleFleetViews().length}</span>
-      <span>labels ${this.labelsVisible ? "on" : "off"}</span>
-      <span>ranges ${this.rangesVisible ? "on" : "off"}</span>
-      <span>footprints ${this.footprintsVisible ? "on" : "off"}</span>
-      <span>star ${this.renderDebugState.starOccluded ? `occluded by ${this.escapeHtml(this.renderDebugState.starOccluderName ?? "unknown")}` : "clear"}</span>
-    `;
-  }
-
-  private ensureRenderDebugOverlay(): HTMLDivElement {
-    if (this.renderDebugOverlay) return this.renderDebugOverlay;
-    if (!document.getElementById("system-render-debug-style")) {
-      const style = document.createElement("style");
-      style.id = "system-render-debug-style";
-      style.textContent = `
-.systemRenderDebugOverlay {
-  position: fixed;
-  top: 12px;
-  right: 12px;
-  z-index: 58;
-  display: grid;
-  gap: 3px;
-  min-width: 178px;
-  padding: 8px 10px;
-  border: 1px solid rgba(126, 218, 255, 0.5);
-  border-radius: 4px;
-  background: rgba(3, 9, 15, 0.82);
-  color: rgba(226, 245, 255, 0.94);
-  font: 10px "Orbitron", "Rajdhani", "Trebuchet MS", sans-serif;
-  pointer-events: none;
-}
-
-.systemRenderDebugOverlay strong {
-  font-size: 11px;
-  color: #ffffff;
-}
-`;
-      document.head.appendChild(style);
-    }
-    const overlay = document.createElement("div");
-    overlay.className = "systemRenderDebugOverlay";
-    document.body.appendChild(overlay);
-    this.renderDebugOverlay = overlay;
-    return overlay;
-  }
-
-  private escapeHtml(value: string): string {
-    return value
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  setFleetSystemPositions(
-    positions: Record<string, { x: number; y: number; z: number }>,
-    options: { refreshCards?: boolean } = {},
-  ): void {
-    const refreshCards = options.refreshCards ?? true;
-    this.fleetSystemPositions = positions;
-    this.playerShipRoot?.setEnabled(false);
-    this.refreshShipVisuals();
-    if (refreshCards) this.refreshSystemEntityCards();
-  }
-
-  setServerFleets(fleets: ServerFleet[]): void {
-    this.serverFleets = fleets;
-    this.starbasePanel?.refreshMilitaryContext(this.serverFleets, this.serverShips, this.shipDesigns);
-    let selectionChanged = false;
-    for (const fleetId of Array.from(this.selectedFleetIds)) {
-      if (!fleets.some((fleet) => fleet.id === fleetId)) {
-        this.selectedFleetIds.delete(fleetId);
-        selectionChanged = true;
-      }
-    }
-    if (this.selectedFleetId && !this.selectedFleetIds.has(this.selectedFleetId)) {
-      this.selectedFleetId = this.getPrimarySelectedFleetId();
-      selectionChanged = true;
-    }
-    if (selectionChanged) {
-      this.notifyFleetSelectionChanged();
-      this.renderSelectedFleetPanels();
-    } else if (this.selectedFleetIds.size > 0) {
-      this.renderSelectedFleetPanels();
-    }
-    this.refreshShipVisuals();
-    this.refreshSystemEntityCards();
   }
 
   setClockYear(year: number): void {
     this.clockYear = year;
-    if (this.systemStore) {
-      this.systemStore.setClockYear(year);
-      this.fleetSystemPositions = this.systemStore.getFleetSystemPositions(year);
-      this.updateFleetVisualTargetsOnly();
-    }
-    this.selectionPanel?.setClockYear(year);
-    this.objectPanel?.setClockYear(year);
-    this.syncCombatProjectileVisuals();
+    this.systemStore.setClockYear(year);
+    this.selectionPanel.setClockYear(year);
+    this.objectPanel.setClockYear(year);
   }
 
   selectFleetById(fleetId: string): boolean {
@@ -4473,44 +1627,6 @@ export class SystemScene implements IGameScene {
     return true;
   }
 
-  setServerShips(ships: ServerShip[]): void {
-    this.serverShips = ships;
-    this.starbasePanel?.refreshMilitaryContext(this.serverFleets, this.serverShips, this.shipDesigns);
-    this.refreshShipVisuals();
-    this.refreshSystemEntityCards();
-  }
-
-  setFactions(factions: FactionInfo[]): void {
-    this.factions = factions;
-    this.refreshSystemEntityCards();
-    if (this.selectedFleetIds.size > 0) this.renderSelectedFleetPanels();
-  }
-
-  setShipDesigns(shipDesigns: ShipDesign[]): void {
-    this.shipDesigns = shipDesigns;
-    this.starbasePanel?.refreshMilitaryContext(this.serverFleets, this.serverShips, this.shipDesigns);
-    this.refreshShipVisuals();
-    this.refreshSystemEntityCards();
-  }
-
-  setRecentCombatContacts(contacts: ServerCombatContact[]): void {
-    this.recentCombatContacts = contacts;
-    this.queueRecentCombatContactEffects();
-  }
-
-  setCombatProjectiles(projectiles: ServerCombatProjectile[]): void {
-    this.combatProjectiles = projectiles;
-    this.syncCombatProjectileVisuals();
-  }
-
-  private syncCombatProjectileVisuals(): void {
-    this.effectsRenderer?.syncCombatProjectiles(
-      this.combatProjectiles,
-      this.clockYear,
-      (entityId) => entityId ? this.getCombatEntityPosition(entityId) : null,
-    );
-  }
-
   setTechnology(technology: FactionTechnologyView | null): void {
     this.options.technology = technology;
   }
@@ -4528,66 +1644,29 @@ export class SystemScene implements IGameScene {
     const clockYear = context.clockYear ?? this.clockYear;
     const previousSelection = Array.from(this.selectedFleetIds).join("\0");
     const storePayload = { ...payload, leaders: context.leaders ?? this.leaders };
-    if (this.systemStore) {
-      this.systemStore.applyPayload(storePayload);
-    } else {
-      this.systemStore = new SystemViewStore(storePayload, clockYear);
-    }
-    this.systemStore.setClockYear(clockYear);
+    this.systemStore.applyPayload(storePayload);
     this.systemStore.setSelectedFleetIds(context.selectedFleetIds ?? this.selectedFleetIds);
-
-    this.star = this.systemStore.getStar();
-    this.serverFleets = this.systemStore.getFleets();
-    this.serverShips = this.systemStore.getShips();
-    this.shipDesigns = this.systemStore.getShipDesigns();
-    this.recentCombatContacts = this.systemStore.getRecentCombatContacts();
-    this.combatProjectiles = this.systemStore.getCombatProjectiles();
-    this.starbases = this.systemStore.getStarbases();
-    this.starbaseSystemIds = new Set(this.starbases.map((starbase) => starbase.starId));
-    this.factions = this.systemStore.getFactions();
-    this.planetStates = this.systemStore.getPlanetStates();
-    const previousHyperlaneExitSignature = this.getHyperlaneExitSignature(this.hyperlaneExits);
-    this.hyperlaneExits = this.systemStore.getHyperlaneExits();
-    const nextHyperlaneExitSignature = this.getHyperlaneExitSignature(this.hyperlaneExits);
+    this.planetStates = [...this.systemStore.getPlanetStates()];
     this.leaders = this.systemStore.getLeaders();
     this.options.technology = this.systemStore.getTechnology();
-
-    const ownerId = this.systemStore.getStarOwnerId();
     this.starOwnership = [...this.starOwnership];
-    this.starOwnership[this.star.id] = ownerId ?? -1;
-    this.fleetSystemPositions = this.systemStore.getFleetSystemPositions(clockYear);
+    this.starOwnership[this.star.id] = this.systemStore.getStarOwnerId() ?? -1;
     this.selectedFleetIds = new Set(this.systemStore.getSelectedFleetIds());
     this.selectedFleetId = this.systemStore.getPrimarySelectedFleetId();
 
     applyPlanetStatesToStars([this.star], this.planetStates);
-    this.planetConfigs = this.star.system.planets.length > 0
-      ? this.star.system.planets
-      : this.planetConfigs;
-    this.clockYear = clockYear;
-    this.selectionPanel?.setClockYear(clockYear);
-    this.objectPanel?.setClockYear(clockYear);
-    this.queueRecentCombatContactEffects();
-    this.syncCombatProjectileVisuals();
-
-    const nextSelection = Array.from(this.selectedFleetIds).join("\0");
-    if (previousSelection !== nextSelection) {
-      this.notifyFleetSelectionChanged();
-      this.renderSelectedFleetPanels();
-    } else if (this.selectedFleetIds.size > 0) {
+    this.setClockYear(clockYear);
+    this.fleets.refresh();
+    this.fleetPower.clear();
+    this.battle.sync(payload.recentCombatContacts, payload.combatProjectiles ?? [], clockYear);
+    if (previousSelection !== Array.from(this.selectedFleetIds).join("\0") || this.selectedFleetIds.size > 0) {
       this.renderSelectedFleetPanels();
     }
+  }
 
-    this.syncStarbasePresence();
-    if (previousHyperlaneExitSignature !== nextHyperlaneExitSignature) {
-      this.refreshHyperlaneExits();
-    }
-    this.refreshShipVisuals();
-    this.refreshSystemEntityCards();
-    this.refreshStarbaseCombatRangeRing();
-    this.queueRecentCombatContactEffects();
-    if (this.activeFleetAction) {
-      this.rebuildSystemActionTargetMarkers();
-    }
+  setStation(id: string, base: ServerStarbase | null): void {
+    this.fleets.setStation(id, base);
+    if (base) this.refreshStarbaseDetails(base);
   }
 
   setLeaders(leaders: LeaderState[]): void {
@@ -4603,7 +1682,7 @@ export class SystemScene implements IGameScene {
     }
     for (const planetState of this.planetStates) {
       if (planetState.starId !== this.star.id) continue;
-      const planet = this.star.system.planets[planetState.planetIndex];
+      const planet = this.planetConfigs.find(p => p.id === planetState.id);
       if (planet) {
         this.objectPanel?.refreshAssignedLeader(
           planet.id,
@@ -4639,40 +1718,15 @@ export class SystemScene implements IGameScene {
 
   setStarOwnerships(ownerByStar: number[]): void {
     this.starOwnership = ownerByStar;
-    if (this.activeFleetAction) {
-      this.rebuildSystemActionTargetMarkers();
-    }
   }
 
   setDiplomacyMovement(diplomacy: DiplomacyMovementPayload | undefined): void {
     this.applyDiplomacyMovement(diplomacy);
-    if (this.activeFleetAction) {
-      this.rebuildSystemActionTargetMarkers();
-    }
   }
 
   private applyDiplomacyMovement(diplomacy: DiplomacyMovementPayload | undefined): void {
     this.openBorderFactionIds = new Set(diplomacy?.openBorderFactionIds ?? []);
     this.warFactionIds = new Set(diplomacy?.warFactionIds ?? []);
-  }
-
-  private syncStarbasePresence(): void {
-    if (this.starbaseSystemIds.has(this.star.id)) {
-      const level = this.getCurrentStarbaseVisualLevel();
-      if (this.starbaseRoot && this.starbaseVisualLevel === level) {
-        this.starbaseRoot.setEnabled(true);
-        return;
-      }
-      if (this.starbaseRoot) this.disposeStarbaseVisuals();
-      void this.createStarbaseIfPresent().then(() => {
-        this.refreshStarbaseCombatRangeRing();
-        this.refreshSystemEntityCards();
-      });
-      return;
-    }
-
-    this.disposeStarbaseVisuals();
-    this.disposeStarbaseCombatRangeRing();
   }
 
   private getAssignedLeader(kind: "planet" | "fleet" | "planetMilitary" | "groundBattle", targetId: string): LeaderState | null {
@@ -4683,112 +1737,34 @@ export class SystemScene implements IGameScene {
     )) ?? null;
   }
 
-  setStarbaseSystemIds(starIds: Iterable<number>): void {
-    this.starbaseSystemIds = new Set(starIds);
-    if (this.starbaseSystemIds.has(this.star.id)) {
-      const level = this.getCurrentStarbaseVisualLevel();
-      if (this.starbaseRoot && this.starbaseVisualLevel === level) {
-        this.starbaseRoot.setEnabled(true);
-        this.refreshStarbaseCombatRangeRing();
-        this.refreshSystemEntityCards();
-        return;
-      }
-      if (this.starbaseRoot) this.disposeStarbaseVisuals();
-      void this.createStarbaseIfPresent().then(() => {
-        this.refreshStarbaseCombatRangeRing();
-        this.refreshSystemEntityCards();
-      });
-      return;
-    }
-
-    this.disposeStarbaseVisuals();
-    this.disposeStarbaseCombatRangeRing();
-    this.refreshSystemEntityCards();
-  }
-
-  setServerStarbases(starbases: ServerStarbaseSummary[]): void {
-    this.starbases = starbases;
-    this.starbaseSystemIds = new Set(this.starbases.map((starbase) => starbase.starId));
-    this.syncStarbasePresence();
-    this.refreshStarbaseCombatRangeRing();
-    this.refreshSystemEntityCards();
-  }
-
   refreshStarbaseDetails(starbase: ServerStarbase): void {
     this.starbasePanel?.refreshStarbase(starbase);
-  }
-
-  setPlanetStates(planetStates: PlanetState[]): void {
-    this.planetStates = planetStates;
-    applyPlanetStatesToStars([this.star], planetStates);
-    this.planetConfigs = this.star.system.planets.length > 0
-      ? this.star.system.planets
-      : this.planetConfigs;
-
-    for (const planetState of planetStates) {
-      if (planetState.starId !== this.star.id) continue;
-      const planet = this.star.system.planets[planetState.planetIndex];
-      if (planet) {
-        this.objectPanel?.refreshPlanetState(planet.id, planetState, planet.objectDetails, planet.isHabited === true);
-      }
-    }
-    this.refreshSystemEntityCards();
   }
 
   refreshPlanetDetails(planet: PlanetConfig, planetState: PlanetState): void {
     const nextPlanetStates = this.planetStates.filter((candidate) => candidate.id !== planetState.id);
     nextPlanetStates.push(planetState);
     this.planetStates = nextPlanetStates;
-    this.star.system.planets[planetState.planetIndex] = planet;
-    this.planetConfigs = this.star.system.planets;
+    const index = this.planetConfigs.findIndex(p => p.id === planet.id);
+    if (index >= 0) this.planetConfigs[index] = planet;
     this.objectPanel?.refreshPlanetState(
       planet.id,
       planetState,
       planet.objectDetails,
       planet.isHabited === true,
     );
-    this.refreshSystemEntityCards();
   }
 
   dispose(): void {
-    window.removeEventListener("keydown", this.onEscapeKey);
-    this.engine.getRenderingCanvas()?.removeEventListener("contextmenu", this.onCanvasContextMenu);
+    if (this.disposed) return;
+    this.disposed = true;
+    this.planetPanelRequestSequence++;
+    this.hover(null);
     this.contextMenu.dispose();
-    if (this.pointerObserver) {
-      this.scene.onPointerObservable.remove(this.pointerObserver);
-      this.pointerObserver = null;
-    }
-    this.objectPanel?.dispose();
-    this.selectionPanel?.clear();
-    this.starbasePanel?.dispose();
-    for (const [, root] of this.shipVisualRoots) {
-      root.dispose();
-    }
-    this.shipVisualRoots.clear();
-    this.shipVisualTargets.clear();
-    this.disposeAllShipVisualTrails();
-    this.objectRenderer.dispose();
-    this.fleetPickMaterial?.dispose();
-    this.fleetPickMaterial = null;
-    this.disposeStarbaseCombatRangeRing();
-    this.disposeStarbaseVisuals();
-    this.effectsRenderer?.dispose();
-    this.effectsRenderer = null;
-    this.nebulaEnvironment?.dispose();
-    this.nebulaEnvironment = null;
-    this.hyperlaneExitMaterial?.dispose();
-    this.hyperlaneExitMaterial = null;
-    this.disposePlayerShipTrail();
-    this.disposeSelectedFleetRouteLine();
-    this.actionTargetRenderer?.dispose();
-    this.actionTargetRenderer = null;
-    this.assetRegistry.dispose();
-    this.labelOverlay?.dispose();
-    this.labelOverlay = null;
-    this.renderDebugOverlay?.remove();
-    this.renderDebugOverlay = null;
-    this.orbitSystem.dispose();
-    this.camera?.detachControl();
-    this.scene.dispose();
+    this.objectPanel.dispose();
+    this.selectionPanel.clear();
+    this.starbasePanel.dispose();
+    this.labelOverlay.dispose();
+    this.debug?.remove();
   }
 }

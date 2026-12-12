@@ -23,10 +23,6 @@
     "grandsimulation": "node --import tsx server/grand-simulation-cli.ts"
   },
   "dependencies": {
-    "@babylonjs/core": "^7.54.3",
-    "@babylonjs/gui": "^7.54.3",
-    "@babylonjs/loaders": "^7.54.3",
-    "@babylonjs/materials": "^7.54.3",
     "@types/react": "^19.2.14",
     "@types/react-dom": "^19.2.3",
     "better-sqlite3": "^12.9.0",
