@@ -145,13 +145,14 @@ export class GameServerClient {
           const protocolError = error instanceof ProtocolValidationError
             ? new ClientServerVersionError(error.message)
             : new Error("Game server sent an invalid message.");
-          socket.close(1002, "Invalid server protocol");
           if (!resolved) {
             resolved = true;
             reject(protocolError);
           } else {
             console.error("[GameClient] Rejected server message", error);
           }
+          // Browsers reserve protocol codes such as 1002 for the transport.
+          socket.close(4002, "Invalid server protocol");
           return;
         }
         if (parsed.type === "snapshot") {
