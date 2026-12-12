@@ -122,3 +122,24 @@ test("adaptive rendering has hysteresis and respects explicit full resolution",(
   assert.ok(sample(.014,840)>slow);
   assert.equal(scale.sample(.041,GRAPHICS.Ultra),2);
 });
+
+test("the approach keeps a large station clear of its star until the player takes over",()=>{
+  const {controller,camera,advance}=setup();
+  const base=new Vec3(4.2,4.8,-10.5);
+  const original=camera.alpha;
+  controller.visit(a);
+  controller.frameStation(base,10.6);
+  assert.equal(camera.alpha,original);
+  advance();
+  const center=camera.project(new Vec3())!;
+  const station=camera.project(base)!;
+  assert.ok(Math.hypot(center.x-station.x,center.y-station.y)>camera.focal*9.5/camera.radius);
+  controller.exit();
+  advance();
+  assert.ok(Math.abs(camera.alpha-original)<.00001);
+  controller.visit(a);
+  controller.rotate(.351,0);
+  controller.frameStation(base,10.6);
+  advance();
+  assert.ok(Math.abs(camera.alpha-original-.351)<.001);
+});

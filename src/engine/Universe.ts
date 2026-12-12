@@ -18,6 +18,7 @@ interface MapLayer extends Layer {
   tick(dt:number):void;
 }
 interface LocalLayer extends Layer {
+  prepare(f:Frame):void;
   subject(x:number,y:number):Subject|null;
   focus():void;
 }
@@ -173,6 +174,7 @@ export class Universe {
     if(!map)return;
     this.controls.step(f.delta);
     map.tick(f.delta);
+    this.local?.prepare(f);
     const flight=this.flight;
     flight.update(f.delta,f.camera.width,f.camera.height);
     if(this.returns.size && flight.goalRadius<=LEAVE_RADIUS)this.releaseReturns();

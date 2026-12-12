@@ -189,3 +189,85 @@ test("SystemViewStore exposes active combat projectiles from refreshed payloads"
   store.applyPayload(refreshed);
   assert.deepEqual(store.getCombatProjectiles(), []);
 });
+
+test("solar visuals, camera subjects and orbiting fleets use the same positions", async () => {
+  const { SpatialIndex } = await import("../../src/engine/SpatialIndex");
+  const { Solar } = await import("../../src/engine/Solar");
+  const { FleetLayer } = await import("../../src/engine/FleetLayer");
+  const { SystemAssetRegistry } = await import("../../src/engine/SystemAssetRegistry");
+  const { Frame } = await import("../../src/engine/Frame");
+  const { Vec3 } = await import("../../src/engine/math");
+  const payload = createPayload([]);
+  const planet = payload.star.system.planets[0];
+  const fleet = createFleet("fleet-a", {
+    orbitTargetPlanetId: planet.id,
+    orbitOffset: { x: 2, y: SYSTEM_FLEET_Y, z: 1 },
+    shipIds: ["corvette-a"],
+  });
+  const units = createPayload([fleet]);
+  const year = 2103.521;
+  const store = new SystemViewStore(units, year);
+  const index = new SpatialIndex();
+  const solar = new Solar(index);
+  const assets = new SystemAssetRegistry();
+  const layer = new FleetLayer(index, assets, store);
+  const frame = new Frame();
+  frame.begin(1 / 60, 1);
+  solar.update(units.star, [], year);
+  const center = store.getFleetSystemPosition(fleet);
+  layer.update(frame, [{ id: fleet.id, position: center, tacticalRadius: 2 }]);
+  const ship = index.get("ship", "corvette-a")!;
+  const subject = index.subject(ship);
+  const world = index.get("planet", planet.id)!;
+  assert.ok(Math.abs(ship.position.x - world.position.x - 2) < .001);
+  assert.ok(Math.abs(ship.position.z - world.position.z - 1) < .001);
+  frame.camera.target = Vec3.from(center);
+  frame.camera.radius = 1.65;
+  frame.camera.update(720, 480);
+  assert.equal(index.pick(frame.camera, 360, 240)?.key, ship.key);
+  solar.draw(frame, units.star, [], 1, false);
+  layer.draw(frame, 1, new Set(), undefined, false);
+  assert.ok(frame.shadowFocus);
+  assert.ok(frame.instances.length > 4);
+  const actual = layer.emitter(fleet.id, ship.id, "beam", 2)!;
+  assert.ok(actual.subtract(ship.position).length() > .001);
+  assert.ok(actual.subtract(ship.position).length() < ship.radius);
+  index.objects.clear();
+  store.applyPayload(createPayload([]));
+  layer.refresh();
+  layer.update(frame, []);
+  assert.equal(subject.position(), null);
+  assets.dispose();
+});
+
+test("combat feedback uses the event clock, expires and deduplicates replayed contacts", async () => {
+  const { SpatialIndex } = await import("../../src/engine/SpatialIndex");
+  const { FleetLayer } = await import("../../src/engine/FleetLayer");
+  const { BattleEffects } = await import("../../src/engine/BattleEffects");
+  const { SystemAssetRegistry } = await import("../../src/engine/SystemAssetRegistry");
+  const { Frame } = await import("../../src/engine/Frame");
+  const layer = new FleetLayer(new SpatialIndex(), new SystemAssetRegistry(), new SystemViewStore(createPayload([])));
+  const contact = {
+    id: "c", year: 2100, sourceId: "a", sourceKind: "fleet", sourceOwnerId: 1,
+    targetId: "b", targetKind: "fleet", targetOwnerId: 2, hit: true,
+    weaponId: "phase", shieldDamage: 10, armorDamage: 0, hullDamage: 5, targetDestroyed: false,
+    sourcePosition: { x: 2, y: 0, z: 1 }, targetPosition: { x: 0, y: 0, z: 0 },
+  } as const;
+  const frame = new Frame();
+  frame.camera.radius = 12;
+  frame.camera.update(800, 640);
+  let impulses = 0;
+  const events = new BattleEffects(layer, () => impulses++);
+  events.sync([contact], [], 2100);
+  for (let i = 0; i < 20; i++) {
+    frame.begin(.1, i / 10);
+    events.draw(frame, 2100, 1);
+    if (i === 0) {
+      assert.ok(frame.sprites.some(item => item.style === "shield"));
+      assert.ok(frame.lines.length);
+    }
+    events.sync([contact], [], 2100);
+  }
+  assert.equal(impulses, 1);
+  assert.equal(frame.lines.length + frame.sprites.length, 0);
+});

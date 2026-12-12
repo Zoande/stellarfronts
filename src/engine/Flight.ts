@@ -45,6 +45,8 @@ export class Flight {
   private subject:Subject|null=null;
   private previousPosition:Vec3|null=null;
   private shake=0;
+  private approachAngle=0;
+  private turned=false;
   private elapsed=0;
   private returning=false;
   private threshold=.38;
@@ -102,6 +104,8 @@ export class Flight {
     const star=this.candidate;
     if(!star || this.anchor?.id===star.id)return;
     this.warm();
+    this.approachAngle=0;
+    this.turned=false;
     this.rebase(star);
     this.destination=new Vec3();
     this.callbacks.enter(star);
@@ -113,6 +117,7 @@ export class Flight {
     this.candidate=null;
     this.warmed=null;
     this.rebase(null);
+    this.approachAngle=0;
     if(old)this.callbacks.leave(old);
   }
 
@@ -212,8 +217,21 @@ export class Flight {
     this.desiredRadius=Math.max(this.threshold,next);
   }
 
+  /** Separate a foreground station and the sun on the initial approach.
+   * Ease the correction back out with the map. A manual orbit always wins. */
+  frameStation(center:Point,combinedRadius:number):void {
+    if(!this.anchor||this.turned||this.subject)return;
+    const dx=center.x,dz=center.z;
+    const a=Math.atan2(dz,dx)-this.azimuth;
+    const error=Math.atan2(Math.sin(a),Math.cos(a));
+    const minimum=Math.asin(clamp(combinedRadius/Math.max(1,Math.hypot(dx,dz)),0,.94));
+    if(Math.abs(error)<minimum)this.approachAngle=error-Math.sign(error||1)*minimum;
+  }
+
   rotate(dx:number,dy:number):void {
-    this.azimuth+=dx;
+    this.turned=true;
+    this.azimuth+=dx+this.approachAngle*this.systemMix;
+    this.approachAngle=0;
     this.tilt=clamp(this.tilt+dy,.047,this.anchor?Math.PI-.07:GALAXY_MAP.camera.maxBeta);
   }
 
@@ -258,7 +276,7 @@ export class Flight {
     c.radius=newRadius;
     if(!this.anchor||this.desiredRadius>LEAVE_RADIUS)this.tilt=Math.min(this.tilt,GALAXY_MAP.camera.maxBeta);
     this.shake*=Math.exp(-5.4*dt);
-    c.alpha=mix(c.alpha,this.azimuth+this.shake*Math.sin(this.elapsed*71),response);
+    c.alpha=mix(c.alpha,this.azimuth+this.approachAngle*this.systemMix+this.shake*Math.sin(this.elapsed*71),response);
     c.beta=mix(c.beta,this.tilt+this.shake*Math.cos(this.elapsed*85),response);
     if(this.anchor && this.desiredRadius>LEAVE_RADIUS && c.radius>=LEAVE_RADIUS)this.leave();
     if(!this.anchor&&this.returning&&this.camera.radius>=LEAVE_RADIUS){
