@@ -1,60 +1,116 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  MeshBuilder,
-  NullEngine,
-  Scene,
-  SceneLoader,
-} from "@babylonjs/core";
-import { SystemAssetRegistry } from "../../src/scenes/system/SystemAssetRegistry";
+  createDefaultShipDesign, getShipDesignLayout, SHIP_MODULE_DEFINITIONS, SHIP_WEAPON_SECTION_MODULES,
+} from "../../src/data/ShipDesigns";
+import {
+  STARBASE_BUILDING_KINDS, STARBASE_LEVEL_DEFINITIONS, STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS,
+} from "../../src/data/Starbase";
+import { Frame } from "../../src/engine/Frame";
+import { Pose, Vec3 } from "../../src/engine/math";
+import { VERTEX_STRIDE, type Model } from "../../src/engine/models/Geometry";
+import { shipHardpoints } from "../../src/engine/models/Loadout";
+import { SystemAssetRegistry } from "../../src/engine/SystemAssetRegistry";
 
-test("system asset registry imports one source for differently-scaled templates", async () => {
-  const engine = new NullEngine();
-  const scene = new Scene(engine);
-  const registry = new SystemAssetRegistry(scene);
-  const originalImportMeshAsync = SceneLoader.ImportMeshAsync;
-  let importCount = 0;
+function validate(model:Model) {
+  const count=model.vertices.length/VERTEX_STRIDE;
+  assert.ok(Number.isInteger(count) && count>0,model.name);
+  assert.ok(model.vertices.every(Number.isFinite),model.name);
+  assert.ok(model.indices.length>0&&model.indices.length%3===0,model.name);
+  assert.ok(model.indices.every(index=>index<count),model.name);
+  assert.ok(model.radius>0,model.name);
+}
 
-  SceneLoader.ImportMeshAsync = (async () => {
-    importCount += 1;
-    const mesh = MeshBuilder.CreateBox(`cached-source-${importCount}`, { size: 1 }, scene);
-    return {
-      meshes: [mesh],
-      particleSystems: [],
-      skeletons: [],
-      animationGroups: [],
-      transformNodes: [],
-      geometries: [],
-      lights: [],
-      spriteManagers: [],
-    };
-  }) as unknown as typeof SceneLoader.ImportMeshAsync;
+test("system asset registry shares geometry across scales, paints and edits",()=>{
+  const registry=new SystemAssetRegistry();
+  const frame=new Frame();
+  const design=createDefaultShipDesign(0,"constructionShip");
+  const source=registry.ship(design.shipKind,2,design);
+  const a=registry.shipPose(source,new Pose(),1.02);
+  const b=registry.shipPose(source,new Pose(),.82);
+  registry.drawShip(frame,source,a,{paint:[1,0,0]});
+  registry.drawShip(frame,registry.ship(design.shipKind,2),b,{paint:[0,1,0]});
+  const hulls=frame.instances.filter(item=>item.model===source.hull.body);
+  assert.equal(hulls.length,2);
+  assert.ok(Math.abs(hulls[0].pose.scale*source.hull.body.radius*2-1.02)<1e-6);
+  assert.ok(Math.abs(hulls[1].pose.scale*source.hull.body.radius*2-.82)<1e-6);
+  assert.notDeepEqual(hulls[0].paint,hulls[1].paint);
+  design.utilityModuleIds[0]="";
+  const changed=registry.ship(design.shipKind,2,design);
+  assert.strictEqual(changed.hull,source.hull);
+  assert.ok(source.parts[0].component);
+  assert.equal(changed.parts[0].component,undefined);
+  assert.equal(changed.parts[1].point.name,source.parts[1].point.name);
+  registry.dispose();
+  assert.notStrictEqual(registry.ship(design.shipKind,2).hull,source.hull);
+});
 
-  try {
-    const [systemInstance, tacticalInstance] = await Promise.all([
-      registry.instantiate({
-        key: "playerShip:constructionShip",
-        rootUrl: "/ships/construction_ship/",
-        fileName: "model.glb",
-        targetSize: 1.02,
-      }, "system-instance"),
-      registry.instantiate({
-        key: "tacticalShip:constructionShip",
-        rootUrl: "/ships/construction_ship/",
-        fileName: "model.glb",
-        targetSize: 0.82,
-      }, "tactical-instance"),
-    ]);
+test("all hulls, modules, facilities and starbase tiers have indexed geometry at every detail level",()=>{
+  const registry=new SystemAssetRegistry();
+  for(const detail of [0,1,2] as const){
+    const hullNames=new Set<string>();
+    for(const kind of STARBASE_SHIP_KINDS){
+      const shape=registry.ship(kind,detail);
+      hullNames.add(shape.hull.body.name);
+      validate(shape.hull.body);
+      if(shape.sockets)validate(shape.sockets);
+      for(const joint of shape.hull.moving)validate(joint.model);
+      if(detail>0)assert.ok(shape.parts.every(p=>p.component),kind);
+      if(kind!=="defensePlatform")assert.ok(shape.hull.ports.length>0);
+    }
+    assert.equal(hullNames.size,9);
+    for(const part of Object.values(SHIP_MODULE_DEFINITIONS)){
+      const component=registry.equipment(part.id,detail);
+      validate(component.model);
+      assert.equal(!!component.emitter,part.slotType==="weapon");
+    }
+    for(const building of STARBASE_BUILDING_KINDS){
+      const facility=registry.facility(building,detail);
+      validate(facility.body);
+      for(const joint of facility.moving)validate(joint.model);
+    }
+    for(const level of STARBASE_LEVEL_ORDER){
+      const asset=registry.station(level,detail);
+      const def=STARBASE_LEVEL_DEFINITIONS[level];
+      validate(asset.body);
+      assert.equal(asset.berths.length,def.buildingSlots);
+      assert.equal(asset.hangars.length,def.buildingSlots);
+      assert.equal(asset.projectors.length,def.combat.weaponMounts.length);
+      const frame=new Frame();
+      registry.drawStation(frame,asset,new Pose(),{
+        buildings:STARBASE_BUILDING_KINDS,construction:{slot:1,fraction:.4,building:"shipyard"},
+        shipyard:{kind:"corvette",fraction:.3},progress:.8,
+      });
+      assert.ok(frame.instances.length>0);
+      assert.ok(frame.lines.length>0);
+    }
+  }
+});
 
-    assert.equal(importCount, 1);
-    assert.ok(systemInstance);
-    assert.ok(tacticalInstance);
-    assert.ok(Math.abs(systemInstance.scaling.x - 1.02) < 1e-6);
-    assert.ok(Math.abs(tacticalInstance.scaling.x - 0.82) < 1e-6);
-  } finally {
-    SceneLoader.ImportMeshAsync = originalImportMeshAsync;
-    registry.dispose();
-    scene.dispose();
-    engine.dispose();
+test("deck sockets remain aligned to section, size and slot index through refits",()=>{
+  const registry=new SystemAssetRegistry();
+  for(const section of SHIP_WEAPON_SECTION_MODULES)for(const kind of section.shipKinds){
+    const draft=createDefaultShipDesign(1,kind);
+    const previous=registry.ship(kind,2,draft);
+    for(let i=0;i<draft.weaponSectionModuleIds.length;i++){
+      draft.weaponSectionModuleIds[i]=section.id;
+      draft.defenseSectionModuleIds[i]=section.pairedDefenseSectionModuleId!;
+      const {weaponSlots,defenseSlots,utilitySlots}=getShipDesignLayout(draft);
+      const sockets=shipHardpoints(draft);
+      const weapons=sockets.filter(p=>p.kind==="weapon");
+      assert.deepEqual(weapons.map(p=>p.size),weaponSlots.map(w=>w.size));
+      assert.equal(defenseSlots.length,sockets.filter(p=>p.kind==="defense").length);
+      assert.equal(utilitySlots.length,sockets.filter(p=>p.kind==="utility").length);
+      assert.equal(new Set(sockets.map(p=>p.name)).size,sockets.length);
+      assert.equal(new Set(sockets.map(p=>p.mount.position.tuple().join(","))).size,sockets.length);
+      const updated=registry.ship(kind,2,draft);
+      assert.strictEqual(previous.hull,updated.hull);
+      for(const [index,socket] of weapons.entries()){
+        assert.equal(index,socket.index);
+        assert.ok(socket.mount.scale>0);
+        const point=registry.shipEmitter(updated,new Pose(),socket.index);
+        assert.ok(Number.isFinite(Vec3.distance(point,new Vec3())));
+      }
+    }
   }
 });
