@@ -1,5 +1,6 @@
 import type { NebulaRegion } from "../data/Nebula";
 import { PlanetType, StarType, STAR_TYPES } from "../data/StarMap";
+import type { TerritoryField } from "./Territory";
 import { Camera } from "./Camera";
 import { clamp, hashString, mix, Point, Pose, RGB, TAU, Vec3 } from "./math";
 import type { Model } from "./models/Geometry";
@@ -48,6 +49,7 @@ export interface GalaxyLayer {
   scale: number;
   opacity: number;
   core: boolean;
+  territory?: TerritoryField;
 }
 export interface NebulaVolume {
   region: NebulaRegion;

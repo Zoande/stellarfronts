@@ -1,3 +1,4 @@
+import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "./Territory";
 import type { Frame, ModelInstance } from "./Frame";
 import { packUniforms,packBodies,packModel,packEffects } from "./InstanceData";
 import type { Pipelines } from "./Pipelines";
@@ -54,7 +55,10 @@ export class Batches {
   private readonly stroke: Stream;
   private readonly body: Stream;
   private readonly cloud: Stream;
-  readonly global: GPUBindGroup;
+  global: GPUBindGroup;
+  private territory:GPUTexture;
+  private lastField?:TerritoryField;
+  private version=-1;
   private tick = 0;
   triangles = 0;
   calls = 0;
@@ -64,16 +68,43 @@ export class Batches {
     this.globals = device.createBuffer({
       label:"Universe constants",size:this.uniformArray.byteLength,usage:GPUBufferUsage.UNIFORM|GPUBufferUsage.COPY_DST,
     });
-    this.global = device.createBindGroup({ layout:pipes.global, entries:[
-      { binding:0,resource:{ buffer:this.globals } },
-      { binding:1,resource:pipes.noise.createView() },
-      { binding:2,resource:pipes.repeat },
-    ] });
+    this.territory=this.makeField(1,1);
+    this.global=this.bindGlobals();
     this.model = new Stream(pipes,"Hull instances");
     this.body = new Stream(pipes,"Celestial bodies");
     this.sprite = new Stream(pipes,"Sprites");
     this.stroke = new Stream(pipes,"Paths");
     this.cloud = new Stream(pipes,"Nebula volumes");
+  }
+
+  private makeField(width:number,height:number):GPUTexture {
+    return this.pipes.device.createTexture({
+      label:"Empire borders",size:[width,height],format:"rgba8unorm",
+      usage:GPUTextureUsage.COPY_DST|GPUTextureUsage.TEXTURE_BINDING,
+    });
+  }
+
+  private bindGlobals():GPUBindGroup {
+    const pipes=this.pipes;
+    return pipes.device.createBindGroup({ layout:pipes.global, entries:[
+      { binding:0,resource:{ buffer:this.globals } },
+      { binding:1,resource:pipes.noise.createView() },
+      { binding:2,resource:pipes.repeat },
+      { binding:3,resource:this.territory.createView() },
+    ] });
+  }
+
+  private territoryFor(field:TerritoryField):void {
+    if(field===this.lastField && this.version===field.version)return;
+    if(!this.lastField){
+      this.territory.destroy();
+      this.territory=this.makeField(TERRITORY_WIDTH,TERRITORY_HEIGHT);
+      this.global=this.bindGlobals();
+    }
+    this.lastField=field;
+    this.version=field.version;
+    this.pipes.device.queue.writeTexture({texture:this.territory},field.pixels,
+      {bytesPerRow:TERRITORY_WIDTH*4},[TERRITORY_WIDTH,TERRITORY_HEIGHT]);
   }
 
   private modelsFor(f:Frame):void {
@@ -115,6 +146,7 @@ export class Batches {
   }
 
   prepare(f: Frame, width: number, height: number):void {
+    if(f.galaxy?.territory)this.territoryFor(f.galaxy.territory);
     this.tick++;
     this.triangles=this.calls=0;
     packUniforms(this.uniformArray,f,width,height);
@@ -167,6 +199,7 @@ export class Batches {
   }
 
   dispose():void {
+    this.territory.destroy();
     this.globals.destroy();
     for (const stream of [this.sprite,this.cloud,this.body,this.model,this.stroke]) stream.dispose();
     for (const gpu of this.models.values()) {

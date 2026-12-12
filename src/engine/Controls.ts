@@ -103,7 +103,8 @@ export class Controls {
         const prev=Math.hypot(p.x-other.x,p.y-other.y);
         const next=Math.hypot(x-other.x,y-other.y);
         if(prev>4&&next>4)this.handlers.zoom(Math.log(prev/next),(x+other.x)/2,(y+other.y)/2);
-        this.handlers.pan?.(-dx*.32/height,dy*.32/height);
+        // A two-finger gesture has a single zoom pivot. Panning at the
+        // same time would clear the chosen star on each touch event.
       }else if(this.inspect || p.button===2 || ev.altKey){
         this.handlers.rotate(-dx*.006,-dy*.005);
       }else{

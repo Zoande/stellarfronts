@@ -81,6 +81,7 @@ vec3 space(vec3 dir){
 `;
 export const skyVertex=`void main(){ gl_Position=vec4(corner(),-1,1); }`;
 export const skyFragment=sky+`
+uniform highp sampler2D frontier;
 out vec4 outColor;
 void main(){
   vec3 dir=ray(gl_FragCoord.xy);
@@ -90,15 +91,31 @@ void main(){
     vec2 p=(dir*d-galaxy.xyz).xz/(vec2(750,500)*galaxy.w);
     float r=length(p);
     if(d>0. && r<1.28){
-      float a=fbm(vec3(p*6.,1.));
-      float m=fbm(vec3(p*21.,3.)+a);
-      float phi=atan(p.y,p.x)-(r-.25)/.67*2.5*pi+.19*a+.09*m;
-      float arm=.5+.5*cos(phi*4.);
-      float intensity=(.08*arm+.228*sq(arm)*exp(-sq((r-.61)*2.65)))*sat(.49+a*.79+m*1.38);
-      vec3 neb=mix(vec3(.079,.154,.39),vec3(.28,.155,.29),sat(.23+a*1.9))*intensity;
-      float k=r*(1.+.25*a+.13*m);
-      if(dust.y>.5)neb+=vec3(1,.57,.284)*(.24*exp(-k*8.)+.78*exp(-k*21.)+4.*exp(-k*79.));
-      c+=neb*dust.x*(1.-smoothstep(.88,1.21,r));
+      float t=atan(p.y,p.x),a=t-2.85*r;
+      vec3 knot=vec3(r*cos(a),r*sin(a),.8);
+      float loose=fbm(vec3(p*4.,1.4)),broad=fbm(knot*9.5+loose*.39);
+      float m=fbm(knot*34.+broad);
+      float phi=t-(r-.25)/.67*2.5*pi+.22*broad+.39*loose+.097*m;
+      float arm=.5+.5*cos(phi*4.),lane=.5+.5*cos(phi*4.-1.03+.51*m);
+      float dark=sq(lane)*smoothstep(.11,.58,.41+broad*.69-m*.46);
+      float intensity=(.083*arm+.42*sq(arm))*sq(sat(.38+broad*.67+m*.52+loose*.31));
+      vec3 neb=mix(vec3(.061,.34,.52),vec3(.26,.26,.65),sat(.51+loose*1.6))*intensity;
+      float k=r*(1.+.26*broad+.095*m+.19*loose);
+      if(dust.y>.5)neb+=mix(vec3(1,.254,.063),vec3(1,.671,.34),exp(-k*8.21))*
+        (.39*exp(-k*8.21)+1.17*exp(-k*18.)+6.9*exp(-k*74.))*(1.-.91*smoothstep(.24,.51,.19+broad*.47+m*.34));
+      float sparkle=smoothstep(.811,1.,hash(floor(p*593.)))+smoothstep(.938,1.,hash(floor(p*320.)));
+      c+=neb*dust.x*(1.-smoothstep(.88,1.17,r))*(1.-.85*dark*smoothstep(.018,.117,r))*(.814+sparkle);
+    }
+  }
+  if(effects.w>.5 && abs(dir.y)>.001){
+    float d=galaxy.y/dir.y;
+    vec2 uv=(dir*d-galaxy.xyz).xz/(vec2(textureSize(frontier,0))*galaxy.w)+.5;
+    if(d>0. && all(greaterThan(uv,vec2(0))) && all(lessThan(uv,vec2(1)))){
+      vec4 t=textureLod(frontier,uv,0.);
+      float dist=(t.a-.5)*18.,w=clamp(d*2.*up.w/(galaxy.w*viewport.y),.1,2.1);
+      float edge=1.-smoothstep(.31*w,.94*w+.19,abs(dist));
+      float glow=.119*exp(-abs(dist)/(w*1.42+.45));
+      c+=t.rgb*t.rgb*(.62*edge+glow+.048*smoothstep(-w,w,dist))*dust.x;
     }
   }
   outColor=vec4(film(c),1);
@@ -336,7 +353,7 @@ void main(){
   if(style==0){
     float core=1.-smoothstep(.078,.173,r);
     float spikes=exp(-p.x*51.-p.y*4.)+exp(-p.y*58.-p.x*3.1);
-    lum=core+.59*exp(-r*4.4)+.47*exp(-r*11.)+.35*spikes;
+    lum=core+.54*exp(-r*5.7)+.39*exp(-r*11.)+.21*spikes;
   }else if(style==2)lum=1.-smoothstep(.43,1.47,abs((r-.82)*info.y));
   else if(style==3)lum=exp(-abs(r-.75)*46.)+.38*exp(-abs(r-.71)*11.);
   else if(style==4)lum=exp(-p.x*12.-p.y*2.)+.5*exp(-r*4.);

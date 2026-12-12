@@ -42,7 +42,7 @@ export function packUniforms(a:Float32Array,f:Frame,width:number,height:number):
       a.set([...axis.x.scale(1/size).tuple(),0,...axis.y.scale(1/size).tuple(),0,...axis.z.scale(.5/size).tuple(),0],44);
       relative(a,56,focus.center,c.eye,size);
     } else a[59]=0;
-    a.set([+f.settings.bloom,f.lights.length,+!f.settings.motion,0],60);
+    a.set([+f.settings.bloom,f.lights.length,+!f.settings.motion,+!!gal?.territory],60);
     f.lights.forEach((lamp,i)=>{
       relative(a,64+i*8,lamp.center,c.eye,lamp.radius);
       a.set([...lamp.color,lamp.power],68+i*8);

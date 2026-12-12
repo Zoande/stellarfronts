@@ -1,3 +1,19 @@
+@group(0) @binding(3) var frontier: texture_2d<f32>;
+
+fn territory(dir: vec3f) -> vec3f {
+  if (g.effects.w<.5 || abs(dir.y)<.001) { return vec3f(0); }
+  let d=g.galaxy.y/dir.y;
+  let uv=(dir*d-g.galaxy.xyz).xz/(vec2f(textureDimensions(frontier))*g.galaxy.w)+.5;
+  if (d<0. || any(uv<=vec2f(0)) || any(uv>=vec2f(1))) { return vec3f(0); }
+  let t=textureSampleLevel(frontier,repeatLinear,uv,0.);
+  let dist=(t.a-.5)*18.;
+  let width=clamp(d*2.*g.up.w/(g.galaxy.w*g.viewport.y),.1,2.1);
+  let edge=1.-smoothstep(.31*width,.94*width+.19,abs(dist));
+  let glow=.119*exp(-abs(dist)/(width*1.42+.45));
+  let fill=.048*smoothstep(-width,width,dist);
+  return t.rgb*t.rgb*(.62*edge+glow+fill)*g.dust.x;
+}
+
 // A stratified spiral disk behind the strategic plane. Pitch, arm count and
 // ellipticity follow GalaxyMap. The dark channels are foreground dust lanes.
 fn spiral(dir: vec3f) -> vec3f {
@@ -8,24 +24,48 @@ fn spiral(dir: vec3f) -> vec3f {
   let p = (dir*depth-center).xz/(vec2f(750,500)*g.galaxy.w);
   let r = length(p);
   if (r > 1.32) { return vec3f(0); }
-  let q = vec3f(p*6.,1.);
-  let swirl = fbm(q);
-  let m = detailNoise(q*3.4 + swirl);
-  let phi = atan2(p.y,p.x) - (r-.25)/.67*2.5*pi + .19*swirl + .09*m;
-  let arm = .5+.5*cos(phi*4.);
-  let w = sq(arm)*exp(-sq((r-.61)*2.65));
-  let cloud = mix(vec3f(.079,.154,.39),vec3f(.28,.155,.29),sat(.23+swirl*1.9));
-  let band = (.088*arm+.22*w)*sat(.49+swirl*.79+m*1.38);
-  var color = cloud * band * (1.-smoothstep(.87,1.19,r));
-  let dust = smoothstep(.33,.56,m*.55+swirl*.28+.26);
-  color *= 1.-dust*.7;
+  // Lay a sheared noise field along the arms. Narrow warm dust lanes run
+  // beside the colder, wider knots of new stars, including inside the bulge.
+  let t = atan2(p.y,p.x);
+  let loose = fbm(vec3f(p*4.,1.4));
+  let a = t-2.85*r + .026*loose;
+  let knot = vec3f(r*cos(a),r*sin(a),.8);
+  let broad = fbm(knot*9.5+loose*.39);
+  let striae = detailNoise(knot*34.+broad);
+  let curl = broad*.22+loose*.39+striae*.097;
+  let phi = t - (r-.25)/.67*2.5*pi + curl;
+  let arc = .5+.5*cos(phi*4.);
+  let taper = smoothstep(.081,.32,r)*(1.-smoothstep(.819,1.103,r));
+  let lane = .5+.5*cos(phi*4.-1.03+striae*.51);
+  let crack = sat(.38 + broad*.67 + striae*.52 + .31*loose);
+  let cold = mix(vec3f(.061,.34,.52),vec3f(.26,.26,.65),sat(.51+loose*1.6));
+  let gas = mix(cold,vec3f(.98,.31,.16),smoothstep(.42,.81,striae+loose*.49));
+  let masses = (.088*arc+.39*sq(arc)) * sq(crack)*taper;
+  let filament = exp(-abs(striae+.41*broad)*9.);
+  let dark = sq(lane)*smoothstep(.11,.58,.41+broad*.69-striae*.46);
+  var color = gas*masses*(.49+.58*filament+.21*striae);
+  color += vec3f(.119,.249,.46) * (arc*.033 + .025)*taper*sat(.45+broad);
+  color += vec3f(.39,.177,.081) * sq(lane)*taper*.12*sq(crack);
   if (g.dust.y > .5) {
-    let k = r*(1.+.25*swirl+.13*m);
-    let halo = exp(-k*8.);
-    let central = .24*halo+.78*exp(-k*21.)+4.*exp(-k*79.);
-    color += vec3f(1.,.605,.35)*central*(1.-dust*.84);
-    color += vec3f(.11,.18,.34)*exp(-k*4.)*(.44+swirl);
+    let k = r*(1.+.26*broad+.095*striae+.19*loose);
+    let halo = exp(-k*8.21);
+    let bar = abs(dot(p,vec2f(-.311,.951))) + abs(dot(p,vec2f(.951,.311)))*.16;
+    let central = .39*halo+1.17*exp(-k*18.)+6.9*exp(-k*74.);
+    let shadow = smoothstep(.24,.51,.19+broad*.47+striae*.34);
+    let ochre = mix(vec3f(1.,.254,.063),vec3f(1.,.671,.34),sat(halo*1.52));
+    let shine = .137*exp(-bar*16.)*exp(-r*3.3) + central;
+    color += ochre*shine*(1.-shadow*.96);
+    color += vec3f(.28,.11,.134)*exp(-k*5.)*sat(.39+striae+.55*loose);
   }
+  color *= 1.-dark*.87*smoothstep(.018,.117,r);
+  // Unresolved star clusters. Sub-pixel scintillation is confined to the
+  // galactic plane, stable when the camera is stationary and fades up close.
+  let zoom = sat(depth/(g.galaxy.w*450.));
+  let grain = hash2(floor(p*593.));
+  let nuggets = hash2(floor(p*320.));
+  let scatter = smoothstep(.81,1.,grain)*.38+smoothstep(.937,1.,nuggets)*1.51;
+  color *= .918+(.475+zoom*.82)*scatter*smoothstep(.044,.17,r);
+  color += gas*masses*scatter*.29;
   return color * g.dust.x;
 }
 
@@ -42,7 +82,7 @@ struct Cloud {
 }
 @fragment fn skyFragment(@builtin(position) p: vec4f) -> @location(0) vec4f {
   let dir = screenRay(p.xy);
-  return vec4f(deepSpace(dir)+spiral(dir),1.);
+  return vec4f(deepSpace(dir)+spiral(dir)+territory(dir),1.);
 }
 
 struct CloudOut {
@@ -85,7 +125,7 @@ struct CloudOut {
   var transmission = 1.;
   let drift = g.screen.z*.006;
   for (var i = 0; i < steps; i++) {
-    let x = eye + dir*(start+(f32(i)+.29+.42*jitter)*dt);
+    let x = eye + dir*(start+(f32(i)+.41+.18*jitter)*dt);
     let falloff = sat(1.0-dot(x,x));
     let p = x*2.87 + vec3f(seed,3.,drift);
     let warp = noise3(p*1.55).xyz-.5;

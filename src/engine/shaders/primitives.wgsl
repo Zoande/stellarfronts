@@ -64,9 +64,9 @@ struct SpriteOut {
   switch mode {
     case 0: { // Stellar markers, readable even with post bloom disabled.
       let core = 1.-smoothstep(.082,.181,r);
-      let halo = .73*exp(-r*6.4)+.44*exp(-r*14.);
+      let halo = .47*exp(-r*7.9)+.37*exp(-r*14.);
       let spikes = exp(-abs(p.x)*53.-abs(p.y)*4.) + exp(-abs(p.y)*57.-abs(p.x)*3.1);
-      out = c*(1.07*core+halo+spikes*.32)+vec3f(.52)*core*core;
+      out = c*(1.07*core+halo+spikes*.184)+vec3f(.28)*core*core;
     }
     case 2: {
       let ring = 1.-smoothstep(.45,1.37,abs((r-.82)*radius));

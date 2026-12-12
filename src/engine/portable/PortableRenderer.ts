@@ -1,3 +1,4 @@
+import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "../Territory";
 import type { Frame, ModelInstance } from "../Frame";
 import { packBodies, packEffects, packModel, packUniforms } from "../InstanceData";
 import { randomStream } from "../math";
@@ -67,6 +68,9 @@ export class PortableRenderer implements Renderer {
   private uniform!:WebGLBuffer;
   private quad!:WebGLBuffer;
   private noise!:WebGLTexture;
+  private territory!:WebGLTexture;
+  private lastField?:TerritoryField;
+  private version=-1;
   private constants=new Float32Array(128);
   private streams!:Record<Exclude<Pipeline,"sky">,Stream>;
   private meshes=new Map<Model,Mesh>();
@@ -122,6 +126,17 @@ export class PortableRenderer implements Renderer {
     gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA8,64,64,64,0,gl.RGBA,gl.UNSIGNED_BYTE,data);
     gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_3D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    this.territory=gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,this.territory);
+    gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,1,1,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.activeTexture(gl.TEXTURE0);
+    const sky=this.programs.get("sky")!;
+    gl.useProgram(sky);
+    gl.uniform1i(gl.getUniformLocation(sky,"frontier"),1);
+    this.lastField=undefined;
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.GEQUAL);
     gl.clearDepth(0);
@@ -202,6 +217,14 @@ export class PortableRenderer implements Renderer {
     const s=this.streams;
     packBodies(frame,s.body.reserve(frame.bodies.length),this.order);
     packEffects(frame,s.sprite.reserve(frame.sprites.length),s.line.reserve(frame.lines.length),s.cloud.reserve(frame.clouds.length));
+    const field=frame.galaxy?.territory;
+    if(field && (field!==this.lastField||this.version!==field.version)){
+      gl.activeTexture(gl.TEXTURE1);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,TERRITORY_WIDTH,TERRITORY_HEIGHT,0,gl.RGBA,gl.UNSIGNED_BYTE,field.pixels);
+      gl.activeTexture(gl.TEXTURE0);
+      this.lastField=field;
+      this.version=field.version;
+    }
     this.quads("sky",1);
     this.quads("cloud",frame.clouds.length);
     this.quads("body",this.order.length);
@@ -224,6 +247,7 @@ export class PortableRenderer implements Renderer {
     }
     if(this.fence)gl.deleteSync(this.fence);
     gl.deleteTexture(this.noise);
+    gl.deleteTexture(this.territory);
     gl.deleteBuffer(this.uniform);
     gl.deleteBuffer(this.quad);
     this.instances.clear();

@@ -63,6 +63,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     { binding:0, visibility:both, buffer:{ type:"uniform" } },
     { binding:1, visibility:fragment, texture:{ viewDimension:"3d" } },
     { binding:2, visibility:fragment, sampler:{} },
+    { binding:3, visibility:fragment, texture:{} },
   ] });
   const storage = device.createBindGroupLayout({ label:"Instance stream", entries:[
     { binding:0, visibility:both, buffer:{ type:"read-only-storage" } },
