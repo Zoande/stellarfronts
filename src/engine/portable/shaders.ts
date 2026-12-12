@@ -1,0 +1,379 @@
+// Reduced single-pass shaders for WebGL 2 devices. All six programs use
+// exactly the same camera and instance streams as the WebGPU pipelines.
+export const common=`#version 300 es
+precision highp float;
+precision highp int;
+precision highp sampler3D;
+layout(std140) uniform Scene {
+  vec4 right,up,forward,screen,viewport,sun,sunlight,galaxy,dust,cloud,accent;
+  vec4 shadowX,shadowY,shadowZ,shadowOrigin,effects,lamps[16];
+};
+uniform sampler3D noiseMap;
+const float pi=3.141592654;
+float sq(float a){return a*a;}
+float sat(float a){return clamp(a,0.,1.);}
+float hash(vec2 p) {
+  vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
+  v+=dot(v,v.yzx+33.33);
+  return fract((v.x+v.y)*v.z);
+}
+vec3 noise3D(vec3 p){return textureLod(noiseMap,(p+.5)/64.,0.).rgb;}
+float n(vec3 p){return noise3D(p).x*2.-1.;}
+const mat3 twist=mat3(0.,.8,.6,-.8,.36,-.48,-.6,-.48,.64);
+float fbm(vec3 p){
+  vec3 a=twist*p*2.03+9.73;
+  vec3 b=twist*a*2.04+8.53;
+  vec3 c=twist*b*2.01+3.19;
+  return dot(vec4(n(p),n(a),n(b),n(c)),vec4(.57,.29,.145,.0725));
+}
+vec3 film(vec3 x){
+  x=max(x,vec3(0));
+  return pow(clamp((x*(2.51*x+.03))/(x*(2.43*x+.59)+.14),0.,1.),vec3(.4545));
+}
+vec4 project(vec3 p){
+  float w=dot(p,forward.xyz);
+  return vec4(dot(p,right.xyz)/right.w,dot(p,up.xyz)/up.w,2.*forward.w-w,w);
+}
+vec3 ray(vec2 coord){
+  vec2 ndc=coord/screen.xy*2.-1.;
+  return normalize(forward.xyz+right.xyz*ndc.x*right.w+up.xyz*ndc.y*up.w);
+}
+`;
+export const attributes=`
+layout(location=4) in vec4 i0;
+layout(location=5) in vec4 i1;
+layout(location=6) in vec4 i2;
+layout(location=7) in vec4 i3;
+layout(location=8) in vec4 i4;
+#ifndef MESH
+layout(location=0) in vec2 vertexCorner;
+vec2 corner(){return vertexCorner;}
+#endif
+`;
+
+const sky=`
+float pinpoints(vec3 d,float density,float cutoff){
+  vec2 cell=d.xy/max(abs(d.z),.001);
+  if(abs(d.x)>max(abs(d.y),abs(d.z)))cell=d.yz/abs(d.x)+3.5;
+  else if(abs(d.y)>abs(d.z))cell=d.zx/abs(d.y)+7.5;
+  cell*=density;
+  vec2 id=floor(cell);
+  float h=hash(id);
+  vec2 r=vec2(hash(id+7.13),hash(id+1.314));
+  vec2 uv=fract(cell)-(.15+.7*r);
+  float size=max(.0006,up.w*1.53/screen.y)*density;
+  return step(cutoff,h)*exp(-dot(uv,uv)/sq(size))*(.29+pow(sat((h-cutoff)/(1.-cutoff)),5.)*2.);
+}
+vec3 space(vec3 dir){
+  if(viewport.w>.5)return mix(vec3(.002,.003,.009),vec3(.012,.036,.061),sat(dot(dir,forward.xyz)));
+  vec3 p=dir*3.4+vec3(8,3,1)+dust.w*.028;
+  vec3 bend=noise3D(p*1.37)-.5;
+  float haze=fbm(p+bend*.44);
+  float arc=dot(dir,normalize(vec3(-.37,.54,-.58)))+.24+haze*.14;
+  float structure=fbm((p+.34*bend+.22*haze)*5.);
+  float edge=abs(arc+structure*.095);
+  vec3 hue=mix(vec3(.026,.216,.338),vec3(.425,.143,.061),smoothstep(-.05,.15,structure+haze*.2));
+  float light=1.35*sq(sat(.47+1.54*haze-.514*structure));
+  vec3 c=vec3(.002,.004,.012)+(.026+.33*exp(-edge*18.))*hue*light*(1.-.89*exp(-edge*71.));
+  if(viewport.z>.5)c+=vec3(.611,.772,1.)*(pinpoints(dir,238.,.928)*.311+pinpoints(dir,73.,.94)*.87);
+  return c;
+}
+`;
+export const skyVertex=`void main(){ gl_Position=vec4(corner(),-1,1); }`;
+export const skyFragment=sky+`
+out vec4 outColor;
+void main(){
+  vec3 dir=ray(gl_FragCoord.xy);
+  vec3 c=space(dir);
+  if(dust.x>0. && abs(dir.y)>.001){
+    float d=(galaxy.y-4.*galaxy.w)/dir.y;
+    vec2 p=(dir*d-galaxy.xyz).xz/(vec2(750,500)*galaxy.w);
+    float r=length(p);
+    if(d>0. && r<1.28){
+      float a=fbm(vec3(p*6.,1.));
+      float m=fbm(vec3(p*21.,3.)+a);
+      float phi=atan(p.y,p.x)-(r-.25)/.67*2.5*pi+.19*a+.09*m;
+      float arm=.5+.5*cos(phi*4.);
+      float intensity=(.08*arm+.228*sq(arm)*exp(-sq((r-.61)*2.65)))*sat(.49+a*.79+m*1.38);
+      vec3 neb=mix(vec3(.079,.154,.39),vec3(.28,.155,.29),sat(.23+a*1.9))*intensity;
+      float k=r*(1.+.25*a+.13*m);
+      if(dust.y>.5)neb+=vec3(1,.57,.284)*(.24*exp(-k*8.)+.78*exp(-k*21.)+4.*exp(-k*79.));
+      c+=neb*dust.x*(1.-smoothstep(.88,1.21,r));
+    }
+  }
+  outColor=vec4(film(c),1);
+}
+`;
+
+export const cloudVertex=`
+flat out vec4 sphere,tint,second;
+flat out float seed;
+void main(){
+  sphere=i0;tint=i1;second=i2;seed=i3.x;
+  vec4 p=project(i0.xyz);
+  vec2 uv=corner();
+  if(p.w>i0.w*1.2){
+    vec2 size=i0.w*(1./vec2(right.w,up.w)+abs(p.xy/p.w))/(p.w-i0.w);
+    uv=clamp(p.xy/p.w+uv*size,-1.,1.);
+  }
+  gl_Position=vec4(uv,-1.,1.);
+}
+`;
+export const cloudFragment=`
+flat in vec4 sphere,tint,second;
+flat in float seed;
+out vec4 outColor;
+void main(){
+  vec3 shape=vec3(1,1.72,1);
+  vec3 d=normalize(ray(gl_FragCoord.xy)*shape);
+  vec3 p=-sphere.xyz*shape/sphere.w;
+  float b=dot(-p,d);
+  float disc=1.-sq(length(cross(p,d)));
+  if(disc<=0.||b+sqrt(disc)<=0.)discard;
+  float start=max(0.,b-sqrt(disc)),stepSize=(b+sqrt(disc)-start)*.2;
+  vec3 sum=vec3(0);
+  float opacity=0.;
+  for(int i=0;i<5;i++){
+    vec3 x=p+d*(start+(float(i)+.51)*stepSize);
+    vec3 v=x*3.75+vec3(seed,3.,screen.z*.005);
+    float m=fbm(v+.46*(noise3D(v*1.5)-.5));
+    float l=sq(sat(1.-dot(x,x)))*sat(.4+1.12*m+fbm(v*3.5)*.51)*stepSize;
+    sum+=mix(tint.xyz,second.xyz,sat(.57+m*2.))*l;
+    opacity+=l;
+  }
+  outColor=vec4(film(sum*.19)*tint.a,sat(opacity*.61*tint.a));
+}
+`;
+
+export const bodyVertex=`
+flat out vec4 sphere,data,tint,axis;
+void main(){
+  sphere=i0;data=i1;tint=i2;axis=i3;
+  gl_Position=vec4(i4.xy+corner()*i4.zw,-1,1);
+}
+`;
+export const bodyFragment=sky+`
+flat in vec4 sphere,data,tint,axis;
+out vec4 outColor;
+vec3 local(vec3 nrm,float angle){
+  vec3 z=normalize(cross(vec3(1,0,0),axis.xyz));
+  vec3 x=cross(axis.xyz,z);
+  vec2 f=vec2(dot(nrm,x),dot(nrm,z));
+  float s=sin(angle),c=cos(angle);
+  return vec3(c*f.x-s*f.y,dot(nrm,axis.xyz),s*f.x+c*f.y);
+}
+void main(){
+  vec3 dir=ray(gl_FragCoord.xy);
+  vec3 center=sphere.xyz/sphere.w;
+  float impact=length(cross(center,dir));
+  float d=dot(center,dir);
+  if(d<0.)discard;
+  float hit=d-sqrt(max(0.,1.-impact*impact));
+  vec3 norm=normalize(dir*hit-center);
+  float time=screen.z;
+  vec3 seed=vec3(data.y,4.291,8.75);
+  vec3 rgb=vec3(0);
+  float alpha=0.;
+  float depth=0.;
+  int kind=int(data.x);
+  float edge=max(.0001,d*2.*up.w/screen.y);
+  float mask=1.-smoothstep(1.-edge,1.+edge,impact);
+  if(kind<0){
+    if(kind==-11){
+      vec3 tangent=normalize(dir*d-center+vec3(.000001));
+      float x=dot(tangent,right.xyz)*impact;
+      float y=dot(tangent,up.xyz)*impact+.134*x;
+      float orbit=length(vec2(x,y*4.4));
+      float disk=exp(-abs(y)*5.)*smoothstep(.44,1.,impact)*(1.-smoothstep(2.,5.,orbit));
+      float arc=exp(-abs(impact-1.08)*11.);
+      float streak=.414+.586*sat(.53+fbm(vec3(orbit*21.,time*.057,data.y)));
+      rgb=vec3(1,.379,.109)*(disk*streak*2.2+arc*.53)*(1.+sat(x));
+      rgb+=vec3(1.,.823,.614)*exp(-abs(impact-1.)*83.)*2.1;
+      rgb+=space(normalize(dir-tangent*.238/max(.76,impact)))*(1.-mask);
+      alpha=1.-smoothstep(4.,6.,impact);
+    }else{
+      vec3 p=local(norm,time*.026+data.y);
+      float f=fbm(p*6.+seed+time*.033)+.49*fbm(p*37.+seed);
+      float surface=sat(.51+.64*f+.27*n(p*94.+seed));
+      float rim=exp(-16.*abs(impact-1.));
+      vec3 base=pow(tint.xyz,vec3(1.7));
+      rgb=base*(.39+surface*2.2)*mask+base*(.379*rim+.256*exp(-abs(impact-1.)*4.));
+      rgb+=base*max(0.,f)*rim*.961;
+      if(kind==-9||kind==-10){
+        vec3 a=normalize(axis.xyz+vec3(.37*cos(time*.64),0,.242*sin(time*.64)));
+        float perpendicular=abs(dot(dir*d-center,normalize(cross(a,dir))));
+        float jets=exp(-perpendicular*12./(1.+.34*impact))*exp(-impact*.32);
+        rgb+=vec3(.311,.742,1)*jets*(kind==-10?1.83:.64);
+      }
+      alpha=mask;
+    }
+  }else{
+    vec3 L=normalize(sun.xyz-sphere.xyz);
+    float nl=dot(L,norm),day=smoothstep(-.263,.491,nl);
+    float fresnel=pow(1.-sat(dot(norm,-dir)),3.);
+    vec3 p=local(norm,axis.w+time*.016);
+    vec3 v=p*3.7+seed;
+    float land=fbm(v+.52*(noise3D(v*1.57)-.5))+.24*fbm(v*4.12);
+    float detail=fbm(v*8.14);
+    float sea=0.,clouds=0.;
+    vec3 albedo=tint.xyz;
+    if(kind==1||kind==9){
+      float belt=p.y+.058*land+.016*detail;
+      float bands=.41*sin(37.*belt)+.241*sin(92.*belt)+.087*sin(329.*belt);
+      albedo=mix(tint.rgb*.26,kind==1?vec3(1,.781,.56):vec3(.418,.858,1.),sat(.553+bands+.3*land));
+    }else{
+      float coast=kind==6?-.083:kind==7?.126:.014;
+      bool wet=kind==5||kind==6||kind==7||kind==11;
+      sea=wet?1.-smoothstep(coast-.017,coast+.017,land):0.;
+      vec3 ground=kind==5?vec3(.169,.315,.094):kind==6?vec3(.022,.196,.084):
+        kind==7?vec3(.089,.236,.123):kind==2?vec3(.679,.857,.911):kind==11?vec3(.237,.301,.288):tint.rgb*.6;
+      albedo=ground*(.71+.741*land+.467*detail);
+      if(wet){
+        albedo=mix(albedo,vec3(.007,.036,.111)+vec3(.01,.132,.179)*exp(-abs(land-coast)*16.),sea);
+        float polar=smoothstep(kind==11?.35:.754,.982,abs(p.y)+land*.381);
+        albedo=mix(albedo,vec3(.817,.903,.97),polar);
+      }
+      float storm=fbm(local(norm,axis.w+time*.019)*5.31+seed+8.13+.272*detail);
+      if(wet||kind==2||kind==4)clouds=smoothstep(.071,.558,storm+detail*.36)*.773;
+      albedo=mix(albedo,vec3(1.),clouds);
+    }
+    rgb=albedo*(.088+max(0.,nl)*1.21)*mix(sunlight.rgb,vec3(1),.491);
+    rgb+=vec3(.881,.836,.738)*pow(sat(dot(normalize(L-dir),norm)),124.)*sea*(1.-clouds);
+    float city=smoothstep(.482,.699,n(v*61.)*.36+fbm(v*4.33)+.32*data.z);
+    rgb+=vec3(1,.513,.129)*city*data.z*(1.-day)*(1.-sea)*(1.-clouds);
+    if(kind!=0)rgb+=tint.rgb*fresnel*(.09+.84*day);
+    rgb*=mask;
+    alpha=mask;
+    if(kind!=0)rgb+=tint.xyz*exp(-abs(1.-impact)*54.)*(.018+day*.349);
+    if(tint.w>0.){
+      float disc=dot(center,axis.xyz)/dot(dir,axis.xyz);
+      vec3 q=dir*disc-center;
+      float r=length(q);
+      if(disc>0. && (disc<hit||impact>=1.) && r>1.16 && r<tint.w){
+        float band=n(vec3(r*62.,data.y,0));
+        float a=smoothstep(1.16,1.22,r)*(1.-smoothstep(tint.w-.072,tint.w,r))*(.552+.325*band);
+        a*=smoothstep(.011,.026,abs(r-1.584));
+        float shade=dot(q,L)<0. && length(cross(q,L))<1.?.12:1.;
+        rgb=mix(rgb,mix(tint.xyz,vec3(.715,.613,.532),.65)*shade,a);
+        alpha+=a*(1.-alpha);
+        if(a>.24){depth=disc;}
+      }
+    }
+  }
+  if(mask>.5 && depth==0.)depth=hit;
+  gl_FragDepth=depth>0.?sat(forward.w/(depth*sphere.w*dot(dir,forward.xyz))):0.;
+  outColor=vec4(film(rgb)*data.w,alpha*data.w);
+}
+`;
+
+export const meshVertex=`
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in vec3 color;
+layout(location=3) in vec3 surface;
+out vec3 localPos,relativePos,nrm,material;
+out vec4 alloy;
+void main(){
+  mat3 basis=mat3(i0.xyz,i1.xyz,i2.xyz);
+  relativePos=basis*position+i3.xyz;
+  nrm=normalize(basis*normal);
+  localPos=position;
+  material=mix(color,i4.xyz,surface.z);
+  alloy=vec4(surface.xy,i3.w,i4.w);
+  gl_Position=project(relativePos);
+}
+`;
+export const meshFragment=`
+in vec3 localPos,relativePos,nrm,material;
+in vec4 alloy;
+out vec4 outColor;
+void main(){
+  vec3 eye=normalize(-relativePos),N=normalize(nrm);
+  vec3 L=normalize(sun.xyz-relativePos);
+  float k=alloy.x;
+  vec3 grid=localPos*vec3(2.6,1.34,1.34);
+  vec3 edge=abs(fract(grid)-.5);
+  float seam=max(max(edge.x,edge.y),edge.z);
+  float detail=1.-smoothstep(.497,.503,seam)*.35*(1.-smoothstep(.02,.175,length(fwidth(grid))));
+  float soot=smoothstep(.03,.61,alloy.z)*smoothstep(.54,.91,fbm(localPos*2.7)*.8+alloy.z);
+  vec3 albedo=material*detail*(1.-.91*soot);
+  float nl=sat(dot(L,N));
+  vec3 key=mix(sunlight.rgb,vec3(1),.18)*sun.w*.531;
+  float spec=pow(sat(dot(normalize(eye+L),N)),45.+k*59.);
+  float rim=pow(1.-sat(dot(eye,N)),3.);
+  vec3 color=albedo*(vec3(.135,.192,.287)*(.62+.38*N.y)+nl*key*(1.-.71*k));
+  color+=mix(vec3(.085),albedo,k)*spec*key*4.;
+  color+=vec3(.093,.226,.398)*rim*(.421+nl);
+  color+=material*alloy.y+vec3(.049,.738,1.)*alloy.w*(.426+rim);
+  color+=vec3(.952,.119,.024)*soot*smoothstep(.34,.701,n(localPos*3.));
+  for(int i=0;i<8;i++){
+    if(i>=int(effects.y))break;
+    vec4 lamp=lamps[i*2],tint=lamps[i*2+1];
+    vec3 path=lamp.xyz-relativePos;
+    color+=tint.xyz*tint.a*albedo*sat(.28+dot(N,normalize(path)))*sq(sat(1.-length(path)/lamp.w));
+  }
+  outColor=vec4(film(color),1.);
+}
+`;
+export const spriteVertex=`
+out vec2 uv;
+flat out vec4 tint,info;
+void main(){
+  tint=i1;info=i2;uv=corner();
+  vec4 p=project(i0.xyz);
+  gl_Position=p+vec4(uv*2.*i0.w*p.w/viewport.xy,0,0);
+}
+`;
+export const spriteFragment=`
+in vec2 uv;
+flat in vec4 tint,info;
+out vec4 outColor;
+void main(){
+  float r=length(uv);
+  vec2 p=abs(uv);
+  int style=int(info.x);
+  float lum=exp(-5.4*r*r);
+  if(style==0){
+    float core=1.-smoothstep(.078,.173,r);
+    float spikes=exp(-p.x*51.-p.y*4.)+exp(-p.y*58.-p.x*3.1);
+    lum=core+.59*exp(-r*4.4)+.47*exp(-r*11.)+.35*spikes;
+  }else if(style==2)lum=1.-smoothstep(.43,1.47,abs((r-.82)*info.y));
+  else if(style==3)lum=exp(-abs(r-.75)*46.)+.38*exp(-abs(r-.71)*11.);
+  else if(style==4)lum=exp(-p.x*12.-p.y*2.)+.5*exp(-r*4.);
+  else if(style==5)lum=exp(-p.y*54.-p.x*2.1)+exp(-r*6.);
+  else if(style==6)lum=exp(-abs(r-.84)*32.)+.13*exp(-abs(r-.72)*8.)+.082*step(r,.84);
+  else if(style==7)lum=exp(-r*5.7)+.031*exp(-p.y*135.-p.x*2.);
+  outColor=vec4(pow(tint.rgb,vec3(.71))*lum*tint.a*(1.-smoothstep(.81,1.,r)),0);
+}
+`;
+export const lineVertex=`
+out vec3 params;
+flat out vec4 tint;
+void main(){
+  vec4 a=project(i0.xyz),b=project(i1.xyz);
+  float nearClip=forward.w*1.01;
+  if(a.w<nearClip && b.w<nearClip){gl_Position=vec4(0,0,2,1);return;}
+  if(a.w<nearClip)a=mix(a,b,(nearClip-a.w)/(b.w-a.w));
+  if(b.w<nearClip)b=mix(b,a,(nearClip-b.w)/(a.w-b.w));
+  vec2 d=normalize((b.xy/b.w-a.xy/a.w)*viewport.xy+vec2(.000001,0));
+  vec2 vertex=corner();
+  vec4 p=vertex.x>0.?b:a;
+  float r=.5*i0.w;
+  float ext=r*(1.+i1.w*6.)+.8;
+  vec2 delta=(vec2(-d.y,d.x)*vertex.y*ext+d*vertex.x*min(.52,r))*2./viewport.xy;
+  gl_Position=p+vec4(delta*p.w,0,0);
+  params=vec3(vertex.y*ext,r,i1.w);
+  tint=i2;
+}
+`;
+export const lineFragment=`
+in vec3 params;
+flat in vec4 tint;
+out vec4 outColor;
+void main(){
+  float d=abs(params.x),r=params.y,glow=params.z;
+  float a=sat(r+.5-d)*tint.a;
+  float halo=exp(-d/max(.01,r*1.96))*glow*tint.a;
+  outColor=vec4(pow(tint.rgb,vec3(.72))*(a+halo*.52),sat(a)*(1.-sat(glow)));
+}
+`;

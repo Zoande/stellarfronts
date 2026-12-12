@@ -1,0 +1,149 @@
+import { Frame } from "./Frame";
+import { graphics, onGraphicsChanged, Resolution } from "./Graphics";
+import type { Renderer } from "./WebRenderer";
+import type { Pipelines } from "./Pipelines";
+
+type RenderScene=(frame:Frame)=>void;
+type ViewKind="game"|"preview"|"backdrop"|"gallery";
+
+async function webGPU():Promise<Pipelines|null> {
+  if(!navigator.gpu)return null;
+  try {
+    return await (await import("./Pipelines")).getPipelines();
+  } catch(error) {
+    console.warn("WebGPU could not start",error);
+    return null;
+  }
+}
+
+export function prepareGraphics():Promise<void> {
+  return webGPU().then(()=>undefined);
+}
+
+/** Owns one visible canvas and its GPU resources. Multiple viewports (e.g.
+ * game and designer) share the compiled pipelines but never render targets. */
+export class Viewport {
+  readonly frame=new Frame();
+  private renderer?:Renderer;
+  private device?:GPUDevice;
+  private raf=0;
+  private draw?:RenderScene;
+  private last=0;
+  private time=0;
+  private pending=0;
+  private restoreTimer=0;
+  private generation=0;
+  private disposed=false;
+  private error?:HTMLElement;
+  private resolution=new Resolution();
+  private releaseGraphics=onGraphicsChanged(()=>this.resolution.reset());
+  private frames=0;
+  private measured=0;
+  fps=0;
+  scale=1;
+  get name():string { return this.renderer?.name??"Connecting"; }
+  get stats() { return this.renderer?.stats??{calls:0,triangles:0}; }
+  get isDisposed():boolean { return this.disposed; }
+
+  constructor(readonly canvas:HTMLCanvasElement,private kind:ViewKind="game") {}
+
+  async init():Promise<void> {
+    const pass=++this.generation;
+    const pipes=await webGPU();
+    if(pass!==this.generation||this.disposed)return;
+    try {
+      if(pipes){
+        const {WebRenderer}=await import("./WebRenderer");
+        if(pass!==this.generation||this.disposed)return;
+        this.renderer=new WebRenderer(this.canvas,pipes);
+        this.device=pipes.device;
+        void this.device.lost.then(info=>{
+          if(this.disposed||pass!==this.generation)return;
+          console.warn("Restoring lost graphics device",info.message);
+          this.renderer?.dispose();
+          this.renderer=undefined;
+          this.device=undefined;
+          this.pending=0;
+          this.restoreTimer=window.setTimeout(()=>void this.init(),360);
+        });
+      }else{
+        const {PortableRenderer}=await import("./portable/PortableRenderer");
+        if(pass!==this.generation||this.disposed)return;
+        this.renderer=new PortableRenderer(this.canvas);
+      }
+      this.canvas.dataset.renderer=this.renderer.name;
+      this.error?.remove();
+      this.error=undefined;
+    } catch(error){
+      if(this.disposed)return;
+      console.error("Could not start graphics",error);
+      if(this.kind!=="backdrop" && !this.error){
+        this.error=document.createElement("div");
+        this.error.setAttribute("role","alert");
+        this.error.className="sf-render-error";
+        this.error.style.cssText="position:absolute;inset:35% 12% auto;padding:24px;color:#edfafc;background:#07121df5;border:1px solid #6fadc5;text-align:center;z-index:90;font:15px/1.6 system-ui";
+        this.error.textContent="The 3D view requires WebGPU or WebGL 2. Enable hardware acceleration and reopen this page in a current browser.";
+        this.canvas.parentElement?.append(this.error);
+      }
+    }
+  }
+
+  start(draw:RenderScene):void {
+    if(this.disposed)return;
+    this.draw=draw;
+    if(!this.raf)this.raf=requestAnimationFrame(this.tick);
+  }
+
+  private tick=(stamp:number):void=>{
+    if(this.disposed)return;
+    this.raf=requestAnimationFrame(this.tick);
+    if(!this.renderer || !this.draw || this.pending>=2 || document.hidden)return;
+    const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
+    if(!w||!h)return;
+    const seconds=this.last?(stamp-this.last)*.001:1/60;
+    if(seconds<=0)return;
+    if(this.kind==="backdrop"&&this.last&&seconds<1/31)return;
+    this.last=stamp;
+    this.measured+=seconds;
+    this.frames++;
+    if(this.measured>=.78){
+      this.fps=Math.round(this.frames/this.measured);
+      this.frames=this.measured=0;
+    }
+    const dt=Math.min(.134,seconds);
+    if(graphics.motion)this.time+=dt;
+    const f=this.frame;
+    Object.assign(f.settings,graphics);
+    f.begin(dt,this.time);
+    f.camera.update(w,h);
+    this.draw(f);
+    if(this.disposed)return;
+    const budget=this.kind==="preview"?2.4e6:this.kind==="backdrop"?2.1e6:8.4e6;
+    const maxSize=this.device?.limits.maxTextureDimension2D??4096;
+    const factor=this.kind==="backdrop"?Math.min(1,f.settings.resolution):
+      this.kind==="preview"&&!f.settings.adaptive?f.settings.resolution:this.resolution.sample(seconds,f.settings);
+    this.scale=Math.min(factor*Math.min(1.5,devicePixelRatio||1),Math.sqrt(budget/(w*h)),maxSize/w,maxSize/h);
+    this.renderer.render(f,Math.max(1,Math.floor(w*this.scale)),Math.max(1,Math.floor(h*this.scale)));
+    if(this.device){
+      const current=this.device;
+      this.pending++;
+      const done=()=>{ if(current===this.device)this.pending=Math.max(0,this.pending-1); };
+      void current.queue.onSubmittedWorkDone().then(done,done);
+    }
+  };
+
+  dispose():void {
+    if(this.disposed)return;
+    this.disposed=true;
+    this.generation++;
+    cancelAnimationFrame(this.raf);
+    clearTimeout(this.restoreTimer);
+    this.releaseGraphics();
+    this.renderer?.dispose();
+    this.error?.remove();
+    this.renderer=undefined;
+    this.draw=undefined;
+    this.device=undefined;
+    delete this.canvas.dataset.renderer;
+  }
+}
