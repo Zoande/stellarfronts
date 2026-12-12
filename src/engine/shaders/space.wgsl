@@ -40,9 +40,9 @@ fn deepSpace(dir: vec3f) -> vec3f {
   color += vec3f(.003,.004,.012)*sat(.49+2.*broad);
   if (g.viewport.z > .5) {
     let px = max(.00039, g.up.w/g.screen.y*1.52);
-    let far = motes(dir, 240., .933, px*.84);
+    let far = motes(dir, 220., .944, px*.829);
     let near = motes(dir, 66., .95, px*1.58);
-    color += (far*(.22+weight*.46)+near*.66)*(1.-.29*haze);
+    color += (far*(.176+weight*.43)+near*.57)*(1.-.29*haze)*(1.-.42*g.dust.x);
   }
   return color;
 }

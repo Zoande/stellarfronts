@@ -147,11 +147,9 @@ export class SystemScene {
   private planetPanelRequestSequence = 0;
   private hoverKey?: string;
   private starsVisible = true;
-  private bloomEnabled = true;
   private labelsVisible = true;
   private rangesVisible = true;
   private footprintsVisible = false;
-  private debug?: HTMLElement;
   private fleetPower = new Map<string,string>();
 
   private get serverFleets() { return this.systemStore.getFleets(); }
@@ -215,15 +213,9 @@ export class SystemScene {
   draw(f: Frame, cinematic: boolean): void {
     const mix = this.universe.flight.systemMix;
     f.backgroundStars = this.starsVisible;
-    f.settings.bloom &&= this.bloomEnabled;
     this.solar.draw(f, this.star, this.planetStates, mix, cinematic);
     this.fleets.draw(f, mix, this.selectedFleetIds, this.hoverKey, cinematic);
     this.battle.draw(f, this.clockYear, mix);
-    if (this.debug) {
-      const v = this.universe.view;
-      this.debug.hidden = cinematic;
-      this.debug.textContent = `${v.name}  ·  ${v.fps.toFixed(0)} fps  ·  ${Math.round(v.scale * 100)}%  ·  ${v.stats.calls} draws  ·  ${v.stats.triangles.toLocaleString()} triangles`;
-    }
     if (cinematic || mix < .35) {
       this.labelOverlay.hide();
       return;
@@ -312,7 +304,7 @@ export class SystemScene {
         accent: planet.isHabited ? "#6df4cd" : "#bcd9eb", onClick} : null;
     }
     const gate = this.hyperlaneExits.find(exit => exit.starId === Number(id));
-    return gate ? {object, priority: 32, text: "↗ " + gate.name, accent: "#87c2ff"} : null;
+    return gate ? {object, priority: 32, text: gate.name, accent: "#87c2ff"} : null;
   }
 
   private inspect(object: VisualObject, append: boolean): void {
@@ -1157,7 +1149,8 @@ export class SystemScene {
   private formatFleetPower(fleet: ServerFleet): string {
     const ships = this.getShipsForFleet(fleet.id);
     const value = computeFleetPower(ships, Math.max(1, fleet.shipIds.length), undefined, this.shipDesigns);
-    return value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : `${Math.round(value / 1000)}K`;
+    if (value < 1_000) return String(Math.round(value));
+    return value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : `${(value / 1000).toFixed(value < 10_000 ? 1 : 0)}K`;
   }
 
   private formatStarbasePower(starbase: ServerStarbaseSummary): string {
@@ -1584,21 +1577,9 @@ export class SystemScene {
   }
 
   setStarsVisible(visible: boolean): void { this.starsVisible = visible; }
-  setBloomEnabled(enabled: boolean): void { this.bloomEnabled = enabled; }
   setLabelsVisible(visible: boolean): void { this.labelsVisible = visible; }
   setRangeRingsVisible(visible: boolean): void { this.rangesVisible = visible; }
   setFootprintsVisible(visible: boolean): void { this.footprintsVisible = visible; }
-
-  setRenderDebugEnabled(enabled: boolean): void {
-    if (!enabled) {
-      this.debug?.remove();
-      this.debug = undefined;
-    } else if (!this.debug) {
-      this.debug = document.createElement("output");
-      this.debug.className = "systemRenderStats";
-      (document.getElementById("spaceHudRoot") ?? document.body).append(this.debug);
-    }
-  }
 
   setClockYear(year: number): void {
     this.clockYear = year;
@@ -1657,9 +1638,12 @@ export class SystemScene {
     applyPlanetStatesToStars([this.star], this.planetStates);
     this.setClockYear(clockYear);
     this.fleets.refresh();
+    this.starbasePanel.refreshMilitaryContext(this.serverFleets, this.serverShips, this.shipDesigns);
     this.fleetPower.clear();
     this.battle.sync(payload.recentCombatContacts, payload.combatProjectiles ?? [], clockYear);
-    if (previousSelection !== Array.from(this.selectedFleetIds).join("\0") || this.selectedFleetIds.size > 0) {
+    const selectionChanged = previousSelection !== Array.from(this.selectedFleetIds).join("\0");
+    if (selectionChanged && this.selectedFleetIds.size) this.notifyFleetSelectionChanged();
+    if (selectionChanged || this.selectedFleetIds.size > 0) {
       this.renderSelectedFleetPanels();
     }
   }
@@ -1765,6 +1749,5 @@ export class SystemScene {
     this.selectionPanel.clear();
     this.starbasePanel.dispose();
     this.labelOverlay.dispose();
-    this.debug?.remove();
   }
 }

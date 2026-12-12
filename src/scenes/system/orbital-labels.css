@@ -1,7 +1,7 @@
 .systemLabelOverlay {
   position: fixed;
   inset: 0;
-  z-index: 3;
+  z-index: -1;
   pointer-events: none;
   color: #e7f3ff;
   contain: layout paint;
@@ -19,6 +19,7 @@
   inset: 0 auto auto 0;
   margin: 0;
   padding: 3px 7px 3px 24px;
+  box-sizing: border-box;
   min-height: 22px;
   border: 1px solid color-mix(in srgb, var(--label-accent) 46%, transparent);
   border-radius: 3px;

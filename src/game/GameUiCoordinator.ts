@@ -8,8 +8,9 @@ import type { PlanetState } from "@/data/Economy";
 import type { GalaxySceneOptions } from "@/scenes/GalaxyScene";
 import { buildHyperlaneAdjacency } from "@/data/Hyperlanes";
 import { findNebulaForStar } from "@/data/Nebula";
+import { ViewControls, type LayerState } from "@/ui/ViewControls";
 import { HudOverlay } from "@/ui/HudOverlay";
-import type { HudConnectedSystem, HudResourcePlanetSummary, HudSidebarItemKey, HudVisualToggles } from "@/ui/HudOverlay";
+import type { HudConnectedSystem, HudResourcePlanetSummary, HudSidebarItemKey } from "@/ui/HudOverlay";
 import { EventModal } from "@/ui/EventModal";
 import { SituationModal } from "@/ui/SituationModal";
 import { FleetManagerPanel } from "@/ui/FleetManagerPanel";
@@ -103,6 +104,7 @@ export async function startGameUi(
   let cachedHyperlaneAdjacency: number[][] = buildHyperlaneAdjacency(snapshot.hyperlanes, snapshot.stars.length);
   let currentSystemStar: StarData | null = null;
   let hud: HudOverlay | null = null;
+  let viewControls: ViewControls | undefined;
   let darkMatterRefreshTimer: number | null = null;
   const seenEventIds = new Set<string>();
   const eventModal = new EventModal({
@@ -199,14 +201,11 @@ export async function startGameUi(
     adminCommandPanel?.dispose();
   });
 
-  const visualToggles: HudVisualToggles = {
+  const visualToggles: LayerState = {
     hyperlanes: true,
-    bloom: true,
     centerCloud: true,
     stars: true,
     ownership: true,
-  };
-  const systemViewToggles = {
     labels: true,
     ranges: true,
     footprints: false,
@@ -357,23 +356,26 @@ export async function startGameUi(
         || parsed.canonicalName === "show_labels") {
         const enabled = (args[0] ?? "on") !== "off";
         if (parsed.canonicalName === "show_labels") {
-          systemViewToggles.labels = enabled;
-          document.body.classList.toggle("admin-hide-system-labels", !enabled);
+          visualToggles.labels = enabled;
+          viewControls?.sync();
           activeSystemScene?.setLabelsVisible(enabled);
           return adminResult(input, true, `System labels ${enabled ? "shown" : "hidden"}.`);
         }
         if (parsed.canonicalName === "show_ranges") {
-          systemViewToggles.ranges = enabled;
+          visualToggles.ranges = enabled;
+          viewControls?.sync();
           activeSystemScene?.setRangeRingsVisible(enabled);
           return adminResult(input, true, `System range rings ${enabled ? "shown" : "hidden"}.`);
         }
         if (parsed.canonicalName === "show_footprints") {
-          systemViewToggles.footprints = enabled;
+          visualToggles.footprints = enabled;
+          viewControls?.sync();
           activeSystemScene?.setFootprintsVisible(enabled);
           return adminResult(input, true, `System fleet footprints ${enabled ? "shown" : "hidden"}.`);
         }
-        systemViewToggles.renderDebug = enabled;
-        activeSystemScene?.setRenderDebugEnabled(enabled);
+        visualToggles.renderDebug = enabled;
+        viewControls?.sync();
+        mgr.setRenderDebugEnabled(enabled);
         return adminResult(input, true, `System render debug ${enabled ? "enabled" : "disabled"}.`);
       }
       return adminResult(input, false, `"${parsed.canonicalName}" is not implemented as a local command.`);
@@ -961,21 +963,19 @@ export async function startGameUi(
   };
 
   const applyVisualToggles = (): void => {
+    mgr.setRenderDebugEnabled(visualToggles.renderDebug);
     if (activeGalaxyScene) {
       activeGalaxyScene.setHyperlanesVisible(visualToggles.hyperlanes);
-      activeGalaxyScene.setBloomEnabled(visualToggles.bloom);
       activeGalaxyScene.setCenterCloudVisible(visualToggles.centerCloud);
       activeGalaxyScene.setStarsVisible(visualToggles.stars);
       activeGalaxyScene.setOwnershipVisible(visualToggles.ownership);
     }
 
     if (activeSystemScene) {
-      activeSystemScene.setBloomEnabled(visualToggles.bloom);
       activeSystemScene.setStarsVisible(visualToggles.stars);
-      activeSystemScene.setLabelsVisible(systemViewToggles.labels);
-      activeSystemScene.setRangeRingsVisible(systemViewToggles.ranges);
-      activeSystemScene.setFootprintsVisible(systemViewToggles.footprints);
-      activeSystemScene.setRenderDebugEnabled(systemViewToggles.renderDebug);
+      activeSystemScene.setLabelsVisible(visualToggles.labels);
+      activeSystemScene.setRangeRingsVisible(visualToggles.ranges);
+      activeSystemScene.setFootprintsVisible(visualToggles.footprints);
     }
   };
 
@@ -990,7 +990,6 @@ export async function startGameUi(
       title: currentSystemStar ? `${currentSystemStar.name} System` : "Galaxy Map",
       canExitSystem: currentSystemStar !== null,
       connectedSystems,
-      toggles: visualToggles,
       clock: snapshot.clock,
       economy: getCurrentFactionEconomy(),
       darkMatter,
@@ -1423,11 +1422,6 @@ export async function startGameUi(
       if (!target) return;
       void openSystemView(target);
     },
-    onToggleVisual: (key, enabled) => {
-      visualToggles[key] = enabled;
-      applyVisualToggles();
-      updateHud();
-    },
     onSidebarItem: handleSidebarItem,
     onOpenEvent: (eventId) => {
       const event = snapshot.events?.find((candidate) => candidate.id === eventId);
@@ -1439,6 +1433,8 @@ export async function startGameUi(
     },
     onOpenMarket: () => openMarketPanel(),
   });
+  viewControls = new ViewControls(mgr, visualToggles, applyVisualToggles);
+  cleanup.add(() => viewControls?.dispose());
   server.onAccountResources((nextDarkMatter) => {
     const normalized = Number.isFinite(nextDarkMatter)
       ? Math.max(0, Math.floor(nextDarkMatter))

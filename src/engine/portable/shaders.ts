@@ -61,8 +61,10 @@ float pinpoints(vec3 d,float density,float cutoff){
   float h=hash(id);
   vec2 r=vec2(hash(id+7.13),hash(id+1.314));
   vec2 uv=fract(cell)-(.15+.7*r);
-  float size=max(.0006,up.w*1.53/screen.y)*density;
-  return step(cutoff,h)*exp(-dot(uv,uv)/sq(size))*(.29+pow(sat((h-cutoff)/(1.-cutoff)),5.)*2.);
+  float size=max(.00032,up.w*1.07/screen.y)*density;
+  float power=pow(sat((h-cutoff)/(1.-cutoff)),6.);
+  float dd=dot(uv,uv)/sq(size);
+  return step(cutoff,h)*((.168+1.12*power)*exp(-dd)+.012*power*exp(-dd*.13));
 }
 vec3 space(vec3 dir){
   if(viewport.w>.5)return mix(vec3(.002,.003,.009),vec3(.012,.036,.061),sat(dot(dir,forward.xyz)));
@@ -74,8 +76,10 @@ vec3 space(vec3 dir){
   float edge=abs(arc+structure*.095);
   vec3 hue=mix(vec3(.026,.216,.338),vec3(.425,.143,.061),smoothstep(-.05,.15,structure+haze*.2));
   float light=1.35*sq(sat(.47+1.54*haze-.514*structure));
-  vec3 c=vec3(.002,.004,.012)+(.026+.33*exp(-edge*18.))*hue*light*(1.-.89*exp(-edge*71.));
-  if(viewport.z>.5)c+=vec3(.611,.772,1.)*(pinpoints(dir,238.,.928)*.311+pinpoints(dir,73.,.94)*.87);
+  float band=exp(-abs(arc)*6.);
+  vec3 c=vec3(.0019,.0038,.010)+(.021+.33*exp(-edge*18.)+.13*band)*hue*light*(1.-.89*exp(-edge*71.));
+  c+=vec3(.002,.004,.012)*sat(.49+2.*haze);
+  if(viewport.z>.5)c+=vec3(.667,.816,1.)*(pinpoints(dir,207.,.957)*(.123+band*.258)+pinpoints(dir,64.,.958)*.638);
   return c;
 }
 `;
@@ -212,11 +216,16 @@ void main(){
     }else{
       vec3 p=local(norm,time*.026+data.y);
       float f=fbm(p*6.+seed+time*.033)+.49*fbm(p*37.+seed);
-      float surface=sat(.51+.64*f+.27*n(p*94.+seed));
+      float surface=sat(.46+.945*f+.24*n(p*94.+seed));
       float rim=exp(-16.*abs(impact-1.));
-      vec3 base=pow(tint.xyz,vec3(1.7));
-      rgb=base*(.39+surface*2.2)*mask+base*(.379*rim+.256*exp(-abs(impact-1.)*4.));
-      rgb+=base*max(0.,f)*rim*.961;
+      vec3 base=pow(tint.xyz,vec3(2.12));
+      vec3 hot=mix(base,vec3(1),surface*.42);
+      float mu=sqrt(max(0.,1.-impact*impact));
+      rgb=hot*(.162+surface*surface*3.97)*mix(.49,1.,mu)*mask;
+      float plume=sat(.48+f+.16*n(p*41.+seed));
+      float corona=exp(-max(0.,impact-1.)*(6.55-3.98*plume));
+      rgb+=base*(.41*rim+.33*corona*plume)*(1.-mask);
+      rgb+=base*max(0.,f)*rim*.941;
       if(kind==-9||kind==-10){
         vec3 a=normalize(axis.xyz+vec3(.37*cos(time*.64),0,.242*sin(time*.64)));
         float perpendicular=abs(dot(dir*d-center,normalize(cross(a,dir))));

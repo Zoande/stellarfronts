@@ -248,7 +248,6 @@ export class GalaxyScene {
   private hyperlanesVisible = true;
   private centerCloudVisible = true;
   private starsVisible = true;
-  private bloomEnabled = true;
   private ownershipVisible = true;
 
   private isNavigating = false;
@@ -374,7 +373,6 @@ export class GalaxyScene {
 
   draw(f: Frame, cinematic: boolean): void {
     const flight = this.flight;
-    f.settings.bloom &&= this.bloomEnabled;
     f.backgroundStars = this.starsVisible;
     if (this.dirty && this.ownershipVisible && flight.systemMix < 1) {
       const colors = this.factions.map(faction => getEmpireBorderColor(faction.color, this.getEmpireRelation(faction.id)));
@@ -1645,7 +1643,6 @@ export class GalaxyScene {
   setHyperlanesVisible(visible: boolean): void { this.hyperlanesVisible = visible; }
   setCenterCloudVisible(visible: boolean): void { this.centerCloudVisible = visible; }
   setStarsVisible(visible: boolean): void { this.starsVisible = visible; }
-  setBloomEnabled(enabled: boolean): void { this.bloomEnabled = enabled; }
   setOwnershipVisible(visible: boolean): void { this.ownershipVisible = visible; }
 
   setVisibleStarIds(starIds: Iterable<number> | null): void {

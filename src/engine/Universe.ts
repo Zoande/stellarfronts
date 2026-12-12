@@ -40,6 +40,7 @@ export class Universe {
   private navigation?:Navigation;
   private hidden=false;
   private focused=false;
+  private debug?:HTMLElement;
   private returns=new Set<()=>void>();
   private disposed=false;
   private hover?:{x:number;y:number};
@@ -101,6 +102,21 @@ export class Universe {
   }
 
   get cinematic():boolean { return this.hidden; }
+
+  setRenderDebugEnabled(enabled: boolean): void {
+    if (!enabled) {
+      this.debug?.remove();
+      this.debug = undefined;
+    } else if (!this.debug) {
+      this.debug = document.createElement("output");
+      this.debug.className = "systemRenderStats";
+      (document.getElementById("spaceHudRoot") ?? document.body).append(this.debug);
+    }
+  }
+
+  focusSelection():void {
+    this.local?.focus();
+  }
 
   private abandon():void {
     if(!this.flight.star&&!this.flight.approaching)this.navigation?.abandon();
@@ -186,6 +202,11 @@ export class Universe {
       if(this.local)this.local.draw(f,this.hidden);
       else if(flight.systemMix>0)f.star(ORIGIN,solarRadius(star),star.type,star.id,flight.systemMix);
     }
+    if (this.debug) {
+      const v = this.view;
+      this.debug.hidden = this.hidden;
+      this.debug.textContent = `${v.name}  ·  ${v.fps.toFixed(0)} fps  ·  ${Math.round(v.scale * 100)}%  ·  ${v.stats.calls} draws  ·  ${v.stats.triangles.toLocaleString()} triangles`;
+    }
     const state=star?this.local?"system":"approach":"galaxy";
     if(this.canvas.dataset.view!==state)this.canvas.dataset.view=state;
     const id=star?String(star.id):"";
@@ -200,6 +221,7 @@ export class Universe {
     this.disposed=true;
     this.canvas.removeEventListener("dblclick",this.doubleClick);
     this.controls.dispose();
+    this.debug?.remove();
     this.setCinematic(false);
     this.releaseReturns();
     this.local?.dispose();
