@@ -63,7 +63,11 @@ fn spiral(dir: vec3f) -> vec3f {
   let zoom = sat(depth/(g.galaxy.w*450.));
   let grain = hash2(floor(p*593.));
   let nuggets = hash2(floor(p*320.));
-  let scatter = smoothstep(.81,1.,grain)*.38+smoothstep(.937,1.,nuggets)*1.51;
+  let d1 = fract(p*593.)-.5;
+  let d2 = fract(p*320.)-.5;
+  let spark = exp(-dot(d2,d2)*mix(62.,17.,zoom));
+  let scatter = smoothstep(.81,1.,grain)*.63*exp(-dot(d1,d1)*16.)
+    + smoothstep(.893,1.,nuggets)*3.29*spark;
   color *= .918+(.475+zoom*.82)*scatter*smoothstep(.044,.17,r);
   color += gas*masses*scatter*.29;
   return color * g.dust.x;

@@ -103,7 +103,8 @@ void main(){
       float k=r*(1.+.26*broad+.095*m+.19*loose);
       if(dust.y>.5)neb+=mix(vec3(1,.254,.063),vec3(1,.671,.34),exp(-k*8.21))*
         (.39*exp(-k*8.21)+1.17*exp(-k*18.)+6.9*exp(-k*74.))*(1.-.91*smoothstep(.24,.51,.19+broad*.47+m*.34));
-      float sparkle=smoothstep(.811,1.,hash(floor(p*593.)))+smoothstep(.938,1.,hash(floor(p*320.)));
+      vec2 cluster=fract(p*452.)-.5;
+      float sparkle=2.49*smoothstep(.82,1.,hash(floor(p*452.)))*exp(-dot(cluster,cluster)*19.);
       c+=neb*dust.x*(1.-smoothstep(.88,1.17,r))*(1.-.85*dark*smoothstep(.018,.117,r))*(.814+sparkle);
     }
   }
