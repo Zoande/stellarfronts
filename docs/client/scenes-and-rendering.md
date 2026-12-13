@@ -78,6 +78,11 @@ bodies, meshes, lights, strokes and effects.
   frustum. The [lighting shader](../../src/engine/shaders/orbit.wgsl) measures how much
   of the star remains visible to a surface, ring or hull. Nearby ships also receive
   light reflected from the day side of a planet. WebGL 2 approximates disk overlap.
+- [`Hyperlane`](../../src/engine/Hyperlane.ts) places each aperture at the corresponding
+  route endpoint. Its three layers turn independently. Only a supplied movement plan
+  can light an exit in a match. Departures intensify in cyan, arrivals fade in amber,
+  and boosted fleets cast violet light. Prediction stops at the local endpoint while
+  the client waits for a new system snapshot.
 - [`FleetLayer`](../../src/engine/FleetLayer.ts) keeps transforms, banking and trail history
   keyed by ship ID. [`BattleEffects`](../../src/engine/BattleEffects.ts) renders server contacts.
   A [shield wave](../../src/engine/Shield.ts) stays in the struck unit's local coordinates.

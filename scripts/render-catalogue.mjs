@@ -100,6 +100,57 @@ await renderBrowser(async ({page, portable}) => {
       return [front,middle,behind].map(n=>n.toFixed(2));
     };
 
+    // Sample the projected gate alone. A foreground hull occludes it and
+    // reduced motion freezes both the layers and the ion paths.
+    window.checkAperture = async () => {
+      const {Geometry, carbon}=await import("/src/engine/models/Geometry.ts");
+      const {Pose, Vec3}=await import("/src/engine/math.ts");
+      const {drawAperture}=await import("/src/engine/Hyperlane.ts");
+      const cam=new Frame(), w=304,h=194;
+      const gate={position:new Vec3(0,4.8,52),radius:1.6,id:"15"};
+      cam.camera.target=gate.position;
+      cam.camera.radius=6.3;
+      cam.camera.alpha=-Math.PI*.5;
+      cam.camera.beta=Math.PI*.5;
+      cam.camera.update(w,h);
+      cam.settings.bloom=false;
+      cam.studio=true;
+      const hull=new Geometry();
+      hull.box(0,0,0,12,12,.05,carbon);
+      const barrier=hull.finish("Lane occluder");
+      const strip=document.createElement("canvas");
+      strip.width=w;
+      strip.height=h;
+      const ctx=strip.getContext("2d",{willReadFrequently:true});
+      const sample=async (t,arriving=false,block=false,motion=true)=>{
+        cam.begin(.016,t);
+        cam.settings.motion=motion;
+        if(block)cam.model(barrier,Pose.at(new Vec3(0,4.8,50)));
+        if(t>0)drawAperture(cam,gate,1,true,{strength:.83,arriving,boosted:false});
+        cam.lights.length=cam.sprites.length=cam.lines.length=0;
+        renderer.render(cam,w,h);
+        const snapshot=new Image();
+        snapshot.src=canvas.toDataURL();
+        await snapshot.decode();
+        ctx.drawImage(snapshot,0,0);
+        return ctx.getImageData(0,0,w,h).data;
+      };
+      const difference=(a,b)=>{
+        let sum=0;
+        for(let i=0;i<a.length;i+=4)for(let k=0;k<3;k++)sum+=Math.abs(a[i+k]-b[i+k]);
+        return sum/(3*w*h);
+      };
+      const visible=await sample(2);
+      const energy=difference(visible,await sample(0));
+      const arrival=difference(visible,await sample(2,true));
+      const animated=difference(visible,await sample(4));
+      const still=difference(await sample(2,false,false,false),await sample(4,false,false,false));
+      const occluded=difference(await sample(2,false,true),await sample(0,false,true));
+      if(energy<3 || arrival<1 || animated<.5 || still>.02 || occluded>.02)
+        throw new Error("Hyperlane regression "+[energy,arrival,animated,still,occluded]);
+      return [energy,arrival,animated,still,occluded].map(n=>n.toFixed(2));
+    };
+
     // Isolate the disk from game markers, terrain and nebulae. Check its
     // exposure, the core switch and continuity over departure and return.
     window.checkDisk = async () => {
@@ -333,6 +384,7 @@ await renderBrowser(async ({page, portable}) => {
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
   console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
   console.log("Occluded, near surface and full shield",await page.evaluate(() => window.checkShield()));
+  console.log("Gate, arrival, animation, reduced motion and occlusion",await page.evaluate(() => window.checkAperture()));
   console.log("Spiral disk",await page.evaluate(() => window.checkDisk()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
   if (save) {

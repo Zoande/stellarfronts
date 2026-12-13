@@ -10,6 +10,7 @@ import { SystemLabelOverlay, type SystemLabelOverlayItem } from "./system/System
 import { SpatialIndex, type VisualObject } from "../engine/SpatialIndex";
 import { BattleEffects } from "../engine/BattleEffects";
 import { Solar, solarRadius } from "../engine/Solar";
+import { laneTraffic } from "../engine/Hyperlane";
 import { FleetLayer } from "../engine/FleetLayer";
 import { smooth, Vec3 } from "../engine/math";
 import type { Universe } from "../engine/Universe";
@@ -196,7 +197,8 @@ export class SystemScene {
   draw(f: Frame, cinematic: boolean): void {
     const mix = this.universe.flight.systemMix;
     f.backgroundStars = this.starsVisible;
-    this.solar.draw(f, this.star, this.planetStates, mix, cinematic);
+    const traffic = mix > 0 ? laneTraffic(this.star.id, this.clockYear, this.serverFleets) : undefined;
+    this.solar.draw(f, this.star, this.planetStates, mix, cinematic, traffic);
     this.fleets.draw(f, mix, this.selectedFleetIds, this.hoverKey, cinematic);
     this.battle.draw(f, this.clockYear, mix);
     if (f.photograph) return;

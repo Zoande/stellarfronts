@@ -1,3 +1,4 @@
+import { APERTURE_FLOATS, APERTURE_LAYERS, packApertures } from "../Hyperlane";
 import { FIELD_FLOATS, packShields } from "../Shield";
 import { SCENE_FLOATS } from "../OrbitalLight";
 import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "../Territory";
@@ -9,7 +10,7 @@ import type { Renderer } from "../WebRenderer";
 import * as source from "./shaders";
 
 type GL=WebGL2RenderingContext;
-type Pipeline="sky"|"cloud"|"body"|"line"|"mesh"|"sprite"|"shield";
+type Pipeline="sky"|"cloud"|"body"|"line"|"mesh"|"sprite"|"shield"|"aperture";
 interface Mesh {
   vertices: WebGLBuffer;
   indices: WebGLBuffer;
@@ -110,7 +111,7 @@ export class PortableRenderer implements Renderer {
 
   private init():void {
     const gl=this.gl;
-    for(const name of ["sky","cloud","body","line","mesh","sprite","shield"] as const){
+    for(const name of ["sky","cloud","body","line","mesh","sprite","shield","aperture"] as const){
       this.programs.set(name,program(gl,name));
     }
     this.uniform=gl.createBuffer()!;
@@ -118,7 +119,7 @@ export class PortableRenderer implements Renderer {
     this.quad=gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-    this.streams={shield:new Stream(gl,FIELD_FLOATS),sprite:new Stream(gl,12),line:new Stream(gl,12),cloud:new Stream(gl,16),
+    this.streams={aperture:new Stream(gl,APERTURE_FLOATS),shield:new Stream(gl,FIELD_FLOATS),sprite:new Stream(gl,12),line:new Stream(gl,12),cloud:new Stream(gl,16),
       body:new Stream(gl,20),mesh:new Stream(gl,20)};
     this.noise=gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_3D,this.noise);
@@ -155,7 +156,7 @@ export class PortableRenderer implements Renderer {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0,2,gl.FLOAT,false,8,0);
     for(let i=1;i<4;i++)gl.disableVertexAttribArray(i);
-    const divisor=key==="shield"?2:1;
+    const divisor=key==="shield"?2:key==="aperture"?APERTURE_LAYERS:1;
     if(key!=="sky")this.streams[key].bind(count,divisor);
     gl.drawArraysInstanced(gl.TRIANGLES,0,6,count*divisor);
     this.stats.calls++;
@@ -233,6 +234,8 @@ export class PortableRenderer implements Renderer {
     this.quads("body",this.order.length);
     this.quads("line",frame.lines.length);
     this.surfaces(frame);
+    packApertures(frame,s.aperture.reserve(frame.apertures.length));
+    this.quads("aperture",frame.apertures.length);
     packShields(frame,s.shield.reserve(frame.shields.length));
     this.quads("shield",frame.shields.length);
     this.quads("sprite",frame.sprites.length);

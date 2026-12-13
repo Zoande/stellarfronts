@@ -21,7 +21,7 @@ export const DEFAULT_ORBIT_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0, 0);
 
 export const SYSTEM_FLEET_Y = 4.8;
 export const SYSTEM_HYPERLANE_EXIT_RADIUS = 52;
-export const SYSTEM_HYPERLANE_EXIT_MARKER_Y = 2.8;
+export const SYSTEM_HYPERLANE_EXIT_MARKER_Y = SYSTEM_FLEET_Y;
 
 const SYSTEM_FLEET_STAGING_POSITION: SystemPosition = { x: 23, y: SYSTEM_FLEET_Y, z: -19 };
 const SYSTEM_STAR_ORBIT_POSITION: SystemPosition = { x: 0, y: SYSTEM_FLEET_Y, z: -8 };

@@ -1,3 +1,4 @@
+import { APERTURE_FLOATS, APERTURE_LAYERS, packApertures } from "./Hyperlane";
 import { FIELD_FLOATS, packShields } from "./Shield";
 import { DiskLight } from "./DiskLight";
 import { SCENE_FLOATS } from "./OrbitalLight";
@@ -55,6 +56,7 @@ export class Batches {
   private readonly globals: GPUBuffer;
   private readonly model: Stream;
   private readonly shield: Stream;
+  private readonly aperture: Stream;
   private readonly sprite: Stream;
   private readonly stroke: Stream;
   private readonly body: Stream;
@@ -78,6 +80,7 @@ export class Batches {
     this.model = new Stream(pipes,"Hull instances");
     this.body = new Stream(pipes,"Celestial bodies");
     this.shield = new Stream(pipes,"Shield waves");
+    this.aperture = new Stream(pipes,"Hyperlane mouths");
     this.sprite = new Stream(pipes,"Sprites");
     this.stroke = new Stream(pipes,"Paths");
     this.cloud = new Stream(pipes,"Nebula volumes");
@@ -163,6 +166,8 @@ export class Batches {
     this.body.upload(this.order.length*20);
     this.modelsFor(f);
     packEffects(f,this.sprite.allocate(f.sprites.length*12),this.stroke.allocate(f.lines.length*12),this.cloud.allocate(f.clouds.length*16));
+    packApertures(f,this.aperture.allocate(f.apertures.length*APERTURE_FLOATS));
+    this.aperture.upload(f.apertures.length*APERTURE_FLOATS);
     packShields(f,this.shield.allocate(f.shields.length*FIELD_FLOATS));
     this.shield.upload(f.shields.length*FIELD_FLOATS);
     this.sprite.upload(f.sprites.length*12);
@@ -243,6 +248,7 @@ export class Batches {
     }
     draw(this.stroke,this.pipes.strokes,f.lines.length);
     this.drawModels(pass,shadow);
+    draw(this.aperture,this.pipes.apertures,f.apertures.length*APERTURE_LAYERS);
     // Two roots of the same ellipsoid, depth tested independently.
     draw(this.shield,this.pipes.shields,f.shields.length*2);
     draw(this.sprite,this.pipes.sprites,f.sprites.length);
@@ -253,7 +259,7 @@ export class Batches {
     this.disk?.texture.destroy();
     this.disk?.horizon?.destroy();
     this.globals.destroy();
-    for (const stream of [this.sprite,this.cloud,this.body,this.model,this.stroke,this.shield]) stream.dispose();
+    for (const stream of [this.sprite,this.cloud,this.body,this.model,this.stroke,this.shield,this.aperture]) stream.dispose();
     for (const gpu of this.models.values()) {
       gpu.vertices.destroy();
       gpu.indices.destroy();

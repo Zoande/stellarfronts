@@ -1,13 +1,14 @@
 import { STAR_TYPES, type StarData } from "../data/StarMap";
 import {
   DEFAULT_ORBIT_EPOCH_MS, getPlanetSystemPosition, getPlanetSystemOrbitRadius,
-  getPlanetVisualDiameter, getSystemOrbitLayout, SYSTEM_HYPERLANE_EXIT_MARKER_Y,
+  getPlanetVisualDiameter, getSystemOrbitLayout,
 } from "../data/SystemCoordinates";
 import type { PlanetState } from "../data/Economy";
 import type { HyperlaneExitPoint } from "../game/GameplayTypes";
 import { GAME_DAYS_PER_YEAR, GAME_START_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import { cityCoverage, type Frame } from "./Frame";
-import { ORIGIN, smooth, TAU, Vec3, type RGB } from "./math";
+import { drawAperture, type Transit } from "./Hyperlane";
+import { ORIGIN, smooth, type RGB } from "./math";
 import type { SpatialIndex, VisualObject } from "./SpatialIndex";
 
 /** Respect the orbit spacing reserved for each class by the simulation. */
@@ -47,12 +48,11 @@ export class Solar {
       this.planets.push(this.index.put("planet",p.id,center,getPlanetVisualDiameter(p)*.5));
     }
     for(const exit of exits){
-      this.portals.push(this.index.put("hyperlane",exit.starId,
-        {...exit.systemPosition,y:SYSTEM_HYPERLANE_EXIT_MARKER_Y},1.6));
+      this.portals.push(this.index.put("hyperlane",exit.starId,exit.systemPosition,1.6));
     }
   }
 
-  draw(f:Frame,star:StarData,states:readonly PlanetState[],mix:number,cinematic:boolean):void {
+  draw(f:Frame,star:StarData,states:readonly PlanetState[],mix:number,cinematic:boolean,traffic?:ReadonlyMap<number,Transit>):void {
     if(mix<=0)return;
     const c=f.camera;
     const solar=solarRadius(star);
@@ -81,42 +81,6 @@ export class Solar {
       const size=c.focal*solar/p.depth;
       if(size<12)f.sprite(ORIGIN,19,STAR_TYPES[star.type].color,mix*smooth(12,2,size),"star");
     }
-    for(const portal of this.portals)this.portal(f,portal,mix,cinematic);
-  }
-
-  /** Inclined arcs, ion streaks and a broken ring mark the lane plane without
-   * introducing a physical object or changing the server's departure point. */
-  private portal(f:Frame,item:VisualObject,alpha:number,cinematic:boolean):void {
-    const pos=item.position;
-    const px=f.camera.extent(pos,item.radius);
-    if(!px)return;
-    const dir=new Vec3(pos.x,0,pos.z).normalized();
-    const right=new Vec3(dir.z,0,-dir.x);
-    const up=new Vec3(0,1,0);
-    const aqua:RGB=[.069,.531,1],pale:RGB=[.34,.919,1];
-    const t=f.time*.4+Number(item.id);
-    f.sprite(pos,Math.max(10,px*2.3),aqua,alpha*.245);
-    f.sprite(pos,Math.max(15,px*2.5),pale,alpha*.59,"jump");
-    if(!cinematic){
-      const foot=pos.subtract(up.scale(pos.y));
-      f.circle(foot,1.57,aqua,.83,alpha*.35,true);
-      f.line(foot,pos,aqua,1,alpha*.387);
-    }
-    if(px<4)return;
-    const count=Math.floor(Math.min(96,18+px));
-    const at=(theta:number)=>right.scale(Math.cos(theta)*1.227).add(up.scale(Math.sin(theta)*1.227));
-    for(let i=0;i<count;i++){
-      const a=i/count*TAU;
-      const power=Math.sin(a*3+t);
-      const edge=at(a);
-      if(power>.01){
-        f.line(pos.add(edge),pos.add(at((i+1)/count*TAU)),aqua,1.14,alpha*power,.84);
-      }
-      if(i%3===0){
-        const phase=(i*.2791+f.time*.59)%1;
-        const tail=pos.add(edge.scale(1-phase*.71)).add(dir.scale(phase*3));
-        f.line(tail,tail.add(dir.scale(.46)),pale,.871,alpha*.51*Math.sin(phase*Math.PI),.721);
-      }
-    }
+    for(const portal of this.portals)drawAperture(f,portal,mix,cinematic,traffic?.get(Number(portal.id)));
   }
 }

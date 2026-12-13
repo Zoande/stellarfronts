@@ -585,6 +585,75 @@ void main(){
 }
 `;
 // Hit waves use one instance for each of the two depth-tested roots.
+export const apertureVertex=`
+out vec2 uv;
+flat out vec4 state;
+flat out vec3 params;
+void main(){
+  float side=float(gl_InstanceID%3)-1.;
+  float t=effects.z>.5?0.:screen.z;
+  float spin=i2.x+t*.73+side*1.67;
+  vec3 axis=i1.xyz;
+  uv=corner()*1.46;
+  float incline=side*(.12*sin(spin)*uv.x+.14*cos(spin)*uv.y);
+  vec3 p=vec3(axis.z,0.,-axis.x)*uv.x+vec3(0,uv.y,0)+axis*(incline+side*(.232+.24*i2.y));
+  params=vec3(side,i1.w,t);
+  state=i2;
+  gl_Position=project(i0.xyz+i0.w*p);
+}
+`;
+export const apertureFragment=`
+in vec2 uv;
+flat in vec4 state;
+flat in vec3 params;
+out vec4 outColor;
+float arcLight(float d,float w,float px){
+  float span=max(w,.54*px);
+  return exp(-sq(d/span))*w/span;
+}
+void main(){
+  float r=length(uv),px=max(.0001,fwidth(r));
+  if(r>1.441)discard;
+  float a=atan(uv.y,uv.x),side=params.x;
+  float seed=state.x,charge=state.y,spin=params.z*mix(1.,-1.,state.z);
+  float phase=a+seed*.37;
+  vec3 blue=mix(vec3(.013,.136,1.),vec3(.29,.034,1.),state.w);
+  vec3 tip=mix(vec3(.062,.712,1.),vec3(1.,.361,.069),state.z);
+  vec3 hot=mix(vec3(.627,.967,1.),vec3(1.,.826,.369),state.z);
+  if(side!=0.){
+    float edge=r-1.061-.055*side;
+    float sweep=phase*3.+spin*side*.73;
+    float bead=pow(sat(cos(sweep*2.)),26.);
+    float gap=smoothstep(-.55,.47,sin(sweep)+sin(a*15.-spin)*.24);
+    float line=arcLight(edge,.0067,px)*1.64+exp(-abs(edge)*42.)*.264;
+    float pin=arcLight(edge-.033,.012,px)*bead*(1.-smoothstep(.021,.116,px));
+    vec3 col=mix(blue,tip,.743)*line*gap+hot*pin*1.551;
+    outColor=vec4(col*params.y*(.544+.88*charge)*.77,0.);
+    return;
+  }
+  float rotation=2.4*r-spin*.31;
+  float s=sin(rotation),c=cos(rotation);
+  vec3 p=vec3(mat2(c,s,-s,c)*uv*3.462,seed-spin*.156);
+  vec3 warp=noise3D(p*1.47)-.5;
+  float mist=fbm(p+warp*.45),sheet=fbm(p*3.47+warp+mist);
+  float filament=exp(-abs(mist+.28*sheet-.123)*19.);
+  float broken=sat(.57+mist*1.32+sheet*.64);
+  float lane=r-.89-.027*mist-.017*sheet;
+  float split=sin(6.*phase+2.6*mist+spin*.8);
+  float rim=arcLight(lane,.018,px)*(.86+broken);
+  float tails=arcLight(lane+.062+.036*split,.0081,px)*sat(.55+split);
+  float fringe=exp(-abs(lane)*12.)*(.46+.851*broken+.56*filament);
+  float front=sin(r*27.3+phase*3.+mist*3.9+spin*2.4);
+  float wake=pow(sat(.47+.53*front),4.)*.467;
+  float gas=(1.-smoothstep(.66,1.14,r))*smoothstep(.014,.506,r);
+  float current=gas*(.073+wake+.58*filament)*(.22+.89*sq(broken));
+  float source=exp(-r*6.37)*(.026+.704*charge);
+  vec3 col=hot*(rim*1.131+.58*tails+source*1.47)
+    +tip*(fringe*.695+tails+current*.47)+blue*(current+fringe*.73+source);
+  outColor=vec4(col*params.y*(.59+.756*charge),.47*gas*params.y);
+}
+`;
+
 export const shieldVertex=`
 flat out vec4 sphere,rowX,rowY,rowZ,impact;
 void main(){
