@@ -67,6 +67,8 @@ export class Flight {
   private previousPosition:Vec3|null=null;
   private transfer?:FocusPath;
   private lift=0;
+  private orbiting=false;
+  private contact?:{key?:string;eye:Vec3};
   private shake=0;
   private approachAngle=0;
   private turned=false;
@@ -141,6 +143,7 @@ export class Flight {
     this.origin=next;
     this.anchor=star;
     this.lift=0;
+    this.contact=undefined;
     this.camera.update(this.camera.width,this.camera.height);
   }
 
@@ -238,6 +241,7 @@ export class Flight {
     this.threshold=Math.max(.086,subject.radius*1.53);
     this.desiredRadius=clamp(distance===undefined?this.desiredRadius:distance*this.systemFit,this.threshold,LEAVE_RADIUS);
     if(change){
+      this.orbiting=false;
       const c=this.camera;
       // Direct refocus only. Wheel gestures retain their continuous response.
       this.transfer=distance!==undefined && c.radius<=LAYER_END
@@ -247,6 +251,7 @@ export class Flight {
   }
 
   release():void {
+    this.orbiting=false;
     this.transfer=undefined;
     this.subject=null;
     this.arriving=false;
@@ -258,6 +263,7 @@ export class Flight {
    * screen space at every scale. Negative values travel toward the subject. */
   zoom(delta:number,x:number,y:number,star?:StarData|null,hit?:Subject|null):void {
     if(!Number.isFinite(delta)||delta===0)return;
+    this.orbiting=false;
     this.transfer=undefined;
     this.returning=false;
     const c=this.camera;
@@ -338,6 +344,9 @@ export class Flight {
 
   rotate(dx:number,dy:number):void {
     this.turned=true;
+    const c=this.camera;
+    this.orbiting=!!this.anchor && !this.transfer && Math.abs(c.radius-this.desiredRadius)<c.radius*.005
+      && Vec3.distance(c.target,this.destination)<c.radius*.005;
     this.azimuth+=dx+this.approachAngle*this.detailMix;
     this.approachAngle=0;
     this.tilt=clamp(this.tilt+dy,.047,this.anchor?Math.PI-.07:GALAXY_MAP.camera.maxBeta);
@@ -400,6 +409,13 @@ export class Flight {
     }
     c.update(width,height);
     if(this.lift)c.lift(this.lift*c.radius);
-    if(this.anchor)for(const body of bodies)c.clearSurface(body.position,body.radius);
+    const contact=this.contact;
+    this.contact=undefined;
+    if(this.anchor)for(const body of bodies){
+      const previous=!this.transfer&&contact?.key===body.key?contact?.eye:undefined;
+      if(c.clearSurface(body.position,body.radius,this.orbiting,previous,dt)){
+        this.contact={key:body.key,eye:c.eye};
+      }
+    }
   }
 }

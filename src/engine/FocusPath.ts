@@ -2,6 +2,7 @@ import type { Camera } from "./Camera";
 import { clamp, mix, smooth, Vec3, type Point } from "./math";
 
 export interface Surface {
+  readonly key?:string;
   readonly position:Point;
   readonly radius:number;
 }

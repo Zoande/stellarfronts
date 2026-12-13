@@ -30,28 +30,62 @@ export class Camera {
     this.near = clamp(this.radius * .0002, .00001, .1);
   }
 
-  /** Fly above (or below) a solid body during a lateral transfer. Change only
-   * the rendered pose, never the zoom, aim point or the player's orbit angles.
-   * Bodies share the orbital plane, so lifting the eye clears nearby ones too. */
-  clearSurface(center:Point, radius:number):void {
+  /** Change only the rendered pose, never the zoom, aim or orbit angles.
+   * For lateral travel lift away from the orbital plane. During rotation,
+   * slide along the sight line so crossing the plane never flips the view. */
+  clearSurface(center:Point, radius:number, orbit=false, previous?:Vec3, dt=0):boolean {
     const reach=radius*1.08;
-    const dx=this.eye.x-center.x, dz=this.eye.z-center.z;
-    const r2=(dx*dx+dz*dz)/(reach*reach);
-    if(r2>=1.75)return;
+    const dx=this.eye.x-center.x, dy=this.eye.y-center.y, dz=this.eye.z-center.z;
+    const d2=dx*dx+dy*dy+dz*dz;
+    const limit=1.75*reach*reach;
+    if(d2>=limit)return false;
+    const along=orbit?-(dx*this.forward.x+dy*this.forward.y+dz*this.forward.z):dy;
+    const r2=Math.max(0,(d2-along*along)/(reach*reach));
 
     // Join the sphere at half-height to a tangent quadratic skirt. Its slope
     // falls to zero before the closest allowed orbit around a tracked body.
     const height=reach*(r2<.75?Math.sqrt(1-r2):.5*(1.75-r2)**2);
-    const y=this.eye.y-center.y;
-    const gap=height-Math.abs(y);
+    // On a circular orbit the sign at entry is constant for either direction
+    // of travel. Determine it from the two fixed radii by the cosine rule.
+    const side=orbit ? (2*this.radius*along+limit-d2<0?-1:1) : (dy<0?-1:1);
+    const gap=height-side*along;
     const ease=height*.14;
-    if(gap<=-ease)return;
-    const lift=gap>=ease?gap:(gap+ease)**2/(4*ease);
-    this.lift(y<0?-lift:lift);
+    if(gap>-ease){
+      const shift=side*(gap>=ease?gap:(gap+ease)**2/(4*ease));
+      if(orbit)this.eye=this.eye.subtract(this.forward.scale(shift));
+      else this.lift(shift);
+    }
+    // Changing gestures in contact can put the preferred eye on the far
+    // side. Walk the arc in the vertical plane instead of cutting through it.
+    if(previous&&!orbit&&dt>0)this.roundSurface(center,reach,previous,dt);
+    return true;
+  }
+
+  private roundSurface(center:Point,reach:number,previous:Vec3,dt:number):void {
+    const axis=new Vec3(this.right.z,0,-this.right.x);
+    const old=previous.subtract(center);
+    const next=this.eye.subtract(center);
+    const from=Math.atan2(old.y,axis.dot(old));
+    const to=Math.atan2(next.y,axis.dot(next));
+    const delta=Math.atan2(Math.sin(to-from),Math.cos(to-from));
+    const step=5*dt*Math.min(1,Vec3.distance(previous,this.target)/reach);
+    if(Math.abs(delta)<=step)return;
+    const arc=from+Math.sign(delta)*step;
+    const r=Math.hypot(axis.dot(next),next.y);
+    const point=this.eye.add(axis.scale(r*Math.cos(arc)-axis.dot(next)));
+    point.y=center.y+r*Math.sin(arc);
+    if(axis.dot(point.subtract(this.target))>this.near){
+      this.eye=point;
+      this.aim();
+    }
   }
 
   lift(amount:number):void {
     this.eye.y+=amount;
+    this.aim();
+  }
+
+  private aim():void {
     // The azimuth is unchanged, so the existing lateral axis is still exact.
     this.forward=this.target.subtract(this.eye).normalized();
     this.up=this.forward.cross(this.right);

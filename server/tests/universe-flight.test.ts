@@ -295,6 +295,31 @@ test("a manual pan stays outside a body on either side of the orbital plane",()=
   }
 });
 
+test("rotating through the orbital plane and changing gestures never swaps hemispheres in a frame",()=>{
+  const body={key:"star",position:new Vec3(),radius:2.9};
+  for(const range of [3.8,11.3,68]){
+    for(const interrupt of [false,true]){
+      const {controller:f,camera:c,advance}=setup();
+      f.visit(a);
+      advance();
+      f.rotate(-c.alpha,.3-c.beta);
+      const focus=new Vec3(-range,0,0);
+      f.track({id:"point",radius:.55,position:()=>focus},range);
+      advance();
+      for(let i=0;i<200;i++){
+        const before=c.forward;
+        if(!interrupt||i<51)f.rotate(0,i<100?.025:-.025);
+        else if(i===51)f.zoom(-.12,640,360);
+        f.update(1/60,1280,720,[body]);
+        assert.ok(c.forward.dot(before)>Math.cos(interrupt?.09:.026));
+        assert.ok(Vec3.distance(c.eye,body.position)>1.07*body.radius);
+        const screen=c.project(focus)!;
+        assert.ok(Math.hypot(screen.x-640,screen.y-360)<1e-6);
+      }
+    }
+  }
+});
+
 test("adaptive rendering has hysteresis and respects explicit full resolution",()=>{
   const scale=new Resolution();
   const sample=(dt:number,n:number)=>{
