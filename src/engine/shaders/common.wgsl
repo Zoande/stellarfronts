@@ -11,7 +11,7 @@ struct Uniforms {
   screen: vec4f,   // render width/height, seconds, quality
   viewport: vec4f, // CSS pixels, background stars, studio
   sun: vec4f,      // camera-relative position, intensity
-  sunlight: vec4f,
+  sunlight: vec4f,  // sun colour, active nebula volume count
   galaxy: vec4f,   // origin, scale
   dust: vec4f,     // opacity, core, nebula index, seed
   cloud: vec4f,    // color, local blend

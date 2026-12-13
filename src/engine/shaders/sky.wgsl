@@ -92,6 +92,7 @@ struct Cloud {
 struct CloudOut {
   @builtin(position) pos: vec4f,
   @location(0) @interpolate(flat) index: u32,
+  @location(1) uv: vec2f,
 }
 @vertex fn cloudVertex(@builtin(vertex_index) i: u32, @builtin(instance_index) index: u32) -> CloudOut {
   let c = clouds[index].center;
@@ -101,16 +102,32 @@ struct CloudOut {
     let halfSize = c.w*(1./vec2f(g.right.w,g.up.w) + abs(p.xy/p.w)) / (p.w-c.w);
     uv = clamp(p.xy/p.w + uv*halfSize,vec2f(-1),vec2f(1));
   }
-  return CloudOut(vec4f(uv, 0., 1.), index);
+  return CloudOut(vec4f(uv, 0., 1.), index, uv);
+}
+
+// Evaluate fine wisps along the chord. Sampling the spherical boundary
+// instead would expose a visible outline as the camera passes through.
+fn dustLanes(middle: vec3f, offset: vec3f) -> vec2f {
+  let turbulence = noise3(middle*5.+offset).xyz-.5;
+  let billow = middle*6.37+offset+turbulence*.81;
+  let curtain = fbm(billow);
+  let fold = detailNoise(billow*2.61+curtain*1.262);
+  let vein = exp(-abs(fold+curtain*.223)*21.);
+  let shadow = smoothstep(.084,.576,curtain+fold*.333);
+  let extinction = (.73+.56*vein+.78*fold)*(1.-shadow*.906);
+  let scatter = smoothstep(.072,.38,curtain+.51*fold);
+  return vec2f(max(0.,extinction),scatter*.0148);
 }
 
 // Trace a bounded volume in region coordinates at every zoom level. A star
 // inside the cloud therefore sees the same ridges and gaps as on approach.
-@fragment fn cloudFragment(input: CloudOut) -> @location(0) vec4f {
+fn traceCloud(input: CloudOut, includeDust: bool) -> vec4f {
   let cloud = clouds[input.index];
   let shape = vec3f(1.,1.72,1.);
   let eye = -cloud.center.xyz/cloud.center.w * shape;
-  let dir = normalize(screenRay(input.pos.xy)*shape);
+  // Interpolate clip coordinates so this ray remains independent of the
+  // volume buffer's size, including for odd render dimensions.
+  let dir = normalize(direction(input.uv)*shape);
   let b = dot(-eye,dir);
   let disc = 1. - dot(cross(eye,dir),cross(eye,dir));
   if (disc < 0.) { discard; }
@@ -141,6 +158,7 @@ struct CloudOut {
     let band = dot(shear,distorted);
     let distance = dot(distorted,distorted)+.76*band*band;
     let mass = envelope*sat(1.21-distance*1.45+.84*breeze.y);
+    if (mass<=.00001) { continue; }
     let p = (x+shear*.421*band)*2.87 + offset;
     let warp = noise3(p*1.55).xyz-.5;
     let q = p+warp*.49+breeze*.69;
@@ -168,17 +186,48 @@ struct CloudOut {
     result += transmission*alpha*radiance;
     transmission *= 1.-alpha;
   }
-  // Wisps and extinction along the chord. Avoid mapping high frequencies
-  // onto the spherical boundary, which would expose its outline.
-  let middle = eye+dir*mix(start,stop,.577);
-  let turbulence = noise3(middle*5.+offset).xyz-.5;
-  let billow = middle*6.37+offset+turbulence*.81;
-  let curtain = fbm(billow);
-  let fold = detailNoise(billow*2.61+curtain*1.262);
-  let vein = exp(-abs(fold+curtain*.223)*21.);
-  let shadow = smoothstep(.084,.576,curtain+fold*.333);
-  result *= (.73+.56*vein+.78*fold)*(1.-shadow*.906);
-  let scatter = smoothstep(.072,.38,curtain+.51*fold);
-  result += (1.-transmission)*cloud.accent.rgb*scatter*.0148;
+  if (transmission>.99998) { discard; }
+  if (includeDust) {
+    let details = dustLanes(eye+dir*mix(start,stop,.577),offset);
+    result = result*details.x+(1.-transmission)*cloud.accent.rgb*details.y;
+  }
   return vec4f(max(vec3f(0),result),1.-transmission)*cloud.color.w;
+}
+@fragment fn cloudFragment(input: CloudOut) -> @location(0) vec4f {
+  return traceCloud(input,true);
+}
+@fragment fn volumeFragment(input: CloudOut) -> @location(0) vec4f {
+  return traceCloud(input,g.screen.w<2.);
+}
+
+@group(2) @binding(0) var mist: texture_2d<f32>;
+@group(2) @binding(1) var clampMist: sampler;
+
+// Reconstruct premultiplied scatter. On High, resolve the fine filaments
+// at native resolution. Only the slower volumetric integral is downsampled.
+// Weight overlapping regions by chord length so there is no abrupt seam.
+@fragment fn integrateVolume(@builtin(position) pixel: vec4f) -> @location(0) vec4f {
+  let gas = textureSampleLevel(mist,clampMist,pixel.xy/g.screen.xy,0.);
+  if (g.screen.w<2. || gas.a<.0001) { return gas; }
+  let shape = vec3f(1.,1.72,1.);
+  let dir = normalize(screenRay(pixel.xy)*shape);
+  var sum = vec3f(0.);
+  var weight = 0.;
+  for (var i=0u; i<u32(g.sunlight.w); i++) {
+    let cloud = clouds[i];
+    let eye = -cloud.center.xyz/cloud.center.w * shape;
+    let b = dot(-eye,dir);
+    let side = cross(eye,dir);
+    let h = sqrt(max(0.,1.-dot(side,side)));
+    let start = max(0.,b-h);
+    let stop = b+h;
+    if (stop<=start || cloud.color.w<=0.) { continue; }
+    let middle = eye+dir*mix(start,stop,.577);
+    let details = dustLanes(middle,vec3f(cloud.info.x,3.,g.screen.z*.006));
+    let opacity = sq(stop-start)*cloud.color.w;
+    sum += opacity*(gas.rgb*details.x+gas.a*cloud.accent.rgb*details.y);
+    weight += opacity;
+  }
+  if (weight<.00001) { return gas; }
+  return vec4f(sum/weight,gas.a);
 }

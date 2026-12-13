@@ -173,7 +173,15 @@ export class Batches {
       this.calls++;
     }
   }
-  scene(pass:GPURenderPassEncoder,f:Frame, shadow:GPUBindGroup):void {
+  volumes(pass:GPURenderPassEncoder,count:number):void {
+    pass.setPipeline(this.pipes.volume);
+    pass.setBindGroup(0,this.global);
+    pass.setBindGroup(1,this.cloud.group);
+    pass.draw(6,count);
+    this.calls++;
+  }
+
+  scene(pass:GPURenderPassEncoder,f:Frame,shadow:GPUBindGroup,volume?:GPUBindGroup):void {
     const draw=(stream:Stream,pipe:GPURenderPipeline,count:number,first=0)=>{
       if (!count) return;
       pass.setPipeline(pipe);
@@ -185,7 +193,15 @@ export class Batches {
     pass.setBindGroup(0,this.global);
     pass.draw(3);
     this.calls++;
-    draw(this.cloud,this.pipes.clouds,f.clouds.length);
+    if(volume){
+      pass.setPipeline(this.pipes.integrateVolume);
+      pass.setBindGroup(1,this.cloud.group);
+      pass.setBindGroup(2,volume);
+      pass.draw(3);
+      this.calls++;
+    }else{
+      draw(this.cloud,this.pipes.clouds,f.clouds.length);
+    }
     for (let i=0; i<this.order.length;) {
       const star=this.order[i];
       let end=i+1;

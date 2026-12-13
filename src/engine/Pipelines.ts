@@ -72,7 +72,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     { binding:0, visibility:fragment, texture:{ sampleType:"depth" } },
     { binding:1, visibility:fragment, sampler:{ type:"comparison" } },
   ] });
-  const filter = device.createBindGroupLayout({ label:"Bloom inputs", entries:[
+  const filter = device.createBindGroupLayout({ label:"Filtered colour", entries:[
     { binding:0, visibility:fragment, texture:{} },{ binding:1, visibility:fragment, sampler:{} },
   ] });
   const output = device.createBindGroupLayout({ label:"Composite inputs", entries:[
@@ -84,6 +84,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const stream = device.createPipelineLayout({ bindGroupLayouts:[global,storage] });
   const lit = device.createPipelineLayout({ bindGroupLayouts:[global,storage,shadows] });
   const blur = device.createPipelineLayout({ bindGroupLayouts:[global,filter] });
+  const cloudsAndDust = device.createPipelineLayout({ bindGroupLayouts:[global,storage,filter] });
   const compose = device.createPipelineLayout({ bindGroupLayouts:[global,output] });
   const pipeline = (layout:GPUPipelineLayout, module: GPUShaderModule, vs:string, fs:string,
     depthStencil?:GPUDepthStencilState, alpha=false, target:GPUTextureFormat=HDR) => device.createRenderPipelineAsync({
@@ -92,9 +93,11 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     fragment:{ module, entryPoint:fs, targets:[{ format:target, blend:alpha ? blend : undefined }] },
     depthStencil,
   });
-  const [background,clouds,stars,planets,mesh,shadow,strokes,sprites,bright,down,up,final] = await Promise.all([
+  const [background,clouds,volume,integrateVolume,stars,planets,mesh,shadow,strokes,sprites,bright,down,up,final] = await Promise.all([
     pipeline(base,cosmos,"skyVertex","skyFragment",transparent),
     pipeline(stream,cosmos,"cloudVertex","cloudFragment",transparent,true),
+    pipeline(stream,cosmos,"cloudVertex","volumeFragment",undefined,true),
+    pipeline(cloudsAndDust,cosmos,"skyVertex","integrateVolume",transparent,true),
     pipeline(stream,solar,"bodyVertex","starFragment",opaque,true),
     pipeline(stream,worlds,"bodyVertex","planetFragment",opaque,true),
     pipeline(lit,surfaces,"modelVertex","modelFragment",opaque),
@@ -113,7 +116,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const linear: GPUSamplerDescriptor = { magFilter:"linear", minFilter:"linear" };
   return {
     global, storage, shadows, filter, output,
-    background, clouds, stars, planets, mesh, shadow, strokes, sprites, bright, down, up, final,
+    background, clouds, volume, integrateVolume, stars, planets, mesh, shadow, strokes, sprites, bright, down, up, final,
     device, format, noise:makeNoise(device),
     clamp:device.createSampler(linear),
     comparison:device.createSampler({ ...linear, compare:"less-equal" }),

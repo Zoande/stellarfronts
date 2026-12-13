@@ -30,7 +30,7 @@ export function packUniforms(a:Float32Array,f:Frame,width:number,height:number):
       ...c.forward.tuple(),c.near,width,height,f.time,f.settings.detail,
       c.width,c.height,+f.backgroundStars,+f.studio]);
     relative(a,20,f.sun,c.eye,f.sunPower);
-    a.set([...f.sunColor,0],24);
+    a.set([...f.sunColor,f.clouds.length],24);
     relative(a,28,gal?.origin??c.eye,c.eye,gal?.scale??1);
     const def = NEBULA_DEFINITIONS[env?.kind??"standard"];
     a.set([gal?.opacity??0,+(gal?.core??false),env ? NEBULA_KINDS.indexOf(env.kind) : -1,

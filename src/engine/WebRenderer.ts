@@ -84,12 +84,25 @@ export class WebRenderer implements Renderer {
       batches.drawModels(shadow);
       shadow.end();
     }
+    // Reuse a bloom level before the extraction pass. It is never sampled
+    // while attached and costs no additional render-target memory. Keep
+    // small previews and the Ultra preset at native volume resolution.
+    let volume:GPUBindGroup|undefined;
+    if(f.clouds.length && f.settings.detail<3 && Math.min(width,height)>192){
+      const mip=f.settings.detail===0 && Math.min(width,height)>384 ? 1:0;
+      const gas=encoder.beginRenderPass({
+        label:"Nebulae",colorAttachments:[{view:t.levels[mip],loadOp:"clear",storeOp:"store",clearValue:[0,0,0,0]}],
+      });
+      batches.volumes(gas,f.clouds.length);
+      gas.end();
+      volume=t.sources[mip+1];
+    }
     const scene=encoder.beginRenderPass({
       label:"Universe",
       colorAttachments:[{view:t.hdr,loadOp:"clear",storeOp:"store",clearValue:[0,0,0,1]}],
       depthStencilAttachment:{view:t.depth,depthLoadOp:"clear",depthClearValue:0,depthStoreOp:"store"},
     });
-    batches.scene(scene,f,t.shadowGroup);
+    batches.scene(scene,f,t.shadowGroup,volume);
     scene.end();
 
     const post = (pipeline:GPURenderPipeline, group:GPUBindGroup, view:GPUTextureView, add=false) => {

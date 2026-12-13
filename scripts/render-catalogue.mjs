@@ -50,6 +50,45 @@ await renderBrowser(async ({page, portable}) => {
       }
       return {count: entries.length, data: strip.toDataURL("image/webp", .91).split(",")[1]};
     };
+    // The volume and bloom passes share memory. Include odd sizes,
+    // a live quality change and a frame with no visible volume.
+    window.checkVolume = async () => {
+      const strip = document.createElement("canvas");
+      strip.width = 451;
+      strip.height = 273;
+      const ctx = strip.getContext("2d", {willReadFrequently: true});
+      frame.camera.update(strip.width, strip.height);
+      frame.begin(1 / 60, 3.5);
+      scene.show(catalogue.nebulae.find(entry => entry.kind === "stellarNursery"));
+      scene.draw(frame);
+      const clouds = frame.clouds.splice(0);
+      const sample = async (detail, bloom) => {
+        Object.assign(frame.settings, {detail, bloom});
+        renderer.render(frame, strip.width, strip.height);
+        const snapshot = new Image();
+        snapshot.src = canvas.toDataURL();
+        await snapshot.decode();
+        ctx.drawImage(snapshot, 0, 0);
+        return ctx.getImageData(0, 0, strip.width, strip.height).data;
+      };
+      const distance = (a,b) => {
+        let total=0;
+        for(let i=0;i<a.length;i+=4)for(let k=0;k<3;k++)total+=Math.abs(a[i+k]-b[i+k]);
+        return total/(strip.width*strip.height*3);
+      };
+      const clear = await sample(2, false);
+      frame.clouds.push(...clouds);
+      const high = await sample(2, false);
+      const ultra = await sample(3, false);
+      const energy = distance(clear, high);
+      const delta = distance(high, ultra);
+      if (energy < 1 || delta > energy*.56) throw new Error("Nebula reconstruction regression " + [energy,delta]);
+      await sample(0, true);
+      frame.clouds.length=0;
+      const stale = distance(clear, await sample(2, false));
+      if (stale>.02) throw new Error("Residual nebula " + stale);
+      return {energy, delta, stale};
+    };
     // Render the same geographic seed twice. Removing settlement data must
     // remove city lights without changing the clouds or the atmosphere.
     window.checkSettlement = async () => {
@@ -94,5 +133,6 @@ await renderBrowser(async ({page, portable}) => {
   }
   const windows = await page.evaluate(() => window.checkSettlement());
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
+  if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
   await page.evaluate(() => window.disposeScene());
 });
