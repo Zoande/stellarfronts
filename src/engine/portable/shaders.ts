@@ -321,22 +321,53 @@ void main(){
       albedo=mix(tint.rgb*.126,kind==1?vec3(1,.781,.56):vec3(.418,.858,1.),sat(.553+bands+.3*land+.21*detail));
       albedo=mix(albedo,kind==1?vec3(.637,.135,.041):vec3(.012,.116,.202),spot*(1.-smoothstep(.074,.21,r+detail*.061)));
       albedo+=spot*vec3(.22,.23,.25)*exp(-abs(r+.024*detail-.192)*91.);
-
     }else{
       float coast=kind==6?-.083:kind==7?.126:.014;
       bool wet=kind==5||kind==6||kind==7||kind==11;
-      sea=wet?1.-smoothstep(coast-.017,coast+.017,land):0.;
-      vec3 ground=kind==5?vec3(.169,.315,.094):kind==6?vec3(.022,.196,.084):
-        kind==7?vec3(.089,.236,.123):kind==2?vec3(.679,.857,.911):kind==11?vec3(.237,.301,.288):tint.rgb*.6;
-      albedo=ground*(.71+.741*land+.467*detail);
+      float elevation=sat(.49+1.21*land+.42*detail);
       if(wet){
-        albedo=mix(albedo,vec3(.007,.036,.111)+vec3(.01,.132,.179)*exp(-abs(land-coast)*16.),sea);
-        float polar=smoothstep(kind==11?.35:.754,.982,abs(p.y)+land*.381);
+        sea=1.-smoothstep(coast-.017,coast+.017,land);
+        vec3 ground=kind==5?vec3(.169,.315,.094):kind==6?vec3(.022,.196,.084):
+          kind==7?vec3(.089,.236,.123):vec3(.237,.301,.288);
+        vec3 water=kind==7?vec3(.008,.066,.049):vec3(.007,.036,.111);
+        albedo=ground*(.71+.741*land+.467*detail);
+        albedo=mix(albedo,water+vec3(.01,.211,.184)*exp(-abs(land-coast)*16.),sea);
+        float ice=kind==11?.497:kind==6?.982:.844;
+        float polar=smoothstep(ice-.11,ice+.07,abs(p.y)+land*.211);
         albedo=mix(albedo,vec3(.817,.903,.97),polar);
+      }else if(kind==2){
+        float ice=abs(n(v*1.41)+.29*detail);
+        float line=exp(-ice*21.);
+        albedo=mix(vec3(.091,.231,.381),vec3(.821,.913,1.),sat(elevation+.31));
+        albedo=mix(albedo,vec3(.009,.058,.159),line);
+      }else if(kind==3){
+        albedo=mix(vec3(.654,.396,.211),vec3(.186,.064,.043),elevation);
+        albedo=mix(albedo,vec3(.766,.644,.393),1.-smoothstep(-.42,-.19,land));
+        sea=1.-smoothstep(-.49,-.41,land);
+        albedo=mix(albedo,vec3(.021,.291,.229),sea);
+      }else if(kind==4){
+        albedo=mix(vec3(.167,.095,.089),vec3(.557,.236,.124),elevation);
+      }else if(kind==8){
+        float scar=abs(p.y-.243*n(v*.681)+.138*land+.047*detail);
+        albedo=mix(vec3(.111,.032,.011),vec3(.669,.227,.098),elevation);
+        albedo*=.26+.74*smoothstep(.007,.044,scar);
+        albedo+=vec3(.306,.193,.117)*exp(-abs(scar-.057)*71.);
+        albedo=mix(albedo,vec3(.841,.896,.937),smoothstep(.781,.949,abs(p.y)+.11*detail));
+      }else if(kind==10){
+        float wave=dot(p,vec3(53.,79.,-41.))+n(v*1.49)*34.8+detail*5.57;
+        float sand=sin(wave+.811*sin(wave))*(1.-smoothstep(.003,.012,edge));
+        albedo=mix(vec3(.347,.163,.039),vec3(.99,.722,.371),elevation)*(.92+.103*sand);
+      }else{
+        vec3 cell=v*2.7;
+        float d=distance(fract(cell),.32+.36*noise3D(floor(cell)))/.271;
+        float crater=.47*exp(-sq((d-1.)*7.))-.37*(1.-smoothstep(.53,1.,d));
+        albedo=mix(vec3(.123,.101,.084),vec3(.493,.476,.442),elevation)*(1.+crater);
       }
-      float storm=fbm(local(norm,axis.w+time*.019)*5.31+seed+8.13+.272*detail);
-      if(wet||kind==2||kind==4)clouds=smoothstep(.071,.558,storm+detail*.36)*.773;
-      albedo=mix(albedo,vec3(1.),clouds);
+      if(wet||kind==2||kind==4){
+        float storm=fbm(local(norm,axis.w+time*.019)*5.31+seed+8.13+.272*detail);
+        clouds=smoothstep(.071,.558,storm+detail*.36+(kind==4?.211:0.))*.773;
+        albedo=mix(albedo,kind==4?vec3(.711,.437,.241):vec3(1.),clouds);
+      }
     }
     rgb=albedo*(.088+max(0.,nl)*1.21)*mix(sunlight.rgb,vec3(1),.491);
     rgb+=vec3(.881,.836,.738)*pow(sat(dot(normalize(L-dir),norm)),124.)*sea*(1.-clouds);

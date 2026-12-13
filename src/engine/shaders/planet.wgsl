@@ -31,7 +31,8 @@ fn storm(p: vec3f, seed: f32) -> vec3f {
 
 fn cloudDensity(v: vec3f, seed: f32, climate: i32) -> f32 {
   let drift = g.screen.z*.006;
-  var q = storm(v,seed);
+  let breeze = noise3(v*43.+seed+drift*.572).xyz-.5;
+  var q = storm(normalize(v+breeze*.009),seed);
   // Bound latitudinal shear even after hours of continuous play.
   q = vec3f(rotate(q.xz,drift*.51+.355*sin(drift)*(1.-2.*q.y*q.y)), q.y).xzy;
   let p = q*4.85 + seed;
@@ -41,7 +42,9 @@ fn cloudDensity(v: vec3f, seed: f32, climate: i32) -> f32 {
   if (climate==DUST) { vapor += .17; }
   if (climate==SNOW || climate==TUNDRA) { vapor -= .09; }
   if (climate==MARS || climate==ARID || climate==SAND) { vapor -= .23; }
-  return smoothstep(.16,.56,vapor);
+  // A veil of thin cirrus above denser convective cloud.
+  let cirrus = sat(.52+fbm(uv*3.23)+.87*breeze.x);
+  return .8*smoothstep(.113,.634,vapor)+.2*cirrus*smoothstep(-.19,.374,vapor);
 }
 fn gasGiant(v: vec3f, seed: f32, methane: bool) -> vec3f {
   let shift = g.screen.z*.006;
@@ -95,8 +98,8 @@ fn gasGiant(v: vec3f, seed: f32, methane: bool) -> vec3f {
   return color*(.759+.26*cloud+.23*filigree);
 }
 
-// Scattered basins with a raised rim and ejecta. Project on a cube only
-// locally, fading each axis before the grazing-angle stretch becomes visible.
+// Position impact basins away from the edges of each cell. The three
+// superimposed fields give a scattering of bowls with a raised rim.
 fn craters(p: vec3f) -> f32 {
   let cell = floor(p);
   var h = 0.;
@@ -115,7 +118,7 @@ struct Ground {
   city: f32,
 }
 
-fn rock(v: vec3f, seed: f32, kind: i32, towns: f32) -> Ground {
+fn rock(v: vec3f, seed: f32, kind: i32, towns: f32, pixels: f32) -> Ground {
   let lat = abs(v.y);
   let p = v*3.1 + vec3f(seed,2.1,seed*.331);
   let plates = noise3(p*.814).xyz-.5;
@@ -127,12 +130,15 @@ fn rock(v: vec3f, seed: f32, kind: i32, towns: f32) -> Ground {
   let continent = detailNoise(q*1.02)+.08*fbm(q*1.92);
   var altitude = continent + hills;
   let humidity = fbm(q*2.+4.)+.4*islands;
-  var lo = vec3f(.092,.133,.036);
-  var hi = vec3f(.424,.277,.139);
+  var lo = vec3f(.024,.094,.039);
+  var hi = vec3f(.312,.295,.088);
   var water = vec3f(.006,.072,.126);
   var shore = vec3f(.037,.493,.422);
   var ice = .87;
   var hydro = false;
+  var fault = 0.;
+  var deposit = 0.;
+  var relief = 1.;
   switch kind {
     case BARREN: {
       lo = vec3f(.142,.125,.116);
@@ -142,65 +148,109 @@ fn rock(v: vec3f, seed: f32, kind: i32, towns: f32) -> Ground {
       ice = 2.;
     }
     case SNOW: {
-      lo = vec3f(.257,.441,.575);
-      hi = vec3f(.865,.941,1.);
-      let split = abs(detailNoise(q*2.1));
-      altitude -= .46*exp(-split*53.);
-      water = vec3f(.014,.091,.149);
-      shore = vec3f(.09,.295,.461);
-      ice = .44;
-      altitude += .193;
+      lo = vec3f(.091,.231,.381);
+      hi = vec3f(.731,.873,1.);
+      // Branching leads through the pack ice. Use the same fracture
+      // throughout the height, pigment and meltwater calculations.
+      let shelf = q+.092*(noise3(q*3.93).xyz-.5);
+      let rift = field(shelf*1.41)+.29*fbm(3.83*shelf);
+      let leads = abs(field(shelf*3.193)+.164*islands);
+      fault = exp(-abs(rift)*21.)+.51*exp(-leads*32.)*exp(-abs(rift)*3.);
+      deposit = smoothstep(.031,.357,abs(rift)+.163*islands);
+      altitude = altitude*.611+.166-.387*fault;
+      water = vec3f(.009,.058,.159);
+      shore = vec3f(.035,.321,.426);
+      ice = .86;
+      relief = 1.28;
       hydro = true;
     }
     case ARID: {
-      lo = vec3f(.278,.116,.039);
-      hi = vec3f(.861,.525,.204);
+      // Exposed strata and evaporating inland seas, with pale mineral
+      // deposits around the last patches of water.
+      lo = vec3f(.083,.043,.039);
+      hi = vec3f(.447,.159,.059);
       ice = 1.14;
-      altitude = altitude*.78 + .19*tanh(altitude*18.);
+      let mesa = continent+.114*islands+.054*fine;
+      let ledge = .162*smoothstep(-.072,.013,mesa)+.104*smoothstep(.147,.188,mesa);
+      altitude = .238+.59*altitude+ledge;
+      fault = 1.-smoothstep(.017,.24,altitude);
+      deposit = (.61+.39*sin(altitude*141.+islands*3.12))*smoothstep(.284,.538,altitude);
+      water = vec3f(.002,.117,.127);
+      shore = vec3f(.061,.423,.318);
+      hydro = true;
+      relief = 1.55;
     }
     case DUST: {
-      lo = vec3f(.21,.142,.126);
-      hi = vec3f(.604,.37,.229);
+      lo = vec3f(.109,.087,.078);
+      hi = vec3f(.593,.269,.163);
+      deposit = smoothstep(-.34,.3,-altitude+.237*islands);
       ice = 1.48;
+      relief = .51;
     }
-    case GRASS: { hydro = true; altitude -= .046; }
+    case GRASS: {
+      hydro = true;
+      altitude -= .046;
+      deposit = smoothstep(.02,.4,-humidity+lat*.11+islands*.34);
+    }
     case JUNGLE: {
-      lo = vec3f(.014,.109,.04);
-      hi = vec3f(.334,.439,.059);
+      lo = vec3f(.004,.064,.043);
+      hi = vec3f(.215,.393,.041);
       water = vec3f(.004,.072,.084);
       shore = vec3f(.026,.508,.394);
-      altitude += .021;
+      let river = abs(fbm(q*2.51)+.15*islands);
+      altitude += .021-.161*exp(-river*56.);
+      relief = 1.27;
       hydro = true;
       ice = 1.1;
     }
     case MARSH: {
-      lo = vec3f(.051,.126,.024);
-      hi = vec3f(.413,.389,.072);
-      water = vec3f(.009,.076,.064);
-      shore = vec3f(.038,.229,.14);
-      altitude = altitude*.55 + hills*.89 - .076;
+      lo = vec3f(.031,.097,.012);
+      hi = vec3f(.378,.396,.083);
+      water = vec3f(.009,.067,.053);
+      shore = vec3f(.026,.236,.127);
+      let waterway = abs(fbm(q*2.07)+.127*islands);
+      altitude = altitude*.431+hills*.71-.033-.163*exp(-waterway*17.);
+      relief = .648;
       hydro = true;
     }
     case MARS: {
-      lo = vec3f(.191,.048,.025);
-      hi = vec3f(.763,.29,.098);
-      let fault = abs(fbm(q*1.37+3.)+v.y*.65);
-      altitude -= .29*exp(-fault*41.);
-      altitude += .17*craters(v*21.+seed);
-      ice = .914;
+      lo = vec3f(.112,.034,.027);
+      hi = vec3f(.654,.194,.071);
+      let basin = craters(v*5.7+seed)+.43*craters(v*19.+seed);
+      let scar = v.y-.273*field(q*.681)+.146*fbm(q*1.35+3.)+.057*islands;
+      let split = abs(scar+.125*field(q*1.87));
+      let chasm = min(abs(scar),.013+1.251*split);
+      let lengthways = smoothstep(-.44,.274,field(p*.67)+.36);
+      fault = (1.-smoothstep(.007,.047,chasm))*lengthways;
+      let ridge = exp(-abs(chasm-.061)*69.)*lengthways;
+      altitude += .247*basin-.558*fault+.092*ridge;
+      deposit = .73*ridge+.49*exp(-abs(altitude-.31)*13.);
+      ice = .841;
+      relief = 1.64;
     }
     case SAND: {
-      lo = vec3f(.439,.186,.043);
-      hi = vec3f(1.,.71,.32);
+      lo = vec3f(.201,.087,.042);
+      hi = vec3f(.961,.637,.331);
       ice = 2.;
-      altitude += .091*sin(v.x*390.+islands*9.+plates.x*18.);
+      // Fluted dune faces follow the prevailing wind. Rock stays
+      // exposed in high regions sheltered from the drifting sand.
+      let wind = q+.43*(noise3(q*1.26).xyz-.5);
+      let wave = dot(v,vec3f(53.,79.,-41.))+field(wind*1.49)*34.8+islands*5.57;
+      let mobile = 1.-smoothstep(.107,.44,altitude+humidity*.37);
+      let slip = sin(wave+.811*sin(wave)+islands*.53);
+      deposit = mobile;
+      fault = mobile*slip*smoothstep(42.,237.,pixels);
+      altitude = (.5-.39*mobile)*altitude+.031*fault+.114;
+      relief = .92;
     }
     default: {
       lo = vec3f(.057,.104,.09);
       hi = vec3f(.38,.361,.233);
-      ice = .412;
-      water = vec3f(.012,.053,.085);
-      altitude += .11;
+      ice = .521;
+      water = vec3f(.009,.041,.087);
+      shore = vec3f(.041,.231,.296);
+      altitude += .054-.213*exp(-abs(field(q*2.51)+.31*islands)*18.);
+      relief = 1.37;
       hydro = true;
     }
   }
@@ -209,11 +259,38 @@ fn rock(v: vec3f, seed: f32, kind: i32, towns: f32) -> Ground {
   let sea = select(0.,1.-smoothstep(-.006,.003,altitude),hydro);
   let elevation = sat(.41+altitude*.97+.52*humidity+.27*fine);
   var albedo = mix(lo,hi,smoothstep(.18,.93,elevation));
-  if (hydro && kind!=SNOW) {
+  switch kind {
+    case GRASS: {
+      albedo = mix(albedo,vec3f(.521,.347,.168),deposit*.653);
+    }
+    case SNOW: {
+      albedo = mix(albedo,vec3f(.821,.913,1.),deposit*.721);
+      albedo *= 1.-.74*sat(fault);
+    }
+    case MARS: {
+      albedo = mix(albedo,vec3f(.935,.481,.241),deposit*.76);
+      albedo = mix(albedo,vec3f(.063,.021,.017),fault*.889);
+    }
+    case ARID: {
+      let basalt = smoothstep(.494,.91,altitude+humidity*.411);
+      albedo = mix(albedo,vec3f(.046,.032,.031),basalt*.95);
+      albedo = mix(albedo,vec3f(.865,.413,.163),deposit*(.33-.219*basalt));
+      albedo = mix(albedo,vec3f(.739,.581,.389),fault*.91);
+    }
+    case SAND: {
+      let dune = mix(vec3f(.341,.121,.023),vec3f(1.,.765,.391),sat(.52+1.451*humidity+.217*islands+.063*fine));
+      albedo = mix(albedo*.249,dune,deposit)*(.947+.107*fault);
+    }
+    case DUST: {
+      albedo = mix(albedo,vec3f(.514,.248,.127),.642*deposit);
+    }
+    default: {}
+  }
+  if (hydro && kind!=SNOW && kind!=ARID) {
     let peaks = smoothstep(.34,.72,altitude-.12*humidity);
     albedo = mix(albedo,vec3f(.293,.237,.166),peaks);
     albedo = mix(albedo,vec3f(.92,.933,.93),smoothstep(.62,.85,altitude+.18*lat));
-    let beach = (1.-smoothstep(.002,.021,altitude))*.75;
+    let beach = (1.-smoothstep(.001,.017,altitude))*.554;
     albedo = mix(albedo,vec3f(.83,.673,.367),beach);
   }
   albedo *= .82+.21*elevation+.44*fine;
@@ -231,7 +308,7 @@ fn rock(v: vec3f, seed: f32, kind: i32, towns: f32) -> Ground {
     let zones = pow(sat(fbm(p*51.)+.39),6.);
     city = sq(density)*(1.-sea)*(1.-frozen*.9)*(lights*.72+zones*1.21+.11*exp(-roads*113.));
   }
-  return Ground(albedo,altitude*(1.-wet),wet,city);
+  return Ground(albedo,altitude*(1.-wet)*relief,wet,city);
 }
 
 // Integrate unresolved strands into a continuous band at grazing angles.
@@ -259,6 +336,9 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
   let diffuse = max(0.,incidence);
   let limb = 1.-mu;
   let day = smoothstep(-.15,.31,incidence);
+  if (px<2.8) {
+    return mix(b.tint.rgb,vec3f(.293,.273,.246),.35)*(.192+1.65*diffuse+.43*limb);
+  }
   let air = select(1.,.023,kind==BARREN);
   var color = vec3f(0);
   var night = vec3f(0);
@@ -267,26 +347,34 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
   if (giant) {
     color = gasGiant(v,seed,kind==METHANE);
   } else {
-    let ground = rock(v,seed,kind,b.data.z);
+    let pixels = px*sqrt(mu);
+    let ground = rock(v,seed,kind,select(0.,b.data.z,day<1.),pixels);
     color = ground.albedo;
     // Screen-space relief with an analytic tangent basis. The normal stays
     // stable under magnification and is damped for sub-pixel geography.
-    let tangent = normalize(sun - v*dot(v,sun)+vec3f(.000001));
-    let eps = clamp(.68/px,.001,.012);
-    let hill = rock(normalize(v+tangent*eps),seed,kind,0.).height;
-    let rise = clamp((hill-ground.height)*.006/eps,-.46,.46);
-    slopeLight = max(0.,incidence-rise*sqrt(1.-sq(sat(incidence)))*smoothstep(26.,193.,px));
+    if (g.screen.w>=1. && px>26. && incidence>-.12 && ground.sea<1.) {
+      let tangent = normalize(sun - v*dot(v,sun)+vec3f(.000001));
+      let eps = clamp(.78/px,.001,.012);
+      let hill = rock(normalize(v+tangent*eps),seed,kind,0.,pixels).height;
+      let rise = clamp((hill-ground.height)*.008/eps,-.52,.52);
+      let shade = smoothstep(26.,176.,px)*smoothstep(-.12,.191,incidence);
+      slopeLight = max(0.,incidence-rise*sqrt(1.-sq(sat(incidence)))*shade);
+    }
     let spec = sat(dot(reflect(ray,normal),light));
     specular = (.31*pow(spec,29.)+1.6*pow(spec,173.))*ground.sea*vec3f(1,.96,.78)*(.35+limb);
     night = vec3f(1.,.423,.092)*ground.city*3.1*(1.-day);
     if (kind!=BARREN) {
       let sky = cloudDensity(v,seed,kind);
-      let shadow = cloudDensity(normalize(v+sun*.012),seed,kind);
-      let tint = select(vec3f(.92,.963,1.),vec3f(.683,.466,.264),kind==DUST || kind==SAND);
+      var shadow = sky;
+      if (g.screen.w>=1. && px>38. && incidence>0.) {
+        shadow = mix(sky,cloudDensity(normalize(v+sun*.012),seed,kind),smoothstep(38.,102.,px));
+      }
+      let tint = select(vec3f(.92,.963,1.),vec3f(.683,.466,.264),kind==DUST || kind==SAND || kind==MARS);
       color *= 1.-.49*shadow;
       specular *= 1.-sky;
       night *= 1.-.81*sky;
-      color = mix(color,tint,sky*.89);
+      let coverage = select(.961,.756,kind==DUST || kind==MARS);
+      color = mix(color,tint*(.81+.19*sky),sky*coverage);
       slopeLight = mix(slopeLight,diffuse,sky);
     }
   }
@@ -308,7 +396,10 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
   let dusk = select(vec3f(1.,.313,.102),b.tint.rgb*.77,giant);
   let glow = mix(dusk,b.tint.rgb,smoothstep(.03,.34,incidence));
   let twilight = exp(-abs(incidence+.018)*14.);
-  let haze = ((.018+.046*limb)*twilight+.41*pow(limb,7.)*(.06+day))*glow;
+  var haze = ((.018+.046*limb)*twilight+.41*pow(limb,7.)*(.06+day))*glow;
+  if (kind==DUST) {
+    haze += b.tint.rgb*(.081*pow(limb,.62)+.037)*smoothstep(-.292,.207,incidence);
+  }
   return lit+ambient+night+(scattering+haze)*air;
 }
 
