@@ -86,7 +86,7 @@ fn antialias(uv:vec2f,center:vec3f) -> vec3f {
 @fragment fn compose(input: Full) -> @location(0) vec4f {
   let uv = input.uv;
   var c = sampleAt(uv);
-  if (g.screen.w>=1. && g.shadowOrigin.w>0.) { c = antialias(uv,c); }
+  if (g.screen.w>=1. && g.orbit.w>.5) { c = antialias(uv,c); }
   if (g.screen.w>=2. && g.shadowOrigin.w>0.) { c *= contact(vec2i(uv*g.screen.xy)); }
   if (g.effects.x>.5) {
     c += textureSampleLevel(bloom,linearClamp,uv,0.).rgb*.124;

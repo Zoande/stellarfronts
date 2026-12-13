@@ -66,4 +66,9 @@ test("disabling local shadows clears stale focus and preserves the entire colour
   packUniforms(u,f,600,400);
   assert.equal(packGroup(data,0,f.instances,f,u),0);
   assert.deepEqual([data[19],data[39]],[.25,.5]);
+  assert.equal(u[59],0);
+  assert.equal(u[131],1,"edge antialiasing should stay enabled for models");
+  f.begin(.016,1);
+  packUniforms(u,f,600,400);
+  assert.equal(u[131],0,"skip model filtering on sky-only frames");
 });

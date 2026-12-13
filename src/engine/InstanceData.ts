@@ -3,7 +3,7 @@ import { NEBULA_DEFINITIONS, NEBULA_KINDS } from "../data/Nebula";
 import { Body, Frame, ModelInstance, StarSprite } from "./Frame";
 import { clamp, Point, Pose, RGB, Vec3 } from "./math";
 import { bodyAxis, bodySeed } from "./StellarAtmosphere";
-import { hasConjunction, MAX_WORLDS } from "./OrbitalLight";
+import { hasConjunction, MAX_WORLDS, stellarVisibility } from "./OrbitalLight";
 // Explicit shader IDs keep the generated geography independent of enum order.
 const STAR_IDS: Record<StarType, number> = {
   [StarType.B]:-1, [StarType.A]:-2, [StarType.F]:-3, [StarType.G]:-4,
@@ -50,8 +50,9 @@ export function packUniforms(a:Float32Array,f:Frame,width:number,height:number):
       a.set([...lamp.color,lamp.power],68+i*8);
     });
 
-    const count=f.sunRadius>0?Math.min(MAX_WORLDS,f.worlds.length):0;
-    a.set([f.sunRadius,count,+hasConjunction(f.worlds,f.sun,f.sunRadius),0],128);
+    const worlds=f.worlds.length>MAX_WORLDS?f.worlds.slice(0,MAX_WORLDS):f.worlds;
+    const count=f.sunRadius>0?worlds.length:0;
+    a.set([f.sunRadius,count,+hasConjunction(worlds,f.sun,f.sunRadius),+!!f.instances.length],128);
     for(let i=0;i<count;i++){
       const body=f.worlds[i];
       relative(a,132+i*8,body.center,c.eye,body.radius);
@@ -150,7 +151,10 @@ export function packEffects(f:Frame,sprites:Float32Array,strokes:Float32Array,cl
       if(s.style==="exhaust"){
         const {x,y,z}=s.direction;
         sprites.set([x,y,z,s.power,8,s.length,s.phase,+s.boosted],12*i+4);
-      }else sprites.set([...s.color,s.power,STYLE[s.style],s.size,0,0],12*i+4);
+      }else{
+        const power=s.style==="flare"?s.power*stellarVisibility(eye,f.sun,f.sunRadius,f.worlds):s.power;
+        sprites.set([...s.color,power,STYLE[s.style],s.size,0,0],12*i+4);
+      }
     });
     f.lines.forEach((s,i)=>{
       relative(strokes,i*12,s.a,eye,s.width);

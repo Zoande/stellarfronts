@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PlanetType, StarType } from "../../src/data/StarMap";
 import { Frame, cityCoverage } from "../../src/engine/Frame";
-import { MAX_WORLDS, SCENE_FLOATS, hasConjunction } from "../../src/engine/OrbitalLight";
-import { packBodies, packUniforms } from "../../src/engine/InstanceData";
+import { MAX_WORLDS, SCENE_FLOATS, hasConjunction, stellarVisibility } from "../../src/engine/OrbitalLight";
+import { packBodies, packEffects, packUniforms } from "../../src/engine/InstanceData";
 import { ORIGIN, Vec3 } from "../../src/engine/math";
 import { bodyAxis, bodySeed } from "../../src/engine/StellarAtmosphere";
 
@@ -111,4 +111,45 @@ test("the eclipse broad phase includes the ring edge and rejects worlds beyond t
   assert.ok(!check(0,6,0));
   f.worlds[0].ring=0;
   assert.ok(!check(1.85,6));
+});
+
+test("grazing light from a giant star still reaches a caster outside an axial slice",()=>{
+  const f=camera(4);
+  f.planet(ORIGIN,1,PlanetType.Arid,"receiver");
+  const sun=new Vec3(0,0,12);
+  const grazingX=3.65;
+  f.planet(new Vec3(grazingX,0,4),.25,PlanetType.Barren,"caster");
+  assert.ok(grazingX>.25+1.13*(1-4/12)+7*4/12);
+  assert.ok(hasConjunction(f.worlds,sun,7));
+  f.worlds[1].center=new Vec3(5,0,4);
+  assert.ok(!hasConjunction(f.worlds,sun,7));
+});
+
+test("optical flares fade through annular, partial and total eclipses",()=>{
+  const f=camera(16);
+  f.star(ORIGIN,2,StarType.G,14);
+  const middle=f.camera.eye.scale(.5);
+  const energy=()=>{
+    const sprites=new Float32Array(f.sprites.length*12);
+    packEffects(f,sprites,new Float32Array(f.lines.length*12),new Float32Array(0));
+    return sprites[7];
+  };
+  const full=energy();
+  assert.ok(full>0);
+  const sample=(offset:number,r:number,alpha=1)=>{
+    f.worlds.length=0;
+    f.planet(middle.add(f.camera.right.scale(offset)),r,PlanetType.Arid,"caster",0,alpha);
+    const v=stellarVisibility(f.camera.eye,f.sun,f.sunRadius,f.worlds);
+    assert.ok(Math.abs(energy()/full-v)<1e-6);
+    return v;
+  };
+  assert.equal(sample(2.2,1),1);
+  assert.equal(sample(0,.5),.75);
+  assert.equal(sample(0,1.2),0);
+  assert.equal(sample(0,1.2,.25),.75);
+  assert.ok(Math.abs(sample(1,1)-(1/3+Math.sqrt(3)/(2*Math.PI)))<1e-8);
+  assert.ok(sample(1.99,1)>.999);
+  assert.ok(sample(.001,1)<.001);
+  f.worlds[0].center=f.camera.eye.scale(-.3);
+  assert.equal(energy(),full);
 });
