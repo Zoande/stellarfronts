@@ -1,6 +1,7 @@
 import { GALAXY_MAP } from "../data/GalaxyMap";
 import type { StarData } from "../data/StarMap";
 import { Camera } from "./Camera";
+import { FocusPath, type Surface } from "./FocusPath";
 import { clamp, mix, smooth, Vec3, type Point } from "./math";
 
 /** A galaxy unit spans 14 system units. Each local zero is an exact change
@@ -64,6 +65,8 @@ export class Flight {
   private anchor: StarData|null=null;
   private subject:Subject|null=null;
   private previousPosition:Vec3|null=null;
+  private transfer?:FocusPath;
+  private lift=0;
   private shake=0;
   private approachAngle=0;
   private turned=false;
@@ -137,6 +140,7 @@ export class Flight {
     this.destination=this.destination.add(delta);
     this.origin=next;
     this.anchor=star;
+    this.lift=0;
     this.camera.update(this.camera.width,this.camera.height);
   }
 
@@ -227,15 +231,23 @@ export class Flight {
     this.arriving=false;
     // Changing the range of an existing lock must not swallow the movement
     // since the previous frame, even when UI code builds a fresh handle.
-    if(this.subject?.id!==subject.id)this.previousPosition=Vec3.from(p);
+    const change=this.subject?.id!==subject.id;
+    if(change)this.previousPosition=Vec3.from(p);
     this.subject=subject;
     this.destination=Vec3.from(p);
     this.threshold=Math.max(.086,subject.radius*1.53);
     this.desiredRadius=clamp(distance===undefined?this.desiredRadius:distance*this.systemFit,this.threshold,LEAVE_RADIUS);
+    if(change){
+      const c=this.camera;
+      // Direct refocus only. Wheel gestures retain their continuous response.
+      this.transfer=distance!==undefined && c.radius<=LAYER_END
+        ? FocusPath.between(c,p,this.desiredRadius,this.lift) : undefined;
+    }
     this.aimX=this.aimY=Infinity;
   }
 
   release():void {
+    this.transfer=undefined;
     this.subject=null;
     this.arriving=false;
     this.previousPosition=null;
@@ -246,6 +258,7 @@ export class Flight {
    * screen space at every scale. Negative values travel toward the subject. */
   zoom(delta:number,x:number,y:number,star?:StarData|null,hit?:Subject|null):void {
     if(!Number.isFinite(delta)||delta===0)return;
+    this.transfer=undefined;
     this.returning=false;
     const c=this.camera;
     const inbound=delta<0;
@@ -350,7 +363,7 @@ export class Flight {
 
   impulse(amount:number):void { this.shake=Math.min(.008,this.shake+amount); }
 
-  update(dt:number,width:number,height:number):void {
+  update(dt:number,width:number,height:number,bodies:readonly Surface[]=[]):void {
     const c=this.camera;
     this.fit(width,height);
     this.elapsed+=dt;
@@ -358,18 +371,24 @@ export class Flight {
     if(this.subject){
       const current=this.subject.position();
       if(current){
-        if(this.previousPosition)c.target=c.target.add(Vec3.from(current).subtract(this.previousPosition));
+        if(this.previousPosition&&!this.transfer)c.target=c.target.add(Vec3.from(current).subtract(this.previousPosition));
         this.destination=this.previousPosition=Vec3.from(current);
       }else this.release();
     }
 
-    // Approach the aim point proportionally to distance travelled. This
-    // keeps an off-axis star under the cursor through very large zoom steps.
-    const delta=this.desiredRadius-c.radius;
-    const newRadius=Math.abs(delta)<.00001?this.desiredRadius:Math.exp(mix(Math.log(c.radius),Math.log(this.desiredRadius),response));
-    const travel=delta<-.001?clamp((newRadius-c.radius)/delta):response;
-    c.target=Vec3.lerp(c.target,this.destination,Math.max(response,travel));
-    c.radius=newRadius;
+    if(this.transfer){
+      this.lift=this.transfer.advance(c,dt,this.destination,this.desiredRadius,bodies);
+      if(this.transfer.finished)this.transfer=undefined;
+    }else{
+      // Approach the aim point proportionally to distance travelled. This
+      // keeps an off-axis star under the cursor through very large zoom steps.
+      const delta=this.desiredRadius-c.radius;
+      const newRadius=Math.abs(delta)<.00001?this.desiredRadius:Math.exp(mix(Math.log(c.radius),Math.log(this.desiredRadius),response));
+      const travel=delta<-.001?clamp((newRadius-c.radius)/delta):response;
+      c.target=Vec3.lerp(c.target,this.destination,Math.max(response,travel));
+      c.radius=newRadius;
+      this.lift=Math.abs(this.lift)<1e-6?0:this.lift*(1-response);
+    }
     if(!this.anchor||this.desiredRadius>LEAVE_RADIUS)this.tilt=Math.min(this.tilt,GALAXY_MAP.camera.maxBeta);
     this.shake*=Math.exp(-5.4*dt);
     c.alpha=mix(c.alpha,this.azimuth+this.approachAngle*this.detailMix+this.shake*Math.sin(this.elapsed*71),response);
@@ -380,5 +399,7 @@ export class Flight {
       this.returning=false;
     }
     c.update(width,height);
+    if(this.lift)c.lift(this.lift*c.radius);
+    if(this.anchor)for(const body of bodies)c.clearSurface(body.position,body.radius);
   }
 }

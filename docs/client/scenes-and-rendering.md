@@ -51,6 +51,12 @@ Changing display resolution affects the drawing buffer independently.
    galaxy units on the way out. This separation between entry and departure prevents repeated
    subscribe/unsubscribe traffic when hovering near a system.
 
+When switching focus between objects inside a system, [FocusPath](../../src/engine/FocusPath.ts)
+checks the proposed route against the visible star and planets. The camera pulls back for
+long transfers and bends around obstructions. Wheel and pan gestures can interrupt the
+move. A surface check also keeps manual movements outside celestial bodies without
+changing the requested orbit angles or zoom.
+
 ## Drawing a frame
 
 [`Viewport`](../../src/engine/Viewport.ts) owns the canvas, scheduling, recovery and render

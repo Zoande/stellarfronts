@@ -42,27 +42,28 @@ export function drawSun(f:Frame,star:StarData,mix:number):void {
 }
 
 export class Solar {
-  private planets:VisualObject[]=[];
+  private bodies:VisualObject[]=[];
   private radii:number[]=[];
   private portals:VisualObject[]=[];
 
   constructor(private index:SpatialIndex) {}
 
-  update(star:StarData,exits:readonly HyperlaneExitPoint[],year:number):void {
+  update(star:StarData,exits:readonly HyperlaneExitPoint[],year:number):readonly VisualObject[] {
     const layout=getSystemOrbitLayout(star.type);
     const epoch=orbitalClock(year);
-    this.index.put("star",star.id,ORIGIN,solarRadius(star));
-    this.planets.length=this.radii.length=this.portals.length=0;
+    this.bodies.length=this.radii.length=this.portals.length=0;
+    this.bodies.push(this.index.put("star",star.id,ORIGIN,solarRadius(star)));
     for(const [i,p] of star.system.planets.entries()){
       // Some planets are known out of order. Always defer to the persisted
       // orbit radius and phase rather than spacing them by the visible count.
       const center=getPlanetSystemPosition(p,i,epoch,layout);
       this.radii.push(getPlanetSystemOrbitRadius(p,i,layout));
-      this.planets.push(this.index.put("planet",p.id,center,getPlanetVisualDiameter(p)*.5));
+      this.bodies.push(this.index.put("planet",p.id,center,getPlanetVisualDiameter(p)*.5));
     }
     for(const exit of exits){
       this.portals.push(this.index.put("hyperlane",exit.starId,exit.systemPosition,1.6));
     }
+    return this.bodies;
   }
 
   draw(f:Frame,star:StarData,states:readonly PlanetState[],mix:number,cinematic:boolean,traffic?:ReadonlyMap<number,Transit>):void {
@@ -71,7 +72,7 @@ export class Solar {
     const tactical=cinematic?0:mix*smooth(10,78,c.radius);
     const orbitColor:RGB=[.178,.396,.61];
     for(const [i,p] of star.system.planets.entries()){
-      const {position,radius}=this.planets[i];
+      const {position,radius}=this.bodies[i+1]; // The star occupies slot zero.
       const details=states.find(s=>s.id===p.id);
       const cities=cityCoverage(details?.population??0,details?.isHabited??p.isHabited??false);
       f.planet(position,radius,p.type,p.id,cities,mix);

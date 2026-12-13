@@ -30,6 +30,33 @@ export class Camera {
     this.near = clamp(this.radius * .0002, .00001, .1);
   }
 
+  /** Fly above (or below) a solid body during a lateral transfer. Change only
+   * the rendered pose, never the zoom, aim point or the player's orbit angles.
+   * Bodies share the orbital plane, so lifting the eye clears nearby ones too. */
+  clearSurface(center:Point, radius:number):void {
+    const reach=radius*1.08;
+    const dx=this.eye.x-center.x, dz=this.eye.z-center.z;
+    const r2=(dx*dx+dz*dz)/(reach*reach);
+    if(r2>=1.75)return;
+
+    // Join the sphere at half-height to a tangent quadratic skirt. Its slope
+    // falls to zero before the closest allowed orbit around a tracked body.
+    const height=reach*(r2<.75?Math.sqrt(1-r2):.5*(1.75-r2)**2);
+    const y=this.eye.y-center.y;
+    const gap=height-Math.abs(y);
+    const ease=height*.14;
+    if(gap<=-ease)return;
+    const lift=gap>=ease?gap:(gap+ease)**2/(4*ease);
+    this.lift(y<0?-lift:lift);
+  }
+
+  lift(amount:number):void {
+    this.eye.y+=amount;
+    // The azimuth is unchanged, so the existing lateral axis is still exact.
+    this.forward=this.target.subtract(this.eye).normalized();
+    this.up=this.forward.cross(this.right);
+  }
+
   project(p: Point): ScreenPoint | null {
     const rel = Vec3.from(p).subtract(this.eye);
     const depth = this.forward.dot(rel);

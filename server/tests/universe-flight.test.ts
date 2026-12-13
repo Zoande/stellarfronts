@@ -208,6 +208,93 @@ test("tracking a moving object follows its orbit and releases when it leaves sen
   assert.ok(camera.sphereHit(640,360,camera.target,.013));
 });
 
+test("edge-on refocus clears the stellar surface without a cut and arrives in real time",()=>{
+  const bodies=[{position:new Vec3(),radius:6},{position:new Vec3(23,0,0),radius:1.55}];
+  for(const fps of [8,24,60,120]){
+    const {controller:f,camera:c,advance}=setup();
+    f.visit(a);
+    advance();
+    f.rotate(-c.alpha,Math.PI/2-c.beta);
+    f.track({id:"left",radius:1,position:()=>new Vec3(-32,0,0)},4);
+    advance();
+    const destination=new Vec3(32,0,0);
+    f.track({id:"right",radius:1,position:()=>destination},4);
+    let farthest=0;
+    for(let i=0;i<Math.ceil(.71*fps);i++){
+      const before=c.forward;
+      destination.z+=.08/fps;
+      f.update(1/fps,1280,720,bodies);
+      assert.ok(c.forward.dot(before)>Math.cos(4/fps),"sudden change in viewing angle");
+      farthest=Math.max(farthest,c.radius);
+      for(const planet of bodies)assert.ok(Vec3.distance(c.eye,planet.position)>planet.radius*1.07);
+      const screen=c.project(c.target)!;
+      assert.ok(Math.hypot(screen.x-640,screen.y-360)<1e-7);
+    }
+    assert.ok(farthest>15,"pull back to see some of the intervening space");
+    assert.ok(Vec3.distance(c.target,destination)<1e-7);
+    assert.ok(Math.abs(c.radius-4)<1e-7);
+    assert.equal(f.tracking,"right");
+    assert.ok(Math.abs(c.beta-Math.PI/2)<.00001);
+  }
+});
+
+test("wheel, pan and loss of visibility can interrupt a transfer",()=>{
+  const {controller:f,camera:c,advance}=setup();
+  let end:Vec3|null=new Vec3(38,0,0);
+  const subject={id:"world",radius:1.2,position:()=>end};
+  const port={id:"port",radius:2,position:()=>new Vec3(-38,0,0)};
+  f.visit(a);
+  advance();
+  f.track(port,7);
+  advance();
+  f.track(subject,5);
+  advance(11);
+  const midway=c.eye.clone();
+  f.zoom(-.25,640,360);
+  assert.deepEqual(c.eye,midway);
+  advance();
+  assert.ok(c.radius<5 && Vec3.distance(c.target,end)<.001);
+  f.track(port,7);
+  advance(10);
+  f.pan(.28,.11);
+  const expected=f.goalRadius;
+  advance();
+  assert.equal(f.tracking,null);
+  assert.equal(c.radius,expected);
+  assert.ok(Vec3.distance(c.target,port.position())>.5);
+  f.track(subject,5);
+  advance(10);
+  end=null;
+  advance();
+  assert.equal(f.tracking,null);
+  f.exit();
+  advance();
+  assert.equal(f.star,null);
+});
+
+test("a manual pan stays outside a body on either side of the orbital plane",()=>{
+  const c=new Camera();
+  const origin=new Vec3();
+  c.alpha=.75;
+  c.radius=3;
+  for(const side of [-1,1]){
+    c.beta=Math.PI/2+side*.01;
+    const pose=[c.alpha,c.beta,c.radius];
+    for(let i=-150;i<=150;i++){
+      c.target=new Vec3(i/50-3*Math.cos(.75),0,-3*Math.sin(.75));
+      c.update(900,600);
+      const raw=c.eye.clone();
+      c.clearSurface(origin,2);
+      assert.ok(c.eye.length()>=2.159999);
+      assert.equal(Math.sign(c.eye.y),-side);
+      assert.deepEqual([c.alpha,c.beta,c.radius],pose);
+      if(Math.abs(i)===150)assert.deepEqual(c.eye,raw);
+      assert.ok(c.ray(450,300).dot(c.target.subtract(c.eye).normalized())>.999999);
+      assert.ok(Math.abs(c.right.dot(c.forward))<1e-7);
+    }
+  }
+});
+
 test("adaptive rendering has hysteresis and respects explicit full resolution",()=>{
   const scale=new Resolution();
   const sample=(dt:number,n:number)=>{

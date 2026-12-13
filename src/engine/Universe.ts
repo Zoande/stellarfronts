@@ -4,6 +4,7 @@ import { Flight, LEAVE_RADIUS, type FlightCallbacks, type Subject } from "./Flig
 import type { Frame } from "./Frame";
 import { ORIGIN } from "./math";
 import { drawSun, solarRadius } from "./Solar";
+import type { VisualObject } from "./SpatialIndex";
 import { SystemAssetRegistry } from "./SystemAssetRegistry";
 import { Viewport } from "./Viewport";
 
@@ -20,7 +21,7 @@ interface MapLayer extends Layer {
   tick(dt:number):void;
 }
 interface LocalLayer extends Layer {
-  prepare(f:Frame):void;
+  prepare(f:Frame):readonly VisualObject[];
   subject(x:number,y:number):Subject|null;
   focus():void;
 }
@@ -195,13 +196,14 @@ export class Universe {
     if(!map)return;
     if(!map.guided)this.controls.step(f.delta);
     map.tick(f.delta);
-    this.local?.prepare(f);
+    const bodies=this.local?.prepare(f);
     const flight=this.flight;
-    flight.update(f.delta,f.camera.width,f.camera.height);
+    flight.update(f.delta,f.camera.width,f.camera.height,bodies);
     if(this.returns.size && flight.goalRadius<=LEAVE_RADIUS)this.releaseReturns();
     const cinematic=this.hidden||f.photograph;
-    map.draw(f,cinematic);
     const star=flight.star;
+    if(star&&!bodies)f.camera.clearSurface(ORIGIN,solarRadius(star));
+    map.draw(f,cinematic);
     if(star){
       drawSun(f,star,flight.systemMix);
       this.local?.draw(f,cinematic);

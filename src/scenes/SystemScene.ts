@@ -187,11 +187,12 @@ export class SystemScene {
     this.setClockYear(this.clockYear);
   }
 
-  prepare(f: Frame): void {
+  prepare(f: Frame) {
     this.index.clear();
-    this.solar.update(this.star, this.hyperlaneExits, this.clockYear);
+    const bodies = this.solar.update(this.star, this.hyperlaneExits, this.clockYear);
     this.fleetSystemPositions = this.systemStore.getFleetSystemPositions();
     this.fleets.update(f, this.getVisibleFleetViews());
+    return bodies;
   }
 
   draw(f: Frame, cinematic: boolean): void {

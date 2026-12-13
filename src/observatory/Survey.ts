@@ -85,16 +85,17 @@ class SurveyOrbit {
     this.survey.universe.flight.frameStation(this.base,this.stationSize+solarRadius(star)+.8);
   }
 
-  prepare(f:Frame):void {
+  prepare(f:Frame) {
     this.index.clear();
     const year=GAME_START_YEAR+(f.time-this.survey.orbitEpoch)*1000/(GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY);
     // The automatic route keeps tactical exits out of the shot.
-    this.solar.update(this.star,this.survey.guided?[]:this.passage.exits,year);
+    const bodies=this.solar.update(this.star,this.survey.guided?[]:this.passage.exits,year);
     this.index.put("starbase","port",this.base,this.stationSize);
     for(const [i,kind] of escorts.entries()){
       const pose=this.patrol[i]=patrolPose(this.star.id,i,f.time-this.survey.orbitEpoch);
       this.index.put("ship",i,pose.position,SHIP_MODEL_DEFINITIONS[kind].systemTargetSize*.5);
     }
+    return bodies;
   }
 
   draw(f:Frame,hidden:boolean):void {
