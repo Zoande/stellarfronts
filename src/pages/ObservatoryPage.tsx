@@ -144,6 +144,7 @@ export default function ObservatoryPage() {
             onClick={()=>select(first(tab))}>{sections[tab]}</button>)}
         </nav>
         <div className="obs-header-actions">
+          <a className="obs-explore" href="/observatory?tab=flight"><Icon name="flight" />Explore galaxy</a>
           <a className="obs-tool" href="/" title="Close Observatory" aria-label="Close Observatory"><Icon name="close" /></a>
         </div>
       </header>

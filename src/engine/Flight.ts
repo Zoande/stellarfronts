@@ -175,6 +175,18 @@ export class Flight {
     this.returning=true;
   }
 
+  /** Reframe the whole map, including the original elevation and azimuth. */
+  overview():void {
+    this.release();
+    this.candidate=null;
+    this.warmed=null;
+    this.desiredRadius=GALAXY_OVERVIEW*this.galaxyFit;
+    this.destination=this.origin.scale(-1);
+    this.azimuth=GALAXY_MAP.camera.startAlpha;
+    this.tilt=GALAXY_MAP.camera.startBeta;
+    this.returning=true;
+  }
+
   /** Drop an unauthorized or unavailable destination without waiting for
    * another input. Also used if visibility changes during a flight. */
   cancel():void {

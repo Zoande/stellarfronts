@@ -207,7 +207,7 @@ export class Universe {
       this.debug.hidden = this.hidden;
       this.debug.textContent = `${v.name}  ·  ${v.fps.toFixed(0)} fps  ·  ${Math.round(v.scale * 100)}%  ·  ${v.stats.calls} draws  ·  ${v.stats.triangles.toLocaleString()} triangles`;
     }
-    const state=star?this.local?"system":"approach":"galaxy";
+    const state=star?this.local&&flight.systemMix>=.99?"system":"approach":"galaxy";
     if(this.canvas.dataset.view!==state)this.canvas.dataset.view=state;
     const id=star?String(star.id):"";
     if(this.canvas.dataset.system!==id)this.canvas.dataset.system=id;

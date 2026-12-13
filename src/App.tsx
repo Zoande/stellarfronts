@@ -11,6 +11,7 @@ const HomePage = lazy(() => import('./pages/HomePage'));
 const DevPage = lazy(() => import('./pages/DevPage'));
 const NewsPage = lazy(() => import('./pages/NewsPage'));
 const ObservatoryPage = lazy(() => import('./pages/ObservatoryPage'));
+const SurveyPage = lazy(() => import('./pages/SurveyPage'));
 const BackgroundScene = lazy(() => import('./components/BackgroundScene'));
 
 function RouteFallback() {
@@ -74,6 +75,8 @@ function MainAppFlow() {
         <UserErrorPage
           kind="serviceUnavailable"
           onPrimary={() => window.location.reload()}
+          secondaryLabel="Explore Observatory"
+          onSecondary={() => window.location.assign('/observatory')}
         />
       </Router>
     );
@@ -210,7 +213,7 @@ function App() {
   if (currentPath === '/observatory' || currentPath === '/observatory/') {
     return (
       <Suspense fallback={<RouteFallback />}>
-        <ObservatoryPage />
+        {new URLSearchParams(location.search).get('tab') === 'flight' ? <SurveyPage /> : <ObservatoryPage />}
       </Suspense>
     );
   }

@@ -8,6 +8,7 @@ import { PlanetType, StarType } from "../../src/data/StarMap";
 import { Frame } from "../../src/engine/Frame";
 import { catalogue, catalogueDesign, paints, type Section } from "../../src/observatory/catalogue";
 import { Exhibit } from "../../src/observatory/Exhibit";
+import { LANDMARKS, surveyGalaxy } from "../../src/observatory/Survey";
 
 test("the Observatory covers every game asset once and ships a matching strip of thumbnails", () => {
   const sources = {
@@ -71,4 +72,22 @@ test("switching between subjects, variants and canvas shapes keeps the model in 
     }
   }
   exhibit.dispose();
+});
+
+test("free flight uses a deterministic connected map with every nebula and the featured destinations",()=>{
+  const first=surveyGalaxy();
+  assert.deepEqual(first.stars,surveyGalaxy().stars);
+  assert.deepEqual(first.nebulae.map(c=>c.kind).sort(),[...NEBULA_KINDS].sort());
+  assert.deepEqual(LANDMARKS.map(id=>first.stars[id].type),[
+    StarType.G,StarType.BlackHole,StarType.Pulsar,StarType.MRedGiant,
+  ]);
+  assert.ok(first.stars[LANDMARKS[0]].system.planets.some(p=>p.isHabited));
+  const graph=first.stars.map(()=>new Set<number>());
+  for(const [a,b] of first.lanes) {
+    graph[a].add(b);
+    graph[b].add(a);
+  }
+  const reached=new Set([0]);
+  for(const i of reached)for(const neighbor of graph[i])reached.add(neighbor);
+  assert.equal(reached.size,first.stars.length);
 });

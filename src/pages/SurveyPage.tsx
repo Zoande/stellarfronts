@@ -1,0 +1,84 @@
+import { useEffect, useRef, useState } from "react";
+import { Icon, saveView, Tool } from "../observatory/Buttons";
+import { Survey, type Location } from "../observatory/Survey";
+import "@fontsource-variable/space-grotesk";
+import "../observatory/observatory.css";
+import "../observatory/survey.css";
+
+export default function SurveyPage() {
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const marker=useRef<HTMLDivElement>(null);
+  const scene=useRef<Survey|null>(null);
+  const [where,setWhere]=useState<Location>({stops:[]});
+  const [saving,setSaving]=useState(false);
+  const [failed,setFailed]=useState(false);
+  const {system,stops}=where;
+
+  useEffect(()=>{
+    document.title="Free flight · StellarFronts Observatory";
+    const survey=new Survey(canvas.current!,marker.current!,setWhere);
+    scene.current=survey;
+    void survey.start();
+    return ()=>{
+      scene.current=null;
+      survey.universe.dispose();
+    };
+  },[]);
+
+  const capture=async()=>{
+    if(!scene.current || saving)return;
+    const view=scene.current.universe.view;
+    setSaving(true);
+    setFailed(false);
+    const ok=await saveView(view,system?.name??"Galaxy");
+    if(view.isDisposed)return;
+    setFailed(!ok);
+    setSaving(false);
+  };
+  const reset=()=>{
+    const flight=scene.current?.universe.flight;
+    if(system)flight?.visit(system);
+    else flight?.overview();
+  };
+  const saveButton=<Tool icon="photo" title="Save image" disabled={saving} onClick={capture} />;
+
+  return <main className="obs obs-flight" aria-label="StellarFronts free flight">
+    <canvas className="obs-canvas" ref={canvas} aria-label="Explore the galaxy. Scroll or pinch over a star to enter that system." />
+    <div ref={marker} className="obs-target" hidden />
+    <div className="obs-shade" />
+    <header className="obs-header">
+      <a className="obs-brand" href="/observatory">
+        <img alt="" src="/favicon.png" />
+        <span><small>Observatory</small>Free flight</span>
+      </a>
+      <div className="obs-location" aria-live="polite">
+        {system?<><span>{system.name}</span> system</>:"Galaxy map"}
+      </div>
+      <div className="obs-header-actions">
+        {system?<button type="button" className="obs-explore" onClick={()=>scene.current?.universe.flight.exit()}>
+          <Icon name="left" />Galaxy map</button>:
+          <a className="obs-explore" href="/observatory"><Icon name="left" />Observatory</a>}
+        <a className="obs-tool" href="/" title="Close Observatory" aria-label="Close Observatory"><Icon name="close" /></a>
+      </div>
+    </header>
+    <div className="obs-tools">
+      <Tool icon="reset" title="Reset view" onClick={reset} />
+      {saveButton}
+      <Tool icon="clean" title="Hide controls (C)" onClick={()=>scene.current?.universe.setCinematic(true)} />
+    </div>
+    <div className="obs-return">
+      <Tool icon="show" title="Show controls (C)" onClick={()=>scene.current?.universe.setCinematic(false)} />
+      {saveButton}
+    </div>
+    <section className="obs-guide">
+      <p>{system?"Zoom in to follow an object. Zoom out to return.":"Scroll or pinch over a star to fly into its system."}</p>
+      <span>Drag to pan · Right drag to orbit · C to hide controls</span>
+      <nav className="obs-stops" aria-label={system?"Focus on an object":"Featured systems"} key={system?.id??"map"}>
+        {stops.map(stop=><button type="button" key={stop.key} onClick={()=>scene.current?.go(stop)}>
+          <span>{stop.type}</span>{stop.name}
+        </button>)}
+      </nav>
+    </section>
+    {failed&&<p role="status" className="obs-message">Couldn’t save this frame. Try again once the view is ready.</p>}
+  </main>;
+}

@@ -202,3 +202,23 @@ test("a destination revoked at entry returns to the preceding position",()=>{
   assert.equal(controller.goalRadius,initial);
   assert.ok(camera.target.length()<.001);
 });
+
+test("whole-map reset smoothly restores projection from a rotated, tracked system",()=>{
+  const {controller,camera,advance,events}=setup();
+  const original=camera.eye.clone();
+  controller.pan(.1,.05);
+  controller.rotate(1.7,-.45);
+  controller.visit(a);
+  advance();
+  controller.track({id:"port",radius:6,position:()=>new Vec3(4,4,-10)},26);
+  advance();
+  const prior=camera.eye.clone();
+  controller.overview();
+  assert.deepEqual(camera.eye,prior);
+  assert.equal(controller.tracking,null);
+  advance();
+  assert.equal(controller.star,null);
+  assert.equal(controller.approaching,null);
+  assert.ok(Vec3.distance(camera.eye,original)<.01);
+  assert.deepEqual(events,["prefetch-"+a.id,"enter-"+a.id,"leave-"+a.id]);
+});
