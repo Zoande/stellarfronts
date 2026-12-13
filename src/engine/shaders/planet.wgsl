@@ -301,12 +301,23 @@ fn rock(v: vec3f, seed: f32, kind: i32, towns: f32, pixels: f32) -> Ground {
   let wet = sea*(1.-frozen);
   var city = 0.;
   if (towns>.001) {
-    let region = fbm(p*4.2 + 19.);
-    let roads = abs(fbm(p*16.)+fine*.38);
-    let density = sat(region*2.41+coast*.48+towns*.63-.59);
-    let lights = pow(sat(field(p*181.)+.45),6.);
-    let zones = pow(sat(fbm(p*51.)+.39),6.);
-    city = sq(density)*(1.-sea)*(1.-frozen*.9)*(lights*.72+zones*1.21+.11*exp(-roads*113.));
+    // Large population centres follow fertile lowlands. Roads are wider
+    // at a distance so that they dim smoothly into a metropolitan glow.
+    let region = fbm(p*4.2+19.);
+    let coastal = coast*.429+.151*exp(-abs(altitude-.052)*11.);
+    let density = sat(region*2.347+coastal+towns*.671-.653);
+    let lights = pow(sat(field(p*181.)+.393),6.);
+    let zones = fbm(p*46.)+.161*islands;
+    let townsquares = pow(sat(zones+.395),6.);
+    let roads = abs(fbm(p*7.13)+.026*islands+.044*region);
+    let trails = abs(fbm(p*16.)+.15*fine);
+    let contrast = clamp(pixels*.164,11.,109.);
+    let highways = exp(-roads*contrast)*sqrt(contrast*.011);
+    let blocks = smoothstep(-.116,.28,zones);
+    let windows = mix(.142,lights,smoothstep(42.,237.,pixels))*(.49+.896*blocks);
+    let hubs = .21*exp(-trails*54.)+.99*townsquares+windows;
+    let occupied = sq(density)*hubs*1.109+.41*density*highways;
+    city = occupied*(1.-sea)*(1.-frozen*.93)*(.213+.787*towns);
   }
   return Ground(albedo,altitude*(1.-wet)*relief,wet,city);
 }
@@ -361,8 +372,14 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
       slopeLight = max(0.,incidence-rise*sqrt(1.-sq(sat(incidence)))*shade);
     }
     let spec = sat(dot(reflect(ray,normal),light));
-    specular = (.31*pow(spec,29.)+1.6*pow(spec,173.))*ground.sea*vec3f(1,.96,.78)*(.35+limb);
-    night = vec3f(1.,.423,.092)*ground.city*3.1*(1.-day);
+    if (ground.sea>0. && spec>.68) {
+      let waves = noise3(v*659.+seed+g.screen.z*.19).xy-.5;
+      let ripple = smoothstep(97.,313.,px)*(waves.x+.18*waves.y);
+      let glitter = .235*pow(spec,19.)+(1.54+2.35*ripple)*pow(spec,173.);
+      specular = glitter*ground.sea*vec3f(1,.96,.78)*(.35+limb);
+    }
+    let bulbs = mix(vec3f(1.,.353,.082),vec3f(1.,.874,.543),smoothstep(.279,1.,ground.city));
+    night = bulbs*ground.city*3.19*(1.-day);
     if (kind!=BARREN) {
       let sky = cloudDensity(v,seed,kind);
       var shadow = sky;
@@ -403,6 +420,51 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
   return lit+ambient+night+(scattering+haze)*air;
 }
 
+// Integrate an exponential emission profile between two samples instead
+// of drawing visible slices when the line of sight grazes the atmosphere.
+fn curtainIntegral(x: f32) -> f32 {
+  return sign(x)*(1.-exp(-abs(x)));
+}
+fn curtain(a: f32, b: f32) -> f32 {
+  return select(abs(curtainIntegral(a)-curtainIntegral(b))/max(.0001,abs(b-a)),
+    exp(-abs(a)),abs(b-a)<.001);
+}
+
+// Emission at different heights over the magnetic poles. Sample a
+// spherical shell along the view ray so the folds separate above the limb.
+fn aurora(b: Body, offset: vec3f, d: f32, ray: vec3f, light: vec3f, px: f32) -> vec3f {
+  let closest = normalize(offset-ray*sqrt(max(0.,1.053*1.053-d*d)));
+  let night = 1.-smoothstep(-.36,.031,dot(closest,light));
+  if (night<.001 || abs(dot(closest,b.axis.xyz))<.56) { return vec3f(0.); }
+  let seed = b.data.y;
+  let time = g.screen.z;
+  let spin = b.axis.w+time*.011;
+  let ang = rotateWorld(closest,b.axis.xyz,spin);
+  let u = normalize(ang.xz+vec2f(.000001));
+  let p = vec3f(u*3.337,seed+time*.039);
+  let curtains = .035*fbm(p*2.61)+.061*field(p)+.014*field(p*6.4);
+  let rays = noise3(p*16.36+time*.069).xy;
+  let gust = sat(.453+1.23*fbm(p*1.14)+.61*(rays.x-.5));
+  let trail = .786+sin(seed+u.y*2.1)*.063+curtains;
+  var glow = vec3f(0.);
+  let lower = max(1.006,d);
+  let minHeight = sat((lower-1.006)/.066);
+  let start = (offset-ray*sqrt(max(0.,lower*lower-d*d)))/lower;
+  var prev = abs(dot(start,b.axis.xyz))-trail-.041*minHeight;
+  for (var i=1; i<=4; i++) {
+    let h = mix(minHeight,1.,f32(i)*.25);
+    let radius = 1.006+.066*h;
+    let surface = (offset-ray*sqrt(max(0.,radius*radius-d*d)))/radius;
+    let fold = abs(dot(surface,b.axis.xyz))-trail-.041*h;
+    let band = curtain(prev*117.,fold*117.)+.29*curtain((prev+.041)*137.,(fold+.041)*137.);
+    let gas = mix(vec3f(.031,.731,.379),vec3f(.38,.123,.84),smoothstep(.31,.941,h));
+    glow += band*gas*(1.-h*.69);
+    prev = fold;
+  }
+  let activity = smoothstep(31.,154.,px)*(.034+.966*gust);
+  return glow*(.295+.576*sq(d))*night*activity*(1.-minHeight);
+}
+
 @fragment fn planetFragment(input: BodyOut) -> SpherePixel {
   let b = bodies[input.index];
   let ray = screenRay(input.pos.xy);
@@ -426,6 +488,12 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
     let side = sat(.21+.83*dot(normalize(offset),light));
     let thickness = exp(-max(0.,atmo)*1.48);
     result += vec4f(b.tint.rgb*(.13+1.48*side),.57)*thickness*(1.-edge);
+  }
+  let kind = i32(b.data.x);
+  let magnetic = kind==GRASS || kind==TUNDRA || kind==JUNGLE || kind==SNOW || kind==METHANE;
+  if (magnetic && g.screen.w>=1. && px>31. && d<1.076) {
+    let curtains = aurora(b,offset,d,ray,light,px);
+    result += vec4f(curtains,(1.-result.w)*min(.191,length(curtains)));
   }
   let oblique = dot(ray,b.axis.xyz);
   if (b.tint.w>1.24 && abs(oblique)>.0001) {

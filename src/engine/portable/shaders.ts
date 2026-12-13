@@ -377,6 +377,15 @@ void main(){
     rgb*=mask;
     alpha=mask;
     if(kind!=0)rgb+=tint.xyz*exp(-abs(1.-impact)*54.)*(.018+day*.349);
+    if((kind==2||kind==5||kind==6||kind==9||kind==11)&&edge<.046&&impact<1.047&&day<1.){
+      vec3 air=local((dir*(d-sqrt(max(0.,1.074-impact*impact)))-center)/1.036,axis.w+time*.011);
+      vec3 u=vec3(normalize(air.xz+vec2(.0001))*3.337,data.y+time*.039);
+      float drift=.035*fbm(u*2.61)+.061*n(u)+.014*n(u*6.4);
+      float fold=abs(air.y)-.803-drift-sin(data.y+u.y*.629)*.063;
+      float strength=sat(.49+fbm(u*1.14)+n(u*13.71)*.181);
+      vec3 gas=mix(vec3(.021,.826,.401),vec3(.317,.131,.738),smoothstep(-.018,.032,fold));
+      rgb+=gas*exp(-abs(fold)*52.)*strength*(1.-day)*(1.-smoothstep(1.,1.047,impact));
+    }
     if(tint.w>1.24){
       float span=tint.w-1.24;
       float angle=dot(axis.xyz,L),oblique=dot(dir,axis.xyz);

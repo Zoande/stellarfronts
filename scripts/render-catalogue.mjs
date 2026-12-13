@@ -50,6 +50,37 @@ await renderBrowser(async ({page, portable}) => {
       }
       return {count: entries.length, data: strip.toDataURL("image/webp", .91).split(",")[1]};
     };
+    // Render the same geographic seed twice. Removing settlement data must
+    // remove city lights without changing the clouds or the atmosphere.
+    window.checkSettlement = async () => {
+      const strip = document.createElement("canvas");
+      strip.width = 352;
+      strip.height = 212;
+      const ctx = strip.getContext("2d", {willReadFrequently: true});
+      frame.camera.update(strip.width, strip.height);
+      frame.begin(1 / 60, 3.5);
+      scene.show(catalogue.planets.find(entry => entry.kind === "Grassland"), 2);
+      scene.draw(frame);
+      const sample = async (cities) => {
+        frame.bodies[0].cities = cities;
+        renderer.render(frame, strip.width, strip.height);
+        const snapshot = new Image();
+        snapshot.src = canvas.toDataURL();
+        await snapshot.decode();
+        ctx.drawImage(snapshot, 0, 0);
+        return ctx.getImageData(0, 0, strip.width, strip.height).data;
+      };
+      const a = await sample(0);
+      const b = await sample(1);
+      const c = await sample(0);
+      let windows = 0, stale = 0;
+      for (let i = 0; i < a.length; i += 4) {
+        if (b[i] > a[i] + 37 && b[i + 1] > a[i + 1] + 9) windows++;
+        if (c[i] > a[i] + 16) stale++;
+      }
+      if (windows < 32 || stale > 4) throw new Error("Night lighting regression " + [windows, stale]);
+      return windows;
+    };
     window.disposeScene = () => { renderer.dispose(); scene.dispose(); };
     return Object.keys(catalogue);
   }, portable);
@@ -61,5 +92,7 @@ await renderBrowser(async ({page, portable}) => {
     }
     console.log(portable ? "WebGL 2" : "WebGPU", section, count, "rendered");
   }
+  const windows = await page.evaluate(() => window.checkSettlement());
+  console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
   await page.evaluate(() => window.disposeScene());
 });
