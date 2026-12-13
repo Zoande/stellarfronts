@@ -50,6 +50,52 @@ await renderBrowser(async ({page, portable}) => {
       }
       return {count: entries.length, data: strip.toDataURL("image/webp", .91).split(",")[1]};
     };
+    // Isolate the disk from game markers, terrain and nebulae. Check its
+    // exposure, the core switch and continuity over departure and return.
+    window.checkDisk = async () => {
+      const {Flight} = await import("/src/engine/Flight.ts");
+      const {GalacticMap} = await import("/src/engine/GalacticMap.ts");
+      const sky = new Frame();
+      const map = new GalacticMap([], [], []);
+      const flight = new Flight(sky.camera, {enter(){}, leave(){}, prefetch(){}});
+      const w = 479, h = 271;
+      const strip = document.createElement("canvas");
+      strip.width=w;
+      strip.height=h;
+      const ctx = strip.getContext("2d", {willReadFrequently:true});
+      sky.camera.update(w,h);
+      sky.backgroundStars = false;
+      sky.settings.bloom = false;
+      const sample = async (core, cinematic=true, beta=.785) => {
+        sky.begin(1/60,0);
+        sky.camera.beta = beta;
+        sky.camera.update(w,h);
+        if(core !== null) map.draw(sky,flight,{known:null,visible:null,core,cinematic});
+        renderer.render(sky,w,h);
+        const snapshot = new Image();
+        snapshot.src = canvas.toDataURL();
+        await snapshot.decode();
+        ctx.drawImage(snapshot,0,0);
+        return ctx.getImageData(0,0,w,h).data;
+      };
+      const difference = (a,b) => {
+        let d=0;
+        for(let i=0;i<a.length;i+=4)for(let k=0;k<3;k++)d+=Math.abs(a[i+k]-b[i+k]);
+        return d/(w*h*3);
+      };
+      const empty = await sample(null);
+      const full = await sample(true);
+      const arms = await sample(false);
+      const tactical = await sample(true,false);
+      const low = await sample(true,true,1.31);
+      const stats = {
+        arms: difference(arms,empty), core:difference(full,arms), exposure:difference(full,tactical),
+        tilt:difference(full,low), stale:difference(empty,await sample(null)), repeat:difference(full,await sample(true)),
+      };
+      if(stats.arms<1.6 || stats.core<.75 || stats.exposure<.5 || stats.tilt<5 || stats.stale>.02 || stats.repeat>.02)
+        throw new Error("Galaxy regression "+JSON.stringify(stats));
+      return Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,+v.toFixed(2)]));
+    };
     // The volume and bloom passes share memory. Include odd sizes,
     // a live quality change and a frame with no visible volume.
     window.checkVolume = async () => {
@@ -209,6 +255,7 @@ await renderBrowser(async ({page, portable}) => {
   const windows = await page.evaluate(() => window.checkSettlement());
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
   console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
+  console.log("Spiral disk",await page.evaluate(() => window.checkDisk()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
   if (save) {
     for (const id of ["patrol","convoy","frontier","fortress"]) {

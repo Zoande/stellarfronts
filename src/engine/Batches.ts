@@ -1,3 +1,4 @@
+import { DiskLight } from "./DiskLight";
 import { SCENE_FLOATS } from "./OrbitalLight";
 import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "./Territory";
 import type { Frame, ModelInstance } from "./Frame";
@@ -57,6 +58,7 @@ export class Batches {
   private readonly body: Stream;
   private readonly cloud: Stream;
   global: GPUBindGroup;
+  private disk?:DiskLight;
   private territory:GPUTexture;
   private lastField?:TerritoryField;
   private version=-1;
@@ -177,6 +179,12 @@ export class Batches {
       this.calls++;
     }
   }
+  prepareDisk(encoder:GPUCommandEncoder):void {
+    if(this.disk)return;
+    this.disk=new DiskLight(this.pipes,encoder,this.global);
+    this.calls+=this.disk.texture.mipLevelCount;
+  }
+
   volumes(pass:GPURenderPassEncoder,count:number):void {
     pass.setPipeline(this.pipes.volume);
     pass.setBindGroup(0,this.global);
@@ -193,8 +201,9 @@ export class Batches {
       pass.draw(6,count,0,first);
       this.calls++;
     };
-    pass.setPipeline(this.pipes.background);
+    pass.setPipeline(f.galaxy?this.pipes.galaxy:this.pipes.background);
     pass.setBindGroup(0,this.global);
+    if(f.galaxy)pass.setBindGroup(1,this.disk!.group);
     pass.draw(3);
     this.calls++;
     if(volume){
@@ -220,6 +229,7 @@ export class Batches {
 
   dispose():void {
     this.territory.destroy();
+    this.disk?.texture.destroy();
     this.globals.destroy();
     for (const stream of [this.sprite,this.cloud,this.body,this.model,this.stroke]) stream.dispose();
     for (const gpu of this.models.values()) {

@@ -120,27 +120,58 @@ out vec4 outColor;
 void main(){
   vec3 dir=ray(gl_FragCoord.xy);
   vec3 c=space(dir);
-  if(dust.x>0. && abs(dir.y)>.001){
-    float d=(galaxy.y-4.*galaxy.w)/dir.y;
+  if(dust.x>0.){
+    vec3 core=vec3(0);
+    if(dust.y>.5){
+      vec3 axis=vec3(1.,2.15,1.276),view=normalize(dir*axis);
+      vec3 center=galaxy.xyz*axis/(750.*galaxy.w);
+      float rho=length(center-view*max(0.,dot(view,center)));
+      float circ=length(galaxy.xyz-dir*max(0.,dot(dir,galaxy.xyz)))/(750.*galaxy.w);
+      vec3 gold=mix(vec3(1.,.339,.116),vec3(1.,.811,.526),exp(-circ*9.));
+      core=gold*(.314*exp(-rho*7.7)+1.62*exp(-rho*19.7)+5.9*exp(-circ*86.))*
+        smoothstep(0.,.21,length(galaxy.xyz)/(750.*galaxy.w));
+    }
+    vec3 disk=vec3(0);
+    float d=galaxy.y/(abs(dir.y)<.0001?.0001:dir.y);
     vec2 p=(dir*d-galaxy.xyz).xz/(vec2(750,500)*galaxy.w);
     float r=length(p);
-    if(d>0. && r<1.28){
-      float t=atan(p.y,p.x),a=t-2.85*r;
-      vec3 knot=vec3(r*cos(a),r*sin(a),.8);
-      float loose=fbm(vec3(p*4.,1.4)),broad=fbm(knot*9.5+loose*.39);
-      float m=fbm(knot*34.+broad);
-      float phi=t-(r-.25)/.67*2.5*pi+.22*broad+.39*loose+.097*m;
-      float arm=.5+.5*cos(phi*4.),lane=.5+.5*cos(phi*4.-1.03+.51*m);
-      float dark=sq(lane)*smoothstep(.11,.58,.41+broad*.69-m*.46);
-      float intensity=(.083*arm+.42*sq(arm))*sq(sat(.38+broad*.67+m*.52+loose*.31));
-      vec3 neb=mix(vec3(.061,.34,.52),vec3(.26,.26,.65),sat(.51+loose*1.6))*intensity;
-      float k=r*(1.+.26*broad+.095*m+.19*loose);
-      if(dust.y>.5)neb+=mix(vec3(1,.254,.063),vec3(1,.671,.34),exp(-k*8.21))*
-        (.39*exp(-k*8.21)+1.17*exp(-k*18.)+6.9*exp(-k*74.))*(1.-.91*smoothstep(.24,.51,.19+broad*.47+m*.34));
-      vec2 cluster=fract(p*452.)-.5;
-      float sparkle=2.49*smoothstep(.82,1.,hash(floor(p*452.)))*exp(-dot(cluster,cluster)*19.);
-      c+=neb*dust.x*(1.-smoothstep(.88,1.17,r))*(1.-.85*dark*smoothstep(.018,.117,r))*(.814+sparkle);
+    if(d>0. && r<1.17){
+      // A single, analytic approximation of the layered WebGPU field.
+      float field=fbm(vec3(p*3.86,1.4));
+      float t=atan(p.y,p.x),a=t-2.16*r+.054*field;
+      vec2 base=vec2(r*cos(a),r*sin(a));
+      vec3 k=vec3(r*cos(t-4.59*r),r*sin(t-4.59*r),.8);
+      vec3 warp=noise3D(vec3(base*11.,4.7))-.5;
+      float loose=fbm(vec3(base*6.86,.8)+warp*.51);
+      float broad=fbm(k*12.7+.51*loose+warp*.37);
+      float node=fbm(k*36.+broad*.67+warp*.76);
+      float fluff=fbm(vec3(p*48.,7.14)+warp*.87);
+      float flame=fbm(vec3(base*91.,1.)+1.16*node+.61*broad+1.76*fluff);
+      float flow=.62*field+.53*loose+.19*broad+.13*node+.074*flame+.25*fluff;
+      float phase=(t-(r-.25)/.67*2.5*pi+flow)*4.;
+      float arm=.5+.5*cos(phase);
+      float spur=.5+.5*cos(2.*t-12.*r+flow*4.65+.6*flame);
+      float bridges=sq(spur)*sat(.55+loose+warp.x*.81);
+      float outer=1.-smoothstep(.82,1.12,r+flow*.143);
+      float mass=(.026+.395*sq(arm)+.25*bridges)*outer*
+        (.036+.75*sq(sat(.376+broad*.67+node*.36+.37*loose+.45*flame+.46*fluff)));
+      float lane=.5+.5*cos(phase-1.11+.57*node+.56*flame);
+      float soot=.41*loose+.49*broad+.34*node+.54*flame+.32*fluff;
+      float veil=smoothstep(.04,.47,soot+.26*sq(lane))*outer*smoothstep(.008,.061,r);
+      vec3 blue=mix(vec3(.125,.541,1.),vec3(.35,.293,.943),sat(.51+field*2.13+warp.y*.57));
+      vec3 hue=mix(vec3(.967,.345,.162),blue,smoothstep(.12,.52,r+loose*.206));
+      vec3 clouds=hue*mass*(.731+exp(-abs(.21*broad+.26*flame+node)*18.)*.75+.55*flame);
+      float knots=smoothstep(.37,.69,node+.67*warp.y+.61*flame);
+      vec3 hot=mix(vec3(1.,.092,.138),vec3(.559,.863,1.),smoothstep(-.17,.23,loose+.52*warp.x));
+      vec3 light=clouds+hot*sq(knots)*(.042+.28*arm+.28*bridges)*outer;
+      vec2 cluster=(p+.009*dir.xz/max(.09,abs(dir.y)))*vec2(342.,218.);
+      vec2 local=fract(cluster)-.5;
+      float sparkle=4.23*smoothstep(.71,1.,hash(floor(cluster)))*exp(-dot(local,local)*33.);
+      disk=light*(1.28+sparkle*smoothstep(97.,316.,d/galaxy.w))*
+        smoothstep(.018,.19,r)*(1.-.77*veil);
+      core*=1.-veil*.91;
     }
+    c+=(core+disk)*dust.x*accent.w;
   }
   if(effects.w>.5 && abs(dir.y)>.001){
     float d=galaxy.y/dir.y;

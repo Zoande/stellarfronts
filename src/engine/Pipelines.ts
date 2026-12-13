@@ -1,6 +1,7 @@
 /// <reference types="@webgpu/types" />
 import common from "./shaders/common.wgsl?raw";
 import space from "./shaders/space.wgsl?raw";
+import disk from "./shaders/disk.wgsl?raw";
 import sky from "./shaders/sky.wgsl?raw";
 import body from "./shaders/body.wgsl?raw";
 import orbit from "./shaders/orbit.wgsl?raw";
@@ -54,7 +55,7 @@ async function shader(device: GPUDevice, name: string, ...fragments: string[]): 
 
 async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const [cosmos, solar, worlds, surfaces, icons, tonemap] = await Promise.all([
-    shader(device,"Sky",space,sky), shader(device,"Stars",space,body,star),
+    shader(device,"Sky",space,disk,sky), shader(device,"Stars",space,body,star),
     shader(device,"Planets",body,orbit,planet), shader(device,"Materials",orbit,model),
     shader(device,"Overlay",primitives), shader(device,"Optics",post),
   ]);
@@ -94,8 +95,11 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     fragment:{ module, entryPoint:fs, targets:[{ format:target, blend:alpha ? blend : undefined }] },
     depthStencil,
   });
-  const [background,clouds,volume,integrateVolume,stars,planets,mesh,shadow,strokes,sprites,bright,down,up,final] = await Promise.all([
+  const [background,galaxy,paintDisk,diskMip,clouds,volume,integrateVolume,stars,planets,mesh,shadow,strokes,sprites,bright,down,up,final] = await Promise.all([
     pipeline(base,cosmos,"skyVertex","skyFragment",transparent),
+    pipeline(blur,cosmos,"skyVertex","galaxyFragment",transparent),
+    pipeline(base,cosmos,"diskVertex","paintDisk",undefined,false,"rgba8unorm"),
+    pipeline(blur,cosmos,"diskVertex","diskMip",undefined,false,"rgba8unorm"),
     pipeline(stream,cosmos,"cloudVertex","cloudFragment",transparent,true),
     pipeline(stream,cosmos,"cloudVertex","volumeFragment",undefined,true),
     pipeline(cloudsAndDust,cosmos,"skyVertex","integrateVolume",transparent,true),
@@ -117,9 +121,10 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const linear: GPUSamplerDescriptor = { magFilter:"linear", minFilter:"linear" };
   return {
     global, storage, shadows, filter, output,
-    background, clouds, volume, integrateVolume, stars, planets, mesh, shadow, strokes, sprites, bright, down, up, final,
+    background, galaxy, paintDisk, diskMip, clouds, volume, integrateVolume, stars, planets, mesh, shadow, strokes, sprites, bright, down, up, final,
     device, format, noise:makeNoise(device),
     clamp:device.createSampler(linear),
+    trilinear:device.createSampler({...linear,mipmapFilter:"linear"}),
     comparison:device.createSampler({ ...linear, compare:"less-equal" }),
     repeat:device.createSampler({ ...linear, addressModeU:"repeat",addressModeV:"repeat",addressModeW:"repeat" }),
   };

@@ -35,7 +35,7 @@ export function packUniforms(a:Float32Array,f:Frame,width:number,height:number):
     relative(a,28,gal?.origin??c.eye,c.eye,gal?.scale??1);
     const def = NEBULA_DEFINITIONS[env?.kind??"standard"];
     a.set([gal?.opacity??0,+(gal?.core??false),env ? NEBULA_KINDS.indexOf(env.kind) : -1,
-      (env?.id??0)*f.environmentMix,...def.color,f.environmentMix,...def.accentColor,0],32);
+      (env?.id??0)*f.environmentMix,...def.color,f.environmentMix,...def.accentColor,gal?.exposure??1],32);
 
     const focus=f.settings.shadows && f.shadowFocus;
     if (focus) {

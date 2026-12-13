@@ -87,7 +87,9 @@ export class GalacticMap {
     if(!map)return;
     const tactical=!state.cinematic;
     const scale=GALAXY_SCALE;
-    f.galaxy={origin:flight.galaxyOrigin,scale,opacity:map,core:state.core!==false,
+    // Leave contrast for signals, paths and labels as they come into view.
+    const exposure=mix(tactical?.28:.49,tactical?.64:1,smooth(93,787,flight.galaxyRadius));
+    f.galaxy={origin:flight.galaxyOrigin,scale,opacity:map,exposure,core:state.core!==false,
       territory:tactical && state.ownership!==false?this.territory:undefined};
     const zoom=smooth(1210,156,flight.galaxyRadius);
     const known=state.known,current=state.visible;
@@ -109,7 +111,7 @@ export class GalacticMap {
         if(distance<.001 || !c.extent(Vec3.lerp(p,q,.5),distance*.52))continue;
         const cut=clamp(2.45*scale/distance,.018,.213);
         const focus=state.hover===a||state.hover===b;
-        const opacity=map*(focus?.73:dimA||dimB?.087:mix(.126,.207,zoom));
+        const opacity=map*(focus?.78:dimA||dimB?.094:mix(.154,.224,zoom));
         f.line(Vec3.lerp(p,q,cut),Vec3.lerp(q,p,cut),focus?destination:lane,
           focus?1.36:mix(.88,1.18,zoom),opacity,.25);
       }

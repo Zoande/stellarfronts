@@ -60,6 +60,7 @@ export interface GalaxyLayer {
   origin: Point;
   scale: number;
   opacity: number;
+  exposure: number;
   core: boolean;
   territory?: TerritoryField;
 }

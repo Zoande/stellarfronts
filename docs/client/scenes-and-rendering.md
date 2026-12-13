@@ -56,7 +56,12 @@ It resets a transient [`Frame`](../../src/engine/Frame.ts) and calls the scene t
 bodies, meshes, lights, strokes and effects.
 
 - [`GalacticMap`](../../src/engine/GalacticMap.ts) draws known stars, hyperlanes, territory and
-  volumetric nebulae. The camera stays inside the same nebula when entering a member system.
+  volumetric nebulae. On the first galaxy frame, [DiskLight](../../src/engine/DiskLight.ts)
+  builds a mipmapped field of starlight and dust on the GPU. The
+  [disk shader](../../src/engine/shaders/disk.wgsl) samples it at different heights for
+  parallax and projects the stellar bulge separately. Tactical views lower the background
+  exposure to keep systems and lanes readable. The camera stays inside the same nebula when
+  entering a member system.
   [`Territory`](../../src/engine/Territory.ts) updates the ownership field when its inputs change.
 - [`Solar`](../../src/engine/Solar.ts) places bodies with the shared
   [orbit functions](../../src/data/SystemCoordinates.ts). Stellar activity, terrain, rings and
@@ -125,7 +130,7 @@ server with no game, authentication service or save.
 
 | Command | Check |
 | --- | --- |
-| `npm run graphics:test` | Draw every catalogue entry, check nonempty pixels, compare eclipses and verify the removal of settlement lights and gas |
+| `npm run graphics:test` | Draw every catalogue entry, check nonempty pixels, compare eclipses and galaxy layers, and verify the removal of settlement lights and gas |
 | `npm run graphics:panels` | Check planet intelligence, designer previews and station upgrades in the match UI |
 | `npm run graphics:flight` | Check streamed model rigs, inspect and capture assets, use wheel and pinch inputs, interrupt the guided tour, and check for unwanted service traffic |
 | `npm run graphics:recovery` | Force device or context loss, restore two concurrent views and compare their frames |

@@ -76,6 +76,7 @@ export class WebRenderer implements Renderer {
     batches.prepare(f,width,height);
     const encoder=p.device.createCommandEncoder({label:"StellarFronts frame"});
 
+    if (f.galaxy)batches.prepareDisk(encoder);
     if (f.shadowFocus && f.settings.shadows && f.instances.length) {
       const shadow=encoder.beginRenderPass({
         label:"Local shadows",colorAttachments:[],
