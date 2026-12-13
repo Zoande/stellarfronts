@@ -195,7 +195,7 @@ export class StarbasePreview {
     frame.sunPower=2.57;
     const berth=!this.next && this.selected!==undefined?station.berths[this.selected]:undefined;
     const focus=berth?{center:berth.move(0,.39,0).position,radius:1.817*berth.scale}:undefined;
-    this.orbit.step(frame,station.body,this.hover===undefined && !focus,focus);
+    this.orbit.step(frame,{station,registry:this.registry,style:this.style},this.hover===undefined && !focus,focus);
     frame.shadowFocus=focus??{center:IDENTITY.position,radius:station.radius};
     this.registry.drawStation(frame,station,IDENTITY,this.style);
   };

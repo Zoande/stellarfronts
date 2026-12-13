@@ -1,7 +1,7 @@
 import { Controls } from "../engine/Controls";
 import type { Frame } from "../engine/Frame";
 import { clamp, mix, ORIGIN, Vec3 } from "../engine/math";
-import { VERTEX_STRIDE, type Model } from "../engine/models/Geometry";
+import { fitModel, type Inspectable } from "../engine/Framing";
 
 interface Picks {
   hover?:(event:PointerEvent|null)=>void;
@@ -11,23 +11,6 @@ interface Picks {
 interface Focus {
   center:Vec3;
   radius:number;
-}
-
-/** Measure both axes so long hulls and thin orbital rings fill a wide
- * viewport. Sample directly from vertex memory, without per-frame arrays. */
-export function fitModel(f:Frame,model:Model,halfWidth=.438,halfHeight=.414):number {
-  const c=f.camera;
-  const {vertices,radius}=model;
-  const step=VERTEX_STRIDE*Math.ceil(vertices.length/(VERTEX_STRIDE*1000));
-  const kx=c.focal/(c.width*halfWidth),ky=c.focal/(c.height*halfHeight);
-  let distance=radius*1.35;
-  const p=new Vec3();
-  for(let i=0;i<vertices.length;i+=step){
-    p.x=vertices[i]; p.y=vertices[i+1]; p.z=vertices[i+2];
-    const span=Math.max(Math.abs(c.right.dot(p))*kx,Math.abs(c.up.dot(p))*ky);
-    distance=Math.max(distance,span-c.forward.dot(p));
-  }
-  return distance;
 }
 
 /** Shared turntable for station management and the ship designer. */
@@ -96,7 +79,7 @@ export class InspectionOrbit {
     this.manual=true;
   }
 
-  step(frame:Frame,model:Model,spin:boolean,focus?:Focus):void {
+  step(frame:Frame,model:Inspectable,spin:boolean,focus?:Focus):void {
     const c=frame.camera;
     if(!this.manual && spin && frame.settings.motion)this.alpha+=frame.delta*.091;
     const k=this.first?1:1-Math.exp(-14*frame.delta);

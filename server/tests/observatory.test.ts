@@ -6,6 +6,8 @@ import { getShipDesignLayout, getShipModulesForComponentSlot } from "../../src/d
 import { STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS } from "../../src/data/Starbase";
 import { PlanetType, StarType } from "../../src/data/StarMap";
 import { Frame } from "../../src/engine/Frame";
+import { VERTEX_STRIDE } from "../../src/engine/models/Geometry";
+import { Vec3 } from "../../src/engine/math";
 import { catalogue, catalogueDesign, paints, type Section } from "../../src/observatory/catalogue";
 import { Exhibit } from "../../src/observatory/Exhibit";
 import { LANDMARKS, surveyGalaxy } from "../../src/observatory/Survey";
@@ -72,6 +74,39 @@ test("switching between subjects, variants and canvas shapes keeps the model in 
     }
   }
   exhibit.dispose();
+});
+
+test("articulated ships, refits and occupied stations fit around the Observatory controls",()=>{
+  const ex=new Exhibit(),f=new Frame(),vertex=new Vec3();
+  for(const entry of [...catalogue.ships,...catalogue.stations]){
+    for(const [w,h,time,yaw,pitch,variant] of [
+      [1280,720,3.5,0,0,0], [390,844,7,.633,.248,1], [880,396,18,-1.23,.823,0],
+    ]){
+      f.begin(1/60,time);
+      const c=f.camera;
+      c.update(w,h);
+      ex.show(entry,variant);
+      ex.reset();
+      ex.rotate(yaw,pitch);
+      ex.draw(f);
+      const horizontal=w>h;
+      const centerX=(horizontal?.615:.5)*w,centerY=(horizontal?.444:.386)*h;
+      const halfWidth=(horizontal?.298:.43)*w;
+      const halfHeight=(horizontal?h<480?.278:.316:.203)*h;
+      for(const {model,pose} of f.instances){
+        const {vertices}=model;
+        let extent=0;
+        for(let i=0;i<vertices.length;i+=VERTEX_STRIDE){
+          vertex.x=vertices[i];vertex.y=vertices[i+1];vertex.z=vertices[i+2];
+          const p=c.project(pose.apply(vertex));
+          if(!p)assert.fail(model.name+" crossed the near plane");
+          extent=Math.max(extent,Math.abs(p.x-centerX)/halfWidth,Math.abs(p.y-centerY)/halfHeight);
+        }
+        assert.ok(extent<=1.00001,`${model.name} on ${entry.kind} at ${w} × ${h} exceeded its frame by ${extent-1}`);
+      }
+    }
+  }
+  ex.dispose();
 });
 
 test("free flight uses a deterministic connected map with every nebula and the featured destinations",()=>{

@@ -109,7 +109,7 @@ export class ShipPreview {
     frame.sun=new Vec3(8,12,8);
     frame.sunColor=[1,.837,.688];
     frame.sunPower=2.21;
-    this.orbit.step(frame,source.hull.body,!this.hover&&!this.selection);
+    this.orbit.step(frame,source,!this.hover&&!this.selection);
     frame.shadowFocus={center:this.pose.position,radius:source.hull.body.radius*1.04};
     const selected=this.hover??this.selection;
     this.registry.drawShip(frame,source,this.pose,{paint:this.paint,selected});

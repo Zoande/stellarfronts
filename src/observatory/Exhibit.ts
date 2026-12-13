@@ -5,7 +5,7 @@ import type { Frame } from "../engine/Frame";
 import { clamp, hashString, mix, ORIGIN, Pose, randomStream, TAU, Vec3 } from "../engine/math";
 import { SystemAssetRegistry, type ShipSource } from "../engine/SystemAssetRegistry";
 import type { Station } from "../engine/models/Stations";
-import { fitModel } from "../ui/InspectionOrbit";
+import { fitModel } from "../engine/Framing";
 import { catalogueDesign, paints, type Entry } from "./catalogue";
 
 const installations: StarbaseBuildingKind[] = [
@@ -105,8 +105,10 @@ export class Exhibit {
     c.update(c.width,c.height);
     let distance=1,minimum=1.21;
     const model=this.ship?.hull.body??this.station?.body;
+    const buildings=this.station && this.option!==2?installations.slice(0,this.station.berths.length):[];
     if(model){
-      distance=fitModel(f,model,halfWidth,halfHeight);
+      const subject=this.ship??{station:this.station!,registry:this.registry,style:{buildings}};
+      distance=fitModel(f,subject,{centerX,centerY,halfWidth,halfHeight});
       minimum=model.radius*.795;
     }else if(item.section==="planets"){
       const ring=gas(item.kind);
@@ -150,7 +152,6 @@ export class Exhibit {
       if(this.ship){
         this.registry.drawShip(f,this.ship,identity,{paint,thrust:small?.21:.874});
       }else if(this.station){
-        const buildings=this.option===2?[]:installations.slice(0,this.station.berths.length);
         const construction=this.option===1;
         this.registry.drawStation(f,this.station,identity,{
           paint,buildings,
