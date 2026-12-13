@@ -1,9 +1,30 @@
 import type { Frame } from "./Frame";
-import { Pose, type Vec3 } from "./math";
+import { Pose, Vec3 } from "./math";
+import type { Hardpoint } from "./models/Loadout";
 import { type Model, VERTEX_STRIDE } from "./models/Geometry";
 import type { Assembly } from "./models/Kit";
 import type { Station } from "./models/Stations";
 import type { ShipSource, StationStyle, SystemAssetRegistry } from "./SystemAssetRegistry";
+
+export interface SocketView {
+  center:Vec3;
+  radius:number;
+  alpha:number;
+  beta:number;
+}
+
+/** Frame the socket using its local up axis, including sloping rails and
+ * the ventral platform mount. A swap must leave the lens completely still. */
+export function fitSocket({mount,kind}:Hardpoint):SocketView {
+  const offset=kind==="weapon"?.327:kind==="defense"?.171:.414;
+  const center=mount.move(0,offset,kind==="weapon"?.137:0).position;
+  const side=Math.sign(mount.x.dot(mount.position)) || -1;
+  const eye=mount.rotate(new Vec3(.672*side,1,.432)).normalized();
+  return {
+    center,radius:mount.scale*(kind==="weapon"?.92:kind==="defense"?.828:.968),
+    alpha:Math.atan2(eye.z,eye.x),beta:Math.acos(eye.y),
+  };
+}
 
 export type Inspectable = ShipSource | {
   station: Station;

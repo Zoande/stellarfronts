@@ -1083,6 +1083,9 @@ export class FleetManagerPanel {
     return `
       <div class="fmPaletteHeader">
         <strong>${this.escapeHtml(this.formatSlotKind(slot.kind))}</strong>
+        ${slot.kind.endsWith("Section") ? "" : `
+          <span class="fmFittingName" data-fm-fitting-name></span>
+          <button type="button" class="fmFittingView" data-fm-fitting-view>Whole ship</button>`}
       </div>
       <div class="fmPaletteList">
         ${modules.map((module) => this.renderModuleButton(module)).join("")}
@@ -3497,9 +3500,42 @@ export class FleetManagerPanel {
 }
 
 .fmPaletteHeader {
-  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 22px;
+  margin-bottom: 5px;
   color: #eafff8;
   font-size: 12px;
+}
+
+.fmFittingName {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #a7cdd2;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+
+.fmFittingView {
+  flex: none;
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid #67ffdd57;
+  background: #0c302fd4;
+  color: #8dfde5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.fmFittingView:hover,
+.fmFittingView:focus-visible {
+  border-color: #67ffdd;
+  background: #144643;
+  color: white;
 }
 
 .fmPaletteList {

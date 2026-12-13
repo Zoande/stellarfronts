@@ -1,5 +1,6 @@
 import type { ShipDesign } from "../data/ShipDesigns";
 import { getShipModuleDefinition } from "../data/ShipDesigns";
+import { fitSocket } from "../engine/Framing";
 import { InspectionOrbit } from "./InspectionOrbit";
 import { DEFAULT_PAINT, type Frame } from "../engine/Frame";
 import { Pose, type RGB, Vec3 } from "../engine/math";
@@ -20,12 +21,20 @@ export class ShipPreview {
   private paint:RGB=DEFAULT_PAINT;
   private selection?:SlotSelection;
   private hover?:Hardpoint;
+  private pinned?:Hardpoint;
+  private toggle?:HTMLButtonElement;
+  private readout?:HTMLElement;
+  private wide=false;
   private pose=new Pose();
 
   constructor(private readonly onSelect:(slot:SlotSelection)=>void){
     this.canvas.className="fmShipPreviewCanvas";
     this.canvas.setAttribute("aria-label","Rotate or zoom the ship. Select a fitting to change it.");
     this.orbit=new InspectionOrbit(this.canvas,2.61,.913,{
+      reset:()=>{
+        if(this.pinned)this.wide=true;
+        this.syncView();
+      },
       hover:event=>{
         this.hover=event?this.pick(event):undefined;
         this.canvas.style.cursor=this.hover?"pointer":"grab";
@@ -46,8 +55,40 @@ export class ShipPreview {
     if(this.canvas.parentElement!==host)host.prepend(this.canvas);
     this.observer.observe(host);
     this.paint=paint??DEFAULT_PAINT;
+    this.toggle=host.querySelector<HTMLButtonElement>("[data-fm-fitting-view]")??undefined;
+    this.readout=host.querySelector<HTMLElement>("[data-fm-fitting-name]")??undefined;
     this.show(design,selection);
+    const slot=this.selectedPoint(selection);
+    const changed=slot?.name!==this.pinned?.name;
+    this.pinned=slot;
+    if(changed){
+      if(!slot)this.wide=false;
+      this.orbit.inspect(this.view.frame,slot&&!this.wide?fitSocket(slot):undefined);
+    }
+    if(this.toggle)this.toggle.onclick=()=>{
+      if(!this.pinned)return;
+      this.wide=!this.wide;
+      this.orbit.inspect(this.view.frame,this.wide?undefined:fitSocket(this.pinned));
+      this.syncView();
+    };
+    this.syncView();
+    this.describeFitting();
     this.fit();
+  }
+
+  private selectedPoint(selection?:SlotSelection):Hardpoint|undefined {
+    if(!selection)return;
+    return this.source?.parts.find(({point})=>point.kind===selection.kind && point.index===selection.index)?.point;
+  }
+
+  private syncView():void {
+    const active=this.orbit.inspecting;
+    this.canvas.dataset.inspecting=active?this.pinned?.name??"":"";
+    if(this.toggle){
+      this.toggle.hidden=!this.pinned;
+      this.toggle.textContent=active?"Whole ship":"Inspect slot";
+      this.toggle.title=active?"Return to the previous angle and zoom":"Center the selected fitting";
+    }
   }
 
   show(design:ShipDesign,selection?:SlotSelection):void {
@@ -57,6 +98,16 @@ export class ShipPreview {
     this.hover=undefined;
     this.canvas.dataset.hull=design.shipKind;
     this.canvas.dataset.fittings=this.source.parts.map(p=>p.point.moduleId??"_").join(",");
+    this.describeFitting();
+  }
+
+  private describeFitting():void {
+    const point=this.selectedPoint(this.pinned);
+    if(this.readout && point){
+      const label=getShipModuleDefinition(point.moduleId)?.label??"Empty socket";
+      this.readout.textContent="Slot "+(point.index+1)+" · "+label;
+      this.readout.title=this.readout.textContent;
+    }
   }
 
   adjust(action:string):void {
@@ -110,15 +161,18 @@ export class ShipPreview {
     frame.sunColor=[1,.837,.688];
     frame.sunPower=2.21;
     this.orbit.step(frame,source,!this.hover&&!this.selection);
-    frame.shadowFocus={center:this.pose.position,radius:source.hull.body.radius*1.04};
+    const focus=this.orbit.inspecting?this.pinned:undefined;
+    frame.shadowFocus=focus?{center:focus.mount.position,radius:focus.mount.scale*3.93}:
+      {center:this.pose.position,radius:source.hull.body.radius*1.04};
     const selected=this.hover??this.selection;
-    this.registry.drawShip(frame,source,this.pose,{paint:this.paint,selected});
-    if(selected){
-      const point=source.parts.find(p=>p.point.index===selected.index&&p.point.kind===selected.kind)?.point;
-      if(point){
-        const position=this.pose.compose(point.mount).move(0,.719,0).position;
-        frame.light(position,[.021,.651,1],point.mount.scale*1.956,1.197);
-      }
+    const point=this.selectedPoint(selected);
+    // Leave the actual material and small surface details unobscured in
+    // the close-up. The reticle is useful at a distance or on empty rails.
+    const close=!!focus&&point?.name===focus.name&&!!point.moduleId;
+    this.registry.drawShip(frame,source,this.pose,{paint:this.paint,selected:close?undefined:selected});
+    if(point){
+      const position=this.pose.compose(point.mount).move(0,.719,0).position;
+      frame.light(position,[.021,.651,1],point.mount.scale*1.956,close?.43:1.197);
     }
   };
 

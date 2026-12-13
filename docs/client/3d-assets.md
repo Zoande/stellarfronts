@@ -27,6 +27,14 @@ Use the **GLB** links to open the individual models.
 | ![Gold dish and long paired sensor booms](showcase/models/scienceShip.webp) | ![Two moving trusses with grasping arms](showcase/models/constructionShip.webp) | ![Twin rotating habitat rings on a central shaft](showcase/models/colonizationShip.webp) |
 | Pathfinder · [GLB](../../public/ships/science_ship/model.glb) | Pioneer · [GLB](../../public/ships/construction_ship/model.glb) | Odyssey · [GLB](../../public/ships/colonization_ship/model.glb) |
 
+### Inspect a fitting in a match
+
+Open **Fleet Operations → Ship Designer**. Select a socket on the ship or a slot in
+the surrounding rows. The camera moves to that mounting point. Hover over the
+choices or move focus with Tab to compare them from the same angle. Click to
+apply one to the draft. **Whole ship** returns to the previous angle and zoom.
+**Inspect slot** moves back in. With the canvas focused, press **0** to reset.
+
 ## Starbase upgrades
 
 All four stations are shown at the same camera distance and scale. The spire

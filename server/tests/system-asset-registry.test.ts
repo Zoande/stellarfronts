@@ -10,6 +10,7 @@ import {
 import type { ServerStarbase } from "../../src/game/GameProtocol";
 import { stationActivity } from "../../src/engine/StationActivity";
 import { Frame } from "../../src/engine/Frame";
+import { fitSocket } from "../../src/engine/Framing";
 import { Pose, Vec3 } from "../../src/engine/math";
 import { VERTEX_STRIDE, type Model } from "../../src/engine/models/Geometry";
 import { shipHardpoints } from "../../src/engine/models/Loadout";
@@ -165,6 +166,57 @@ test("installed equipment seats against the physical hull or its matching deck",
         `${kind} detail ${detail} ${point.name} sits at ${surface}`);
     }
   }
+});
+
+test("the fitting close-up keeps every compatible model in frame and clears the hull",()=>{
+  const registry=new SystemAssetRegistry();
+  const camera=new Frame().camera;
+  const seen=new Set<string>();
+  const issues=new Set<string>();
+  for(const kind of STARBASE_SHIP_KINDS){
+    const base=createDefaultShipDesign(0,kind);
+    const options=SHIP_WEAPON_SECTION_MODULES.filter(section=>section.shipKinds.includes(kind));
+    for(const section of [undefined,...options]){
+      const design=section?{...base,
+        weaponSectionModuleIds:base.weaponSectionModuleIds.map(()=>section.id),
+        defenseSectionModuleIds:base.defenseSectionModuleIds.map(()=>section.pairedDefenseSectionModuleId!),
+      }:base;
+      const ship=registry.ship(kind,2,design);
+      for(const {point} of ship.parts){
+        const {center,alpha,beta,radius}=fitSocket(point);
+        const label=kind+" "+point.name;
+        const key=label+" "+center.tuple().join(",")+" "+radius;
+        if(seen.has(key))continue;
+        seen.add(key);
+        camera.target=center;
+        camera.alpha=alpha;
+        camera.beta=beta;
+        camera.radius=radius*3.1;
+        camera.update(360,168);
+        const ray=new Pose(center,camera.right,camera.forward.scale(-1),camera.up,point.mount.scale);
+        assert.ok(ray.y.dot(point.mount.y)>.68);
+        for(const model of [ship.hull.body,ship.sockets!]){
+          if(heightAtMount(model,ray)>.05)issues.add(label+" obscured by "+model.name);
+        }
+        // Keep the entire swappable part in the middle square. Narrower
+        // layouts increase the viewing distance as the aspect ratio changes.
+        for(const mod of Object.values(SHIP_MODULE_DEFINITIONS)){
+          if(mod.slotType!==point.kind || mod.weaponSize!==point.size ||
+             mod.shipKinds&&!mod.shipKinds.includes(kind))continue;
+          const v=registry.equipment(mod.id,2).model.vertices;
+          for(let i=0;i<v.length;i+=VERTEX_STRIDE){
+            const p=camera.project(point.mount.apply(new Vec3(v[i],v[i+1],v[i+2])));
+            if(!p||Math.abs(p.x-180)>79||Math.abs(p.y-84)>79){
+              issues.add(label+" crops "+mod.id);
+              break;
+            }
+          }
+        }
+      }
+    }
+  }
+  assert.deepEqual([...issues],[]);
+  registry.dispose();
 });
 
 test("engine plumes start on clear ports and follow a ship through turns and boosts",()=>{
