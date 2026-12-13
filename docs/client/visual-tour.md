@@ -10,16 +10,16 @@ To explore them locally, run `npm ci` and `npm run dev`. The Observatory works w
 
 [![A view across the four spiral arms of the sample galaxy](showcase/spiral.webp)](http://localhost:5173/observatory?tab=flight)
 
-[Watch the recorded flight](showcase/flight.mp4) · 29 seconds · 720p · 9.5 MiB
+[Watch the recorded flight](showcase/flight.mp4) · 38 seconds · 720p · 9.5 MiB
 
-The clip follows one continuous shot in the renderer, captured at 24 fixed steps per
-second. It shows the route and image quality. Playback speed is independent of the
-machine that rendered it.
+The camera passes through a stellar nursery, rounds the docks at Erath-α and flies
+alongside a cruiser. Follow the aurora into daylight and climb back out to the spiral arms.
+The clip is one continuous shot, captured at 24 fixed steps per second. Playback speed
+is independent of the machine that rendered it.
 
-[Take the guided flight](http://localhost:5173/observatory?tab=flight&tour=1) into a stellar
-nursery. In the interactive tour the camera rounds the docks at Erath-α, flies alongside
-the patrol leader, follows a moving planet and returns to the spiral arms. Drag, pinch or scroll to take control at any point. With reduced motion
-enabled, press **Take a tour** to start.
+[Fly the same route](http://localhost:5173/observatory?tab=flight&tour=1) in the Observatory.
+Drag, pinch or scroll to take control at any point. With reduced motion enabled, press
+**Take a tour** to start.
 
 In [free flight](http://localhost:5173/observatory?tab=flight), point at any star and
 keep scrolling in. Hold the pointer over a ship to follow it as you get closer. Right-drag
