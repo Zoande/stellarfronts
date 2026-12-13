@@ -71,8 +71,7 @@ export function surveyor(k:Kit):void {
   const dish = new Geometry();
   reflector(k,dish.scale(1.59));
   dish.ellipsoid(0,-.339,0,.219,.157,.173,bronze,k.round,6);
-  k.joint(dish,"survey-array",new Pose().move(0,1.73,-.107),t=>
-    new Pose().yaw(-.56+Math.sin(t*.23)*.69).pitch(.87+.16*Math.cos(t*.17)));
+  k.joint(dish,"survey-array",new Pose().move(0,1.73,-.107),["survey"]);
   for (const s of [-1,1]) {
     const arm=g.at(s*.631,0,-2.671);
     k.girder(arm.yaw(Math.PI*.5*s).at(0,0,.972),.159,.191,1.914,7,bronze);
@@ -136,7 +135,7 @@ export function transport(k:Kit):void {
     if(k.full)for(let i=0;i<4;i++)ramp.box(s*.74,.053,.29+i*.279,.046,.023,.115,windowLight);
   }
   if(k.full)for(let i=0;i<8;i++)ramp.box(0,.054,.144+i*.128,1.426,.032,.03,steel);
-  k.joint(ramp,"cargo-ramp",new Pose().move(0,-.513,4.447),t=>new Pose().pitch(.17+.068*Math.sin(t*.34)));
+  k.joint(ramp,"cargo-ramp",new Pose().move(0,-.513,4.447),["ramp"]);
   k.bridge(g.at(0,1.091,-1.478),true);
   for (const s of [-1,1]) {
     k.nozzle(s*.661,-.041,-5.127,.562);
@@ -242,10 +241,9 @@ export function constructorShip(k:Kit):void {
     const claw = new Geometry();
     claw.box(0,0,.219,.791,.838,.604,steel,.124);
     const carriage=new Pose().move(s*1.977,0,3.887);
-    const pivot=(t:number)=>new Pose().yaw(s*(.087+.089*Math.cos(t*.509)));
     claw.box(0,0,.499,.613,.587,.339,hull,.069);
     k.strip(claw.at(0,0,.675),.414,windowLight);
-    k.joint(claw,"grapple"+s,carriage,pivot);
+    k.joint(claw,"grapple"+s,carriage,["grapple",s]);
     // Opposed fingers share the carrier pivot and close in unison. Each
     // finger has its own node so the same motion survives glTF export.
     for(const side of [-1,1]){
@@ -261,8 +259,7 @@ export function constructorShip(k:Kit):void {
         jaw.beam([0,.228,.186],[-direction*.113,.156,.679],.111,steel,.044);
         jaw.box(0,-.231,0,.203,.089,.213,steel,.03);
       }
-      k.joint(jaw,"jaw"+s+"-"+side,carriage,t=>pivot(t).move(direction*.278,0,.439)
-        .yaw(direction*(.173+.158*Math.cos(t*.641))));
+      k.joint(jaw,"jaw"+s+"-"+side,carriage,["grapple",s,direction]);
     }
     if (!k.medium) continue;
     k.chevron(pod.at(0,.953,-.141),.987,.353);
@@ -376,8 +373,7 @@ export function ark(k:Kit):void {
           i%4===0&&j===0?windowLight:glass,.011);
       }
     }
-    k.joint(ring,"habitat"+s,new Pose().move(0,0,s*1.436-.113).pitch(Math.PI*.5),
-      t=>new Pose().yaw(s*(t*.086+.26)));
+    k.joint(ring,"habitat"+s,new Pose().move(0,0,s*1.436-.113).pitch(Math.PI*.5),["habitat",s]);
   }
   k.chevron(g.at(0,1.019,-3.735),1.221,.231);
 }

@@ -16,7 +16,7 @@ function antenna(k:Kit,g:Geometry):void {
   g.cylinder(0,.362,0,.209,.118,ceramic,k.round);
   const control=new Geometry();
   reflector(k,control.scale(.642));
-  k.joint(control,"listening-dish",new Pose().move(0,.551,0),t=>new Pose().yaw(.611+Math.sin(.19*t)*1.8).pitch(.883));
+  k.joint(control,"listening-dish",new Pose().move(0,.551,0),["listening"]);
   for(const s of [-1,1])k.aerial(g.at(.384*s,.141,.201),.771+s*.296);
 }
 
@@ -54,7 +54,7 @@ function solar(k:Kit,g:Geometry):void {
       if(k.full)cell.box(x,.049,z,.006,.003,.218,coolGray);
     }
   }
-  k.joint(panels,"solar-wings",new Pose().move(0,.743,0),t=>new Pose().pitch(.44+Math.sin(.137*t)*.397));
+  k.joint(panels,"solar-wings",new Pose().move(0,.743,0),["solar"]);
 }
 
 function greenhouse(k:Kit,g:Geometry):void {
@@ -97,7 +97,7 @@ function assemblyDock(k:Kit,g:Geometry):void {
   crane.box(0,0,0,1.204,.166,.318,ceramic,.061);
   crane.box(0,-.112,0,.291,.273,.312,hull,.057);
   crane.box(0,-.262,0,.217,.022,.197,arc);
-  k.joint(crane,"gantry",new Pose().move(0,.697,.414),t=>new Pose().move(0,0,.641*Math.sin(t*.583)));
+  k.joint(crane,"gantry",new Pose().move(0,.697,.414),["gantry"]);
 }
 
 function research(k:Kit,g:Geometry):void {
@@ -108,8 +108,7 @@ function research(k:Kit,g:Geometry):void {
     const orbit=new Geometry();
     orbit.ring(.469+i*.069,.042,.044,i===0?drive:i===1?brass:porcelain,k.round);
     orbit.box(0,0,.47+i*.069,.093,.092,.094,whiteLight);
-    k.joint(orbit,"accelerator-"+i,new Pose().move(0,.537,0),t=>
-      new Pose().yaw(t*.417+i*TAU/3).roll(.491+i*.211));
+    k.joint(orbit,"accelerator-"+i,new Pose().move(0,.537,0),["accelerator",i]);
   }
 }
 
@@ -130,7 +129,7 @@ function harvester(k:Kit,g:Geometry):void {
   auger.cylinder(0,0,0,.228,.26,carbon,k.round);
   auger.cylinder(0,.132,0,.189,.019,drive,k.round);
   for(let i=0;i<7;i++)auger.yaw(i*TAU/7).box(0,.087,.367,.124,.236,.227,marking,.033);
-  k.joint(auger,"extractor",new Pose().move(0,.539,.256).pitch(.987),t=>new Pose().yaw(-t*.723));
+  k.joint(auger,"extractor",new Pose().move(0,.539,.256).pitch(.987),["spin",-.723]);
   for(const s of [-1,1]){
     g.cylinder(s*.44,.361,-.261,.139,.574,brass,8);
     g.cylinder(s*.44,.628,-.261,.15,.074,steel,8);

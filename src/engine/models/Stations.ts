@@ -86,7 +86,7 @@ function spire(k:Kit,g:Geometry,level:number):void {
     pod.box(0,0,0,.201,.137,.24,i%2?copper:paint);
     pod.box(0,0,.139,.129,.054,.044,i%2?channel:windowLight);
   }
-  k.joint(crown,"traffic-control",g.pose.move(0,.372,0),t=>new Pose().yaw(t*.084));
+  k.joint(crown,"traffic-control",g.pose.move(0,.372,0),["spin",.084]);
   if(level===3)skyLobby(k,g);
 }
 
@@ -115,7 +115,7 @@ function skyLobby(k:Kit,g:Geometry):void {
       arm.box(0,.068,1.293,.062,.022,.03,whiteLight);
     }
   }
-  k.joint(lobby,"observation-deck",g.pose.move(0,1.172,0),t=>new Pose().yaw(-t*.057));
+  k.joint(lobby,"observation-deck",g.pose.move(0,1.172,0),["spin",-.057]);
 }
 
 /** The inner and outer promenade decks share the same construction details.

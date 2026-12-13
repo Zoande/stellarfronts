@@ -1,15 +1,12 @@
 import { Pose, TAU, Vec3 } from "../math";
+import { Joint, type Motion } from "./Joint";
 import {
   Alloy, Geometry, Model, Vertex, beacon, brass, bronze, carbon, ceramic, channel, coolGray, copper, drive,
   glass, hull, marking, paint, porcelain, recess, steel, v, whiteLight, windowLight,
 } from "./Geometry";
 
 export type Detail = 0 | 1 | 2;
-export interface Joint {
-  model: Model;
-  mount: Pose;
-  motion: (time:number)=>Pose;
-}
+export type { Joint };
 export interface EnginePort { position: Vec3; radius: number }
 export interface Assembly {
   body: Model;
@@ -34,8 +31,8 @@ export class Kit {
   finish():Assembly {
     return {body:this.g.finish(this.name),moving:this.moving,ports:this.ports};
   }
-  joint(geometry:Geometry, name:string, mount:Pose, motion:Joint["motion"]):void {
-    this.moving.push({model:geometry.finish(this.name+"/"+name),mount,motion});
+  joint(geometry:Geometry, name:string, mount:Pose, action:Motion):void {
+    this.moving.push(new Joint(geometry.finish(this.name+"/"+name),mount,action));
   }
 
   /** The bell extends forward from the luminous exhaust plane. */
