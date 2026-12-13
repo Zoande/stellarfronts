@@ -50,7 +50,7 @@ follows the routes of fleets you can see.
 
 [![Nine berths on the twin decks of the Star Fortress](showcase/city.webp)](http://localhost:5173/observatory?tab=stations&item=starFortress)
 
-The same central spire anchors four generations of stations. Follow the arms out to the
+The same central spire anchors [four generations of stations](3d-assets.md#starbase-upgrades). Follow the arms out to the
 first two berths on an [outpost](http://localhost:5173/observatory?tab=stations&item=outpost).
 The next upgrade joins the outer docks with an open arc. The starhold closes the ring.
 On the fortress, a second promenade carries traffic below nine industrial and civic berths.
@@ -64,8 +64,8 @@ to watch the work lights move.
 Look down on the two equipment decks of the [cruiser](http://localhost:5173/observatory?tab=ships&item=cruiser).
 Switch between **Standard**, **Refit** and **Empty slots** without changing the camera.
 On the civilian ships, watch the survey array sweep, the construction arms close and the
-two habitat rings rotate in opposite directions. The [editable models](3d-assets.md) include
-each ship's attachment points and animated joints.
+two habitat rings rotate in opposite directions. Compare [all nine silhouettes](3d-assets.md#fleet-lineup) and download the editable
+models with their attachment points and animated joints.
 
 ## Light on the shield
 

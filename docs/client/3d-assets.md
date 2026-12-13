@@ -5,6 +5,45 @@ The playable models are built from the hulls, fittings and joints under
 inspector use [the same assemblies](../../src/engine/SystemAssetRegistry.ts).
 The client can draw a fleet without fetching a mesh for each design.
 
+## Fleet lineup
+
+Each ship is framed to show its silhouette and standard fittings. All views come
+from the WebGPU renderer. Run `npm ci` and `npm run dev`, then select a class name
+to rotate the ship in the [Observatory](http://localhost:5173/observatory).
+Use the **GLB** links to open the individual models.
+
+| [Corvette](http://localhost:5173/observatory?tab=ships&item=corvette) | [Destroyer](http://localhost:5173/observatory?tab=ships&item=destroyer) | [Cruiser](http://localhost:5173/observatory?tab=ships&item=cruiser) |
+| --- | --- | --- |
+| ![Swept wings and twin vertical fins](showcase/models/corvette.webp) | ![Two narrow prows framing a recessed spine](showcase/models/destroyer.webp) | ![Broad shoulders around two equipment decks](showcase/models/cruiser.webp) |
+| Falcon · [GLB](../../public/ships/corvette/model.glb) | Vanguard · [GLB](../../public/ships/destroyer/model.glb) | Resolute · [GLB](../../public/ships/cruiser/model.glb) |
+
+| [Battleship](http://localhost:5173/observatory?tab=ships&item=battleship) | [Defense Platform](http://localhost:5173/observatory?tab=ships&item=defensePlatform) | [Army Ship](http://localhost:5173/observatory?tab=ships&item=armyShip) |
+| --- | --- | --- |
+| ![Stepped forward decks and four side galleries](showcase/models/battleship.webp) | ![Four radial platforms around the command module](showcase/models/defensePlatform.webp) | ![Reinforced passenger bays and a lowered bow ramp](showcase/models/armyShip.webp) |
+| Bulwark · [GLB](../../public/ships/battleship/model.glb) | Sentinel · [GLB](../../public/ships/defense_platform/model.glb) | Legion · [GLB](../../public/ships/army_ship/model.glb) |
+
+| [Science Ship](http://localhost:5173/observatory?tab=ships&item=scienceShip) | [Construction Ship](http://localhost:5173/observatory?tab=ships&item=constructionShip) | [Colonization Ship](http://localhost:5173/observatory?tab=ships&item=colonizationShip) |
+| --- | --- | --- |
+| ![Gold dish and long paired sensor booms](showcase/models/scienceShip.webp) | ![Two moving trusses with grasping arms](showcase/models/constructionShip.webp) | ![Twin rotating habitat rings on a central shaft](showcase/models/colonizationShip.webp) |
+| Pathfinder · [GLB](../../public/ships/science_ship/model.glb) | Pioneer · [GLB](../../public/ships/construction_ship/model.glb) | Odyssey · [GLB](../../public/ships/colonization_ship/model.glb) |
+
+## Starbase upgrades
+
+All four stations are shown at the same camera distance and scale. The spire
+keeps its place at the center as the docks expand. Follow the open arc of the
+starbase around to the far side of the starhold, then look below the outer
+berths for the lower deck of the fortress.
+
+| [Outpost](http://localhost:5173/observatory?tab=stations&item=outpost) | [Starbase](http://localhost:5173/observatory?tab=stations&item=starbase) |
+| --- | --- |
+| ![A solitary spindle between two berths](showcase/models/outpost.webp) | ![Four berths connected by a partial arc](showcase/models/starbase.webp) |
+| Level 1 · 2 berths · [GLB](../../public/starbases/outpost/model.glb) | Level 2 · 4 berths · [GLB](../../public/starbases/starbase/model.glb) |
+
+| [Starhold](http://localhost:5173/observatory?tab=stations&item=starhold) | [Star Fortress](http://localhost:5173/observatory?tab=stations&item=starFortress) |
+| --- | --- |
+| ![Six berths on the completed ring](showcase/models/starhold.webp) | ![Nine berths, stacked decks and three extended docking piers](showcase/models/starFortress.webp) |
+| Level 3 · 6 berths · [GLB](../../public/starbases/starhold/model.glb) | Level 4 · 9 berths · [GLB](../../public/starbases/star_fortress/model.glb) |
+
 ## Editable models
 
 Each of the nine [ships](../../public/ships/) and four
