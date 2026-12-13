@@ -143,18 +143,28 @@ export class SystemViewStore {
 
   getFleetSystemPosition(fleet: ServerFleet, year = this.clockYear): SystemPosition {
     if (fleet.movementPlan) {
-      const segment = fleet.movementPlan.segments.find((candidate) => (
-        year >= candidate.startYear && year < candidate.endYear
-      ));
-      if (segment) {
-        const progress = Math.max(
-          0,
-          Math.min(1, (year - segment.startYear) / Math.max(0.000001, segment.endYear - segment.startYear)),
-        );
-        return interpolateSystemPosition(segment.from, segment.to, progress);
+      // A hyperlane joins two different local coordinate systems. Until a
+      // new payload arrives, clamp prediction to this system's nearest end
+      // of the route. Never interpolate from one star's exit to another's.
+      const here = this.payload.star.id;
+      let closest: SystemPosition | undefined;
+      let gap = Infinity;
+      for (const segment of fleet.movementPlan.segments) {
+        const { fromStarId, toStarId, startYear, endYear, from, to } = segment;
+        if (segment.kind !== "hyperlane" && fromStarId === here && toStarId === here
+          && year >= startYear && year < endYear) {
+          return interpolateSystemPosition(from, to, (year - startYear) / (endYear - startYear));
+        }
+        if (fromStarId === here && Math.abs(year - startYear) < gap) {
+          closest = from;
+          gap = Math.abs(year - startYear);
+        }
+        if (toStarId === here && Math.abs(year - endYear) < gap) {
+          closest = to;
+          gap = Math.abs(year - endYear);
+        }
       }
-      const finalSegment = fleet.movementPlan.segments[fleet.movementPlan.segments.length - 1];
-      if (finalSegment) return finalSegment.to;
+      return closest ?? fleet.systemPosition;
     }
 
     if (fleet.orbitTarget?.kind && fleet.orbitTarget.kind !== "planet") {

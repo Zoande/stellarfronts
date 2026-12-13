@@ -78,6 +78,38 @@ test("SystemViewStore interpolates fleet movement segments", () => {
   assert.deepEqual(store.getFleetSystemPosition(fleet), { x: 5, y: SYSTEM_FLEET_Y, z: 10 });
 });
 
+test("the render clock cannot pull a fleet across the system during hyperlane transit", () => {
+  const local = { x: 2, y: SYSTEM_FLEET_Y, z: 8 };
+  const exit = { x: 52, y: SYSTEM_FLEET_Y, z: 0 };
+  const entry = { ...exit, x: -52 };
+  const target = { x: 10, y: SYSTEM_FLEET_Y, z: 20 };
+  const fleet = createFleet("fleet-a", {
+    systemPosition: local,
+    movementPlan: {
+      destinationStarId: 1, startedAtYear: 2101, endsAtYear: 2104, totalDays: 3 * GAME_DAYS_PER_YEAR,
+      segments: [
+        { kind: "system", fromStarId: 0, toStarId: 0, startYear: 2101, endYear: 2102, from: local, to: exit },
+        { kind: "hyperlane", fromStarId: 0, toStarId: 1, startYear: 2102, endYear: 2103, from: exit, to: entry },
+        { kind: "system", fromStarId: 1, toStarId: 1, startYear: 2103, endYear: 2104, from: entry, to: target },
+      ],
+    },
+  });
+  const store = new SystemViewStore(createPayload([fleet]));
+  assert.deepEqual(store.getFleetSystemPosition(fleet, 2100.999), local);
+  for (const year of [2102, 2102.5, 2103.1, 2104.1]) {
+    assert.deepEqual(store.getFleetSystemPosition(fleet, year), exit);
+  }
+  const arrived = { ...fleet, currentStarId: 1, systemPosition: entry };
+  const destination = createPayload([arrived]);
+  destination.star = createStars()[1];
+  store.applyPayload(destination);
+  for (const year of [2101.99, 2102, 2102.999]) {
+    assert.deepEqual(store.getFleetSystemPosition(arrived, year), entry);
+  }
+  assert.deepEqual(store.getFleetSystemPosition(arrived, 2103.5), { x: -21, y: SYSTEM_FLEET_Y, z: 10 });
+  assert.deepEqual(store.getFleetSystemPosition(arrived, 2104.1), target);
+});
+
 test("SystemViewStore lets active movement override destination orbit targets", () => {
   const fleet = createFleet("fleet-a", {
     orbitTarget: {
