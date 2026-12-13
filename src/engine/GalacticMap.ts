@@ -79,7 +79,7 @@ export class GalacticMap {
       const local=cloud===region;
       if(!local && map<=0)continue;
       const center=flight.galaxyPoint(cloud.centerX,cloud.centerZ);
-      const radius=cloud.radiusWorld*1.234*GALAXY_SCALE;
+      const radius=cloud.radiusWorld*1.38*GALAXY_SCALE;
       if(!c.extent(center,radius))continue;
       const alpha=local?mix(1,.79,system):map;
       f.clouds.push({center,radius,region:cloud,alpha});

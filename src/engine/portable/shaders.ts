@@ -152,18 +152,40 @@ void main(){
   float b=dot(-p,d);
   float disc=1.-sq(length(cross(p,d)));
   if(disc<=0.||b+sqrt(disc)<=0.)discard;
-  float start=max(0.,b-sqrt(disc)),stepSize=(b+sqrt(disc)-start)*.2;
+  float start=max(0.,b-sqrt(disc)),end=b+sqrt(disc),stepSize=(end-start)*.2;
   vec3 sum=vec3(0);
-  float opacity=0.;
+  float trans=1.;
+  vec3 offset=vec3(seed,3.,screen.z*.006);
+  vec3 shear=normalize(vec3(.64*sin(seed),1.,.51*cos(seed*1.32)));
   for(int i=0;i<5;i++){
     vec3 x=p+d*(start+(float(i)+.51)*stepSize);
-    vec3 v=x*3.75+vec3(seed,3.,screen.z*.005);
-    float m=fbm(v+.46*(noise3D(v*1.5)-.5));
-    float l=sq(sat(1.-dot(x,x)))*sat(.4+1.12*m+fbm(v*3.5)*.51)*stepSize;
-    sum+=mix(tint.xyz,second.xyz,sat(.57+m*2.))*l;
-    opacity+=l;
+    vec3 breeze=noise3D(x*2.176+offset)-.5;
+    vec3 warp=x+breeze*.639;
+    float band=dot(shear,warp);
+    float envelope=1.-smoothstep(.42,.979,dot(x,x));
+    float mass=envelope*sat(1.21-1.45*(dot(warp,warp)+.76*band*band)+.84*breeze.y);
+    vec3 v=(x+shear*.421*band)*2.87+offset;
+    vec3 eddy=noise3D(v*1.55)-.5;
+    float m=fbm(v+.49*eddy+.69*breeze);
+    float light=smoothstep(-.21,.294,breeze.z+.374*m+.51*eddy.z);
+    vec3 hue=mix(tint.xyz,second.xyz,light);
+    float thread=exp(-abs(m-.163+.253*breeze.x+.13*eddy.y)*28.);
+    float dust=smoothstep(.193,.47,m+.22*eddy.x);
+    vec3 emission=hue*hue*(.31+.31*m+.203*thread)*(1.-.938*dust);
+    if(second.w==2.)emission*=.466;
+    if(second.w==5.)emission+=mix(vec3(1.,.411,.18),vec3(.311,.566,1.),light)*sq(sat(m*3.93+breeze.y*.61-.61));
+    if(second.w==3.||second.w==6.)emission+=second.xyz*exp(-abs(m+.16*eddy.z)*79.)*(.46+sq(sin(screen.z+seed)));
+    float mist=mass*(sat(.106*mass+.25+m*1.57+.435*breeze.z)+.122*thread);
+    float alpha=1.-exp(-mist*stepSize*3.47);
+    sum+=trans*alpha*emission;
+    trans*=1.-alpha;
   }
-  outColor=vec4(film(sum*.19)*tint.a,sat(opacity*.61*tint.a));
+  vec3 middle=p+d*mix(start,end,.577);
+  vec3 billow=middle*6.37+offset+(noise3D(middle*5.+offset)-.5)*.81;
+  float curtain=fbm(billow),fold=fbm(billow*2.61+curtain*1.262);
+  float vein=exp(-abs(fold+curtain*.223)*21.);
+  sum*=(.73+.56*vein+.78*fold)*(1.-.906*smoothstep(.084,.576,curtain+fold*.333));
+  outColor=vec4(film(sum)*tint.a,(1.-trans)*tint.a);
 }
 `;
 

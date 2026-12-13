@@ -128,38 +128,57 @@ struct CloudOut {
   var result = vec3f(0);
   var transmission = 1.;
   let drift = g.screen.z*.006;
+  let offset = vec3f(seed,3.,drift);
+  let pulse = pow(sat(sin(g.screen.z*1.63+seed)*.5+.5),9.);
+  let shear = normalize(vec3f(.64*sin(seed),1.,.51*cos(seed*1.32)));
   for (var i = 0; i < steps; i++) {
-    let x = eye + dir*(start+(f32(i)+.41+.18*jitter)*dt);
-    let falloff = sat(1.0-dot(x,x));
-    let p = x*2.87 + vec3f(seed,3.,drift);
+    let x = eye + dir*(start+(f32(i)+.427+.146*jitter)*dt);
+    // Large eddies pull apart the envelope. Fade all the way to zero
+    // inside the intersection bound, including along grazing rays.
+    let breeze = noise3(x*2.176+offset).xyz-.5;
+    let envelope = 1.-smoothstep(.42,.979,dot(x,x));
+    let distorted = x+breeze*.639;
+    let band = dot(shear,distorted);
+    let distance = dot(distorted,distorted)+.76*band*band;
+    let mass = envelope*sat(1.21-distance*1.45+.84*breeze.y);
+    let p = (x+shear*.421*band)*2.87 + offset;
     let warp = noise3(p*1.55).xyz-.5;
-    let q = p+warp*.56;
+    let q = p+warp*.49+breeze*.69;
     let val = fbm(q);
-    let density = sat((falloff-.31)*.72 + val*1.47 + .18);
-    let mist = density*falloff;
-    let facing = sat(.46+1.64*(val-field(q+lamp*.26)*.65));
-    let bright = sat(.5+val+warp.z);
+    let strand = abs(val-.163+.253*breeze.x+.13*warp.y);
+    let thread = exp(-strand*28.);
+    let density = sat(.106*mass+.25+val*1.57+.435*breeze.z);
+    let mist = mass*(density+.122*thread);
+    let facing = sat(.48+1.22*(val-field(q+lamp*.26)*.65));
+    let bright = smoothstep(-.21,.294,breeze.z+.374*val+.51*warp.z);
     var hue = mix(cloud.color.rgb,cloud.accent.rgb,bright);
     hue = hue*hue;
-    let dust = smoothstep(.25,.55,val+warp.x*.22);
-    var radiance = (.09+.5*facing)*hue*(1.-.94*dust);
-    if (key == 2.) { radiance *= .42; }
+    let dust = smoothstep(.193,.47,val+warp.x*.22);
+    var radiance = (.074+.499*facing+.203*thread)*hue*(1.-.938*dust);
+    if (key == 2.) { radiance *= .466; }
     if (key == 5.) {
-      radiance += vec3f(1.,.61,.3)*sq(sat(val*3.57))*1.17;
+      let knot = sat(val*3.93+breeze.y*.61-.61);
+      radiance += mix(vec3f(1.,.411,.18),vec3f(.311,.566,1.),bright)*sq(knot)*1.367;
     }
     if (energized) {
       let discharge = abs(val+.05*field(q*8.)+.16*warp.z);
-      let pulse = pow(sat(sin(g.screen.z*1.63+seed)*.5+.5),9.);
-      radiance += cloud.accent.xyz*exp(-discharge*95.)*(.37+3.1*pulse);
+      radiance += cloud.accent.xyz*exp(-discharge*95.)*(.46+3.1*pulse);
     }
-    let alpha = 1.-exp(-mist*dt*2.34);
+    let alpha = 1.-exp(-mist*dt*3.47);
     result += transmission*alpha*radiance;
     transmission *= 1.-alpha;
   }
-  // Wisps on the far wall provide finer structure than the integration grid.
-  let surface = (eye+dir*stop)*7.+seed;
-  let fold = detailNoise(surface*2.4+fbm(surface*.69));
-  let veil = exp(-abs(fold)*9.);
-  result *= .59 + .64*veil + .54*fold;
-  return vec4f(result,1.-transmission)*cloud.color.w;
+  // Wisps and extinction along the chord. Avoid mapping high frequencies
+  // onto the spherical boundary, which would expose its outline.
+  let middle = eye+dir*mix(start,stop,.577);
+  let turbulence = noise3(middle*5.+offset).xyz-.5;
+  let billow = middle*6.37+offset+turbulence*.81;
+  let curtain = fbm(billow);
+  let fold = detailNoise(billow*2.61+curtain*1.262);
+  let vein = exp(-abs(fold+curtain*.223)*21.);
+  let shadow = smoothstep(.084,.576,curtain+fold*.333);
+  result *= (.73+.56*vein+.78*fold)*(1.-shadow*.906);
+  let scatter = smoothstep(.072,.38,curtain+.51*fold);
+  result += (1.-transmission)*cloud.accent.rgb*scatter*.0148;
+  return vec4f(max(vec3f(0),result),1.-transmission)*cloud.color.w;
 }
