@@ -43,7 +43,14 @@ export async function renderBrowser(check, {built = false} = {}) {
     if (portable) await page.addInitScript(() => Object.defineProperty(navigator, "gpu", {value: undefined}));
     const url = server.resolvedUrls.local[0];
     if (!built) await page.goto(url + "__render");
-    await check({page, url, portable});
+    try {
+      await check({page, url, portable});
+    } catch (error) {
+      // Keep the first render or asset failure when the symptom is an
+      // eventual timeout waiting for the canvas to appear.
+      if (errors.length) console.error(errors.slice(0,8).join("\n"));
+      throw error;
+    }
     if (errors.length) throw new Error(errors.join("\n"));
   } finally {
     await browser?.close();

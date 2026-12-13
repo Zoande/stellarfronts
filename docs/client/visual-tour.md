@@ -8,6 +8,8 @@ To explore them locally, run `npm ci` and `npm run dev`. The Observatory works w
 
 ## Fly to Erath-α
 
+[![A view across the four spiral arms of the sample galaxy](showcase/spiral.webp)](http://localhost:5173/observatory?tab=flight)
+
 [Watch the recorded flight](showcase/flight.mp4) · 29 seconds · 720p · 9.5 MiB
 
 The clip follows one continuous shot in the renderer, captured at 24 fixed steps per
@@ -43,6 +45,16 @@ Switch between **Standard**, **Refit** and **Empty slots** without changing the 
 On the civilian ships, watch the survey array sweep, the construction arms close and the
 two habitat rings rotate in opposite directions. The [editable models](3d-assets.md) include
 each ship's attachment points and animated joints.
+
+## Light on the shield
+
+| [Cruiser](http://localhost:5173/observatory?tab=ships&item=cruiser&view=Shield) | [Fortress](http://localhost:5173/observatory?tab=stations&item=starFortress&view=Shield) |
+| --- | --- |
+| ![A blue pulse spreading across the bow of a cruiser in formation](showcase/shield.webp) | ![The leading edge of a shield wave moving around the outer berths of a fortress](showcase/bastion.webp) |
+
+These two staged encounters use the game's combat effects. In **Shield** view, tap a
+point on the field. Turn the model to watch the ripple pass around the hull. A hit
+in a match moves with its ship as the formation turns.
 
 ## Weather and local time
 

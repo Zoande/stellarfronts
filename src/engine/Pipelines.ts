@@ -8,6 +8,7 @@ import orbit from "./shaders/orbit.wgsl?raw";
 import planet from "./shaders/planet.wgsl?raw";
 import star from "./shaders/star.wgsl?raw";
 import model from "./shaders/model.wgsl?raw";
+import shield from "./shaders/shield.wgsl?raw";
 import primitives from "./shaders/primitives.wgsl?raw";
 import post from "./shaders/post.wgsl?raw";
 import { VERTEX_STRIDE } from "./models/Geometry";
@@ -57,7 +58,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const [cosmos, solar, worlds, surfaces, icons, tonemap] = await Promise.all([
     shader(device,"Sky",space,disk,sky), shader(device,"Stars",space,body,star),
     shader(device,"Planets",body,orbit,planet), shader(device,"Materials",orbit,model),
-    shader(device,"Overlay",primitives), shader(device,"Optics",post),
+    shader(device,"Overlay",primitives,shield), shader(device,"Optics",post),
   ]);
   const fragment = GPUShaderStage.FRAGMENT;
   const both = GPUShaderStage.VERTEX | fragment;
@@ -95,7 +96,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     fragment:{ module, entryPoint:fs, targets:[{ format:target, blend:alpha ? blend : undefined }] },
     depthStencil,
   });
-  const [background,galaxy,paintDisk,diskMip,clouds,volume,integrateVolume,stars,planets,mesh,shadow,strokes,sprites,bright,down,up,final] = await Promise.all([
+  const [background,galaxy,paintDisk,diskMip,clouds,volume,integrateVolume,stars,planets,mesh,shadow,strokes,sprites,shields,bright,down,up,final] = await Promise.all([
     pipeline(base,cosmos,"skyVertex","skyFragment",transparent),
     pipeline(blur,cosmos,"skyVertex","galaxyFragment",transparent),
     pipeline(base,cosmos,"diskVertex","paintDisk",undefined,false,"rgba8unorm"),
@@ -113,6 +114,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     }),
     pipeline(stream,icons,"strokeVertex","strokeFragment",transparent,true),
     pipeline(stream,icons,"spriteVertex","spriteFragment",transparent,true),
+    pipeline(stream,icons,"shieldVertex","shieldFragment",transparent,true),
     pipeline(blur,tonemap,"postVertex","bright"),
     pipeline(blur,tonemap,"postVertex","down"),
     pipeline(blur,tonemap,"postVertex","up",undefined,true),
@@ -121,7 +123,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const linear: GPUSamplerDescriptor = { magFilter:"linear", minFilter:"linear" };
   return {
     global, storage, shadows, filter, output,
-    background, galaxy, paintDisk, diskMip, clouds, volume, integrateVolume, stars, planets, mesh, shadow, strokes, sprites, bright, down, up, final,
+    background, galaxy, paintDisk, diskMip, clouds, volume, integrateVolume, stars, planets, mesh, shadow, strokes, sprites, shields, bright, down, up, final,
     device, format, noise:makeNoise(device),
     clamp:device.createSampler(linear),
     trilinear:device.createSampler({...linear,mipmapFilter:"linear"}),

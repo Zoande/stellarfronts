@@ -76,6 +76,10 @@ bodies, meshes, lights, strokes and effects.
   light reflected from the day side of a planet. WebGL 2 approximates disk overlap.
 - [`FleetLayer`](../../src/engine/FleetLayer.ts) keeps transforms, banking and trail history
   keyed by ship ID. [`BattleEffects`](../../src/engine/BattleEffects.ts) renders server contacts.
+  A [shield wave](../../src/engine/Shield.ts) stays in the struck unit's local coordinates.
+  Its [two surfaces](../../src/engine/shaders/shield.wgsl) are depth tested separately.
+  The unit can come from an observed projectile, a single-ship fleet or a recent matching
+  damage timestamp. Ambiguous contacts keep a smaller fleet-level flash.
   Damage, movement orders and combat outcomes remain server decisions.
 - [`SystemAssetRegistry`](../../src/engine/SystemAssetRegistry.ts) caches hulls, modules, stations
   and facilities by design and detail level. Livery, damage and highlighting are instance data.

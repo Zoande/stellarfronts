@@ -5,6 +5,7 @@ import type { Frame } from "../engine/Frame";
 import { clamp, hashString, mix, ORIGIN, Pose, randomStream, TAU, Vec3 } from "../engine/math";
 import { SystemAssetRegistry, type ShipSource } from "../engine/SystemAssetRegistry";
 import type { Station } from "../engine/models/Stations";
+import { fieldShape, shieldImpact, type ShieldSurface } from "../engine/Shield";
 import { fitModel } from "../engine/Framing";
 import { catalogueDesign, paints, type Entry } from "./catalogue";
 
@@ -35,6 +36,9 @@ export class Exhibit {
   private tilt = 0;
   private magnification = 1;
   private first = true;
+  private field?:ShieldSurface;
+  private impact?:Vec3;
+  private start?:number;
   private option = 0;
   transit = MID_TRANSIT;
   paint = 0;
@@ -49,6 +53,7 @@ export class Exhibit {
       return;
     }
     this.transit=MID_TRANSIT;
+    this.impact=this.field=this.start=undefined;
     this.selected=entry;
     this.option=option;
     this.paint=paint;
@@ -72,6 +77,7 @@ export class Exhibit {
 
   reset():void {
     this.first=true;
+    this.start=this.impact=undefined;
     this.magnification=1;
     this.azimuth=this.ship?2.54:this.station?1.961:-Math.PI*.5;
     this.tilt=this.ship?.891:this.station?1.08:this.region?.901:1.381;
@@ -85,6 +91,28 @@ export class Exhibit {
 
   zoom(amount:number):void {
     this.magnification=clamp(this.magnification*Math.exp(amount),.196,2.4);
+  }
+
+  /** Intersect the actual field under the pointer. The point remains
+   * attached to this model as the viewer orbits it. */
+  pulse(f:Frame,x:number,y:number):boolean {
+    if(!this.field)return false;
+    const {pose,kind}=this.field;
+    const [a,b,c]=fieldShape[kind];
+    const eye=f.camera.eye, ray=f.camera.ray(x,y);
+    const local=(v:Vec3)=>new Vec3(v.x/a,v.y/b,v.z/c);
+    const start=local(eye);
+    const direction=local(ray);
+    const mid=-direction.dot(start)/direction.dot(direction);
+    const nearest=start.add(direction.scale(mid));
+    const disc=pose.scale**2-nearest.dot(nearest);
+    if(disc<0)return false;
+    const extent=Math.sqrt(disc/direction.dot(direction));
+    const distance=mid>extent?mid-extent:mid+extent;
+    if(distance<=0)return false;
+    this.impact=eye.add(ray.scale(distance));
+    this.start=f.time;
+    return true;
   }
 
   draw=(f:Frame):void=>{
@@ -110,8 +138,10 @@ export class Exhibit {
     const model=this.ship?.hull.body??this.station?.body;
     const buildings=this.station && this.option!==2?installations.slice(0,this.station.berths.length):[];
     if(model){
+      const field=this.option===3 && (item.section==="ships"||item.section==="stations")?item.kind:undefined;
+      this.field=field?{kind:field,pose:identity.scaled(this.station?.radius??model.radius)}:undefined;
       const subject=this.ship??{station:this.station!,registry:this.registry,style:{buildings}};
-      distance=fitModel(f,subject,{centerX,centerY,halfWidth,halfHeight});
+      distance=fitModel(f,subject,{centerX,centerY,halfWidth,halfHeight},field?fieldShape[field]:undefined);
       minimum=model.radius*.795;
     }else if(item.section==="planets"){
       const ring=gas(item.kind);
@@ -163,6 +193,11 @@ export class Exhibit {
           construction:construction?{slot:0,building:"listeningStation",fraction:.44+.28*Math.sin(f.time*.31)}:undefined,
           shipyards:construction?[{...simulation,slot:1}]:[],
         });
+      }
+      if(this.field){
+        this.start??=f.time-.353;
+        const phase=f.settings.motion?((f.time-this.start)%2.18)/2.18:.21;
+        shieldImpact(f,this.field,this.impact??new Vec3(-.263,.29,.94),phase,.87);
       }
     }else if(item.section==="planets"){
       const phase=[gas(item.kind)?.971:.717,1.729,2.736][this.option]??.717;

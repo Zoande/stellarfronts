@@ -1,6 +1,7 @@
 import type { NebulaRegion } from "../data/Nebula";
 import { PlanetType, StarType, STAR_TYPES } from "../data/StarMap";
 import type { TerritoryField } from "./Territory";
+import type { ShieldWave } from "./Shield";
 import { Camera } from "./Camera";
 import { prominences } from "./StellarAtmosphere";
 import { clamp, hashString, mix, Point, Pose, RGB, TAU, Vec3 } from "./math";
@@ -94,6 +95,7 @@ export class Frame {
   readonly bodies: Body[] = [];
   /** Authorized planets, including off-screen bodies that can cast a shadow. */
   readonly worlds: Body[] = [];
+  readonly shields: ShieldWave[] = [];
   readonly sprites: (StarSprite | Exhaust)[] = [];
   readonly lines: Stroke[] = [];
   readonly instances: ModelInstance[] = [];
@@ -108,7 +110,7 @@ export class Frame {
     this.environmentMix = 0;
     this.sunRadius = 0;
     this.worlds.length = this.bodies.length = this.sprites.length = this.lines.length = 0;
-    this.instances.length = this.clouds.length = this.lights.length = 0;
+    this.shields.length = this.instances.length = this.clouds.length = this.lights.length = 0;
   }
 
   light(center: Point, color: RGB, radius: number, power = 1): void {

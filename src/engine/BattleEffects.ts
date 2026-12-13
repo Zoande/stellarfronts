@@ -1,6 +1,7 @@
 import type { ServerCombatContact, ServerCombatProjectile } from "../game/GameProtocol";
 import type { CombatAttackClass } from "../game/CombatTypes";
 import { GAME_DAYS_PER_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
+import { SHIELD_PULSE as pulse, shieldImpact } from "./Shield";
 import type { FleetLayer } from "./FleetLayer";
 import type { Frame } from "./Frame";
 import { clamp, hashString, mix, randomStream, smooth, TAU, tint, Vec3, type RGB } from "./math";
@@ -11,9 +12,12 @@ interface Flash {
   origin?:Vec3;
   point?:Vec3;
   seed:number;
+  sourceShip?:string;
+  targetShip?:string;
+  local?:Vec3;
 }
 
-const pulse:RGB=[.047,.486,1];
+const yearToMs=GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY;
 const ember:RGB=[1,.189,.016];
 const white:RGB=[1,.931,.813];
 const spectra:Record<CombatAttackClass,RGB>={
@@ -46,12 +50,30 @@ export class BattleEffects {
   constructor(private fleet:FleetLayer,private impulse:(n:number)=>void) {}
 
   sync(contacts:readonly ServerCombatContact[],bolts:readonly ServerCombatProjectile[],year:number):void {
+    const previous=this.bolts;
     this.bolts=bolts.filter(p=>p.status==="inFlight");
+    let ended:ServerCombatProjectile[]|undefined;
     for(const contact of contacts){
       if(this.seen.has(contact.id))continue;
       this.seen.add(contact.id);
-      if((year-contact.year)*GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY>12000)continue;
-      this.flashes.push({age:0,contact,seed:hashString(contact.id)});
+      if((year-contact.year)*yearToMs>12000)continue;
+      // A contact names the two fleets. Reuse an observed flight's ship IDs
+      // only for a matching contact. An expired flight alone is never a hit.
+      if(!ended && previous.length){
+        const flying=new Set(this.bolts.map(p=>p.id));
+        ended=previous.filter(p=>!flying.has(p.id));
+      }
+      let match=-1,delay=12000;
+      if(ended)for(let i=0;i<ended.length;i++){
+        const bolt=ended[i];
+        if(bolt.targetActorId!==contact.targetId || bolt.sourceActorId!==contact.sourceId ||
+          bolt.sourceMountKey!==contact.weaponId || bolt.targetProjectileId)continue;
+        const ms=Math.abs(bolt.impactYear-contact.year)*yearToMs;
+        if(ms<delay){match=i;delay=ms;}
+      }
+      const bolt=match>=0?ended!.splice(match,1)[0]:undefined;
+      this.flashes.push({age:0,contact,seed:hashString(contact.id),
+        sourceShip:bolt?.sourceShipId??undefined,targetShip:bolt?.targetShipId??undefined});
     }
     if(this.flashes.length>96)this.flashes=this.flashes.slice(-96);
     if(this.seen.size>1024)this.seen=new Set(Array.from(this.seen).slice(-512));
@@ -129,13 +151,28 @@ export class BattleEffects {
     const color=spectrum(id);
     const dead=contact.targetDestroyed;
     const shield=contact.shieldDamage>0;
-    const hit=contact.hit&&!contact.dodged&&!contact.accuracyMiss;
+    // A recorded stray impact can follow an evasion by the original target.
+    const hit=contact.hit && (!contact.dodged&&!contact.accuracyMiss || shield ||
+      contact.armorDamage>0 || contact.hullDamage>0 || dead);
     const span=dead?1.82:.85;
     const t=clamp(age/span);
     const power=clamp(Math.log2(1+contact.shieldDamage+contact.armorDamage+contact.hullDamage)*.151,.41,1.52);
     const size=(dead?1.32:shield?.73:.51)*power;
-    const origin=fx.origin??=this.fleet.emitter(contact.sourceId,null,id,seed)??Vec3.from(contact.sourcePosition);
-    const point=fx.point??=this.fleet.center(contact.targetId)??Vec3.from(contact.targetPosition);
+    const origin=fx.origin??=this.fleet.emitter(contact.sourceId,fx.sourceShip,id,seed)??Vec3.from(contact.sourcePosition);
+    let point=fx.point??=this.fleet.center(fx.targetShip??contact.targetId)??Vec3.from(contact.targetPosition);
+    const surface=hit&&shield&&!dead?this.fleet.shieldSurface(contact.targetId,contact.year,fx.targetShip):undefined;
+    if(surface){
+      const {pose}=surface;
+      if(!fx.local){
+        const d=origin.subtract(pose.position).normalized();
+        fx.local=new Vec3(pose.x.dot(d),pose.y.dot(d),pose.z.dot(d));
+        fx.targetShip=surface.id;
+      }
+      point=shieldImpact(f,surface,pose.position.add(pose.rotate(fx.local)),t,power*alpha);
+    }else if(fx.local){
+      // Visibility or membership was lost part way through the ripple.
+      return;
+    }
     const px=f.camera.extent(point,size*3)/3;
     const missile=/missile|torpedo|swarmer/i.test(id);
     if(!missile && age<.213){
@@ -150,6 +187,7 @@ export class BattleEffects {
     if(age===0&&f.settings.motion&&(dead||contact.hullDamage>0)){
       this.impulse(clamp(px*.000028,0,dead?.0041:.00061));
     }
+    if(surface)return;
     f.sprite(point,radius*(dead?3.11:2.24),shock,falloff*(dead?.53:.29));
     f.sprite(point,Math.max(13,radius*1.71),white,flash*2.15*alpha,"jump");
     f.sprite(point,radius*mix(.7,1.79,t),shield?pulse:color,falloff*1.39,shield?"shield":"shock");

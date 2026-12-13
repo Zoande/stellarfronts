@@ -1,3 +1,4 @@
+import { FIELD_FLOATS, packShields } from "./Shield";
 import { DiskLight } from "./DiskLight";
 import { SCENE_FLOATS } from "./OrbitalLight";
 import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "./Territory";
@@ -53,6 +54,7 @@ export class Batches {
   readonly uniformArray = new Float32Array(SCENE_FLOATS);
   private readonly globals: GPUBuffer;
   private readonly model: Stream;
+  private readonly shield: Stream;
   private readonly sprite: Stream;
   private readonly stroke: Stream;
   private readonly body: Stream;
@@ -75,6 +77,7 @@ export class Batches {
     this.global=this.bindGlobals();
     this.model = new Stream(pipes,"Hull instances");
     this.body = new Stream(pipes,"Celestial bodies");
+    this.shield = new Stream(pipes,"Shield waves");
     this.sprite = new Stream(pipes,"Sprites");
     this.stroke = new Stream(pipes,"Paths");
     this.cloud = new Stream(pipes,"Nebula volumes");
@@ -159,6 +162,8 @@ export class Batches {
     this.body.upload(this.order.length*20);
     this.modelsFor(f);
     packEffects(f,this.sprite.allocate(f.sprites.length*12),this.stroke.allocate(f.lines.length*12),this.cloud.allocate(f.clouds.length*16));
+    packShields(f,this.shield.allocate(f.shields.length*FIELD_FLOATS));
+    this.shield.upload(f.shields.length*FIELD_FLOATS);
     this.sprite.upload(f.sprites.length*12);
     this.stroke.upload(f.lines.length*12);
     this.cloud.upload(f.clouds.length*16);
@@ -228,6 +233,8 @@ export class Batches {
     }
     draw(this.stroke,this.pipes.strokes,f.lines.length);
     this.drawModels(pass,shadow);
+    // Two roots of the same ellipsoid, depth tested independently.
+    draw(this.shield,this.pipes.shields,f.shields.length*2);
     draw(this.sprite,this.pipes.sprites,f.sprites.length);
   }
 
@@ -235,7 +242,7 @@ export class Batches {
     this.territory.destroy();
     this.disk?.texture.destroy();
     this.globals.destroy();
-    for (const stream of [this.sprite,this.cloud,this.body,this.model,this.stroke]) stream.dispose();
+    for (const stream of [this.sprite,this.cloud,this.body,this.model,this.stroke,this.shield]) stream.dispose();
     for (const gpu of this.models.values()) {
       gpu.vertices.destroy();
       gpu.indices.destroy();

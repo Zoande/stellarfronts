@@ -7,6 +7,8 @@ import type { SystemViewStore } from "../scenes/system/SystemViewStore";
 import { DEFAULT_PAINT, type Frame } from "./Frame";
 import { clamp, hashString, mix, Pose, TAU, Vec3, type RGB } from "./math";
 import type { SpatialIndex, VisualObject } from "./SpatialIndex";
+import { GAME_DAYS_PER_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
+import type { ShieldSurface } from "./Shield";
 import { stationActivity } from "./StationActivity";
 import { SystemAssetRegistry, type ShipSource } from "./SystemAssetRegistry";
 
@@ -151,6 +153,33 @@ export class FleetLayer {
 
   center(id:string):Vec3|undefined {
     return this.vehicles.get(id)?.position??this.contacts.get(id);
+  }
+
+  /** Resolve the struck unit from this frame's visible formation. Older
+   * contacts describe only a fleet. In that case prefer the one matching
+   * recent shield timestamp, or leave the flash at the fleet position. */
+  shieldSurface(actor:string,at:number,shipId?:string): (ShieldSurface & {id:string})|undefined {
+    const group=this.actors.get(actor);
+    if(group){
+      let v:Vehicle|undefined;
+      if(shipId)v=this.vehicles.get(shipId);
+      else if(group.length===1)v=group[0];
+      else{
+        let best=12000;
+        for(const candidate of group){
+          const year=candidate.ship.lastShieldDamageAtYear;
+          if(year==null)continue;
+          const dt=Math.abs(year-at)*GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY;
+          if(dt===best)v=undefined;
+          else if(dt<best){best=dt;v=candidate;}
+        }
+      }
+      if(!v||v.fleet.id!==actor||!this.index.get("ship",v.ship.id))return;
+      return {id:v.ship.id,kind:v.ship.shipKind,pose:Pose.at(v.position,v.diameter*.5).yaw(v.heading).roll(v.roll)};
+    }
+    const base=this.store.getStarbaseById(actor);
+    const item=this.index.get("starbase",actor);
+    if(base && item)return {id:actor,kind:base.level,pose:Pose.at(item.position,item.radius)};
   }
 
   /** Bind a gameplay visual effect to a mounted component when the server

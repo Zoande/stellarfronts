@@ -1,3 +1,4 @@
+import { FIELD_FLOATS, packShields } from "../Shield";
 import { SCENE_FLOATS } from "../OrbitalLight";
 import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "../Territory";
 import type { Frame, ModelInstance } from "../Frame";
@@ -8,7 +9,7 @@ import type { Renderer } from "../WebRenderer";
 import * as source from "./shaders";
 
 type GL=WebGL2RenderingContext;
-type Pipeline="sky"|"cloud"|"body"|"line"|"mesh"|"sprite";
+type Pipeline="sky"|"cloud"|"body"|"line"|"mesh"|"sprite"|"shield";
 interface Mesh {
   vertices: WebGLBuffer;
   indices: WebGLBuffer;
@@ -44,7 +45,7 @@ class Stream {
     if(n>this.storage.length)this.storage=new Float32Array(2**Math.ceil(Math.log2(n)));
     return this.storage;
   }
-  bind(count:number):void {
+  bind(count:number,divisor=1):void {
     const gl=this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER,this.buffer);
     gl.bufferData(gl.ARRAY_BUFFER,this.storage.subarray(0,count*this.stride),gl.STREAM_DRAW);
@@ -52,7 +53,7 @@ class Stream {
       if(i*4<this.stride){
         gl.enableVertexAttribArray(i+4);
         gl.vertexAttribPointer(i+4,4,gl.FLOAT,false,this.stride*4,i*16);
-        gl.vertexAttribDivisor(i+4,1);
+        gl.vertexAttribDivisor(i+4,divisor);
       }else gl.disableVertexAttribArray(i+4);
     }
   }
@@ -109,7 +110,7 @@ export class PortableRenderer implements Renderer {
 
   private init():void {
     const gl=this.gl;
-    for(const name of ["sky","cloud","body","line","mesh","sprite"] as const){
+    for(const name of ["sky","cloud","body","line","mesh","sprite","shield"] as const){
       this.programs.set(name,program(gl,name));
     }
     this.uniform=gl.createBuffer()!;
@@ -117,7 +118,7 @@ export class PortableRenderer implements Renderer {
     this.quad=gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-    this.streams={sprite:new Stream(gl,12),line:new Stream(gl,12),cloud:new Stream(gl,16),
+    this.streams={shield:new Stream(gl,FIELD_FLOATS),sprite:new Stream(gl,12),line:new Stream(gl,12),cloud:new Stream(gl,16),
       body:new Stream(gl,20),mesh:new Stream(gl,20)};
     this.noise=gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_3D,this.noise);
@@ -154,8 +155,9 @@ export class PortableRenderer implements Renderer {
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0,2,gl.FLOAT,false,8,0);
     for(let i=1;i<4;i++)gl.disableVertexAttribArray(i);
-    if(key!=="sky")this.streams[key].bind(count);
-    gl.drawArraysInstanced(gl.TRIANGLES,0,6,count);
+    const divisor=key==="shield"?2:1;
+    if(key!=="sky")this.streams[key].bind(count,divisor);
+    gl.drawArraysInstanced(gl.TRIANGLES,0,6,count*divisor);
     this.stats.calls++;
   }
 
@@ -231,6 +233,8 @@ export class PortableRenderer implements Renderer {
     this.quads("body",this.order.length);
     this.quads("line",frame.lines.length);
     this.surfaces(frame);
+    packShields(frame,s.shield.reserve(frame.shields.length));
+    this.quads("shield",frame.shields.length);
     this.quads("sprite",frame.sprites.length);
     if(this.fence)gl.deleteSync(this.fence);
     this.fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);

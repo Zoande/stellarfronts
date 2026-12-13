@@ -62,7 +62,8 @@ function support(points:Float32Array,pose:Pose,axis:Vec3):number {
 /** Minimum camera distance for the complete assembly inside a screen
  * rectangle. Each edge of the rectangle defines a plane. Its offset from
  * screen centre matters when the model shares the canvas with the HUD. */
-export function fitModel(f:Frame,asset:Inspectable,region:Region=defaultRegion):number {
+export function fitModel(f:Frame,asset:Inspectable,region:Region=defaultRegion,
+  shield?:readonly [number,number,number]):number {
   const c = f.camera;
   const {centerX,centerY,halfWidth,halfHeight} = region;
   const horizontal = c.right.scale(c.focal/(c.width*halfWidth))
@@ -72,6 +73,14 @@ export function fitModel(f:Frame,asset:Inspectable,region:Region=defaultRegion):
   const planes = [horizontal, horizontal.scale(-1), vertical, vertical.scale(-1)]
     .map(v=>v.subtract(c.forward));
   let distance = 0;
+  if(shield){
+    // Exact ellipsoid support along each projected edge of the safe area.
+    const radius="hull" in asset?asset.hull.body.radius:asset.station.radius;
+    const [x,y,z]=shield;
+    for(const axis of planes){
+      distance=Math.max(distance,radius*Math.hypot(axis.x*x,axis.y*y,axis.z*z));
+    }
+  }
   const include = (model:Model, pose:Pose)=>{
     const points = boxes(model);
     for(const axis of planes) distance = Math.max(distance,support(points,pose,axis));

@@ -94,12 +94,12 @@ export const catalogue: Record<Section,Entry[]> = {
   ships: STARBASE_SHIP_KINDS.map(kind => {
     const hull=SHIP_HULL_DEFINITIONS[kind];
     return {section:"ships",kind,name:hull.baseClassName,caption:hull.label,label:hull.label,
-      description:ships[kind],options:["Standard","Refit","Empty slots"]};
+      description:ships[kind],options:["Standard","Refit","Empty slots","Shield"]};
   }),
   stations: STARBASE_LEVEL_ORDER.map((kind,i) => {
     const def=STARBASE_LEVEL_DEFINITIONS[kind];
     return {section:"stations",kind,name:def.label,caption:"Level "+(i+1)+" · "+def.buildingSlots+" berths",label:def.label,
-      description:stations[kind],options:["Operational","Building","Frame"]};
+      description:stations[kind],options:["Operational","Building","Frame","Shield"]};
   }),
   planets: planetTiles.map(kind => ({
     section:"planets",kind,name:worlds[kind][0],caption:kind+" world",label:kind,description:worlds[kind][1],
@@ -126,7 +126,7 @@ export const paints: {name:string; css:string; rgb:RGB}[] = [
 
 export function catalogueDesign(kind: StarbaseShipKind, option: number): ShipDesign {
   const d=createDefaultShipDesign(0,kind);
-  if(!option)return d;
+  if(!option||option===3)return d;
   if(option===1){
     const choices=getShipSectionModulesForKind(kind,"weaponSection");
     d.weaponSectionModuleIds.forEach((value,i)=>{

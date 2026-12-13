@@ -50,6 +50,56 @@ await renderBrowser(async ({page, portable}) => {
       }
       return {count: entries.length, data: strip.toDataURL("image/webp", .91).split(",")[1]};
     };
+    // Depth is per surface. An opaque slab in front hides both sides,
+    // a slab through the middle hides only the rear. Remove the point
+    // light and flare so the only differences come from shield fragments.
+    window.checkShield = async () => {
+      const {Geometry, carbon}=await import("/src/engine/models/Geometry.ts");
+      const {Pose, Vec3}=await import("/src/engine/math.ts");
+      const {shieldImpact}=await import("/src/engine/Shield.ts");
+      const hull=new Geometry();
+      hull.box(0,0,0,6,6,.03,carbon);
+      const barrier=hull.finish("Shield test slab");
+      const sky=new Frame();
+      const w=308, h=196;
+      sky.camera.radius=3.9;
+      sky.camera.alpha=-Math.PI*.5;
+      sky.camera.beta=Math.PI*.5;
+      sky.camera.update(w,h);
+      sky.studio=true;
+      sky.settings.bloom=false;
+      sky.settings.shadows=false;
+      const strip=document.createElement("canvas");
+      strip.width=w;
+      strip.height=h;
+      const ctx=strip.getContext("2d",{willReadFrequently:true});
+      const sample=async (z,power)=>{
+        sky.begin(1/60,0);
+        sky.model(barrier,Pose.at(new Vec3(0,0,z)));
+        const surface={pose:new Pose(),kind:"starFortress"};
+        for (let i=0;i<power;i++) shieldImpact(sky,surface,new Vec3(.8,.3,1),.213,.9);
+        sky.sprites.length=sky.lights.length=0;
+        renderer.render(sky,w,h);
+        const snapshot=new Image();
+        snapshot.src=canvas.toDataURL();
+        await snapshot.decode();
+        ctx.drawImage(snapshot,0,0);
+        const pixels=ctx.getImageData(0,0,w,h).data;
+        let energy=0;
+        for(let i=0;i<pixels.length;i+=4)energy+=pixels[i+2];
+        return energy/(w*h);
+      };
+      const difference=async z=>(await sample(z,1))-(await sample(z,0));
+      const front=await difference(-1.6);
+      const middle=await difference(0);
+      const behind=await difference(1.6);
+      const burst=await sample(0,22);
+      const pair=await sample(0,2);
+      if(Math.abs(front)>.02 || middle<.6 || behind<middle+.4 || Math.abs(pair-burst)>.02)
+        throw new Error("Shield depth or energy regression "+[front,middle,behind,pair,burst]);
+      return [front,middle,behind].map(n=>n.toFixed(2));
+    };
+
     // Isolate the disk from game markers, terrain and nebulae. Check its
     // exposure, the core switch and continuity over departure and return.
     window.checkDisk = async () => {
@@ -262,6 +312,7 @@ await renderBrowser(async ({page, portable}) => {
   const windows = await page.evaluate(() => window.checkSettlement());
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
   console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
+  console.log("Occluded, near surface and full shield",await page.evaluate(() => window.checkShield()));
   console.log("Spiral disk",await page.evaluate(() => window.checkDisk()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
   if (save) {

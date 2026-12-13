@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { getCanvasPoint } from "../scenes/shared/pointerMath";
 import { Controls } from "../engine/Controls";
 import { Viewport } from "../engine/Viewport";
 import { Exhibit, MID_TRANSIT } from "../observatory/Exhibit";
@@ -76,6 +77,10 @@ export default function ObservatoryPage() {
     rig.current={view,exhibit};
     const controls=new Controls(target,{
       zoom:amount=>exhibit.zoom(amount),
+      click:event=>{
+        const point=getCanvasPoint(target,event);
+        if(point && event.button===0)exhibit.pulse(view.frame,point.canvasX,point.canvasY);
+      },
       rotate:(x,y)=>{ setRotating(false); exhibit.rotate(x,y); },
     },true);
     void view.init().then(()=>view.start(exhibit.draw));
@@ -162,7 +167,9 @@ export default function ObservatoryPage() {
         <div className="obs-heading">
           <p className="obs-class">{entry.caption}</p>
           <h1 className={entry.name.length>9?"obs-long":""}>{entry.name}</h1>
-          <p className="obs-description">{entry.description}</p>
+          <p className="obs-description">{livery && option===3
+            ? "Tap the shield to send a pulse across its surface. Drag to see how the light wraps around the hull."
+            : entry.description}</p>
         </div>
         <div className="obs-settings">
           <div className="obs-switch" data-options={entry.options.length} role="group" aria-label="View">

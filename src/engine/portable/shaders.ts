@@ -1,4 +1,4 @@
-// Reduced single-pass shaders for WebGL 2 devices. All six programs use
+// Reduced single-pass shaders for WebGL 2 devices. All programs use
 // exactly the same camera and instance streams as the WebGPU pipelines.
 export const common=`#version 300 es
 precision highp float;
@@ -552,6 +552,70 @@ void main(){
   outColor=vec4(film(color),1.);
 }
 `;
+// Hit waves use one instance for each of the two depth-tested roots.
+export const shieldVertex=`
+flat out vec4 sphere,rowX,rowY,rowZ,impact;
+void main(){
+  sphere=i0; rowX=i1; rowY=i2; rowZ=i3;
+  impact=vec4(i4.xyz,(gl_InstanceID%2)==1?1.:-1.);
+  vec4 p=project(sphere.xyz);
+  vec2 uv=corner();
+  if(p.w>sphere.w*1.02){
+    vec2 span=sphere.w*(1./vec2(right.w,up.w)+abs(p.xy/p.w))/(p.w-sphere.w);
+    uv=clamp(p.xy/p.w+uv*span,-1.,1.);
+  }
+  gl_Position=vec4(uv,0,1);
+}
+`;
+export const shieldFragment=`
+flat in vec4 sphere,rowX,rowY,rowZ,impact;
+out vec4 outColor;
+void main(){
+  vec3 d=ray(gl_FragCoord.xy);
+  mat3 rows=mat3(rowX.xyz,rowY.xyz,rowZ.xyz);
+  vec3 v=d*rows,origin=-sphere.xyz*rows;
+  float speed=length(v);
+  vec3 dir=v/speed;
+  float mid=-dot(origin,dir);
+  vec3 closest=origin+mid*dir;
+  float disc=1.-dot(closest,closest);
+  if(disc<=0.)discard;
+  float x=impact.w*sqrt(disc);
+  float depth=(mid+x)*dot(d,forward.xyz)/speed;
+  if(depth<=forward.w)discard;
+  gl_FragDepth=forward.w/depth;
+  vec3 point=closest+x*dir;
+  vec3 N=normalize(rows*point);
+  float fresnel=1.-abs(dot(d,N));
+  float cosine=clamp(dot(impact.xyz,point),-1.,1.);
+  float arc=acos(cosine),age=rowX.w;
+  float front=arc-2.67*(1.-exp(-age*3.1))-.051;
+  float pixel=2.*depth*up.w/(sphere.w*screen.y);
+  float wave=exp(-abs(front)*min(48.,1./pixel));
+  float halo=exp(-abs(front)*6.8);
+  float echo=exp(-abs(front+.34)*18.);
+  float glow=sat(.5-front*2.)*exp(-arc*1.14);
+  vec3 axis=abs(impact.y)>.96?vec3(1,0,0):vec3(0,1,0);
+  vec3 a=normalize(cross(impact.xyz,axis)),b=cross(impact.xyz,a);
+  vec2 p=vec2(dot(point,a),dot(point,b))*sqrt(2./max(.001,1.+cosine))*rowZ.w;
+  vec2 shift=vec2(1.73205,1.);
+  vec2 h=p-shift*round(p/shift),k=p-shift*(floor(p/shift)+.5);
+  vec2 tile=dot(h,h)<dot(k,k)?h:k;
+  float edge=max(dot(abs(tile),vec2(.866025,.5)),abs(tile.y));
+  float width=pixel*rowZ.w/max(.061,1.-fresnel);
+  float resolve=(1.-smoothstep(.18,.61,width))*smoothstep(-.97,-.72,cosine);
+  float flicker=hash(round((p-tile)*6.));
+  float cell=resolve*(1.-smoothstep(.006,.026+width*.82,abs(edge-.485)));
+  float current=cell*(.37+flicker*.91)*(exp(-abs(front+.081+flicker*.18)*5.3)+.38*glow);
+  float rim=pow(sat(fresnel),2.6)*(.39+.55*halo+.42*glow);
+  float flash=exp(-arc*4.74-age*5.7);
+  vec3 color=vec3(.135,.461,1.)*(rim+.43*halo+glow*.21)
+    +vec3(.43,.921,1.)*(wave*.76+flash*2.7+current*.73)
+    +vec3(.53,.235,1.)*(echo*.41+.19*current);
+  outColor=vec4(color*rowY.w*(impact.w>0.?.412:.814)*smoothstep(0.,max(.002,pixel*1.42),disc),0);
+}
+`;
+
 export const spriteVertex=`
 out vec2 uv;
 flat out vec4 tint,info,nozzle;

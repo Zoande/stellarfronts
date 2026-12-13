@@ -43,8 +43,21 @@ await renderBrowser(async ({page, url, portable}) => {
   await ready();
   assert.equal(await button("Iris").getAttribute("aria-pressed"),"true");
   assert.equal(await button("Refit").getAttribute("aria-pressed"),"true");
+  await button("Shield").click();
+  assert.ok(new URL(page.url()).searchParams.get("view")==="Shield");
+  await page.waitForSelector(".obs-description:has-text('Tap the shield')");
+  await page.mouse.click(564,227);
+  await page.setViewportSize({width:320,height:585});
+  for(const key of ["Standard","Refit","Empty slots","Shield"]){
+    const bounds=await button(key).boundingBox();
+    assert.ok(bounds && bounds.x>0 && bounds.x+bounds.width<320,key+" control clipped on phone");
+  }
   await button("Stations").click();
   await button("Star Fortress").click();
+  await button("Shield").click();
+  const fieldBounds=await button("Shield").boundingBox();
+  assert.ok(fieldBounds && fieldBounds.x+fieldBounds.width<320,"Station shield clipped on phone");
+  await page.setViewportSize({width:914,height:546});
   await button("Building").click();
   await page.keyboard.press("ArrowLeft");
   assert.equal(await page.locator("h1").innerText(),"Starhold");
