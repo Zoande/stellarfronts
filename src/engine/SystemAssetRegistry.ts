@@ -22,6 +22,7 @@ export interface VehicleStyle {
   damage?: number;
   selected?: SlotSelection;
   thrust?: number;
+  boosted?: boolean;
   phase?: number;
   /** Cosmetic yaw relative to the bow, in radians. */
   bearing?: number;
@@ -140,24 +141,22 @@ export class SystemAssetRegistry {
     }
     if(!source.detail && !thrust)return;
     const power=clamp(thrust,0,1.8);
+    const axis=pose.z.scale(-1);
+    const boosted=!!style.boosted;
+    const glow:RGB=boosted?[.418,.09,1]:[.048,.441,1];
+    const clock=frame.settings.motion?frame.time:0;
     for(const port of source.hull.ports){
       const origin=pose.apply(port.position);
-      const r=port.radius*pose.scale;
-      const px=frame.camera.extent(origin,r);
+      const size=port.radius*pose.scale;
+      const offset=phase+port.position.x*1.93+port.position.y;
+      const ripple=frame.settings.motion?Math.sin(clock*19+offset)*.046+Math.sin(clock*7.1+offset)*.026:0;
+      const length=(.81+4.96*power)*(1+ripple);
+      const px=frame.camera.extent(origin,size*(length+1))/(length+1);
       if(px<.2)continue;
-      const flicker=frame.settings.motion?1+.1*Math.sin(frame.time*28+phase):1;
-      const direction=pose.z.scale(-r);
-      const color:RGB=[.048,.441,1];
-      frame.sprite(origin,px*3.1+1,color,(.647+.53*power)*flicker);
-      if(power>.01){
-        const jet=direction.scale(power*4.8*flicker);
-        const steps=px>3?12:5;
-        for(let i=1;i<=steps;i++){
-          const t=i/steps;
-          const tail=origin.add(jet.scale(t));
-          frame.sprite(tail,px*(1.651-.964*t)+.64,color,(1.-t)**1.4*power*.591);
-          if(t<.51)frame.sprite(tail,px*(.922-.721*t)+.52,[.449,.898,1],(.54-t)*power);
-        }
+      const near=px>.92 && power>.076;
+      frame.sprite(origin,px*3.1+1,glow,(near?.443+.23*power:.647+.58*power)*(1+ripple));
+      if(near){
+        frame.sprites.push({style:"exhaust",center:origin,size,direction:axis,power,length,phase:offset,boosted});
       }
     }
   }

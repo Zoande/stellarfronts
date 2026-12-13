@@ -490,18 +490,53 @@ void main(){
 `;
 export const spriteVertex=`
 out vec2 uv;
-flat out vec4 tint,info;
+flat out vec4 tint,info,nozzle;
 void main(){
-  tint=i1;info=i2;uv=corner();
+  tint=i1;info=i2;uv=corner();nozzle=i0;
   vec4 p=project(i0.xyz);
-  gl_Position=p+vec4(uv*2.*i0.w*p.w/viewport.xy,0,0);
+  if(i2.x==8.){
+    vec4 tip=project(i0.xyz+i1.xyz*i0.w*i2.y);
+    vec4 endPoint=uv.x>0.?tip:p;
+    vec2 along=normalize((tip.xy*p.w-p.xy*tip.w)*viewport.xy+vec2(1e-10,0));
+    vec2 delta=(along*uv.x+vec2(-along.y,along.x)*uv.y)*i0.w*1.68;
+    gl_Position=endPoint+vec4(delta/vec2(right.w,up.w),0,0);
+  }else gl_Position=p+vec4(uv*2.*i0.w*p.w/viewport.xy,0,0);
 }
 `;
 export const spriteFragment=`
 in vec2 uv;
-flat in vec4 tint,info;
+flat in vec4 tint,info,nozzle;
 out vec4 outColor;
+// The same cylindrical bounds as WebGPU with fewer, untextured samples.
+vec3 plume(){
+  vec3 axis=tint.xyz,d=ray(gl_FragCoord.xy);
+  vec3 offset=(dot(nozzle.xyz,d)*d-nozzle.xyz)/nozzle.w;
+  float c=dot(d,axis),base=dot(offset,axis);
+  vec3 across=d-axis*c,lateral=offset-axis*base;
+  float denom=max(.000001,dot(across,across));
+  float mid=-dot(lateral,across)/denom;
+  vec3 closest=lateral+across*mid;
+  float reach=sqrt(max(0.,(1.96-dot(closest,closest))/denom));
+  vec2 ends=vec2(-base,info.y-base)/(abs(c)<.000001?.000001:c);
+  float start=max(max(mid-reach,min(ends.x,ends.y)),-dot(nozzle.xyz,d)/nozzle.w);
+  float ds=(min(mid+reach,max(ends.x,ends.y))-start)*.2;
+  if(ds<=0.)return vec3(0);
+  vec3 inside=mix(vec3(.304,.812,1.),vec3(.817,.48,1.),info.w);
+  vec3 skin=mix(vec3(.096,.369,1.),vec3(.411,.124,1.),info.w);
+  vec3 light=vec3(0);
+  for(int i=0;i<5;i++){
+    float s=start+ds*(float(i)+.5);
+    float z=base+c*s,t=sat(z/info.y);
+    float radius=length(lateral+across*s);
+    float pulse=cos(21.4*t-info.z*.19-.31+sin(info.z+screen.z*5.7)*.15);
+    float rho=radius/((.672+.115*pulse)*(1.-.63*t));
+    float glow=.57*exp(-sq((rho-.978)*4.2))+.42*exp(-2.*radius*radius);
+    light+=(inside*1.23*exp(-2.41*rho*rho)+skin*glow)*smoothstep(0.,.20,z)*sq(1.-t);
+  }
+  return light*(ds*min(1.2,tint.w)*.683);
+}
 void main(){
+  if(info.x==8.){outColor=vec4(plume(),0);return;}
   float r=length(uv);
   vec2 p=abs(uv);
   int style=int(info.x);

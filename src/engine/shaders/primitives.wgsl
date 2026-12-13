@@ -44,16 +44,74 @@ struct SpriteOut {
   @location(0) uv: vec2f,
   @location(1) color: vec4f,
   @location(2) @interpolate(flat) data: vec4f,
+  @location(3) @interpolate(flat) nozzle: vec4f,
 }
 @group(1) @binding(0) var<storage, read> sprites: array<Sprite>;
 @vertex fn spriteVertex(@builtin(vertex_index) i: u32, @builtin(instance_index) index: u32) -> SpriteOut {
   let s = sprites[index];
   let p = project(s.center.xyz);
   let uv = quad(i);
+  if (s.data.x==8.) {
+    // Stretch a conservative proxy between the projected port and tail.
+    let axis = s.color.xyz;
+    let tip = project(s.center.xyz+axis*s.center.w*s.data.y);
+    let end = select(p,tip,uv.x>0.);
+    let along = normalize((tip.xy*p.w-p.xy*tip.w)*g.viewport.xy+vec2f(1e-10,0.));
+    let offset = (along*uv.x+vec2f(-along.y,along.x)*uv.y)*s.center.w*1.68;
+    let pos = end+vec4f(offset/vec2f(g.right.w,g.up.w),0.,0.);
+    return SpriteOut(pos,uv,s.color,s.data,s.center);
+  }
   let delta = uv*2.*s.center.w/g.viewport.xy;
-  return SpriteOut(p+vec4f(delta*p.w,0.,0.),uv,s.color,s.data);
+  return SpriteOut(p+vec4f(delta*p.w,0.,0.),uv,s.color,s.data,vec4f(0));
+}
+// Integrate only the part of the ray inside a bounded cylinder, in
+// nozzle coordinates. The near and far caps remain circular end-on.
+fn plume(input: SpriteOut) -> vec3f {
+  let axis = input.color.xyz;
+  let ray = screenRay(input.pos.xy);
+  let port = input.nozzle;
+  let span = input.data.y;
+  let offset = (dot(port.xyz,ray)*ray-port.xyz)/port.w;
+  let cosine = dot(ray,axis);
+  let base = dot(offset,axis);
+  let across = ray-axis*cosine;
+  let lateral = offset-axis*base;
+  let denom = max(.000001,dot(across,across));
+  let mid = -dot(lateral,across)/denom;
+  let nearest = lateral+across*mid;
+  let reach = sqrt(max(0.,(1.96-dot(nearest,nearest))/denom));
+  let ends = vec2f(-base,span-base)/select(cosine,.000001,abs(cosine)<.000001);
+  let entry = max(max(mid-reach,min(ends.x,ends.y)),-dot(port.xyz,ray)/port.w);
+  let exit = min(mid+reach,max(ends.x,ends.y));
+  if (exit<=entry) { return vec3f(0); }
+  let boost = input.data.w;
+  let phase = input.data.z;
+  let time = select(g.screen.z,0.,g.effects.z>.5);
+  let inside = mix(vec3f(.293,.867,1.),vec3f(.827,.429,1.),boost);
+  let skin = mix(vec3f(.009,.227,1.),vec3f(.314,.037,1.),boost);
+  let count = select(5,9,g.screen.w>1.);
+  let stepSize = (exit-entry)/f32(count);
+  var light = vec3f(0);
+  for (var i=0;i<count;i++){
+    let sampleAt = entry+stepSize*(f32(i)+.5);
+    let z = base+cosine*sampleAt;
+    let t = sat(z/span);
+    let radial = lateral+across*sampleAt;
+    let d = length(radial);
+    let pulse = cos(t*21.4-phase*.19-.31+sin(phase+time*5.7)*.15);
+    let drift = field(radial*4.6+axis*(z*2.7-time*12.7)+phase);
+    let radius = (.672+.115*pulse+.054*drift)*(1.-.63*t);
+    let rho = d/max(.086,radius);
+    let shell = exp(-sq((rho-.978)*5.2));
+    let core = exp(-2.77*rho*rho);
+    let wake = exp(-2.*d*d);
+    let energy = smoothstep(0.,.20,z)*(1.-t)*(1.-t)*(.97+drift*.29);
+    light += (inside*(1.71-.52*pulse)*core+skin*(.79*shell+.47*wake))*energy;
+  }
+  return light*(stepSize*min(1.27,input.color.w)*1.58);
 }
 @fragment fn spriteFragment(input: SpriteOut) -> @location(0) vec4f {
+  if (input.data.x==8.) { return vec4f(plume(input),0.); }
   let p = input.uv;
   let r = length(p);
   let radius = input.data.y;

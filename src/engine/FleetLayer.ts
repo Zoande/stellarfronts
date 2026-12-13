@@ -201,7 +201,8 @@ export class FleetLayer {
       const source=v.source=this.assets.ship(v.ship.shipKind,detail,v.design);
       const pose=v.pose=this.assets.shipPose(source,Pose.at(item.position).yaw(v.heading).roll(v.roll),v.diameter);
       this.assets.drawShip(f,source,pose,{
-        paint:v.paint,damage,phase:v.phase,thrust:v.thrust,highlight:active?.258:0,bearing:v.bearing,
+        paint:v.paint,damage,phase:v.phase,thrust:v.thrust,boosted:v.fleet.darkMatterBoostActive,
+        highlight:active?.258:0,bearing:v.bearing,
       });
       this.shadow(f,item,px);
       if(px>1.92&&source.hull.ports.length)this.trail(f,v,pose,source);

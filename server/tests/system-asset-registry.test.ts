@@ -167,6 +167,41 @@ test("installed equipment seats against the physical hull or its matching deck",
   }
 });
 
+test("engine plumes start on clear ports and follow a ship through turns and boosts",()=>{
+  const registry=new SystemAssetRegistry();
+  const frame=new Frame();
+  frame.camera.radius=18;
+  frame.camera.update(1024,728);
+  const pose=new Pose().yaw(.821).pitch(-.33).roll(.48).scaled(.826);
+  for(const kind of STARBASE_SHIP_KINDS){
+    const ship=registry.ship(kind,2);
+    const ports=ship.hull.ports;
+    for(const {position,radius} of ports){
+      const throat=Pose.at(position,radius).pitch(-Math.PI/2);
+      for(const [x,z] of [[0,0],[.55,0],[-.55,0],[0,.55],[0,-.55]]){
+        const h=heightAtMount(ship.hull.body,throat.move(x,0,z));
+        assert.ok(h>-.11 && h<.05,`${kind} port at ${position.tuple()} obstructed at ${h}`);
+      }
+    }
+    const draw=(thrust:number,boosted=false)=>{
+      frame.begin(.016,5);
+      registry.drawShip(frame,ship,pose,{thrust,boosted});
+      assert.ok(frame.sprites.length<=ports.length*2);
+      return frame.sprites.filter(s=>s.style==="exhaust");
+    };
+    assert.equal(draw(0).length,0);
+    const cruise=draw(.74),boost=draw(1.7,true);
+    assert.equal(cruise.length,ports.length);
+    assert.equal(boost.length,ports.length);
+    for(const [i,p] of ports.entries()){
+      assert.deepEqual(cruise[i].center,pose.apply(p.position));
+      assert.ok(Math.abs(pose.z.dot(cruise[i].direction)+1)<.00001);
+      assert.ok(boost[i].boosted && !cruise[i].boosted);
+      assert.ok(boost[i].length>cruise[i].length);
+    }
+  }
+});
+
 test("every station berth and equipment pad is attached and clear of the skyline",()=>{
   const registry=new SystemAssetRegistry();
   for(const detail of [1,2] as const)for(const level of STARBASE_LEVEL_ORDER){

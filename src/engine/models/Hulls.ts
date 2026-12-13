@@ -182,7 +182,10 @@ function cruiser(k:Kit):void {
     g.hull([[-2.512,-.269,.48,.223,s*3.272],[-1.685,-.288,.644,.409,s*3.44],
       [.718,-.217,.439,.314,s*2.94],[1.986,-.211,.159,.18,s*2.655]],coolGray);
     k.nozzle(s*1.982,-.047,-3.938,.48);
-    k.nozzle(s*3.271,-.266,-2.726,.231);
+    // Extend the auxiliary drive beyond the trailing edge of the wing.
+    g.hull([[-2.931,-.265,.302,.288,s*3.271],[-2.678,-.257,.37,.316,s*3.271],
+      [-2.339,-.218,.482,.343,s*3.28]],steel,[steel,coolGray]);
+    k.nozzle(s*3.271,-.266,-3.058,.231);
     if(!k.medium) continue;
     k.chevron(g.at(s*1.921,.785,-2.114),1.011,.417);
     k.chevron(g.at(s*3.363,.399,-1.361).yaw(-s*.208),.794,.49);

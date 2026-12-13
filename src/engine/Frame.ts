@@ -38,6 +38,17 @@ export interface StarSprite {
   power: number;
   style: "star" | "glow" | "reticle" | "shock" | "spark" | "jump" | "shield" | "flare";
 }
+/** Finite plume in world space. Length is expressed in port radii. */
+export interface Exhaust {
+  style: "exhaust";
+  center: Point;
+  size: number;
+  direction: Point;
+  power: number;
+  length: number;
+  phase: number;
+  boosted: boolean;
+}
 export interface Stroke {
   a: Point; b: Point; width: number; color: RGB; opacity: number; glow: number;
 }
@@ -78,7 +89,7 @@ export class Frame {
   environmentMix = 0;
   shadowFocus?: { center: Point; radius: number };
   readonly bodies: Body[] = [];
-  readonly sprites: StarSprite[] = [];
+  readonly sprites: (StarSprite | Exhaust)[] = [];
   readonly lines: Stroke[] = [];
   readonly instances: ModelInstance[] = [];
   readonly clouds: NebulaVolume[] = [];

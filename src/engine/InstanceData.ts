@@ -95,7 +95,10 @@ export function packEffects(f:Frame,sprites:Float32Array,strokes:Float32Array,cl
     const eye=f.camera.eye;
     f.sprites.forEach((s,i)=>{
       relative(sprites,12*i,s.center,eye,s.size);
-      sprites.set([...s.color,s.power,STYLE[s.style],s.size,0,0],12*i+4);
+      if(s.style==="exhaust"){
+        const {x,y,z}=s.direction;
+        sprites.set([x,y,z,s.power,8,s.length,s.phase,+s.boosted],12*i+4);
+      }else sprites.set([...s.color,s.power,STYLE[s.style],s.size,0,0],12*i+4);
     });
     f.lines.forEach((s,i)=>{
       relative(strokes,i*12,s.a,eye,s.width);
