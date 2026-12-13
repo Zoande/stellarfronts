@@ -17,7 +17,9 @@ import type { StarbaseBuildingKind } from "../data/Starbase";
 import type { ShipDesign } from "../data/ShipDesigns";
 import { NEBULA_DEFINITIONS, getNebulaGatedBuildingKinds } from "../data/Nebula";
 import type { NebulaKind } from "../data/Nebula";
-import type { ClientCommand, ServerFleet, ServerShip, ServerStarbase } from "../game/GameProtocol";
+import { computeStarbasePower } from "../game/combatPower";
+import { StarbasePreview } from "./StarbasePreview";
+import type { ClientCommand, ServerFleet, ServerShip, ServerStarbase, ServerStarbaseSummary } from "../game/GameProtocol";
 import {
   getFirstRequiredTechName,
   getRequiredTechIdsForShipHull,
@@ -35,6 +37,7 @@ export interface StarbasePanelData {
   ownerColor?: [number, number, number];
   status?: string;
   power?: string;
+  summary?: ServerStarbaseSummary;
   starbase?: ServerStarbase;
   fleets?: ServerFleet[];
   ships?: ServerShip[];
@@ -53,6 +56,7 @@ export interface StarbasePanelData {
 
 const STYLE_ID = "starbase-panel-style";
 const STARBASE_SCROLL_SELECTORS = [
+  ".sbContent",
   ".sbBuildingList",
   ".sbQueueList",
   ".sbOrbitList",
@@ -67,6 +71,7 @@ type StarbaseTab = "starbase" | "defenses" | "shipyard";
 
 export class StarbasePanel {
   private root: HTMLDivElement;
+  private preview?: StarbasePreview;
   private panelElement: HTMLDivElement | null = null;
   private currentData: StarbasePanelData | null = null;
   private activeTab: StarbaseTab = "starbase";
@@ -111,12 +116,28 @@ export class StarbasePanel {
       this.buildingPickerSlotIndex = null;
       this.defensePlatformPickerOpen = false;
     }
+    this.clearPendingRefresh();
     this.currentData = data;
     const scrollState = captureScrollState(this.panelElement, STARBASE_SCROLL_SELECTORS);
     if (!this.panelElement) {
       this.panelElement = document.createElement("div");
       this.panelElement.className = "starbasePanel";
+      this.panelElement.setAttribute("role", "dialog");
+      this.panelElement.innerHTML = `
+        <div class="sbHeader" data-starbase-drag></div>
+        <div class="sbHeroRow"></div>
+        <div class="sbContent"></div>
+        <nav class="sbTabs"></nav>`;
       this.root.appendChild(this.panelElement);
+      this.preview = new StarbasePreview(this.panelElement.querySelector<HTMLElement>(".sbHeroRow")!, index => {
+        if (!this.currentData || this.activeTab !== "starbase") return;
+        const button = this.panelElement?.querySelector<HTMLButtonElement>(`[data-sb-building-slot="${index}"]`);
+        if (!button) return;
+        this.preview?.expand(false);
+        button.click();
+      });
+      this.bindDrag();
+      window.addEventListener("resize", this.applyPosition);
     }
     this.interactionGate.bind(this.panelElement);
 
@@ -124,10 +145,37 @@ export class StarbasePanel {
       ? `rgba(${Math.round(data.ownerColor[0] * 255)}, ${Math.round(data.ownerColor[1] * 255)}, ${Math.round(data.ownerColor[2] * 255)}, 0.95)`
       : "rgba(114, 226, 255, 0.95)";
     this.panelElement.style.setProperty("--starbase-accent", accent);
-    this.panelElement.innerHTML = this.render(data);
+    this.panelElement.setAttribute("aria-label", data.name);
+    const changedTab = this.panelElement.dataset.tab !== this.activeTab;
+    this.panelElement.dataset.tab = this.activeTab;
+    const wasChoosing = !!this.panelElement.querySelector(".sbBuildingPicker");
+    this.panelElement.querySelector<HTMLElement>(".sbHeader")!.innerHTML = this.renderHeader(data);
+    this.panelElement.querySelector<HTMLElement>(".sbContent")!.innerHTML = this.renderBody(data);
+    this.panelElement.querySelector<HTMLElement>(".sbTabs")!.innerHTML = [
+      this.renderTab("starbase", "Starbase"),
+      this.renderTab("defenses", "Defenses"),
+      this.renderTab("shipyard", "Shipyard"),
+    ].join("");
+    this.preview?.update(data, this.activeTab === "starbase" ? this.buildingPickerSlotIndex : null);
     this.applyPosition();
     this.bindEvents(data);
-    restoreScrollStateSoon(this.panelElement, scrollState);
+    const choosing = !!this.panelElement.querySelector(".sbBuildingPicker");
+    if (changedTab || wasChoosing !== choosing) {
+      this.panelElement.querySelector<HTMLElement>(".sbContent")!.scrollTop = 0;
+    } else restoreScrollStateSoon(this.panelElement, scrollState);
+  }
+
+  public escape(): boolean {
+    if (!this.currentData) return false;
+    if (this.preview?.back()) return true;
+    if (this.activeTab === "starbase" && this.buildingPickerSlotIndex !== null) {
+      this.buildingPickerSlotIndex = null;
+      this.show(this.currentData);
+    } else if (this.activeTab === "defenses" && this.defensePlatformPickerOpen) {
+      this.defensePlatformPickerOpen = false;
+      this.show(this.currentData);
+    } else this.close();
+    return true;
   }
 
   public close(): void {
@@ -136,6 +184,9 @@ export class StarbasePanel {
     this.onPointerUp();
     this.clearPendingRefresh();
     this.interactionGate.clear();
+    window.removeEventListener("resize", this.applyPosition);
+    this.preview?.dispose();
+    this.preview = undefined;
     this.panelElement?.remove();
     this.panelElement = null;
     this.currentData = null;
@@ -144,16 +195,17 @@ export class StarbasePanel {
     if (closingId) onClose?.(closingId);
   }
 
+  public unavailable(id: string): void {
+    if (this.currentData?.id === id) this.close();
+  }
+
   public refreshStarbase(starbase: ServerStarbase): void {
     if (!this.currentData || this.currentData.id !== starbase.id) return;
-    const nextData = { ...this.currentData, starbase };
+    const value = computeStarbasePower(starbase);
+    const power = value >= 1_000_000 ? `${(value / 1_000_000).toFixed(1)}M` : `${Math.round(value / 1000)}K`;
+    const nextData = { ...this.currentData, starbase, summary: starbase, status: starbase.status, power };
     this.currentData = nextData;
-    if (this.shouldDeferRefresh()) {
-      this.pendingRefreshData = nextData;
-      this.schedulePendingRefresh();
-      return;
-    }
-    this.show(nextData);
+    this.updateContext(nextData);
   }
 
   public refreshMilitaryContext(fleets: ServerFleet[], ships: ServerShip[], shipDesigns: ShipDesign[]): void {
@@ -161,37 +213,37 @@ export class StarbasePanel {
     const nextData = { ...this.currentData, fleets, ships, shipDesigns };
     this.currentData = nextData;
     if (this.activeTab !== "defenses" && this.activeTab !== "shipyard") return;
-    if (this.shouldDeferRefresh()) {
-      this.pendingRefreshData = nextData;
-      this.schedulePendingRefresh();
-      return;
-    }
-    this.show(nextData);
+    this.updateContext(nextData);
   }
 
   public refreshArmyContext(armies: ArmyUnit[], planetStates?: PlanetState[]): void {
     if (!this.currentData) return;
     const nextData = { ...this.currentData, armies, planetStates: planetStates ?? this.currentData.planetStates };
     this.currentData = nextData;
-    if (this.activeTab === "defenses") this.show(nextData);
+    if (this.activeTab === "defenses") this.updateContext(nextData);
   }
 
   public refreshFactionEconomy(factionEconomy: FactionEconomyState | null): void {
     if (!this.currentData) return;
     const nextData = { ...this.currentData, factionEconomy };
     this.currentData = nextData;
-    if (this.activeTab === "shipyard") this.show(nextData);
+    if (this.activeTab === "shipyard") this.updateContext(nextData);
+  }
+
+  private updateContext(nextData: StarbasePanelData): void {
+    if (this.shouldDeferRefresh()) {
+      this.pendingRefreshData = nextData;
+      this.schedulePendingRefresh();
+    } else this.show(nextData);
   }
 
   public dispose(): void {
     this.close();
   }
 
-  private bindEvents(data: StarbasePanelData): void {
-    if (!this.panelElement) return;
-    this.panelElement.querySelector<HTMLButtonElement>("[data-starbase-close]")?.addEventListener("click", () => this.close());
-    this.panelElement.querySelector<HTMLElement>("[data-starbase-drag]")?.addEventListener("pointerdown", (ev) => {
-      if (!this.panelElement) return;
+  private bindDrag(): void {
+    this.panelElement?.querySelector<HTMLElement>("[data-starbase-drag]")?.addEventListener("pointerdown", (ev) => {
+      if (!this.panelElement || (ev.target as HTMLElement).closest("button")) return;
       ev.preventDefault();
       const rect = this.panelElement.getBoundingClientRect();
       this.dragOffset.x = ev.clientX - rect.left;
@@ -200,10 +252,28 @@ export class StarbasePanel {
       window.addEventListener("pointermove", this.onPointerMove);
       window.addEventListener("pointerup", this.onPointerUp);
     });
+  }
+
+  private bindEvents(data: StarbasePanelData): void {
+    if (!this.panelElement) return;
+    this.panelElement.querySelector<HTMLButtonElement>("[data-starbase-close]")?.addEventListener("click", () => this.close());
+    this.panelElement.querySelectorAll<HTMLButtonElement>("[data-sb-berth], [data-sb-pick-building]").forEach((button) => {
+      const enter = () => {
+        const proposed = button.dataset.sbPickBuilding as StarbaseBuildingKind | undefined;
+        const index = proposed ? this.buildingPickerSlotIndex : Number(button.dataset.sbBerth);
+        if (index !== null && Number.isInteger(index)) this.preview?.highlight(index, proposed);
+      };
+      const leave = () => this.preview?.highlight();
+      button.addEventListener("pointerenter", enter);
+      button.addEventListener("pointerleave", leave);
+      button.addEventListener("focus", enter);
+      button.addEventListener("blur", leave);
+    });
     this.panelElement.querySelectorAll<HTMLButtonElement>("[data-starbase-tab]").forEach((button) => {
       button.addEventListener("click", () => {
+        this.preview?.expand(false);
         this.activeTab = (button.dataset.starbaseTab as StarbaseTab | undefined) ?? "starbase";
-        this.show(data);
+        this.show(this.currentData ?? data);
       });
     });
     this.panelElement.querySelector<HTMLButtonElement>("[data-sb-upgrade]")?.addEventListener("click", () => {
@@ -214,12 +284,12 @@ export class StarbasePanel {
         const slotIndex = Number(button.dataset.sbBuildingSlot);
         if (!Number.isInteger(slotIndex)) return;
         this.buildingPickerSlotIndex = slotIndex;
-        this.show(data);
+        this.show(this.currentData ?? data);
       });
     });
     this.panelElement.querySelector<HTMLButtonElement>("[data-sb-close-building-picker]")?.addEventListener("click", () => {
       this.buildingPickerSlotIndex = null;
-      this.show(data);
+      this.show(this.currentData ?? data);
     });
     this.panelElement.querySelectorAll<HTMLButtonElement>("[data-sb-pick-building]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -247,11 +317,11 @@ export class StarbasePanel {
     });
     this.panelElement.querySelector<HTMLButtonElement>("[data-sb-open-defense-designs]")?.addEventListener("click", () => {
       this.defensePlatformPickerOpen = true;
-      this.show(data);
+      this.show(this.currentData ?? data);
     });
     this.panelElement.querySelector<HTMLButtonElement>("[data-sb-close-defense-designs]")?.addEventListener("click", () => {
       this.defensePlatformPickerOpen = false;
-      this.show(data);
+      this.show(this.currentData ?? data);
     });
     this.panelElement.querySelectorAll<HTMLButtonElement>("[data-sb-build-defense-design]").forEach((button) => {
       button.addEventListener("click", () => {
@@ -291,11 +361,14 @@ export class StarbasePanel {
     }));
   }
 
-  private applyPosition(): void {
+  private applyPosition = (): void => {
     if (!this.panelElement) return;
-    this.panelElement.style.left = `${this.position.x}px`;
-    this.panelElement.style.top = `${this.position.y}px`;
-  }
+    const rect = this.panelElement.getBoundingClientRect();
+    const x = Math.max(8, Math.min(window.innerWidth - rect.width - 8, this.position.x));
+    const y = Math.max(8, Math.min(window.innerHeight - rect.height - 8, this.position.y));
+    this.panelElement.style.left = `${x}px`;
+    this.panelElement.style.top = `${y}px`;
+  };
 
   private shouldDeferRefresh(): boolean {
     return this.isDragging || this.interactionGate.isBusy(this.panelElement);
@@ -310,9 +383,7 @@ export class StarbasePanel {
         this.schedulePendingRefresh();
         return;
       }
-      const data = this.pendingRefreshData;
-      this.pendingRefreshData = null;
-      this.show(data);
+      this.show(this.currentData ?? this.pendingRefreshData);
     }, delayMs);
   }
 
@@ -324,35 +395,14 @@ export class StarbasePanel {
     this.pendingRefreshData = null;
   }
 
-  private render(data: StarbasePanelData): string {
+  private renderHeader(data: StarbasePanelData): string {
     return `
-      <div class="sbHeader" data-starbase-drag>
         <div class="sbHeaderIcon">SB</div>
         <div>
           <div class="sbTitle">${this.escapeHtml(data.name)}</div>
           <div class="sbSubtitle">${this.escapeHtml(data.systemName)} | ${this.escapeHtml(data.ownerName ?? "Unknown Command")}</div>
         </div>
         <button class="sbClose" type="button" data-starbase-close aria-label="Close starbase panel">X</button>
-      </div>
-      <div class="sbHeroRow">
-        <div class="sbBanner">
-          <div class="sbBannerGlow"></div>
-          <div class="sbBannerCaption">
-            <strong>Orbital Command Spire</strong>
-            <span>Placeholder interior operations banner</span>
-          </div>
-        </div>
-        <aside class="sbModelPane">
-          <div class="sbStationArt"></div>
-          <div class="sbPowerBadge">${this.escapeHtml(data.power ?? "13.0K")}</div>
-        </aside>
-      </div>
-      ${this.renderBody(data)}
-      <nav class="sbTabs">
-        ${this.renderTab("starbase", "Starbase")}
-        ${this.renderTab("defenses", "Defenses")}
-        ${this.renderTab("shipyard", "Shipyard")}
-      </nav>
     `;
   }
 
@@ -363,7 +413,7 @@ export class StarbasePanel {
   }
 
   private renderStarbase(data: StarbasePanelData): string {
-    const level = data.starbase?.level ?? "outpost";
+    const level = data.starbase?.level ?? data.summary?.level ?? "outpost";
     const definition = STARBASE_LEVEL_DEFINITIONS[level] ?? STARBASE_LEVEL_DEFINITIONS.outpost;
     const nextLevel = getNextStarbaseLevel(level);
     const nextDefinition = nextLevel ? STARBASE_LEVEL_DEFINITIONS[nextLevel] : null;
@@ -372,9 +422,10 @@ export class StarbasePanel {
       ? data.starbase.buildingSlots
       : Array<StarbaseBuildingKind | null>(9).fill(null);
     const queue = Array.isArray(data.starbase?.constructionQueue) ? data.starbase.constructionQueue : [];
-    const selectedSlotQueued = this.buildingPickerSlotIndex !== null
-      && hasQueuedStarbaseBuildingTarget(queue, this.buildingPickerSlotIndex);
-    if (selectedSlotQueued) this.buildingPickerSlotIndex = null;
+    const slot = this.buildingPickerSlotIndex;
+    if (slot !== null && (slot >= definition.buildingSlots || slots[slot] || hasQueuedStarbaseBuildingTarget(queue, slot))) {
+      this.buildingPickerSlotIndex = null;
+    }
     return `
       <section class="sbBody sbStarbaseBody">
         <div class="sbLeftColumn">
@@ -382,15 +433,14 @@ export class StarbasePanel {
             <article>
               <span>Current Frame</span>
               <strong>${this.escapeHtml(definition.label)}</strong>
-              <small>${definition.buildingSlots} / 9 building slots online</small>
-              <button type="button">Details</button>
-              <button type="button">Downgrade</button>
+              <small>${definition.buildingSlots} building slots · ${definition.defensePlatformCapacity} platforms</small>
+              <small class="sbCapacity">${data.starbase ? `${slots.filter(Boolean).length} / ${definition.buildingSlots} berths occupied` : "Awaiting station details"}</small>
             </article>
             <article>
               <span>Upgrade Target</span>
               <strong>${nextDefinition ? this.escapeHtml(nextDefinition.label) : "Maximum Level"}</strong>
               <small>${upgrade ? `${this.escapeHtml(this.renderInlineCost(upgrade.cost))} | ${upgrade.buildDays} days` : "No further upgrade"}</small>
-              <button type="button"${upgrade ? "" : " disabled"} data-sb-upgrade>Upgrade</button>
+              ${nextDefinition ? `<button type="button"${data.starbase ? "" : " disabled"} data-sb-upgrade>Upgrade · +${nextDefinition.buildingSlots - definition.buildingSlots} berths</button>` : ""}
             </article>
           </div>
           <div class="sbSectionTitle">Starbase Buildings</div>
@@ -437,7 +487,7 @@ export class StarbasePanel {
 
   private renderDefenses(data: StarbasePanelData): string {
     const starbase = data.starbase;
-    const definition = STARBASE_LEVEL_DEFINITIONS[starbase?.level ?? "outpost"] ?? STARBASE_LEVEL_DEFINITIONS.outpost;
+    const definition = STARBASE_LEVEL_DEFINITIONS[starbase?.level ?? data.summary?.level ?? "outpost"] ?? STARBASE_LEVEL_DEFINITIONS.outpost;
     const platformFleetIds = new Set((data.fleets ?? [])
       .filter((fleet) => fleet.stationaryStarbaseId === data.id)
       .map((fleet) => fleet.id));
@@ -662,9 +712,9 @@ export class StarbasePanel {
       const definition = buildingKind ? STARBASE_BUILDING_DEFINITIONS[buildingKind] : null;
       const queued = queue.find((item) => item.kind === "building" && item.slotIndex === index);
       const locked = index >= unlockedSlots;
-      const canClick = !locked && !definition && !queued;
+      const canClick = !!this.currentData?.starbase && !locked && !definition && !queued;
       return `
-      <button class="sbSlot ${definition ? "filled" : "empty"} ${locked ? "locked" : ""} ${queued ? "queued" : ""}" type="button" ${canClick ? `data-sb-building-slot="${index}"` : "disabled"}>
+      <button ${locked ? "" : `data-sb-berth="${index}"`} class="sbSlot ${definition ? "filled" : "empty"} ${locked ? "locked" : ""} ${queued ? "queued" : ""}" type="button" ${canClick ? `data-sb-building-slot="${index}"` : "disabled"}>
         <span>${definition ? this.escapeHtml(this.getInitials(definition.label)) : queued ? "Q" : "+"}</span>
         <small>${locked ? "Locked" : queued ? `${this.escapeHtml(queued.label)} queued` : definition ? this.escapeHtml(definition.label) : `Slot ${index + 1}`}</small>
       </button>
@@ -793,11 +843,12 @@ export class StarbasePanel {
   --starbase-accent: rgba(114, 226, 255, 0.95);
   position: fixed;
   width: min(860px, calc(100vw - 32px));
-  height: min(640px, calc(100vh - 32px));
+  height: min(690px, calc(100vh - 32px));
+  box-sizing: border-box;
   z-index: 58;
   pointer-events: auto;
   display: grid;
-  grid-template-rows: 58px 188px minmax(0, 1fr) 44px;
+  grid-template-rows: 58px clamp(115px, 26vh, 204px) minmax(0, 1fr) 44px;
   overflow: hidden;
   border: 1px solid color-mix(in srgb, var(--starbase-accent) 76%, transparent);
   background:
@@ -856,95 +907,16 @@ export class StarbasePanel {
   cursor: pointer;
 }
 
-.sbHeroRow {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 306px;
-  border-bottom: 1px solid rgba(103, 255, 221, 0.22);
-}
-
-.sbBanner {
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
-  background:
-    linear-gradient(90deg, rgba(1, 10, 15, 0.1), rgba(2, 13, 18, 0.74)),
-    url("/textures/starbase/Starbase_banner.webp") center / cover no-repeat,
-    radial-gradient(circle at 54% 38%, rgba(132, 234, 255, 0.38), transparent 12rem),
-    linear-gradient(135deg, rgba(17, 65, 88, 0.96), rgba(6, 23, 48, 0.96) 42%, rgba(7, 44, 54, 0.92));
-}
-
-.sbBanner::before {
-  content: "";
-  position: absolute;
-  inset: 18px 24px 58px;
-  border: 1px solid rgba(164, 251, 255, 0.22);
-  background: linear-gradient(90deg, rgba(118, 220, 255, 0.08), rgba(255, 255, 255, 0.04));
-  transform: skewX(-8deg);
-  opacity: 0.38;
-}
-
-.sbBannerGlow {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 58% 42%, rgba(255, 255, 255, 0.46), transparent 5rem);
-  opacity: 0.7;
-}
-
-.sbBannerCaption {
-  position: absolute;
-  left: 22px;
-  bottom: 18px;
-  display: grid;
-  gap: 4px;
-}
-
-.sbBannerCaption strong {
-  font-size: 14px;
-}
-
-.sbBannerCaption span {
-  color: rgba(207, 231, 232, 0.68);
-  font-size: 11px;
-}
-
-.sbModelPane {
-  position: relative;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 68% 38%, rgba(246, 124, 79, 0.46), transparent 12rem),
-    linear-gradient(135deg, rgba(61, 11, 14, 0.95), rgba(12, 6, 15, 0.98));
-}
-
-.sbStationArt {
-  position: absolute;
-  width: 210px;
-  height: 128px;
-  right: 22px;
-  bottom: 18px;
-  border-radius: 50%;
-  background:
-    radial-gradient(ellipse at center, rgba(255, 220, 176, 0.38), transparent 12%),
-    radial-gradient(ellipse at center, rgba(134, 91, 79, 0.98) 0 26%, rgba(77, 52, 52, 0.98) 27% 42%, transparent 43%),
-    linear-gradient(180deg, rgba(204, 143, 111, 0.92), rgba(55, 35, 40, 0.96));
-  border: 2px solid rgba(232, 155, 103, 0.55);
-  transform: perspective(260px) rotateX(58deg);
-  box-shadow: 0 0 36px rgba(255, 129, 70, 0.24);
-}
-
-.sbPowerBadge {
-  position: absolute;
-  left: 14px;
-  bottom: 14px;
-  padding: 4px 8px;
-  border: 1px solid rgba(255, 224, 123, 0.64);
-  background: rgba(48, 34, 13, 0.72);
-  color: #ffe48a;
-  font-size: 12px;
-  font-weight: 900;
+.sbContent {
+  min-height: 0;
+  overflow: auto;
+  scrollbar-color: #3a7378 transparent;
 }
 
 .sbBody {
-  min-height: 0;
+  min-height: 342px;
+  height: 100%;
+  box-sizing: border-box;
   padding: 8px;
 }
 
@@ -956,7 +928,7 @@ export class StarbasePanel {
 
 .sbLeftColumn {
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
 }
 
 .sbTierGrid {
@@ -1011,6 +983,9 @@ export class StarbasePanel {
   font-size: 11px;
 }
 
+.sbTierGrid button[data-sb-upgrade] { grid-column: 1 / -1; cursor: pointer; }
+.sbTierGrid .sbCapacity { color: #97e8df; align-self: center; }
+.sbSlot:not(:disabled):is(:hover, :focus-visible) { opacity: 1; border-color: #9ff7ff; }
 .sbTierGrid button:disabled {
   opacity: 0.42;
 }
@@ -1044,7 +1019,7 @@ export class StarbasePanel {
 }
 
 .sbSlot.empty {
-  opacity: 0.48;
+  opacity: 0.72;
 }
 
 .sbSlot:disabled {
@@ -1089,8 +1064,10 @@ export class StarbasePanel {
 }
 
 .sbBuildingPicker {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
   border: 1px solid rgba(103, 255, 221, 0.26);
   background: rgba(5, 24, 25, 0.72);
   padding: 8px;
@@ -1321,7 +1298,7 @@ export class StarbasePanel {
 .sbDefenseColumn {
   min-width: 0;
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
   border: 1px solid rgba(103, 255, 221, 0.26);
   background: rgba(5, 24, 25, 0.72);
   padding: 8px;
@@ -1475,7 +1452,7 @@ export class StarbasePanel {
 
 .sbShipyardColumn {
   min-height: 0;
-  overflow: hidden;
+  overflow: auto;
   border: 1px solid rgba(103, 255, 221, 0.26);
   background: rgba(5, 24, 25, 0.72);
   padding: 8px;
@@ -1773,6 +1750,36 @@ export class StarbasePanel {
   cursor: pointer;
 }
 
+@media (max-width: 760px) {
+  .starbasePanel {
+    width: calc(100vw - 24px);
+    height: calc(100dvh - 28px);
+    grid-template-rows: 58px clamp(115px, 24vh, 204px) minmax(0, 1fr) 44px;
+  }
+  .sbBody {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+  }
+  .sbSideStack {
+    grid-template-rows: auto auto;
+  }
+  .sbStarbaseBody:has(.sbBuildingPicker) .sbSideStack { grid-row: 1; }
+  .sbHeader > div:nth-child(2) { flex: 1; min-width: 0; }
+  .sbHeader .sbTitle, .sbHeader .sbSubtitle {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sbBody :is(.sbTierGrid small, .sbSlot small, .sbQueueEmpty, .sbBuildingInfo small) { font-size: 11px; }
+  .sbTierGrid .sbCapacity { font-size: 12px; }
+  .sbSlot { min-width: 0; }
+  .sbSlot small { white-space: normal; font-size: 10px; }
+  .sbBuildingPicker { grid-template-rows: auto auto; }
+  .sbQueue { min-height: 90px; }
+  .sbShipyardColumn, .sbDefenseColumn, .sbEconomyPanel { min-width: 0; }
+  .sbTabs button { font-size: 13px; }
+}
 .sbTabs button.active {
   color: #ffffff;
   background: linear-gradient(135deg, rgba(39, 104, 88, 0.82), rgba(13, 39, 39, 0.96));

@@ -1,9 +1,8 @@
 import type { ShipDesign } from "../data/ShipDesigns";
 import { getShipModuleDefinition } from "../data/ShipDesigns";
-import { Controls } from "../engine/Controls";
+import { InspectionOrbit } from "./InspectionOrbit";
 import { DEFAULT_PAINT, type Frame } from "../engine/Frame";
-import { clamp, mix, Pose, type RGB, Vec3 } from "../engine/math";
-import { VERTEX_STRIDE } from "../engine/models/Geometry";
+import { Pose, type RGB, Vec3 } from "../engine/math";
 import type { Hardpoint, SlotSelection } from "../engine/models/Loadout";
 import { SystemAssetRegistry, type ShipSource } from "../engine/SystemAssetRegistry";
 import { Viewport } from "../engine/Viewport";
@@ -15,30 +14,18 @@ export class ShipPreview {
   private readonly canvas=document.createElement("canvas");
   private readonly view=new Viewport(this.canvas,"preview");
   private readonly registry=new SystemAssetRegistry();
-  private readonly controls:Controls;
+  private readonly orbit:InspectionOrbit;
   private observer:ResizeObserver;
   private source?:ShipSource;
   private paint:RGB=DEFAULT_PAINT;
   private selection?:SlotSelection;
   private hover?:Hardpoint;
-  private alpha=2.61;
-  private beta=.913;
-  private zoom=1;
-  private angleLocked=false;
   private pose=new Pose();
 
   constructor(private readonly onSelect:(slot:SlotSelection)=>void){
     this.canvas.className="fmShipPreviewCanvas";
     this.canvas.setAttribute("aria-label","Rotate or zoom the ship. Select a fitting to change it.");
-    this.canvas.tabIndex=0;
-    this.canvas.style.cursor="grab";
-    this.controls=new Controls(this.canvas,{
-      rotate:(x,y)=>{
-        this.alpha+=x;
-        this.beta=clamp(this.beta+y,.056,Math.PI-.071);
-      },
-      zoom:amount=>this.changeZoom(amount),
-      changed:()=>{this.angleLocked=true;},
+    this.orbit=new InspectionOrbit(this.canvas,2.61,.913,{
       hover:event=>{
         this.hover=event?this.pick(event):undefined;
         this.canvas.style.cursor=this.hover?"pointer":"grab";
@@ -49,17 +36,6 @@ export class ShipPreview {
         const hit=this.pick(event);
         if(hit)this.onSelect({kind:hit.kind,index:hit.index});
       },
-    },true);
-    this.canvas.addEventListener("keydown",event=>{
-      if(!["ArrowUp","ArrowDown","ArrowLeft","ArrowRight","=","+","-","0"].includes(event.key))return;
-      event.stopPropagation();
-      event.preventDefault();
-      this.angleLocked=true;
-      if(event.key==="ArrowLeft")this.alpha+=.159;
-      else if(event.key==="ArrowRight")this.alpha-=.159;
-      else if(event.key==="ArrowUp")this.beta=Math.max(.056,this.beta-.159);
-      else if(event.key==="ArrowDown")this.beta=Math.min(Math.PI-.071,this.beta+.159);
-      else this.adjust(event.key==="0"?"reset":event.key==="-"?"out":"in");
     });
     this.observer=new ResizeObserver(()=>this.fit());
     void this.view.init().then(()=>this.view.start(this.draw));
@@ -84,16 +60,7 @@ export class ShipPreview {
   }
 
   adjust(action:string):void {
-    if(action==="reset"){
-      this.alpha=2.61;
-      this.beta=.913;
-      this.zoom=1;
-      this.angleLocked=false;
-    }else this.changeZoom(action==="in"?-.228:.228);
-  }
-
-  private changeZoom(amount:number):void {
-    this.zoom=clamp(this.zoom*Math.exp(amount),.349,2.1);
+    this.orbit.adjust(action);
   }
 
   private describe(slot:Hardpoint):string {
@@ -142,26 +109,7 @@ export class ShipPreview {
     frame.sun=new Vec3(8,12,8);
     frame.sunColor=[1,.837,.688];
     frame.sunPower=2.21;
-    const c=frame.camera;
-    if(!this.angleLocked&&!this.hover&&!this.selection&&frame.settings.motion)this.alpha+=frame.delta*.091;
-    const k=1-Math.exp(-14*frame.delta);
-    c.alpha=c.radius===1?this.alpha:mix(c.alpha,this.alpha,k);
-    c.beta=c.radius===1?this.beta:mix(c.beta,this.beta,k);
-    c.update(c.width,c.height);
-    // Measure both axes so long hulls fill the space between the equipment
-    // bands even when an open palette makes the viewport very wide.
-    const {vertices,radius:bound}=source.hull.body;
-    const step=VERTEX_STRIDE*Math.ceil(vertices.length/(VERTEX_STRIDE*850));
-    const kx=c.focal/(c.width*.439),ky=c.focal/(c.height*.41);
-    let distance=bound*1.35;
-    for(let i=0;i<vertices.length;i+=step){
-      const p=new Vec3(vertices[i],vertices[i+1],vertices[i+2]);
-      const span=Math.max(Math.abs(c.right.dot(p))*kx,Math.abs(c.up.dot(p))*ky);
-      distance=Math.max(distance,span-c.forward.dot(p));
-    }
-    const radius=distance*this.zoom;
-    c.radius=c.radius===1?radius:mix(c.radius,radius,k);
-    c.update(c.width,c.height);
+    this.orbit.step(frame,source.hull.body,!this.hover&&!this.selection);
     frame.shadowFocus={center:this.pose.position,radius:source.hull.body.radius*1.04};
     const selected=this.hover??this.selection;
     this.registry.drawShip(frame,source,this.pose,{paint:this.paint,selected});
@@ -176,7 +124,7 @@ export class ShipPreview {
 
   dispose():void {
     this.observer.disconnect();
-    this.controls.dispose();
+    this.orbit.dispose();
     this.view.dispose();
     this.registry.dispose();
     this.canvas.remove();

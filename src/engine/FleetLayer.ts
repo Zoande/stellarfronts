@@ -62,6 +62,8 @@ export class FleetLayer {
     else this.details.delete(id);
   }
 
+  stationDetail(id:string):ServerStarbase|undefined { return this.details.get(id); }
+
   private paint(id:number):RGB {
     return this.paints.get(id)??DEFAULT_PAINT;
   }

@@ -83,8 +83,8 @@ export class SystemStream {
     }
 
     // Summary payloads intentionally omit modules and shipyard queues.
-    // These are normal detail subscribers, separate from the panel's own
-    // listener, so closing the panel does not remove visible station parts.
+    // The local view and station inspector share these subscriptions.
+    // Closing a panel must not remove the parts rendered in orbit.
     const live=new Set(payload.starbases.map(station=>station.id));
     for(const [id,release] of r.stations){
       if(live.has(id))continue;

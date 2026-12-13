@@ -38,7 +38,6 @@ import type {
   PlanetManagerPlanetEntry,
   PlanetDetailPayload,
   ServerFleet,
-  ServerStarbase,
   ServerUpdateField,
   SocietyDetailPayload,
   StarbaseDetailPayload,
@@ -1058,20 +1057,18 @@ export async function startGameUi(
     return initial;
   }
 
-  function requestStarbaseDetails(starbaseId: string): Promise<ServerStarbase | null> {
-    const cached = server.getCachedDetail<StarbaseDetailPayload>("starbase", starbaseId);
-    if (!releaseStarbaseDetails.has(starbaseId)) {
-      const release = server.subscribeDetail<StarbaseDetailPayload>("starbase", starbaseId, (event) => {
-        if (!event.payload || !("starbase" in event.payload)) return;
-        activeGalaxyScene?.refreshStarbaseDetails(event.payload.starbase);
-        activeSystemScene?.refreshStarbaseDetails(event.payload.starbase);
-      });
-      releaseStarbaseDetails.set(starbaseId, release);
-    }
-    if (cached?.starbase) return Promise.resolve(cached.starbase);
-    return server.requestDetail<StarbaseDetailPayload>("starbase", starbaseId)
-      .then((event) => (event.payload && "starbase" in event.payload ? event.payload.starbase : null))
-      .catch(() => null);
+  // The galaxy inspector is the only panel that needs its own station
+  // subscription. Inside a system the visible model already owns one.
+  function requestStarbaseDetails(starbaseId: string): void {
+    if (releaseStarbaseDetails.has(starbaseId)) return;
+    const release = server.subscribeDetail<StarbaseDetailPayload>("starbase", starbaseId, (event) => {
+      if (event.status === "unavailable") {
+        activeGalaxyScene?.refreshStarbaseDetails(starbaseId, null);
+      } else if (event.payload && "starbase" in event.payload && event.payload.starbase.id === starbaseId) {
+        activeGalaxyScene?.refreshStarbaseDetails(starbaseId, event.payload.starbase);
+      }
+    }, { emitCached: false });
+    releaseStarbaseDetails.set(starbaseId, release);
   }
 
   function applySystemDetailPayload(payload: SystemDetailPayload): void {
@@ -1102,8 +1099,6 @@ export async function startGameUi(
         onPlanetCommand: sendPlanetCommand,
         onFleetCommand: command => server.send(command),
         onReleasePlanetDetails: releasePlanetDetail,
-        onRequestStarbaseDetails: requestStarbaseDetails,
-        onReleaseStarbaseDetails: releaseStarbaseDetail,
         onSelectedFleetIdsChange: setSelectedFleetIds,
         onRequestFleetActionInGalaxy: requestFleetActionInGalaxy,
         onRequestPlanetDetails: subscribePlanetDetail,

@@ -93,8 +93,6 @@ export interface SystemSceneOptions {
   onFleetCommand?: (command: ClientCommand) => void;
   onRequestPlanetDetails?: (planetId: string) => Promise<{ planet: PlanetConfig; planetState: PlanetState; armies?: ArmyUnit[]; groundBattle?: GroundBattleState | null }>;
   onReleasePlanetDetails?: (planetId: string) => void;
-  onRequestStarbaseDetails?: (starbaseId: string) => Promise<ServerStarbase | null>;
-  onReleaseStarbaseDetails?: (starbaseId: string) => void;
 }
 
 const FLEET_VISUAL_STACK_KEY_SIZE = 0.18;
@@ -364,6 +362,7 @@ export class SystemScene {
 
   escape(): void {
     if (this.contextMenu.isOpen) this.contextMenu.close();
+    else if (this.starbasePanel.escape()) return;
     else if (this.activeFleetAction) this.clearFleetAction();
     else this.requestExit();
   }
@@ -1088,6 +1087,8 @@ export class SystemScene {
       ownerName: owner?.name,
       ownerColor: owner?.color,
       status: starbase.status,
+      summary: starbase,
+      starbase: this.fleets.stationDetail(starbase.id),
       power: this.formatStarbasePower(starbase),
       fleets: this.serverFleets,
       ships: this.serverShips,
@@ -1100,10 +1101,6 @@ export class SystemScene {
       playerFactionId: this.playerFactionId,
       nebulaKind: this.options.nebula?.kind ?? null,
       onStarbaseCommand: (command) => this.options.onPlanetCommand?.(command),
-      onClose: (starbaseId) => this.options.onReleaseStarbaseDetails?.(starbaseId),
-    });
-    void this.options.onRequestStarbaseDetails?.(starbase.id).then((detail) => {
-      if (detail && !this.disposed) this.starbasePanel.refreshStarbase(detail);
     });
   }
 
@@ -1650,7 +1647,8 @@ export class SystemScene {
 
   setStation(id: string, base: ServerStarbase | null): void {
     this.fleets.setStation(id, base);
-    if (base) this.refreshStarbaseDetails(base);
+    if (base) this.starbasePanel.refreshStarbase(base);
+    else this.starbasePanel.unavailable(id);
   }
 
   setLeaders(leaders: LeaderState[]): void {
@@ -1719,10 +1717,6 @@ export class SystemScene {
       && leader.assignment?.kind === kind
       && leader.assignment.targetId === targetId
     )) ?? null;
-  }
-
-  refreshStarbaseDetails(starbase: ServerStarbase): void {
-    this.starbasePanel?.refreshStarbase(starbase);
   }
 
   refreshPlanetDetails(planet: PlanetConfig, planetState: PlanetState): void {

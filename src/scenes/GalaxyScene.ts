@@ -79,7 +79,7 @@ export interface GalaxySceneOptions {
   onSelectedFleetIdsChange?: (fleetIds: string[]) => void;
   onPlanetCommand?: (command: ClientCommand) => void;
   onReleasePlanetDetails?: (planetId: string) => void;
-  onRequestStarbaseDetails?: (starbaseId: string) => Promise<ServerStarbase | null>;
+  onRequestStarbaseDetails?: (starbaseId: string) => void;
   onReleaseStarbaseDetails?: (starbaseId: string) => void;
   onOpenHabitedPlanet?: (starId: number) => void | Promise<void>;
 }
@@ -457,6 +457,7 @@ export class GalaxyScene {
 
   escape(): void {
     if (this.contextMenu.isOpen) this.closeActionMenu();
+    else if (this.starbasePanel.escape()) return;
     else if (this.activeShipAction || this.buildPickerElement) this.clearShipAction();
     else this.clearFleetSelection();
   }
@@ -1553,6 +1554,7 @@ export class GalaxyScene {
       ownerName: owner?.name,
       ownerColor: owner?.color,
       status: starbase?.status ?? "online",
+      summary: starbase,
       power: this.formatStarbasePower(starbase),
       fleets: this.serverFleets,
       ships: this.serverShips,
@@ -1562,11 +1564,7 @@ export class GalaxyScene {
       onStarbaseCommand: (command) => this.options.onPlanetCommand?.(command),
       onClose: (starbaseId) => this.options.onReleaseStarbaseDetails?.(starbaseId),
     });
-    if (starbase) {
-      void this.options.onRequestStarbaseDetails?.(starbase.id).then((detail) => {
-        if (detail) this.starbasePanel.refreshStarbase(detail);
-      });
-    }
+    if (starbase) this.options.onRequestStarbaseDetails?.(starbase.id);
   }
 
   private formatStarbasePower(starbase?: ServerStarbaseSummary): string {
@@ -1878,8 +1876,9 @@ export class GalaxyScene {
     }
   }
 
-  refreshStarbaseDetails(starbase: ServerStarbase): void {
-    this.starbasePanel?.refreshStarbase(starbase);
+  refreshStarbaseDetails(id: string, starbase: ServerStarbase | null): void {
+    if (starbase) this.starbasePanel.refreshStarbase(starbase);
+    else this.starbasePanel.unavailable(id);
   }
 
   private getPromotedStarbaseSystemIds(): number[] {
