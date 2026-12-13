@@ -8,6 +8,12 @@ To explore them locally, run `npm ci` and `npm run dev`. The Observatory works w
 
 ## Fly to Erath-α
 
+[Watch the recorded flight](showcase/flight.mp4) · 29 seconds · 720p · 9.5 MiB
+
+The clip follows one continuous shot in the renderer, captured at 24 fixed steps per
+second. It shows the route and image quality. Playback speed is independent of the
+machine that rendered it.
+
 [Take the guided flight](http://localhost:5173/observatory?tab=flight&tour=1) into a stellar
 nursery. The camera rounds the docks at Erath-α, follows a moving planet and returns to
 the spiral arms. Drag, pinch or scroll to take control at any point. With reduced motion

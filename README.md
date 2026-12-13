@@ -12,7 +12,8 @@ Balance and content are still in active development.
 
 ## Try the flight controls
 
-[View the in-engine gallery](docs/client/visual-tour.md) for ships, stations and stellar phenomena.
+[Watch a 29-second flight](docs/client/showcase/flight.mp4) from the galaxy to a shipyard
+and down to low orbit, or [open the gallery](docs/client/visual-tour.md) for ships, stations and stellar phenomena.
 
 Run `npm ci` and `npm run dev`. Open
 [the Observatory](http://localhost:5173/observatory) to inspect the ships, station tiers,
