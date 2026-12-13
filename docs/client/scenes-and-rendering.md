@@ -68,9 +68,15 @@ bodies, meshes, lights, strokes and effects.
 - [`SystemAssetRegistry`](../../src/engine/SystemAssetRegistry.ts) caches hulls, modules, stations
   and facilities by design and detail level. Livery, damage and highlighting are instance data.
   The designer and station inspector render the same [assemblies](3d-assets.md) as the game.
+  A [geometry worker](../../src/engine/models/ModelQueue.ts) builds reusable meshes while
+  the camera moves. Flight draws the best ready level and requests more detail ahead of the
+  next zoom threshold. A hull and its chosen fittings switch together. The smallest ships
+  keep real [3D profiles](../../src/engine/models/Profiles.ts) and their original drive anchors.
+  If workers are blocked, the same generators run on the main thread.
 - [`InstanceData`](../../src/engine/InstanceData.ts) subtracts the eye before packing positions
   into floats. [`Batches`](../../src/engine/Batches.ts) groups instances by mesh, reuses upload
-  buffers and retires unused geometry. Coordinate conventions are Y up and +Z forward.
+  buffers and retires unused geometry. Each batch places local shadow casters first so that
+  both passes share one upload. Coordinate conventions are Y up and +Z forward.
 
 ## Graphics and recovery
 
@@ -104,7 +110,7 @@ server with no game, authentication service or save.
 | Command | Check |
 | --- | --- |
 | `npm run graphics:test` | Draw every catalogue entry, check nonempty pixels and verify the removal of settlement lights and gas |
-| `npm run graphics:flight` | Inspect and capture assets, use wheel and pinch inputs, interrupt the guided tour, and check for unwanted service traffic |
+| `npm run graphics:flight` | Check streamed model rigs, inspect and capture assets, use wheel and pinch inputs, interrupt the guided tour, and check for unwanted service traffic |
 | `npm run graphics:recovery` | Force device or context loss, restore two concurrent views and compare their frames |
 | `npm run graphics:thumbnails` | Regenerate the WebGPU catalogue images under `public/observatory/` |
 | `npm run models:check` | Compare all exported GLBs with their procedural assemblies |

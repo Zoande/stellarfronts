@@ -287,18 +287,55 @@ function district(k:Kit,g:Geometry,height:number,side:number):void {
   k.strip(tower.at(0,height*.768,.229),.244,channel);
 }
 
-export function createStation(level:StarbaseLevel,detail:Detail):Station {
+function plan(level:StarbaseLevel){
   const index=STARBASE_LEVEL_ORDER.indexOf(level);
+  const count=STARBASE_LEVEL_DEFINITIONS[level].buildingSlots;
+  const gap=.934;
+  return {
+    index,count,gap,
+    radius:[5.43,5.8,6.53,10.847][index],
+    hubScale:[1,1.08,1.216,1.623][index],
+    ring:[2.342,4.02,5.451,7.218][index],
+    angle:(i:number)=>index===0?Math.PI*.5+i*Math.PI:index===1?gap+i*(TAU-2*gap)/3:i*TAU/count,
+  };
+}
+
+/** A coarse spindle, decks and piers for a cold, immediate jump. All four
+ * silhouettes share their real berth spacing, ring diameter and height. */
+export function stationProfile(level:StarbaseLevel):Station {
+  const {index,count,gap,radius,hubScale,ring,angle}=plan(level);
+  const k=new Kit(level+"-distant",0);
+  const g=k.g;
+  const hub=g.scale(hubScale);
+  hub.cylinder(0,-2.16,0,.061,5.56,steel,5,.877);
+  hub.cylinder(0,1.86,0,.784,3.98,ceramic,5,.073);
+  hub.cylinder(0,0,0,1.76,1.51,ceramic,6,1.72);
+  hub.cylinder(0,.69,0,1.68,.37,paint,6,1.34);
+  const h=index===3?.669:0;
+  if(index===1)g.ring(ring,.94,.52,ceramic,13,gap,TAU-gap,steel);
+  if(index>=2)g.at(0,h,0).ring(ring,.973,.61,ceramic,count*3,0,TAU,steel);
+  if(index===3)g.at(0,-.966,0).ring(ring-.123,.98,.59,coolGray,27,0,TAU,hull);
+  for(let i=0;i<count;i++){
+    const arm=g.yaw(angle(i));
+    const deep=index===3&&i%3===0;
+    if(index===0||index===2||deep||index===1&&(i===0||i===3)){
+      arm.box(0,h,ring*.5,deep?1.41:.64,.54,ring,steel);
+    }
+    arm.box(0,h,ring,1.74,1.47,1.63,ceramic);
+    if(index===3)arm.box(0,-.83,ring,1.27,1.35,1.41,coolGray);
+    if(deep)arm.box(0,.34,ring+1.79,1.48,1.51,2.77,steel);
+  }
+  return {...k.finish(),level,detail:0,berths:[],hangars:[],projectors:[],radius};
+}
+
+export function createStation(level:StarbaseLevel,detail:Detail):Station {
+  const {index,count,gap,radius,hubScale,ring,angle}=plan(level);
   const k=new Kit(level+"-"+detail,detail);
   const g=k.g;
-  const hubScale=[1,1.08,1.216,1.623][index];
   spire(k,g.scale(hubScale),index);
-  const ring=[2.342,4.02,5.451,7.218][index];
-  const count=STARBASE_LEVEL_DEFINITIONS[level].buildingSlots;
   const berths:Pose[]=[];
   const hangars:Pose[]=[];
   const projectors:Pose[]=[];
-  const gap=.934;
   if(index===1)promenade(k,g,ring,gap,TAU-gap,25,false);
   if(index===2)promenade(k,g,ring,0,TAU,36,true);
   if(index===3){
@@ -306,7 +343,7 @@ export function createStation(level:StarbaseLevel,detail:Detail):Station {
     promenade(k,g.at(0,-.966,0),ring-.123,0,TAU,54,false);
   }
   for(let i=0;i<count;i++){
-    const a=index===0?Math.PI*.5+i*Math.PI:index===1?gap+i*(TAU-2*gap)/3:i*TAU/count;
+    const a=angle(i);
     const arm=g.yaw(a);
     const isPort=index===3&&i%3===0;
     const h=index===3?.669:0;
@@ -361,5 +398,5 @@ export function createStation(level:StarbaseLevel,detail:Detail):Station {
       }
     }
   }
-  return {...k.finish(),level,detail,berths,hangars,projectors,radius:[5.43,5.8,6.53,10.847][index]};
+  return {...k.finish(),level,detail,berths,hangars,projectors,radius};
 }

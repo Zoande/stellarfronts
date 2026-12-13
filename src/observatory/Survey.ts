@@ -13,7 +13,7 @@ import { GalacticMap } from "../engine/GalacticMap";
 import { clamp, Pose, smooth, Vec3, type Point } from "../engine/math";
 import { Solar, solarRadius } from "../engine/Solar";
 import { SpatialIndex, type VisualObject } from "../engine/SpatialIndex";
-import { detailFor } from "../engine/SystemAssetRegistry";
+import type { StationStyle } from "../engine/SystemAssetRegistry";
 import { Universe } from "../engine/Universe";
 import { GAME_DAYS_PER_YEAR, GAME_START_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import { getCanvasPoint } from "../scenes/shared/pointerMath";
@@ -105,16 +105,16 @@ class SurveyOrbit {
       if(!pixels)continue;
       if(pixels<4)f.sprite(o.position,6,paint,mix*.81,"star");
       if(pixels<.76||formation<.01)continue;
-      const detail=detailFor(pixels,f.settings.detail);
       const style={paint,highlight:o===marker?.19:0};
       if(o.role==="starbase"){
-        const base=assets.station(this.level,detail);
-        assets.drawStation(f,base,Pose.at(o.position,o.radius*formation/base.radius),{
+        const port:StationStyle={
           ...style,buildings:STARBASE_BUILDING_KINDS,shipyards:[{slot:1,kind:"corvette",fraction:.72}],
-        });
+        };
+        const base=assets.flightStation(this.level,pixels,f.settings.detail,port);
+        assets.drawStation(f,base,Pose.at(o.position,o.radius*formation/base.radius),port);
       }else{
         const i=Number(o.id);
-        const ship=assets.ship(escorts[i],detail);
+        const ship=assets.flightShip(escorts[i],pixels,f.settings.detail);
         const pose=assets.shipPose(ship,this.patrol[i],o.radius*2*formation);
         assets.drawShip(f,ship,pose,{...style,thrust:.97,phase:i});
       }

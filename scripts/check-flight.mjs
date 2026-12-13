@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { checkModelStream } from "./check-model-stream.mjs";
 import { renderBrowser } from "./render-browser.mjs";
 
 await renderBrowser(async ({page, url, portable}) => {
   const name=portable ? "WebGL 2" : "WebGPU";
   const requests=[];
+  await checkModelStream(page);
   page.setDefaultTimeout(90_000);
   page.on("websocket", socket=>{
     const ws=new URL(socket.url());

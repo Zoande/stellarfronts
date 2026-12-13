@@ -85,12 +85,12 @@ const profiles:Record<StarbaseShipKind,(g:Geometry)=>void>={
   },
 };
 
-export function distantHull(kind:StarbaseShipKind,reference:Assembly):Assembly {
+export function distantHull(kind:StarbaseShipKind,reference?:Assembly):Assembly {
   const g=new Geometry();
   profiles[kind](g);
   const body=g.finish(kind+"-distant");
   // Retain the reference bounding sphere and port anchors, so that the
   // sprite positions, trails and scale remain stationary across the swap.
-  body.radius=reference.body.radius;
-  return {body,ports:reference.ports,moving:[]};
+  if(reference)body.radius=reference.body.radius;
+  return {body,ports:reference?.ports??[],moving:[]};
 }

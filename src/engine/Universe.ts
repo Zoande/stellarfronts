@@ -48,6 +48,7 @@ export class Universe {
 
   constructor(readonly canvas:HTMLCanvasElement) {
     this.view=new Viewport(canvas);
+    this.assets.stream();
     this.flight=new Flight(this.view.frame.camera,{
       prefetch:star=>this.navigation?.prefetch(star),
       enter:star=>{

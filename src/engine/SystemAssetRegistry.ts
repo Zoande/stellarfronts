@@ -1,7 +1,9 @@
 import { createDefaultShipDesign, type ShipDesign } from "../data/ShipDesigns";
 import { createFacility } from "./models/Facilities";
-import { createStation, type Station } from "./models/Stations";
-import type { StarbaseBuildingKind, StarbaseLevel, StarbaseShipKind } from "../data/Starbase";
+import { createStation, stationProfile, type Station } from "./models/Stations";
+import { STARBASE_BUILDING_KINDS, STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS, type StarbaseBuildingKind, type StarbaseLevel, type StarbaseShipKind } from "../data/Starbase";
+import { ModelQueue } from "./models/ModelQueue";
+import type { ModelResult } from "./models/ModelWork";
 import { DEFAULT_PAINT, type Frame } from "./Frame";
 import { clamp, Pose, type RGB, Vec3 } from "./math";
 import { createHull, DECKS } from "./models/Hulls";
@@ -69,8 +71,60 @@ export class SystemAssetRegistry {
   private readonly parts=new Map<string,Equipment>();
   private readonly decks=new Map<string,Model>();
   private readonly profiles=new Map<StarbaseShipKind,ShipSource>();
+  private readonly stationProfiles=new Map<StarbaseLevel,Station>();
   private readonly defaults=new Map<StarbaseShipKind,ShipDesign>();
   private readonly designs=new Map<string,ShipSource>();
+
+  private readonly layouts=new Map<string,Hardpoint[]>();
+  private jobs?:ModelQueue;
+
+  /** Only the continuous flight view opts into progressive detail. Editors,
+   * gallery captures and the exporter always get the exact level requested. */
+  stream():void {
+    if(this.jobs)return;
+    const queue=this.jobs=new ModelQueue(result=>this.receive(result));
+    if(!queue.active)return;
+    // Small silhouettes are common to every map. Build these while the
+    // player is still in the galaxy, before any system data is available.
+    for(const level of STARBASE_LEVEL_ORDER){
+      if(!this.stations.has(level+0))queue.request({type:"station",level,detail:0,key:level+0},0);
+    }
+    for(const kind of STARBASE_SHIP_KINDS){
+      if(!this.hulls.has(kind+0))queue.request({type:"hull",kind,detail:0,key:kind+0},0);
+    }
+    for(const kind of STARBASE_BUILDING_KINDS){
+      if(!this.facilities.has(kind+0))queue.request({type:"facility",kind,detail:0,key:kind+0},0);
+    }
+    const id="weapon_laser_cannon_medium";
+    queue.request({type:"component",id,detail:0,key:id+0},0);
+  }
+
+  get streaming():boolean { return !!this.jobs?.active; }
+  get pending():number { return this.jobs?.pending??0; }
+
+  private receive(product:ModelResult):void {
+    const {type,key,asset}=product;
+    // A rapid approach may have built level zero synchronously. Preserve
+    // its object identity and GPU buffers if the worker finishes later.
+    switch(type){
+      case "hull":
+        if(!this.hulls.has(key)){
+          this.hulls.set(key,asset);
+          // Discard any temporary profile that predates the drive anchors.
+          for(const kind of this.profiles.keys())if(key===kind+0)this.profiles.delete(kind);
+        }
+        break;
+      case "station":if(!this.stations.has(key))this.stations.set(key,asset);break;
+      case "component":if(!this.parts.has(key))this.parts.set(key,asset);break;
+      case "facility":if(!this.facilities.has(key))this.facilities.set(key,asset);break;
+      case "deck":if(!this.decks.has(key))this.saveDeck(key,asset);break;
+    }
+  }
+
+  private saveDeck(key:string,deck:Model):void {
+    if(this.decks.size>=96)this.decks.delete(this.decks.keys().next().value!);
+    this.decks.set(key,deck);
+  }
 
   defaultDesign(kind:StarbaseShipKind):ShipDesign {
     let source=this.defaults.get(kind);
@@ -102,31 +156,75 @@ export class SystemAssetRegistry {
   }
 
   ship(kind:StarbaseShipKind,detail:Detail,loadout?:ShipDesign|null):ShipSource {
+    return this.assemble(kind,detail,loadout)!;
+  }
+
+  flightShip(kind:StarbaseShipKind,pixels:number,quality:number,loadout?:ShipDesign):ShipSource {
+    const detail=detailFor(pixels,quality);
+    if(this.jobs?.active){
+      const cold=!this.hulls.has(kind+0);
+      if(cold)this.jobs.request({type:"hull",key:kind+0,kind,detail:0},5);
+      const next=detailFor(pixels*2.35,quality);
+      if(next>detail)this.assemble(kind,next,loadout,1);
+      for(const d of [2,1] as const){
+        if(d>detail)continue;
+        const ready=this.assemble(kind,d,loadout,4-d);
+        if(ready)return ready;
+      }
+      if(cold){
+        let coarse=this.profiles.get(kind);
+        if(!coarse){
+          coarse={kind,detail:0,hull:distantHull(kind),parts:[]};
+          this.profiles.set(kind,coarse);
+        }
+        return coarse;
+      }
+    }else if(detail>0)return this.ship(kind,detail,loadout);
+    return pixels<14-2*quality?this.distantShip(kind):this.ship(kind,0);
+  }
+
+  private assemble(kind:StarbaseShipKind,detail:Detail,loadout?:ShipDesign|null,priority?:number):ShipSource|undefined {
     const design=loadout?.shipKind===kind ? loadout : this.defaultDesign(kind);
     const key=kind+detail;
+    const deckKey=key+"|"+design.weaponSectionModuleIds.join(",");
+    const variant=detail===0?key:[deckKey,design.defenseSectionModuleIds,design.weaponModuleIds,
+      design.defenseModuleIds,design.utilityModuleIds??design.utilityModuleId].join("|");
+    const cached=this.designs.get(variant);
+    if(cached)return cached;
     let hull=this.hulls.get(key);
+    let sockets=this.decks.get(deckKey);
+    const points=detail>0?this.layouts.get(variant)??shipHardpoints(design):[];
+
+    if(this.jobs?.active && priority!==undefined){
+      let ready=!!hull && !!sockets;
+      if(!hull)this.jobs.request({type:"hull",kind,detail,key},priority);
+      if(!sockets)this.jobs.request({type:"deck",kind,detail,key:deckKey,points},priority);
+      for(const {moduleId} of points){
+        if(!moduleId || this.parts.has(moduleId+detail))continue;
+        this.jobs.request({type:"component",id:moduleId,detail,key:moduleId+detail},priority);
+        ready=false;
+      }
+      if(!ready){
+        if(this.layouts.size>=256)this.layouts.delete(this.layouts.keys().next().value!);
+        this.layouts.set(variant,points);
+        return;
+      }
+    }
+
+    this.layouts.delete(variant);
     if(!hull){
       hull=createHull(kind,detail);
       this.hulls.set(key,hull);
     }
-    const deckKey=key+"|"+design.weaponSectionModuleIds.join(",");
-    const variant=detail===0?key:[deckKey,design.defenseSectionModuleIds,design.weaponModuleIds,
-      design.defenseModuleIds,design.utilityModuleIds].join("|");
-    let source=this.designs.get(variant);
-    if(!source){
-      const points=detail>0?shipHardpoints(design):[];
-      let sockets=this.decks.get(deckKey);
-      if(detail>0&&!sockets){
-        sockets=createDecks(kind,points,detail);
-        if(this.decks.size>=96)this.decks.delete(this.decks.keys().next().value!);
-        this.decks.set(deckKey,sockets);
-      }
-      source={kind,hull,sockets,detail,parts:points.map(point=>({
-        point,component:point.moduleId?this.equipment(point.moduleId,detail):undefined,
-      }))};
-      if(this.designs.size>=256)this.designs.delete(this.designs.keys().next().value!);
-      this.designs.set(variant,source);
+    if(detail>0&&!sockets){
+      sockets=createDecks(kind,points,detail);
+      this.saveDeck(deckKey,sockets);
     }
+    const source={kind,hull,sockets,detail,parts:points.map(point=>({
+      point,component:point.moduleId?this.equipment(point.moduleId,detail):undefined,
+    }))};
+    if(this.designs.size>=256)this.designs.delete(this.designs.keys().next().value!);
+    this.designs.set(variant,source);
     return source;
   }
 
@@ -183,6 +281,37 @@ export class SystemAssetRegistry {
     return pose.compose(mount.point.mount).yaw(bearing).apply(mount.component.emitter);
   }
 
+  flightStation(level:StarbaseLevel,pixels:number,quality:number,style:StationStyle):Station {
+    const detail=detailFor(pixels,quality);
+    if(!this.jobs?.active)return this.station(level,detail);
+    if(!this.stations.has(level+0))this.jobs.request({type:"station",level,detail:0,key:level+0},5);
+    const next=detailFor(pixels*2.35,quality);
+    let best:Detail=0;
+    for(const d of [1,2] as const){
+      if(d>next)break;
+      const priority=d<=detail?4-d:1;
+      const key=level+d;
+      if(!this.stations.has(key))this.jobs.request({type:"station",level,detail:d,key},priority);
+      else if(d<=detail)best=d;
+      const id="weapon_laser_cannon_medium";
+      if(!this.parts.has(id+d))this.jobs.request({type:"component",id,key:id+d,detail:d},priority);
+      for(const kind of style.buildings??[]){
+        if(kind&&!this.facilities.has(kind+d))this.jobs.request({type:"facility",kind,detail:d,key:kind+d},priority);
+      }
+      const kind=style.construction?.building;
+      if(kind&&!this.facilities.has(kind+d))this.jobs.request({type:"facility",kind,detail:d,key:kind+d},priority);
+      if(d===2)for(const yard of style.shipyards??[])this.assemble(yard.kind,1,yard.design,priority);
+    }
+    const ready=this.stations.get(level+best);
+    if(ready && pixels>=7)return ready;
+    let profile=this.stationProfiles.get(level);
+    if(!profile){
+      profile=stationProfile(level);
+      this.stationProfiles.set(level,profile);
+    }
+    return profile;
+  }
+
   station(level:StarbaseLevel,detail:Detail):Station {
     const key=level+detail;
     let asset=this.stations.get(key);
@@ -209,8 +338,9 @@ export class SystemAssetRegistry {
     const amber:RGB=[1,.314,.048],blue:RGB=[.091,.616,1];
     drawAssembly(frame,asset,pose,paint,damage,highlight,phase);
     if(asset.detail>0){
-      const battery=this.equipment("weapon_laser_cannon_medium",asset.detail);
-      for(const socket of asset.projectors){
+      const id="weapon_laser_cannon_medium";
+      const battery=this.streaming?this.parts.get(id+asset.detail)??this.parts.get(id+0):this.equipment(id,asset.detail);
+      if(battery)for(const socket of asset.projectors){
         frame.model(battery.model,pose.compose(socket),paint,damage);
       }
     }
@@ -220,9 +350,10 @@ export class SystemAssetRegistry {
       const project=construction?.slot===index?construction:null;
       const module=project?.building??buildings[index];
       if(module && (asset.detail>0 || module==="solarArray" || module==="shipyard")){
-        const shape=this.facility(module,asset.detail);
+        const shape=this.streaming?this.facilities.get(module+asset.detail)??this.facilities.get(module+0)
+          :this.facility(module,asset.detail);
         const scale=project?.building ? (.29+.71*clamp(project.fraction)):1;
-        drawAssembly(frame,shape,socket.scaled(scale),paint,damage,selected?.91:0,phase+index);
+        if(shape)drawAssembly(frame,shape,socket.scaled(scale),paint,damage,selected?.91:0,phase+index);
       }
       if(selected){
         const center=socket.move(0,module?.641:.19,0).position;
@@ -245,7 +376,8 @@ export class SystemAssetRegistry {
       const mount=asset.berths[shipyard.slot];
       if(!mount || buildings[shipyard.slot]!=="shipyard")continue;
       const berth=pose.compose(mount).move(0,.587,.816);
-      const source=this.ship(shipyard.kind,asset.detail===2?1:0,shipyard.design);
+      const source=(asset.detail===2?this.assemble(shipyard.kind,1,shipyard.design,2):undefined)
+        ?? this.flightShip(shipyard.kind,16,2,shipyard.design);
       const size=1.36*(.38+.62*shipyard.fraction);
       this.drawShip(frame,source,this.shipPose(source,berth,size),{paint});
       this.workLights(frame,berth,.956,clock,shipyard.fraction);
@@ -285,10 +417,14 @@ export class SystemAssetRegistry {
   }
 
   dispose():void {
+    this.jobs?.dispose();
+    this.jobs=undefined;
+    this.layouts.clear();
     this.stations.clear();
     this.facilities.clear();
     this.hulls.clear();
     this.profiles.clear();
+    this.stationProfiles.clear();
     this.parts.clear();
     this.decks.clear();
     this.defaults.clear();

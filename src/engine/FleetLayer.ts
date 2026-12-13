@@ -8,7 +8,7 @@ import { DEFAULT_PAINT, type Frame } from "./Frame";
 import { clamp, hashString, mix, Pose, TAU, Vec3, type RGB } from "./math";
 import type { SpatialIndex, VisualObject } from "./SpatialIndex";
 import { stationActivity } from "./StationActivity";
-import { detailFor, SystemAssetRegistry, type ShipSource } from "./SystemAssetRegistry";
+import { SystemAssetRegistry, type ShipSource } from "./SystemAssetRegistry";
 
 export interface FleetPlacement {
   id:string;
@@ -171,7 +171,7 @@ export class FleetLayer {
     const base=this.store.getStarbaseById(actor);
     const item=this.index.get("starbase",actor);
     if(base && item){
-      const station=this.assets.station(base.level,0);
+      const station=this.assets.flightStation(base.level,7,0,{});
       if(station.projectors.length){
         return Pose.at(item.position,item.radius/station.radius).compose(station.projectors[seed%station.projectors.length]).position;
       }
@@ -182,7 +182,6 @@ export class FleetLayer {
   draw(f:Frame,alpha:number,selection:ReadonlySet<string>,highlight:string|undefined,cinematic:boolean):void {
     if(alpha<=.001)return;
     this.strongestShadow=0;
-    const profileLimit=14-2*f.settings.detail;
     for(const b of this.store.getStarbases())this.drawStation(f,b,alpha,highlight,cinematic);
     for(const v of this.vehicles.values()){
       const item=this.index.get("ship",v.ship.id);
@@ -198,9 +197,7 @@ export class FleetLayer {
         f.sprite(item.position,Math.max(3,px*2.7),light,alpha*(active?.71:.344),"glow");
       }
       if(alpha<.17||px<.46)continue;
-      const source=v.source=px<profileLimit
-        ? this.assets.distantShip(v.ship.shipKind)
-        : this.assets.ship(v.ship.shipKind,detailFor(px,f.settings.detail),v.design);
+      const source=v.source=this.assets.flightShip(v.ship.shipKind,px,f.settings.detail,v.design);
       const pose=v.pose=this.assets.shipPose(source,Pose.at(item.position).yaw(v.heading).roll(v.roll),v.diameter);
       this.assets.drawShip(f,source,pose,{
         paint:v.paint,damage,phase:v.phase,thrust:v.thrust,boosted:v.fleet.darkMatterBoostActive,
@@ -230,9 +227,8 @@ export class FleetLayer {
       f.sprite(o.position,Math.max(4,px),this.paint(b.ownerId),alpha);
       return;
     }
-    const detail=detailFor(px,f.settings.detail);
-    const model=this.assets.station(b.level,detail);
     const style=stationActivity(b,this.details.get(b.id),id=>this.designs.get(id));
+    const model=this.assets.flightStation(b.level,px,f.settings.detail,style);
     style.paint=this.paint(b.ownerId);
     style.highlight=!cinematic&&highlight===o.key?.18:0;
     this.assets.drawStation(f,model,Pose.at(o.position,o.radius/model.radius),style);
