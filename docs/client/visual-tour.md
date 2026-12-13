@@ -17,8 +17,8 @@ second. It shows the route and image quality. Playback speed is independent of t
 machine that rendered it.
 
 [Take the guided flight](http://localhost:5173/observatory?tab=flight&tour=1) into a stellar
-nursery. The camera rounds the docks at Erath-α, follows a moving planet and returns to
-the spiral arms. Drag, pinch or scroll to take control at any point. With reduced motion
+nursery. In the interactive tour the camera rounds the docks at Erath-α, flies alongside
+the patrol leader, follows a moving planet and returns to the spiral arms. Drag, pinch or scroll to take control at any point. With reduced motion
 enabled, press **Take a tour** to start.
 
 In [free flight](http://localhost:5173/observatory?tab=flight), point at any star and

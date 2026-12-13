@@ -5,9 +5,9 @@ import { TILE_HEIGHT, TILE_WIDTH } from "../../src/data/CelestialAtlas";
 import { celestialArt } from "../../src/ui/CelestialArt";
 import { NEBULA_KINDS } from "../../src/data/Nebula";
 import { getShipDesignLayout, getShipModulesForComponentSlot } from "../../src/data/ShipDesigns";
-import { STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS } from "../../src/data/Starbase";
+import { SHIP_MODEL_DEFINITIONS, STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS, STARBASE_MODEL_DEFINITIONS } from "../../src/data/Starbase";
 import { PlanetType, StarType } from "../../src/data/StarMap";
-import { getPlanetSystemPosition, getSystemStarbasePosition, DEFAULT_ORBIT_EPOCH_MS } from "../../src/data/SystemCoordinates";
+import { getPlanetSystemPosition, getPlanetVisualDiameter, getSystemOrbitLayout, getSystemStarbasePosition, DEFAULT_ORBIT_EPOCH_MS } from "../../src/data/SystemCoordinates";
 import { Flight } from "../../src/engine/Flight";
 import { Flyby, TOUR_SECONDS, type Leg } from "../../src/observatory/Flyby";
 import { Frame } from "../../src/engine/Frame";
@@ -15,7 +15,7 @@ import { VERTEX_STRIDE } from "../../src/engine/models/Geometry";
 import { Vec3 } from "../../src/engine/math";
 import { catalogue, catalogueDesign, paints, type Section } from "../../src/observatory/catalogue";
 import { Exhibit } from "../../src/observatory/Exhibit";
-import { LANDMARKS, surveyGalaxy } from "../../src/observatory/Survey";
+import { LANDMARKS, patrolPose, surveyGalaxy } from "../../src/observatory/Survey";
 
 test("the Observatory covers every game asset once and ships a matching strip of thumbnails", () => {
   const sources = {
@@ -161,9 +161,9 @@ test("free flight uses a deterministic connected map with every nebula and the f
   assert.equal(reached.size,first.stars.length);
 });
 
-test("the guided orbit follows a moving world and returns on a single continuous camera",()=>{
+test("the guided camera passes the docks, follows a patrol and a planet, and returns without a cut",()=>{
   const star=surveyGalaxy().stars[LANDMARKS[0]];
-  for(const [w,h,rate] of [[1280,720,24],[390,844,8],[844,390,60]]){
+  for(const [w,h,rate,motion] of [[1280,720,24,true],[390,844,8,true],[844,390,60,true],[320,568,30,false]] as const){
     const c=new Frame().camera;
     const history:string[]=[];
     const flight=new Flight(c,{
@@ -175,15 +175,21 @@ test("the guided orbit follows a moving world and returns on a single continuous
     flight.update(dt,w,h);
     const route=new Flyby(flight,star);
     const legs=new Set<Leg>();
-    let time=0,dock=false,planet=false,finished=false;
-    const moon=star.system.planets[0];
-    const port={id:"starbase:port",position:getSystemStarbasePosition,radius:7};
-    const world={id:"planet:"+moon.id,radius:.894,
-      position:()=>getPlanetSystemPosition(moon,0,DEFAULT_ORBIT_EPOCH_MS+time*1000)};
+    let time=0,dock=false,planet=false,patrol=false,finished=false;
+    const layout=getSystemOrbitLayout(star.type);
+    const port={id:"starbase:port",position:getSystemStarbasePosition,radius:STARBASE_MODEL_DEFINITIONS.starFortress.targetSize*.5};
+    const ships=(["cruiser","corvette","destroyer","scienceShip"] as const).map((kind,i)=>({
+      id:"ship:"+i,position:()=>patrolPose(star.id,i,time).position,radius:SHIP_MODEL_DEFINITIONS[kind].systemTargetSize*.5,
+    }));
+    const worlds=star.system.planets.map((p,i)=>({
+      id:"planet:"+p.id,radius:getPlanetVisualDiameter(p)*.5,
+      position:()=>getPlanetSystemPosition(p,i,DEFAULT_ORBIT_EPOCH_MS+time*1000,layout),
+    }));
+    const world=worlds[0];
     for(let i=0;i<rate*(TOUR_SECONDS+1);i++){
-      time+=dt;
+      if(motion)time+=dt;
       if(!finished){
-        const leg=route.step(dt,flight.star?port:undefined,flight.star?world:undefined);
+        const leg=route.step(dt,flight.star?port:undefined,flight.star?world:undefined,flight.star?ships[0]:undefined);
         if(leg)legs.add(leg);
         else finished=true;
       }
@@ -192,14 +198,17 @@ test("the guided orbit follows a moving world and returns on a single continuous
       assert.ok(Math.abs(Math.log(c.radius/previous))<2.61*dt,"sudden scale change");
       if(flight.star){
         assert.ok(Vec3.distance(c.eye,port.position())>port.radius);
-        assert.ok(Vec3.distance(c.eye,world.position())>world.radius);
         assert.ok(c.eye.length()>3);
+        for(const target of [...ships,...worlds]){
+          assert.ok(Vec3.distance(c.eye,target.position())>target.radius,`clipped ${target.id} at ${i/rate}s on ${w}×${h}`);
+        }
+        if(flight.tracking===ships[0].id && Vec3.distance(c.target,ships[0].position())<.05)patrol=true;
         if(flight.tracking===port.id && Vec3.distance(c.target,port.position())<.05)dock=true;
         if(flight.tracking===world.id && Vec3.distance(c.target,world.position())<.05)planet=true;
       }
     }
-    assert.ok(finished&&dock&&planet,JSON.stringify({w,h,finished,dock,planet,history}));
-    assert.deepEqual([...legs],["map","arrival","docks","planet","departure"]);
+    assert.ok(finished&&dock&&planet&&patrol,JSON.stringify({w,h,finished,dock,planet,patrol,history}));
+    assert.deepEqual([...legs],["map","arrival","docks","patrol","planet","departure"]);
     assert.deepEqual(history,["warm "+star.id,"enter "+star.id,"leave "+star.id]);
     assert.equal(flight.tracking,null);
     assert.equal(flight.star,null);

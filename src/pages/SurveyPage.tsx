@@ -47,7 +47,7 @@ export default function SurveyPage() {
     else flight?.overview();
   };
   const caption=leg==="map"?"StellarFronts":leg==="arrival"?scene.current?.galaxy.stops[0].name:
-    leg==="docks"?stops[1]?.name:leg==="planet"?system?.system.planets[0]?.name:"Galaxy map";
+    leg==="docks"?stops[1]?.name:leg==="patrol"?stops[2]?.name:leg==="planet"?system?.system.planets[0]?.name:"Galaxy map";
   const saveButton=<Tool icon="photo" title="Save image" disabled={saving} onClick={capture} />;
 
   return <main className="obs obs-flight" aria-label="StellarFronts free flight">
@@ -82,7 +82,7 @@ export default function SurveyPage() {
     </div>
     {leg && <div className="obs-chapter" key={leg} role="status">
       <small>{leg==="map"?"Guided flight":leg==="arrival"?"System approach":
-        leg==="docks"?"Orbital docks":leg==="planet"?"Low orbit":"Return flight"}</small>
+        leg==="docks"?"Orbital docks":leg==="patrol"?"Fleet patrol":leg==="planet"?"Low orbit":"Return flight"}</small>
       {caption}
     </div>}
     <section className="obs-guide">

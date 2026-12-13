@@ -47,8 +47,15 @@ export interface Location {
 const label=(s:StarData)=>s.type.length===1?"Class "+s.type:s.type;
 const escorts:StarbaseShipKind[]=["cruiser","corvette","destroyer","scienceShip"];
 
-/** Projections, scene coordinates, time and visual size use the game's
- * normal Solar / Flight / SystemAssetRegistry conventions. */
+/** Elapsed time is relative to the tour so every replay follows the same
+ * moving formation, including when a pilot takes over mid-flight. */
+export function patrolPose(starId:number,i:number,time:number):Pose {
+  const a=starId*.173+time*.034-.12*i;
+  const r=22+(i===0?0:i%2?1.88:-1.88);
+  const center=new Vec3(Math.cos(a)*r,SYSTEM_FLEET_Y+i*.27,Math.sin(a)*r);
+  return Pose.facing(center,new Vec3(-Math.sin(a),0,Math.cos(a))).roll(.089);
+}
+
 class SurveyOrbit {
   private index=new SpatialIndex();
   private solar=new Solar(this.index);
@@ -80,13 +87,9 @@ class SurveyOrbit {
     const year=GAME_START_YEAR+(f.time-this.survey.orbitEpoch)*1000/(GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY);
     this.solar.update(this.star,[],year);
     this.index.put("starbase","port",this.base,this.stationSize);
-    const angle=this.star.id*.173+f.time*.034;
     for(const [i,kind] of escorts.entries()){
-      const a=angle-.12*i;
-      const r=22+(i===0?0:i%2?1.88:-1.88);
-      const center=new Vec3(Math.cos(a)*r,SYSTEM_FLEET_Y+i*.27,Math.sin(a)*r);
-      this.patrol[i]=Pose.facing(center,new Vec3(-Math.sin(a),0,Math.cos(a))).roll(.089);
-      this.index.put("ship",i,center,SHIP_MODEL_DEFINITIONS[kind].systemTargetSize*.5);
+      const pose=this.patrol[i]=patrolPose(this.star.id,i,f.time-this.survey.orbitEpoch);
+      this.index.put("ship",i,pose.position,SHIP_MODEL_DEFINITIONS[kind].systemTargetSize*.5);
     }
   }
 
@@ -277,7 +280,7 @@ export class Survey {
   tick(dt:number):void {
     if(this.flyby){
       const orbit=this.orbit;
-      const leg=this.flyby.step(dt,orbit?.target("starbase:port"),orbit?.firstPlanet);
+      const leg=this.flyby.step(dt,orbit?.target("starbase:port"),orbit?.firstPlanet,orbit?.target("ship:0"));
       if(!leg)this.endTour();
       else if(leg!==this.leg){
         this.leg=leg;
