@@ -17,6 +17,7 @@ Run `npm ci` and `npm run dev` to use these pages without a game server.
 | Double-click or F | Focus a body or selection |
 | Home in a system | Frame the star and its orbits |
 | C | Hide or restore the command interface |
+| P in a match | Download a PNG without the HUD, selection, orders, borders or orbit lines |
 | V in a match | Open graphics, map layers and frame statistics |
 | Esc | Dismiss the current control or step back |
 
@@ -99,7 +100,9 @@ resources on the browser's context restoration event.
 `stellarfronts.graphics.v1`. Low, Medium and High adapt the render scale to sustained frame times.
 Ultra uses native volume integration and a fixed scale. Resolution is capped by the device limit
 and the pixel budget of each viewport. A screenshot asks for twice the CSS size subject to those
-same limits. Reduced motion disables ambient animation by default.
+same limits. In a match, choose **View → Save image** or press **P**. In cinematic view,
+tap the canvas to reveal the camera button. The image is generated locally. Reduced
+motion disables ambient animation by default.
 
 ## Browser checks
 

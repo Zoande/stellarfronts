@@ -25,7 +25,7 @@ planets, stars and nebulae. It works with the client alone.
   at Erath-α and down to a moving planet. Any camera gesture hands you control. With reduced
   motion enabled, use **Take a tour** to start.
 - In a match, press **V** for graphics and map layers, **F** to focus and **C** for cinematic
-  flight. System access follows your faction’s intelligence.
+  flight. **P** saves a clean screenshot. System access follows your faction’s intelligence.
 
 WebGPU requires a secure browser context such as localhost or HTTPS. Other supported browsers
 use WebGL 2. See [rendering and controls](docs/client/scenes-and-rendering.md) and

@@ -84,6 +84,7 @@ export class Frame {
   sunPower = 2.45;
   backgroundStars = true;
   studio = false;
+  photograph = false;
   galaxy?: GalaxyLayer;
   environment?: NebulaRegion;
   environmentMix = 0;
@@ -97,6 +98,7 @@ export class Frame {
 
   begin(delta: number, time: number): void {
     this.time = time;
+    this.photograph = false;
     this.delta = delta;
     this.galaxy = this.environment = this.shadowFocus = undefined;
     this.environmentMix = 0;

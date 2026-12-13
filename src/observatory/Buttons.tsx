@@ -1,5 +1,4 @@
 import type { ButtonHTMLAttributes } from "react";
-import type { Viewport } from "../engine/Viewport";
 
 const glyphs = {
   left: "M15 5l-7 7 7 7",
@@ -29,16 +28,4 @@ export function Tool({icon, title, ...props}: ButtonHTMLAttributes<HTMLButtonEle
   return <button className="obs-tool" type="button" aria-label={title} title={title} {...props}>
     <Icon name={icon} />
   </button>;
-}
-
-export async function saveView(view:Viewport, name:string):Promise<boolean> {
-  const blob=await view.capture();
-  if (!blob || view.isDisposed) return false;
-  const url=URL.createObjectURL(blob);
-  const a=document.createElement("a");
-  a.download="StellarFronts-"+name.replace(/[^\w-]/g, "-")+".png";
-  a.href=url;
-  a.click();
-  window.setTimeout(()=>URL.revokeObjectURL(url),30_000);
-  return true;
 }

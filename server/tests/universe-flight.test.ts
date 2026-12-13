@@ -4,7 +4,8 @@ import { generateStarMap } from "../../src/data/StarMap";
 import { Camera } from "../../src/engine/Camera";
 import { Flight, GALAXY_SCALE, ENTER_RADIUS, LEAVE_RADIUS } from "../../src/engine/Flight";
 import { Resolution } from "../../src/engine/Graphics";
-import { GRAPHICS } from "../../src/engine/Frame";
+import { Frame, GRAPHICS } from "../../src/engine/Frame";
+import { GalacticMap } from "../../src/engine/GalacticMap";
 import { Vec3 } from "../../src/engine/math";
 
 const stars=generateStarMap(600,400,20,872,28);
@@ -239,4 +240,26 @@ test("whole-map reset smoothly restores projection from a rotated, tracked syste
   assert.equal(controller.approaching,null);
   assert.ok(Vec3.distance(camera.eye,original)<.01);
   assert.deepEqual(events,["prefetch-"+a.id,"enter-"+a.id,"leave-"+a.id]);
+});
+
+test("cinematic frames drop map orders, targeting and hover emphasis but retain the same intelligence",()=>{
+  const map=new GalacticMap(stars,[[a.id,b.id]],[]);
+  const f=new Frame();
+  const controller=new Flight(f.camera,{prefetch(){},enter(){},leave(){}});
+  controller.update(1/60,1280,720);
+  const known=new Set([a.id]);
+  const draw=(cinematic:boolean,hover?:number)=>{
+    f.begin(1/60,3);
+    map.draw(f,controller,{known,visible:known,cinematic,hover,targets:hover===undefined?undefined:new Set([b.id])});
+    return structuredClone({sprites:f.sprites,lines:f.lines});
+  };
+  const clean=draw(true);
+  assert.ok(clean.sprites.length);
+  assert.deepEqual(draw(true,a.id),clean);
+  assert.equal(clean.lines.length,0);
+  assert.ok(!clean.sprites.some(s=>s.style==="reticle"));
+  const tactical=draw(false,a.id);
+  assert.ok(tactical.lines.length);
+  assert.ok(tactical.sprites.some(s=>s.style==="reticle"));
+  assert.deepEqual(draw(true),clean);
 });

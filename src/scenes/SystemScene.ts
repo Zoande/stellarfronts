@@ -214,6 +214,7 @@ export class SystemScene {
     this.solar.draw(f, this.star, this.planetStates, mix, cinematic);
     this.fleets.draw(f, mix, this.selectedFleetIds, this.hoverKey, cinematic);
     this.battle.draw(f, this.clockYear, mix);
+    if (f.photograph) return;
     if (cinematic || mix < .35) {
       this.labelOverlay.hide();
       return;

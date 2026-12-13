@@ -198,10 +198,11 @@ export class Universe {
     const flight=this.flight;
     flight.update(f.delta,f.camera.width,f.camera.height);
     if(this.returns.size && flight.goalRadius<=LEAVE_RADIUS)this.releaseReturns();
-    map.draw(f,this.hidden);
+    const cinematic=this.hidden||f.photograph;
+    map.draw(f,cinematic);
     const star=flight.star;
     if(star){
-      if(this.local)this.local.draw(f,this.hidden);
+      if(this.local)this.local.draw(f,cinematic);
       else if(flight.systemMix>0)f.star(ORIGIN,solarRadius(star),star.type,star.id,flight.systemMix);
     }
     if (this.debug) {

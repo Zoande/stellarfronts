@@ -142,6 +142,7 @@ export class Viewport {
     const f=this.frame;
     Object.assign(f.settings,graphics);
     f.begin(dt,this.time);
+    f.photograph=!!this.snapshot;
     f.camera.update(w,h);
     this.draw(f);
     if(this.disposed)return;

@@ -120,9 +120,9 @@ export class GalacticMap {
       const point=positions[id];
       const p=c.project(point);
       if(!p || p.x< -66 || p.y< -66 || p.x>c.width+66 || p.y>c.height+66)continue;
-      const active=state.hover===id;
-      const inbound=chosen===id;
-      const target=state.targets?.has(id);
+      const active=tactical && state.hover===id;
+      const inbound=tactical && chosen===id;
+      const target=tactical && state.targets?.has(id);
       const mapped=!known||known.has(id);
       const present=!current||current.has(id);
       const cfg=STAR_TYPES[star.type];

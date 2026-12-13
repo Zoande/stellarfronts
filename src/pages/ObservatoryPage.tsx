@@ -3,7 +3,8 @@ import { Controls } from "../engine/Controls";
 import { Viewport } from "../engine/Viewport";
 import { Exhibit } from "../observatory/Exhibit";
 import { catalogue, paints, sections, type Entry, type Section } from "../observatory/catalogue";
-import { Icon, saveView, Tool } from "../observatory/Buttons";
+import { saveView } from "../engine/Capture";
+import { Icon, Tool } from "../observatory/Buttons";
 import "@fontsource-variable/space-grotesk";
 import "../observatory/observatory.css";
 

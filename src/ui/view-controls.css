@@ -7,7 +7,7 @@
   pointer-events: auto;
   font-variant-numeric: tabular-nums;
 }
-.sfView :is(button,input,summary), .sfRestore {
+.sfView :is(button,input,summary), .sfRestore button {
   cursor: pointer;
   touch-action: manipulation;
   color: inherit;
@@ -15,7 +15,7 @@
   background: none;
   border: none;
 }
-.sfView :focus-visible, .sfRestore:focus-visible {
+.sfView :focus-visible, .sfRestore button:focus-visible {
   outline: 2px solid #7cf5d6;
   outline-offset: -2px;
 }
@@ -31,7 +31,7 @@
   align-items: center;
   overflow: hidden;
 }
-.sfViewDock button, .sfRestore {
+.sfViewDock button, .sfRestore button {
   display: flex;
   gap: 8px;
   align-items: center;
@@ -42,8 +42,8 @@
   min-height: 38px;
   padding: 9px 12px;
 }
-.sfViewDock button + button { border-left: 1px solid #86bcdd2e; }
-.sfView button:hover:enabled, .sfView summary:hover, .sfRestore:hover { background-color: #7bdde51a; color: #fff; }
+.sfViewDock button + button, .sfRestore button + button { border-left: 1px solid #86bcdd2e; }
+.sfView button:hover:enabled, .sfView summary:hover, .sfRestore button:enabled:hover { background-color: #7bdde51a; color: #fff; }
 .sfViewDock button[aria-expanded=true] { color: #83f1d7; background: #1362535e; }
 body:has(#renderCanvas[data-view=galaxy]) .sfFocus { display: none; }
 #sfDisplay {
@@ -148,7 +148,47 @@ body.sf-cinematic :is(#spaceHudRoot,.game-logout-rail,.game-username,.spaceActio
   pointer-events: none !important;
 }
 body.sf-cinematic #spaceHudRoot * { pointer-events: none !important; }
-.sfRestore { display: none; color: #ecf8ff; }
+.sfRestore { display: none; color: #ecf8ff; overflow: hidden; }
+.sfView .sfCapture {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin: 14px 0;
+  padding: 8px 10px;
+  background: #79c7cb0f;
+  border: 1px solid #68b7c73b;
+  border-radius: 4px;
+  color: #cee9f5;
+}
+.sfCapture svg { color: #87e9d8; }
+.sfCapture kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  font: 11px/1.35 monospace;
+  color: #afcbda;
+  border-radius: 3px;
+  border: 1px solid #7eb3c851;
+}
+.sfCapture:disabled,.sfRestore button:disabled { cursor: progress; opacity: .6; }
+.sfPhotoStatus {
+  position: fixed;
+  z-index: 99;
+  pointer-events: none;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 14px;
+  width: max-content;
+  max-width: 90vw;
+  border: 1px solid #8fc9d351;
+  border-radius: 5px;
+  background: #071724f7;
+  box-shadow: 0 6px 24px #000b;
+  color: #dbf8fc;
+  font: 13px/1.4 "Trebuchet MS", system-ui, sans-serif;
+}
+.sfPhotoStatus:empty { display: none; }
 body.sf-cinematic .sfRestore.shown { display: flex; }
 
 @media (max-width: 760px) {

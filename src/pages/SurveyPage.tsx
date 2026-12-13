@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Icon, saveView, Tool } from "../observatory/Buttons";
+import { saveView } from "../engine/Capture";
+import { Icon, Tool } from "../observatory/Buttons";
 import { TOUR_SECONDS, type Leg } from "../observatory/Flyby";
 import { Survey, type Location } from "../observatory/Survey";
 import "@fontsource-variable/space-grotesk";

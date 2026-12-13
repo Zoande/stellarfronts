@@ -383,6 +383,7 @@ export class GalaxyScene {
       hover: this.hoveredStarId, lanes: this.hyperlanesVisible, core: this.centerCloudVisible,
       stars: this.starsVisible, ownership: this.ownershipVisible, cinematic,
     });
+    if (f.photograph) return; // Leave the HTML overlay untouched during a capture.
     if (cinematic || flight.systemMix > .75) {
       this.labels.hide();
       return;
