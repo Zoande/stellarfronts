@@ -7,6 +7,7 @@ import type { SystemViewStore } from "../scenes/system/SystemViewStore";
 import { DEFAULT_PAINT, type Frame } from "./Frame";
 import { clamp, hashString, mix, Pose, TAU, Vec3, type RGB } from "./math";
 import type { SpatialIndex, VisualObject } from "./SpatialIndex";
+import { stationActivity } from "./StationActivity";
 import { detailFor, SystemAssetRegistry, type ShipSource } from "./SystemAssetRegistry";
 
 export interface FleetPlacement {
@@ -38,9 +39,8 @@ interface Vehicle {
   pose?:Pose;
 }
 
-const fraction=(q:{remainingDays:number;totalDays:number})=>clamp(1-q.remainingDays/Math.max(1,q.totalDays));
 const wrap=(angle:number)=>Math.atan2(Math.sin(angle),Math.cos(angle));
-const wear=(unit:ServerShip|ServerStarbaseSummary)=>unit.maxHull>0?clamp(1-unit.hull/unit.maxHull):0;
+const wear=(unit:ServerShip)=>unit.maxHull>0?clamp(1-unit.hull/unit.maxHull):0;
 
 export class FleetLayer {
   private details=new Map<string,ServerStarbase>();
@@ -227,18 +227,10 @@ export class FleetLayer {
     }
     const detail=detailFor(px,f.settings.detail);
     const model=this.assets.station(b.level,detail);
-    const detailData=this.details.get(b.id);
-    const queued=detailData?.constructionQueue?.[0];
-    const production=detailData?.shipQueue?.[0];
-    const designId=production?.targetDesignId??production?.designId;
-    this.assets.drawStation(f,model,Pose.at(o.position,o.radius/model.radius),{
-      paint:this.paint(b.ownerId),damage:wear(b),highlight:!cinematic&&highlight===o.key?.18:0,
-      progress:b.status==="online"?1:clamp(b.buildProgress),
-      buildings:detailData?.buildingSlots,
-      construction:queued?{slot:queued.slotIndex,building:queued.buildingKind,fraction:fraction(queued)}:undefined,
-      shipyard:production?{kind:production.shipKind,fraction:fraction(production),
-        design:designId?this.designs.get(designId):undefined}:undefined,
-    });
+    const style=stationActivity(b,this.details.get(b.id),id=>this.designs.get(id));
+    style.paint=this.paint(b.ownerId);
+    style.highlight=!cinematic&&highlight===o.key?.18:0;
+    this.assets.drawStation(f,model,Pose.at(o.position,o.radius/model.radius),style);
     this.shadow(f,o,px);
   }
 

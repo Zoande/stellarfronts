@@ -4,8 +4,11 @@ import {
   createDefaultShipDesign, getShipDesignLayout, SHIP_MODULE_DEFINITIONS, SHIP_WEAPON_SECTION_MODULES,
 } from "../../src/data/ShipDesigns";
 import {
+  createStarbaseBuildingQueueItem, createStarbaseShipQueueItem,
   STARBASE_BUILDING_KINDS, STARBASE_LEVEL_DEFINITIONS, STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS,
 } from "../../src/data/Starbase";
+import type { ServerStarbase } from "../../src/game/GameProtocol";
+import { stationActivity } from "../../src/engine/StationActivity";
 import { Frame } from "../../src/engine/Frame";
 import { Pose, Vec3 } from "../../src/engine/math";
 import { VERTEX_STRIDE, type Model } from "../../src/engine/models/Geometry";
@@ -79,7 +82,7 @@ test("all hulls, modules, facilities and starbase tiers have indexed geometry at
       const frame=new Frame();
       registry.drawStation(frame,asset,new Pose(),{
         buildings:STARBASE_BUILDING_KINDS,construction:{slot:1,fraction:.4,building:"shipyard"},
-        shipyard:{kind:"corvette",fraction:.3},progress:.8,
+        shipyards:[{slot:1,kind:"corvette",fraction:.3}],progress:.8,
       });
       assert.ok(frame.instances.length>0);
       assert.ok(frame.lines.length>0);
@@ -113,4 +116,38 @@ test("deck sockets remain aligned to section, size and slot index through refits
       }
     }
   }
+});
+
+test("construction follows the authorized station, berth order and concurrent shipyard capacity",()=>{
+  const design=createDefaultShipDesign(0,"corvette");
+  const station={
+    id:"orbital",level:"starbase",hull:900,maxHull:1200,status:"online",
+    buildingSlots:["shipyard",null,"shipyard",null,null,null,null,null,null],
+    constructionQueue:[createStarbaseBuildingQueueItem("researchAnnex",1)],
+    shipQueue:[
+      createStarbaseShipQueueItem("corvette",{targetDesignId:design.id,totalDays:100,remainingDays:30}),
+      createStarbaseShipQueueItem("cruiser"),
+      createStarbaseShipQueueItem("scienceShip"),
+    ],
+  } as ServerStarbase;
+  const resolve=(id:string)=>id===design.id?design:undefined;
+  const status=stationActivity(station,station,resolve);
+  assert.equal(status.damage,.25);
+  assert.deepEqual(status.construction,{slot:1,building:"researchAnnex",fraction:0});
+  assert.deepEqual(status.shipyards?.map(s=>[s.slot,s.kind,s.fraction]),[[0,"corvette",.7],[2,"cruiser",0]]);
+  assert.equal(status.shipyards?.[0].design,design);
+  const registry=new SystemAssetRegistry();
+  const frame=new Frame();
+  registry.drawStation(frame,registry.station(station.level,2),new Pose(),{...status,selectedBerth:1});
+  assert.ok(frame.lights.length>0);
+  for(const kind of ["corvette","cruiser"] as const){
+    const hull=registry.ship(kind,1).hull;
+    assert.ok(frame.instances.some(i=>i.model===hull.body));
+  }
+  assert.equal(stationActivity(station,undefined,resolve).buildings,undefined);
+  assert.equal(stationActivity({...station,id:"foreign"},station,resolve).shipyards,undefined);
+  const old=stationActivity({...station,level:"outpost"},station,resolve);
+  assert.equal(old.shipyards?.length,1);
+  // Even if newer slots reach the renderer first, the earlier model is safe.
+  registry.drawStation(frame,registry.station("outpost",1),new Pose(),status);
 });

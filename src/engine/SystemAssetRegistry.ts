@@ -28,11 +28,19 @@ export interface VehicleStyle {
   highlight?: number;
 }
 
+export interface Yard {
+  slot: number;
+  kind: StarbaseShipKind;
+  fraction: number;
+  design?: ShipDesign;
+}
+
 export interface StationStyle extends VehicleStyle {
+  selectedBerth?: number;
   buildings?: readonly (StarbaseBuildingKind | null)[];
   progress?: number;
   construction?: { slot?: number; fraction: number; building?: StarbaseBuildingKind };
-  shipyard?: { kind: StarbaseShipKind; fraction: number; design?: ShipDesign };
+  shipyards?: readonly Yard[];
 }
 
 export function detailFor(pixels:number,quality:number):Detail {
@@ -185,7 +193,7 @@ export class SystemAssetRegistry {
   }
 
   drawStation(frame:Frame,asset:Station,pose:Pose,style:StationStyle={}):void {
-    const {paint=DEFAULT_PAINT,damage=0,highlight=0,phase=0,progress=1,buildings=[],construction,shipyard}=style;
+    const {paint=DEFAULT_PAINT,damage=0,highlight=0,phase=0,progress=1,buildings=[],construction,shipyards=[]}=style;
     const clock=frame.settings.motion?frame.time+phase:0;
     const amber:RGB=[1,.314,.048],blue:RGB=[.091,.616,1];
     drawAssembly(frame,asset,pose,paint,damage,highlight,phase);
@@ -197,12 +205,19 @@ export class SystemAssetRegistry {
     }
     asset.berths.forEach((mount,index)=>{
       const socket=pose.compose(mount);
+      const selected=index===style.selectedBerth;
       const project=construction?.slot===index?construction:null;
       const module=project?.building??buildings[index];
       if(module && (asset.detail>0 || module==="solarArray" || module==="shipyard")){
         const shape=this.facility(module,asset.detail);
         const scale=project?.building ? (.29+.71*clamp(project.fraction)):1;
-        drawAssembly(frame,shape,socket.scaled(scale),paint,damage,0,phase+index);
+        drawAssembly(frame,shape,socket.scaled(scale),paint,damage,selected?.91:0,phase+index);
+      }
+      if(selected){
+        const center=socket.move(0,module?.641:.19,0).position;
+        const radius=frame.camera.extent(center,socket.scale);
+        frame.sprite(center,Math.max(15,radius*1.41),blue,1.3,"reticle");
+        frame.light(center,blue,socket.scale*1.9,1.49);
       }
       const strobe=clamp(Math.sin(clock*2.35+index*2.5)*7-5);
       if(strobe>0&&asset.detail>0){
@@ -215,10 +230,10 @@ export class SystemAssetRegistry {
       this.workLights(frame,pose,asset.radius*.813,clock,progress<1?progress:construction!.fraction);
     }
     if(!asset.detail)return;
-    const index=Math.max(0,buildings.indexOf("shipyard"));
-    const dock=pose.compose(asset.hangars[index]??asset.hangars[0]);
-    if(shipyard){
-      const berth=buildings[index]==="shipyard"?pose.compose(asset.berths[index]).move(0,.587,.816):dock.move(0,0,.61);
+    for(const shipyard of shipyards){
+      const mount=asset.berths[shipyard.slot];
+      if(!mount || buildings[shipyard.slot]!=="shipyard")continue;
+      const berth=pose.compose(mount).move(0,.587,.816);
       const source=this.ship(shipyard.kind,asset.detail===2?1:0,shipyard.design);
       const size=1.36*(.38+.62*shipyard.fraction);
       this.drawShip(frame,source,this.shipPose(source,berth,size),{paint});
