@@ -25,6 +25,16 @@ In [free flight](http://localhost:5173/observatory?tab=flight), point at any sta
 keep scrolling in. Hold the pointer over a ship to follow it as you get closer. Right-drag
 to look along its hull. Scroll out to see the star, the surrounding cloud and the whole galaxy.
 
+## Look back toward the core
+
+| From the patrol | From the orbital docks |
+| --- | --- |
+| ![The leading patrol ship with the galactic center above its bow](showcase/patrol-sky.webp) | ![The same dust lanes and warm galactic center above the station, with Erath blazing below](showcase/port-sky.webp) |
+
+Follow the broken band of dust across the sky at Erath-α. The warm patch behind it
+points back toward the center of the galaxy. Turn toward the rim to see the cooler
+light of the outer arms. Fly to a different star to see how those arms line up from there.
+
 ## The orbital city
 
 [![Nine berths on the twin decks of the Star Fortress](showcase/city.webp)](http://localhost:5173/observatory?tab=stations&item=starFortress)

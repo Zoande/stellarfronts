@@ -15,7 +15,7 @@ struct Uniforms {
   galaxy: vec4f,   // origin, scale
   dust: vec4f,     // opacity, core, nebula index, seed
   cloud: vec4f,    // color, local blend
-  accent: vec4f, // accent colour, galaxy light exposure
+  horizon: vec4f,  // observer X, Z, system mix, map exposure
   shadowX: vec4f,
   shadowY: vec4f,
   shadowZ: vec4f,

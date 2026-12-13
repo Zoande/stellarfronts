@@ -89,6 +89,8 @@ export class Frame {
   studio = false;
   photograph = false;
   galaxy?: GalaxyLayer;
+  /** Observer on the disk, in galaxy units. Independent of territory and intel. */
+  horizon?: { x: number; z: number; mix: number; core: boolean };
   environment?: NebulaRegion;
   environmentMix = 0;
   shadowFocus?: { center: Point; radius: number };
@@ -106,7 +108,7 @@ export class Frame {
     this.time = time;
     this.photograph = false;
     this.delta = delta;
-    this.galaxy = this.environment = this.shadowFocus = undefined;
+    this.galaxy = this.horizon = this.environment = this.shadowFocus = undefined;
     this.environmentMix = 0;
     this.sunRadius = 0;
     this.worlds.length = this.bodies.length = this.sprites.length = this.lines.length = 0;

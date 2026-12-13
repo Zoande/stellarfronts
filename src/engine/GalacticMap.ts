@@ -67,6 +67,7 @@ export class GalacticMap {
     const c=f.camera;
     const system=flight.systemMix;
     const map=1-system;
+    if(anchor && system>0)f.horizon={x:anchor.x,z:anchor.z,mix:system,core:state.core!==false};
     const region=anchor?this.regions.get(anchor.id):undefined;
     if(region){
       f.environment=region;

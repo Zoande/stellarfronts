@@ -8,7 +8,7 @@ const inputs=[
   0,1,2,3,4,5,6,7,8,9,10, // camera directions and lens
   12,13,16,17,18,19,       // render and CSS size, stars and studio
   28,29,30,31,32,33,       // map origin, scale, opacity and core
-  35,39,43,63,             // environment seed and mix, exposure and borders
+  35,39,40,41,42,43,63,    // local sky, observer, exposure and borders
 ];
 
 export type SkyMode="direct"|"record"|"reuse";

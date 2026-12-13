@@ -77,6 +77,23 @@ test("galaxy motion, exposure and changes in ownership invalidate the cached map
   settle();
 });
 
+test("the edge-on disk follows the observer through transfers and layer changes",()=>{
+  const {frame:f,settle}=subject();
+  f.horizon={x:431,z:32,mix:.79,core:true};
+  settle();
+  f.horizon.x+=12;
+  settle();
+  f.horizon.z-=11;
+  settle();
+  f.horizon.mix=1;
+  settle();
+  f.horizon.core=false;
+  settle();
+  f.begin(.033,12);
+  assert.equal(f.horizon,undefined);
+  settle();
+});
+
 test("large outputs, moving cameras and cheap studio backdrops skip the optional HDR buffer",()=>{
   const {frame:f,next,settle}=subject();
   for(let i=0;i<8;i++){

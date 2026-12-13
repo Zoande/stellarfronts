@@ -61,7 +61,10 @@ bodies, meshes, lights, strokes and effects.
   [disk shader](../../src/engine/shaders/disk.wgsl) samples it at different heights for
   parallax and projects the stellar bulge separately. Tactical views lower the background
   exposure to keep systems and lanes readable. The camera stays inside the same nebula when
-  entering a member system.
+  entering a member system. At orbital altitude, WebGPU integrates sight lines through
+  the same spiral field from the star's map coordinates. It reuses that 1280 × 112 panorama
+  across camera turns and even bends it around black holes. WebGL 2 approximates path
+  length with an ellipse. Both place the warm core in the direction of the galactic center.
   [`Territory`](../../src/engine/Territory.ts) updates the ownership field when its inputs change.
 - [`Solar`](../../src/engine/Solar.ts) places bodies with the shared
   [orbit functions](../../src/data/SystemCoordinates.ts). Stellar activity, terrain, rings and

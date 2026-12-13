@@ -6,6 +6,9 @@ import type { Pipelines } from "./Pipelines";
 export class DiskLight {
   readonly texture:GPUTexture;
   readonly group:GPUBindGroup;
+  horizon?:GPUTexture;
+  private x?:number;
+  private z?:number;
   constructor(p:Pipelines,encoder:GPUCommandEncoder,global:GPUBindGroup) {
     const {device}=p;
     const texture=this.texture=device.createTexture({
@@ -31,5 +34,30 @@ export class DiskLight {
       pass.end();
       last=view;
     }
+  }
+
+  matches(x:number,z:number):boolean {
+    return this.x===x && this.z===z;
+  }
+
+  /** Integrate the disk once from a new system. Changing heading, altitude,
+   * exposure, the core setting or the lens can then reuse this panorama. */
+  paintHorizon(p:Pipelines,encoder:GPUCommandEncoder,global:GPUBindGroup,x:number,z:number):void {
+    this.x=x;
+    this.z=z;
+    this.horizon??=p.device.createTexture({
+      label:"Local spiral arm panorama",format:"rgba8unorm",
+      usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.TEXTURE_BINDING,
+      size:[1280,112],
+    });
+    const pass=encoder.beginRenderPass({
+      label:"Sight lines from the system",
+      colorAttachments:[{view:this.horizon.createView(),loadOp:"clear",storeOp:"store",clearValue:[0,0,0,0]}],
+    });
+    pass.setPipeline(p.paintHorizon);
+    pass.setBindGroup(0,global);
+    pass.setBindGroup(1,this.group);
+    pass.draw(3);
+    pass.end();
   }
 }

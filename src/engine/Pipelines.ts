@@ -67,6 +67,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     { binding:1, visibility:fragment, texture:{ viewDimension:"3d" } },
     { binding:2, visibility:fragment, sampler:{} },
     { binding:3, visibility:fragment, texture:{} },
+    { binding:4, visibility:fragment, texture:{} },
   ] });
   const storage = device.createBindGroupLayout({ label:"Instance stream", entries:[
     { binding:0, visibility:both, buffer:{ type:"read-only-storage" } },
@@ -96,11 +97,12 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     fragment:{ module, entryPoint:fs, targets:[{ format:target, blend:alpha ? blend : undefined }] },
     depthStencil,
   });
-  const [background,galaxy,paintDisk,diskMip,clouds,volume,integrateVolume,stars,planets,mesh,shadow,strokes,sprites,shields,bright,down,up,final] = await Promise.all([
+  const [background,galaxy,paintDisk,diskMip,paintHorizon,clouds,volume,integrateVolume,stars,planets,mesh,shadow,strokes,sprites,shields,bright,down,up,final] = await Promise.all([
     pipeline(base,cosmos,"skyVertex","skyFragment",transparent),
     pipeline(blur,cosmos,"skyVertex","galaxyFragment",transparent),
     pipeline(base,cosmos,"diskVertex","paintDisk",undefined,false,"rgba8unorm"),
     pipeline(blur,cosmos,"diskVertex","diskMip",undefined,false,"rgba8unorm"),
+    pipeline(blur,cosmos,"diskVertex","paintHorizon",undefined,false,"rgba8unorm"),
     pipeline(stream,cosmos,"cloudVertex","cloudFragment",transparent,true),
     pipeline(stream,cosmos,"cloudVertex","volumeFragment",undefined,true),
     pipeline(cloudsAndDust,cosmos,"skyVertex","integrateVolume",transparent,true),
@@ -123,7 +125,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const linear: GPUSamplerDescriptor = { magFilter:"linear", minFilter:"linear" };
   return {
     global, storage, shadows, filter, output,
-    background, galaxy, paintDisk, diskMip, clouds, volume, integrateVolume, stars, planets, mesh, shadow, strokes, sprites, shields, bright, down, up, final,
+    background, galaxy, paintDisk, diskMip, paintHorizon, clouds, volume, integrateVolume, stars, planets, mesh, shadow, strokes, sprites, shields, bright, down, up, final,
     device, format, noise:makeNoise(device),
     clamp:device.createSampler(linear),
     trilinear:device.createSampler({...linear,mipmapFilter:"linear"}),

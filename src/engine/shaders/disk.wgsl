@@ -69,6 +69,38 @@ fn layer(p: vec2f, lod: f32) -> vec4f {
   return vec4f(sq(value.r),sq(value.g),sq(value.b),value.a);
 }
 
+// The same disk, seen edge-on from one of its stars. The vertical slope
+// has quadratic spacing for extra resolution near the plane. Choose larger
+// steps and coarser spiral mips for progressively more distant arm crossings.
+@fragment fn paintHorizon(input: Plane) -> @location(0) vec4f {
+  let bearing = (input.uv.x-.5)*tau;
+  let ray = vec2f(cos(bearing),sin(bearing)*1.5);
+  let start = g.horizon.xy/diskRadii;
+  let latitude = input.uv.y*2.-1.;
+  let slope = latitude*abs(latitude)*.85;
+  var emission = vec3f(0.);
+  var trans = 1.;
+  var travel = .004;
+  for (var i=0; i<48; i++){
+    let step = .0047+f32(i)*.00173;
+    let d = travel+step*.5;
+    let p = start+d*ray;
+    let r = length(p);
+    if (r>1.17 || trans<.015) { break; }
+    let h = d*slope;
+    let z = h-.0051*sin(12.81*p.x+7.61*p.y)*sin(21.3*p.y-1.6*p.x);
+    let starDensity = exp(-abs(z)*24.);
+    let dustDensity = exp(-sq(z*53.));
+    let disk = layer(p,min(4.,.12+5.73*d));
+    let taper = 1.-smoothstep(.72,1.128,r);
+    let light = disk.rgb+mix(vec3f(.061,.026,.008),vec3f(.009,.014,.031),smoothstep(.08,.51,r))*taper;
+    emission += light*trans*step*starDensity*2.35;
+    trans *= exp(-step*(.29*taper+disk.a*8.46)*dustDensity);
+    travel += step;
+  }
+  return vec4f(sqrt(emission),1.-trans);
+}
+
 // Foreground and background clusters drift apart as the view approaches
 // the rim. Keep glints below the size of selectable star markers.
 fn cluster(p: vec2f, footprint: f32) -> f32 {
@@ -100,7 +132,7 @@ fn bulge(dir: vec3f, distance: f32) -> vec3f {
 fn spiral(dir: vec3f) -> vec3f {
   let center = g.galaxy.xyz;
   let scale = g.galaxy.w;
-  let gain = g.dust.x*g.accent.w;
+  let gain = g.dust.x*g.horizon.w;
   var core = vec3f(0);
   if (g.dust.y>.5) { core = bulge(dir,length(center)/(750.*scale)); }
   if (abs(dir.y)<.0001) { return core*gain; }

@@ -26,7 +26,7 @@ function relative(values: Float32Array, i:number, p: Point, eye: Point, w: numbe
 }
 
 export function packUniforms(a:Float32Array,f:Frame,width:number,height:number):void {
-    const c=f.camera, gal=f.galaxy, env=f.environment;
+    const c=f.camera, gal=f.galaxy, env=f.environment, sky=f.horizon;
     a.set([...c.right.tuple(),c.width*.5/c.focal,...c.up.tuple(),c.height*.5/c.focal,
       ...c.forward.tuple(),c.near,width,height,f.time,f.settings.detail,
       c.width,c.height,+f.backgroundStars,+f.studio]);
@@ -34,8 +34,9 @@ export function packUniforms(a:Float32Array,f:Frame,width:number,height:number):
     a.set([...f.sunColor,f.clouds.length],24);
     relative(a,28,gal?.origin??c.eye,c.eye,gal?.scale??1);
     const def = NEBULA_DEFINITIONS[env?.kind??"standard"];
-    a.set([gal?.opacity??0,+(gal?.core??false),env ? NEBULA_KINDS.indexOf(env.kind) : -1,
-      (env?.id??0)*f.environmentMix,...def.color,f.environmentMix,...def.accentColor,gal?.exposure??1],32);
+    a.set([gal?.opacity??0,+(gal?.core??sky?.core??false),env ? NEBULA_KINDS.indexOf(env.kind) : -1,
+      (env?.id??0)*f.environmentMix,...def.color,f.environmentMix,
+      sky?.x??0,sky?.z??0,sky?.mix??0,gal?.exposure??1],32);
 
     const focus=f.settings.shadows && f.shadowFocus;
     if (focus) {

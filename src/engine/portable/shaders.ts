@@ -5,7 +5,7 @@ precision highp float;
 precision highp int;
 precision highp sampler3D;
 layout(std140) uniform Scene {
-  vec4 right,up,forward,screen,viewport,sun,sunlight,galaxy,dust,cloud,accent;
+  vec4 right,up,forward,screen,viewport,sun,sunlight,galaxy,dust,cloud,horizon;
   vec4 shadowX,shadowY,shadowZ,shadowOrigin,effects,lamps[16];
   vec4 orbit,worlds[32];
 };
@@ -96,9 +96,40 @@ float pinpoints(vec3 d,float density,float cutoff){
   float dd=dot(uv,uv)/sq(size);
   return step(cutoff,h)*((.168+1.12*power)*exp(-dd)+.012*power*exp(-dd*.13));
 }
+// Approximate the length of the view through the disk without allocating
+// a second map in compatibility mode. The direction to the core is exact.
+vec3 stellarBand(vec3 dir,float broad,float fractures,vec3 warp){
+  vec3 center=-vec3(horizon.x,0.,horizon.y)/750.;
+  float along=max(0.,dot(center,dir));
+  vec3 delta=center-dir*along;
+  float rho=length(delta*vec3(1.,2.15,1.276)),r=length(delta);
+  vec3 gold=mix(vec3(1.,.303,.082),vec3(1.,.794,.49),exp(-r*7.9));
+  vec3 core=gold*(.139*exp(-rho*7.7)+.75*exp(-rho*19.7)+1.55*exp(-r*86.))
+    *smoothstep(0.,.21,length(center))*dust.y;
+  float alt=dir.y+broad*.063+warp.x*.036+fractures*.027;
+  if(abs(alt)>.631)return core;
+  vec3 p=vec3(horizon.x*.048,3.8,horizon.y*.048)+dir*21.954+warp*.764;
+  float scatter=fbm(p+fractures*.514);
+  float ridge=fbm(twist*(6.182*p+1.12*scatter+2.35*fractures));
+  float billows=.412*broad+.49*fractures+.53*scatter+.393*ridge;
+  float soot=smoothstep(-.018,.42,billows+.24*warp.z);
+  float h=abs(alt+.045*scatter+.012*ridge);
+  float lane=exp(-h*16.);
+  float light=sq(sat(.743+billows*.611));
+  vec3 tint=mix(vec3(.133,.581,1.),vec3(.961,.247,.184),smoothstep(-.19,.13,scatter+warp.z));
+  vec2 start=horizon.xy/vec2(750,500),ray2=dir.xz*vec2(1.,1.5);
+  float b=dot(start,ray2),d=dot(ray2,ray2);
+  float reach=(sqrt(max(0.,b*b+(1.15-dot(start,start))*d))-b)/max(.001,d);
+  float thickness=exp(-h*7.)*sat(reach*.737);
+  vec3 blue=mix(vec3(.079,.193,.426),vec3(.362,.171,.414),smoothstep(-.22,.19,warp.z));
+  vec3 halo=(blue*thickness*.289+tint*lane*.104)*(.234+light*1.54);
+  float laneDust=exp(-h*54.)*smoothstep(-.26,.224,billows-.19*warp.y);
+  float obscured=sat(.243*thickness+.78*soot*exp(-h*6.)+.57*laneDust);
+  return (core+halo*(1.-smoothstep(.32,.626,abs(alt))))*(1.-.921*obscured);
+}
 vec3 space(vec3 dir){
   if(viewport.w>.5)return mix(vec3(.002,.003,.009),vec3(.012,.036,.061),sat(dot(dir,forward.xyz)));
-  vec3 p=dir*3.4+vec3(8,3,1)+dust.w*.028;
+  vec3 p=dir*3.4+vec3(8,3,1)+dust.w*.028+vec3(horizon.x,0.,horizon.y)*(.00036*horizon.z);
   vec3 bend=noise3D(p*1.37)-.5;
   float haze=fbm(p+bend*.44);
   float arc=dot(dir,normalize(vec3(-.37,.54,-.58)))+.24+haze*.14;
@@ -109,6 +140,7 @@ vec3 space(vec3 dir){
   float band=exp(-abs(arc)*6.);
   vec3 c=vec3(.0019,.0038,.010)+(.021+.33*exp(-edge*18.)+.13*band)*hue*light*(1.-.89*exp(-edge*71.));
   c+=vec3(.002,.004,.012)*sat(.49+2.*haze);
+  if(horizon.z>0.)c+=horizon.z*(1.-.41*cloud.w)*stellarBand(dir,haze,structure,bend);
   if(viewport.z>.5)c+=vec3(.667,.816,1.)*(pinpoints(dir,207.,.957)*(.123+band*.258)+pinpoints(dir,64.,.958)*.638);
   return c;
 }
@@ -171,7 +203,7 @@ void main(){
         smoothstep(.018,.19,r)*(1.-.77*veil);
       core*=1.-veil*.91;
     }
-    c+=(core+disk)*dust.x*accent.w;
+    c+=(core+disk)*dust.x*horizon.w;
   }
   if(effects.w>.5 && abs(dir.y)>.001){
     float d=galaxy.y/dir.y;

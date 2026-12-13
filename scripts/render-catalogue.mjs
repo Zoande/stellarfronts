@@ -116,11 +116,12 @@ await renderBrowser(async ({page, portable}) => {
       sky.camera.update(w,h);
       sky.backgroundStars = false;
       sky.settings.bloom = false;
-      const sample = async (core, cinematic=true, beta=.785) => {
+      const sample = async (core, cinematic=true, beta=.785, horizon) => {
         sky.begin(1/60,0);
         sky.camera.beta = beta;
         sky.camera.update(w,h);
-        if(core !== null) map.draw(sky,flight,{known:null,visible:null,core,cinematic});
+        if(horizon) sky.horizon=horizon;
+        else if(core !== null) map.draw(sky,flight,{known:null,visible:null,core,cinematic});
         renderer.render(sky,w,h);
         const snapshot = new Image();
         snapshot.src = canvas.toDataURL();
@@ -148,6 +149,25 @@ await renderBrowser(async ({page, portable}) => {
         saved:difference(full,recorded), reused:difference(full,reused),
         tilt:difference(full,low), stale:difference(empty,await sample(null)), repeat:difference(full,await sample(true)),
       };
+      // Same camera above opposite sides of the disk, facing +Z. One looks at
+      // the galactic center and the other looks away. Revisit the first star
+      // after the sky cache has settled on the second one.
+      const orbit=(z,core=true,mix=1)=>sample(null,true,1.492,{x:0,z,core,mix});
+      const inward=await orbit(-397);
+      const muted=await orbit(-397,false);
+      const outward=await orbit(397);
+      await orbit(397);
+      await orbit(397);
+      await orbit(397);
+      const back=await orbit(-397);
+      Object.assign(stats,{
+        bulge:difference(inward,muted),
+        direction:difference(inward,outward),
+        revisit:difference(inward,back),
+        faded:difference(await orbit(-397,true,0),await sample(null,true,1.492)),
+      });
+      if(stats.bulge<3 || stats.direction<4 || stats.revisit>.02 || stats.faded>.02)
+        throw new Error("Orbital sky regression "+JSON.stringify(stats));
       if(stats.arms<1.6 || stats.core<.75 || stats.exposure<.5 || stats.tilt<5 ||
         stats.saved>.02 || stats.reused>.02 || stats.stale>.02 || stats.repeat>.02)
         throw new Error("Galaxy regression "+JSON.stringify(stats));

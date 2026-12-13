@@ -90,13 +90,14 @@ export class Batches {
     });
   }
 
-  private bindGlobals():GPUBindGroup {
+  private bindGlobals(horizon=this.disk?.horizon):GPUBindGroup {
     const pipes=this.pipes;
     return pipes.device.createBindGroup({ layout:pipes.global, entries:[
       { binding:0,resource:{ buffer:this.globals } },
       { binding:1,resource:pipes.noise.createView() },
       { binding:2,resource:pipes.repeat },
       { binding:3,resource:this.territory.createView() },
+      { binding:4,resource:(horizon??this.territory).createView() },
     ] });
   }
 
@@ -184,10 +185,19 @@ export class Batches {
       this.calls++;
     }
   }
-  prepareDisk(encoder:GPUCommandEncoder):void {
-    if(this.disk)return;
-    this.disk=new DiskLight(this.pipes,encoder,this.global);
-    this.calls+=this.disk.texture.mipLevelCount;
+  prepareDisk(encoder:GPUCommandEncoder,sky:Frame["horizon"]):void {
+    if(!this.disk){
+      this.disk=new DiskLight(this.pipes,encoder,this.global);
+      this.calls+=this.disk.texture.mipLevelCount;
+    }
+    const disk=this.disk;
+    if(sky && !disk.matches(sky.x,sky.z)){
+      // The write pass must not bind its own target for reading.
+      const first=!disk.horizon;
+      disk.paintHorizon(this.pipes,encoder,first?this.global:this.bindGlobals(this.territory),sky.x,sky.z);
+      if(first)this.global=this.bindGlobals();
+      this.calls++;
+    }
   }
 
   volumes(pass:GPURenderPassEncoder,count:number):void {
@@ -241,6 +251,7 @@ export class Batches {
   dispose():void {
     this.territory.destroy();
     this.disk?.texture.destroy();
+    this.disk?.horizon?.destroy();
     this.globals.destroy();
     for (const stream of [this.sprite,this.cloud,this.body,this.model,this.stroke,this.shield]) stream.dispose();
     for (const gpu of this.models.values()) {
