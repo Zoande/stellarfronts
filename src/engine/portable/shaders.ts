@@ -7,11 +7,41 @@ precision highp sampler3D;
 layout(std140) uniform Scene {
   vec4 right,up,forward,screen,viewport,sun,sunlight,galaxy,dust,cloud,accent;
   vec4 shadowX,shadowY,shadowZ,shadowOrigin,effects,lamps[16];
+  vec4 orbit,worlds[32];
 };
 uniform sampler3D noiseMap;
 const float pi=3.141592654;
 float sq(float a){return a*a;}
 float sat(float a){return clamp(a,0.,1.);}
+// Disk overlap approximation for compatibility mode. Match the limits
+// of complete and annular eclipses, then interpolate across the penumbra.
+vec4 orbitalLight(vec3 hit,vec3 N,vec3 receiver,bool surface) {
+  vec3 path=sun.xyz-hit;
+  float pathSq=max(.00001,dot(path,path));
+  float visibility=1.;
+  vec3 bounce=vec3(0);
+  for(int i=0;i<16;i++){
+    if(i>=int(orbit.y))break;
+    vec4 b=worlds[2*i],t=worlds[2*i+1];
+    if(surface && all(equal(b.xyz,receiver)))continue;
+    vec3 delta=b.xyz-hit;
+    float z=dot(delta,path)/pathSq;
+    if(z>0. && z<1.){
+      float s=max(.00001,orbit.x*z);
+      float gap=length(delta-path*z);
+      float coverage=min(1.,sq(b.w/s))*(1.-smoothstep(abs(b.w-s),b.w+s,gap));
+      visibility=min(visibility,1.-coverage*t.w);
+    }
+    if(!surface){
+      float area=sq(b.w)/max(dot(delta,delta),sq(b.w));
+      vec3 direction=normalize(delta);
+      float phase=sq(sat(.56-.48*dot(direction,normalize(sun.xyz-b.xyz))));
+      float facing=sat(dot(direction,N)+.32*sqrt(area));
+      bounce+=mix(vec3(.61),t.rgb,.73)*(.61*facing)*area*phase*t.w;
+    }
+  }
+  return vec4(bounce,visibility);
+}
 float hash(vec2 p) {
   vec3 v=fract(p.xyx*vec3(.1031,.103,.0973));
   v+=dot(v,v.yzx+33.33);
@@ -369,11 +399,12 @@ void main(){
         albedo=mix(albedo,kind==4?vec3(.711,.437,.241):vec3(1.),clouds);
       }
     }
-    rgb=albedo*(.088+max(0.,nl)*1.21)*mix(sunlight.rgb,vec3(1),.491);
-    rgb+=vec3(.881,.836,.738)*pow(sat(dot(normalize(L-dir),norm)),124.)*sea*(1.-clouds);
+    float eclipse=orbit.z>.5?orbitalLight(sphere.xyz+norm*sphere.w,norm,sphere.xyz,true).w:1.;
+    rgb=albedo*(.026+(.062+max(0.,nl)*1.21)*eclipse)*mix(sunlight.rgb,vec3(1),.491);
+    rgb+=vec3(.881,.836,.738)*pow(sat(dot(normalize(L-dir),norm)),124.)*sea*(1.-clouds)*eclipse;
     float city=smoothstep(.482,.699,n(v*61.)*.36+fbm(v*4.33)+.32*data.z);
     rgb+=vec3(1,.513,.129)*city*data.z*(1.-day)*(1.-sea)*(1.-clouds);
-    if(kind!=0)rgb+=tint.rgb*fresnel*(.09+.84*day);
+    if(kind!=0)rgb+=tint.rgb*fresnel*(.09+.84*day*eclipse);
     rgb*=mask;
     alpha=mask;
     if(kind!=0)rgb+=tint.xyz*exp(-abs(1.-impact)*54.)*(.018+day*.349);
@@ -406,6 +437,7 @@ void main(){
           float density=rings((r-1.24)/span,footprint);
           float a=1.-exp(-density*min(3.15,.85/abs(oblique)));
           float shade=dot(q,L)<0.?.022+.978*smoothstep(1.-.086*r,1.+.086*r,length(cross(q,L))):1.;
+          if(orbit.z>.5)shade*=.023+.977*orbitalLight(sphere.xyz+q*sphere.w,norm,sphere.xyz,true).w;
           vec3 low=kind==9?vec3(.041,.107,.166):vec3(.142,.092,.057);
           vec3 high=kind==9?vec3(.715,.883,.993):vec3(.958,.812,.613);
           rgb=mix(rgb,mix(low,high,density)*shade*(.41+.71*sqrt(abs(angle))),a);
@@ -468,10 +500,11 @@ void main(){
   float glaze=smoothstep(.49,.76,min(albedo.r,min(albedo.g,albedo.b)));
   albedo*=mix(vec3(1),vec3(.813,.733,.654),glaze);
   float nl=sat(dot(L,N));
-  vec3 key=mix(sunlight.rgb,vec3(1),.18)*sun.w*.467;
+  vec4 surroundings=orbitalLight(relativePos,N,vec3(0),false);
+  vec3 key=mix(sunlight.rgb,vec3(1),.18)*sun.w*.467*surroundings.w;
   float spec=pow(sat(dot(normalize(eye+L),N)),45.+k*59.);
   float rim=pow(1.-sat(dot(eye,N)),3.);
-  vec3 color=albedo*(vec3(.123,.156,.223)*(.68+.32*N.y)+nl*key*(1.-.71*k));
+  vec3 color=albedo*(vec3(.123,.156,.223)*(.68+.32*N.y)+nl*key*(1.-.71*k)+surroundings.rgb);
   float reflection=reflect(-eye,N).y;
   float stripe=exp(-sq((reflection-.26)*7.));
   color+=mix(vec3(.054),albedo,k)*vec3(.49,.749,1.)*(stripe*.58+.083)*(.39+rim);

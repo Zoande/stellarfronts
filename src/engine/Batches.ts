@@ -1,3 +1,4 @@
+import { SCENE_FLOATS } from "./OrbitalLight";
 import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "./Territory";
 import type { Frame, ModelInstance } from "./Frame";
 import { packUniforms,packBodies,packGroup,packEffects } from "./InstanceData";
@@ -48,7 +49,7 @@ export class Batches {
   private readonly groups = new Map<Model, ModelInstance[]>();
   private readonly meshes: Draw[] = [];
   private readonly order: boolean[] = [];
-  private readonly uniformArray = new Float32Array(128);
+  private readonly uniformArray = new Float32Array(SCENE_FLOATS);
   private readonly globals: GPUBuffer;
   private readonly model: Stream;
   private readonly sprite: Stream;

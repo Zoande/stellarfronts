@@ -120,6 +120,43 @@ await renderBrowser(async ({page, portable}) => {
       if (windows < 32 || stale > 4) throw new Error("Night lighting regression " + [windows, stale]);
       return windows;
     };
+    // Put the caster behind the camera. The central 8x8 sample must
+    // darken gradually as the apparent disk grows, with identical surface,
+    // clouds and viewpoint. Removing it must restore the original image.
+    window.checkEclipse = async () => {
+      const strip = document.createElement("canvas");
+      strip.width = 352;
+      strip.height = 212;
+      const ctx = strip.getContext("2d", {willReadFrequently: true});
+      const c = frame.camera;
+      c.update(strip.width, strip.height);
+      const sample = async (radius) => {
+        frame.begin(1 / 60, 3.5);
+        scene.show(catalogue.planets.find(entry => entry.kind === "Grassland"), 0);
+        scene.draw(frame);
+        const facing = c.eye.normalized();
+        frame.sun = facing.scale(24);
+        frame.sunRadius = 2.2;
+        if (radius) frame.planet(facing.scale(8), radius, "Barren", "umbra-46");
+        if (frame.bodies.length !== 1) throw new Error("Caster unexpectedly visible");
+        renderer.render(frame, strip.width, strip.height);
+        const snapshot = new Image();
+        snapshot.src = canvas.toDataURL();
+        await snapshot.decode();
+        ctx.drawImage(snapshot, 0, 0);
+        const pixels = ctx.getImageData(strip.width/2-4, strip.height/2-4, 8, 8).data;
+        let energy = 0;
+        for (let i=0; i<pixels.length; i+=4) energy += pixels[i]+pixels[i+1]+pixels[i+2];
+        return energy / (64*3);
+      };
+      const lit = await sample(0);
+      const annular = await sample(.5);
+      const total = await sample(.95);
+      const recovered = await sample(0);
+      if (lit-annular < 4 || annular-total < 10 || Math.abs(lit-recovered)>.1)
+        throw new Error("Eclipse regression " + [lit, annular, total, recovered]);
+      return [lit, annular, total, recovered].map(v=>Math.round(v));
+    };
     window.disposeScene = () => { renderer.dispose(); scene.dispose(); };
     return Object.keys(catalogue);
   }, portable);
@@ -133,6 +170,7 @@ await renderBrowser(async ({page, portable}) => {
   }
   const windows = await page.evaluate(() => window.checkSettlement());
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
+  console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
   await page.evaluate(() => window.disposeScene());
 });

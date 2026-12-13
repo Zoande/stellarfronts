@@ -12,6 +12,7 @@ const installations: StarbaseBuildingKind[] = [
   "listeningStation","shipyard","solarArray","hydroponicsBay","researchAnnex",
   "alloyAssemblyDock","orbitalFabricator","mineralHarvester","logisticsDepot",
 ];
+export const MID_TRANSIT = 54;
 const identity = new Pose();
 const simulation = {kind: "cruiser", fraction: .62} as const;
 const gas = (kind: PlanetType) => kind === PlanetType.Gaseous || kind === PlanetType.Methane;
@@ -35,6 +36,7 @@ export class Exhibit {
   private magnification = 1;
   private first = true;
   private option = 0;
+  transit = MID_TRANSIT;
   paint = 0;
   rotating = false;
   cinematic = false;
@@ -46,6 +48,7 @@ export class Exhibit {
       this.paint=paint;
       return;
     }
+    this.transit=MID_TRANSIT;
     this.selected=entry;
     this.option=option;
     this.paint=paint;
@@ -114,6 +117,8 @@ export class Exhibit {
       const ring=gas(item.kind);
       distance=Math.hypot(1,c.focal/scale*(ring?1.33:1.082));
       if(ring)distance=Math.max(distance,c.focal*2.013/(c.width*halfWidth));
+      // Leave space for the foreground satellite in the default view.
+      if(this.option===3)distance=Math.max(distance*1.078,2.01+c.focal*1.082/(c.width*halfWidth));
     }else if(item.section==="stars"){
       const reach=item.kind===StarType.BlackHole?3.72:item.kind===StarType.Pulsar?6.86:
         item.kind===StarType.NeutronStar?3.53:1.324;
@@ -168,6 +173,21 @@ export class Exhibit {
       const settled=item.kind===PlanetType.Grassland||item.kind===PlanetType.Jungle||item.kind===PlanetType.Tundra;
       const id=item.kind===PlanetType.Grassland?"star-6-planet-1":"survey-"+item.kind;
       f.planet(ORIGIN,1,item.kind,id,settled?.934:0,1,gas(item.kind)?1.938:0);
+      // Only the Observatory stages this alignment. In a game the same
+      // shader uses the actual star and the known orbiting worlds.
+      if(this.option===3){
+        const ring=gas(item.kind);
+        const angle=ring?.345:.456;
+        const sun=new Vec3(-Math.sin(angle),ring?.221:.28,-Math.cos(angle)).normalized();
+        f.sun=sun.scale(22);
+        f.sunRadius=ring?1.65:2.31;
+        const side=sun.cross(new Vec3(0,1,0)).normalized();
+        const inclination=side.cross(sun).scale(ring?-.19:-.04);
+        const radial=sun.scale(ring?2.54:2.1).add(inclination);
+        const theta=(clamp(this.transit,0,100)-50)*.019;
+        const satellite=radial.scale(Math.cos(theta)).add(side.scale(radial.length()*Math.sin(theta)));
+        f.planet(satellite,ring?.309:.243,PlanetType.Barren,"umbra-46");
+      }
       if(!small)f.clouds.push({center:stage(.865,.461,40),region:veil,radius:24,alpha:.338});
     }else if(item.section==="stars"){
       f.star(ORIGIN,1,item.kind,12);

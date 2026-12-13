@@ -49,7 +49,7 @@
   border-bottom: 1px solid var(--line);
   pointer-events: none;
 }
-.obs-header :is(a,button), .obs-about button { pointer-events: auto; }
+.obs-header :is(a,button), .obs-about :is(button,input) { pointer-events: auto; }
 .obs .obs-brand {
   width: max-content;
   display: flex;
@@ -189,6 +189,23 @@
 }
 .obs-switch button:hover { color: white; }
 .obs-switch button[aria-pressed=true] { background: #88e6ef; color: #03151d; font-weight: 670; }
+.obs-transit {
+  margin-top: 13px;
+  max-width: 290px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 13px;
+  color: var(--mist);
+}
+.obs-transit input {
+  flex: 1;
+  min-width: 0;
+  cursor: ew-resize;
+  margin: 0;
+  height: 28px;
+  accent-color: var(--aqua);
+}
 .obs-paint {
   margin-top: 21px;
   display: flex;
@@ -295,6 +312,7 @@
   .obs .obs-brand { gap: 7px; font-size: 16px; }
   .obs .obs-tool { width: 36px; height: 36px; }
   .obs-switch button { padding: 9px 8px; }
+  .obs-switch[data-options="4"] button { padding-inline: 6px; }
   .obs-about { width: 29vw; }
   .obs-paint { gap: 0; }
 }
@@ -341,6 +359,8 @@
   .obs-description { font-size: clamp(13px, 1.7vh, 17px); max-width: 32em; line-height: 1.4; }
   .obs-settings { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .obs-switch button { padding: 8px clamp(13px, 4vw, 35px); font-size: clamp(12px, 1.6vh, 15px); }
+  .obs-switch[data-options="4"] button { padding-inline: clamp(8px, 3.1vw, 23px); }
+  .obs-transit { margin-top: 0; width: 96%; }
   .obs-paint { margin: 0; gap: 4px; }
   .obs-paint button { width: 36px; height: 36px; }
   .obs-paint > span { display: none; }
@@ -382,6 +402,7 @@
   .obs-class { justify-content: flex-start; font-size: 10px; }
   .obs-settings { align-items: flex-start; margin: 0; }
   .obs-switch button { font-size: 11px; padding: 5px 6px; }
+  .obs-switch[data-options="4"] button { padding-inline: 4px; }
   .obs-paint { margin: 5px 0 0; }
   .obs-paint > span { display: none; }
   .obs-reel button { flex-basis: 94px; }

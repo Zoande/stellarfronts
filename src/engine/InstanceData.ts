@@ -3,6 +3,7 @@ import { NEBULA_DEFINITIONS, NEBULA_KINDS } from "../data/Nebula";
 import { Body, Frame, ModelInstance, StarSprite } from "./Frame";
 import { clamp, Point, Pose, RGB, Vec3 } from "./math";
 import { bodyAxis, bodySeed } from "./StellarAtmosphere";
+import { hasConjunction, MAX_WORLDS } from "./OrbitalLight";
 // Explicit shader IDs keep the generated geography independent of enum order.
 const STAR_IDS: Record<StarType, number> = {
   [StarType.B]:-1, [StarType.A]:-2, [StarType.F]:-3, [StarType.G]:-4,
@@ -48,6 +49,15 @@ export function packUniforms(a:Float32Array,f:Frame,width:number,height:number):
       relative(a,64+i*8,lamp.center,c.eye,lamp.radius);
       a.set([...lamp.color,lamp.power],68+i*8);
     });
+
+    const count=f.sunRadius>0?Math.min(MAX_WORLDS,f.worlds.length):0;
+    a.set([f.sunRadius,count,+hasConjunction(f.worlds,f.sun,f.sunRadius),0],128);
+    for(let i=0;i<count;i++){
+      const body=f.worlds[i];
+      relative(a,132+i*8,body.center,c.eye,body.radius);
+      const color=ATMOSPHERES[body.type as PlanetType][1];
+      a.set([...color,body.alpha],136+i*8);
+    }
 }
 
 export function packBodies(f:Frame,values:Float32Array,order:boolean[]):void {

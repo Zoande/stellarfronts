@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Controls } from "../engine/Controls";
 import { Viewport } from "../engine/Viewport";
-import { Exhibit } from "../observatory/Exhibit";
+import { Exhibit, MID_TRANSIT } from "../observatory/Exhibit";
 import { catalogue, paints, sections, type Entry, type Section } from "../observatory/catalogue";
 import { saveView } from "../engine/Capture";
 import { Icon, Tool } from "../observatory/Buttons";
@@ -61,6 +61,7 @@ export default function ObservatoryPage() {
   const rig=useRef<Rig|null>(null);
   const [selection, setSelection]=useState(initialView);
   const {entry,option,paint}=selection;
+  const [transit,setTransit]=useState(MID_TRANSIT);
   const [hidden,setHidden]=useState(false);
   const [rotating,setRotating]=useState(false);
   const [saving,setSaving]=useState(false);
@@ -80,13 +81,14 @@ export default function ObservatoryPage() {
     void view.init().then(()=>view.start(exhibit.draw));
     const key=(e:KeyboardEvent)=>{
       if(e.ctrlKey||e.altKey||e.metaKey||e.defaultPrevented)return;
+      if(e.target instanceof HTMLInputElement && e.key.startsWith("Arrow"))return;
       if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
         setSelection(old=>{
           const items=catalogue[old.entry.section];
           const delta=e.key==="ArrowRight"?1:-1;
           return {...old,option:0,entry:items[(items.indexOf(old.entry)+delta+items.length)%items.length]};
         });
-      }else if(e.key==="0")exhibit.reset();
+      }else if(e.key==="0"){ exhibit.reset(); setTransit(MID_TRANSIT); }
       else if(e.key==="+"||e.key==="="||e.key==="-")exhibit.zoom(e.key==="-"?.21:-.21);
       else if(e.key==="Escape")setHidden(false);
       else if(!e.repeat&&e.code==="KeyC")setHidden(h=>!h);
@@ -111,6 +113,13 @@ export default function ObservatoryPage() {
     if(paint&&livery)query.set("paint",paints[paint].name);
     history.replaceState(null,"","?"+query);
   },[entry,option,paint,livery]);
+
+  useEffect(()=>{
+    setTransit(MID_TRANSIT);
+  },[entry,option]);
+  useEffect(()=>{
+    if(rig.current)rig.current.exhibit.transit=transit;
+  },[transit]);
 
   useEffect(()=>{
     if(!rig.current)return;
@@ -156,10 +165,15 @@ export default function ObservatoryPage() {
           <p className="obs-description">{entry.description}</p>
         </div>
         <div className="obs-settings">
-          <div className="obs-switch" role="group" aria-label="View">
+          <div className="obs-switch" data-options={entry.options.length} role="group" aria-label="View">
             {entry.options.map((label,i)=><button type="button" key={label} aria-pressed={i===option}
               onClick={()=>setSelection({...selection,option:i})}>{label}</button>)}
           </div>
+          {entry.section==="planets"&&option===3&&<label className="obs-transit">
+            <span>Transit</span>
+            <input type="range" min="0" max="100" step="1" value={transit}
+              onChange={event=>setTransit(event.currentTarget.valueAsNumber)} />
+          </label>}
           {livery&&<div className="obs-paint" role="group" aria-label="Livery">
             <span>Livery</span>
             {paints.map((p,i)=><button type="button" key={p.name} aria-pressed={i===paint} title={p.name}
@@ -172,7 +186,7 @@ export default function ObservatoryPage() {
       <div className="obs-tools">
         <Tool icon={rotating?"pause":"orbit"} title={rotating?"Stop rotation":"Auto rotate"}
           aria-pressed={rotating} onClick={()=>setRotating(!rotating)} />
-        <Tool icon="reset" title="Reset view (0)" onClick={()=>{setRotating(false);rig.current?.exhibit.reset();}} />
+        <Tool icon="reset" title="Reset view (0)" onClick={()=>{setRotating(false);setTransit(MID_TRANSIT);rig.current?.exhibit.reset();}} />
         <Tool icon="photo" title="Save image" disabled={saving} onClick={capture} />
         <Tool icon="clean" title="Hide controls (C)" onClick={()=>setHidden(true)} />
       </div>

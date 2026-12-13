@@ -102,7 +102,7 @@ export const catalogue: Record<Section,Entry[]> = {
   }),
   planets: (Object.keys(worlds) as PlanetType[]).map(kind => ({
     section:"planets",kind,name:worlds[kind][0],caption:kind+" world",label:kind,description:worlds[kind][1],
-    options:["Daylight","Dusk","Night"],
+    options:["Daylight","Dusk","Night","Eclipse"],
   })),
   stars: (Object.keys(stars) as StarType[]).map(kind => {
     const label=kind.length===1?"Class "+kind:kind;

@@ -149,7 +149,8 @@ fn panel(p: vec2f) -> Cladding {
   let reflection = reflect(-eye,normal);
   let stripe = exp(-sq((reflection.y-.26)*7.));
   let frost = vec3f(.279,.561,.932)*pow(sat(dot(normal,normalize(vec3f(.78,.32,-.57)))),4.);
-  var light = key*shadow+albedo*fill;
+  let surroundings = orbitalLight(input.relative,normal,reflection);
+  var light = key*shadow*surroundings.a+albedo*(fill+surroundings.rgb);
   light += frost*(albedo*.46+.14)*(.43+rim);
   let base = mix(vec3f(.054),albedo,metal);
   let horizon = exp(-sq((reflection.y+.191)*9.));

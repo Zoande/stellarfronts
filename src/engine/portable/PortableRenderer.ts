@@ -1,3 +1,4 @@
+import { SCENE_FLOATS } from "../OrbitalLight";
 import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "../Territory";
 import type { Frame, ModelInstance } from "../Frame";
 import { packBodies, packEffects, packModel, packUniforms } from "../InstanceData";
@@ -71,7 +72,7 @@ export class PortableRenderer implements Renderer {
   private territory!:WebGLTexture;
   private lastField?:TerritoryField;
   private version=-1;
-  private constants=new Float32Array(128);
+  private constants=new Float32Array(SCENE_FLOATS);
   private streams!:Record<Exclude<Pipeline,"sky">,Stream>;
   private meshes=new Map<Model,Mesh>();
   private instances=new Map<Model,ModelInstance[]>();

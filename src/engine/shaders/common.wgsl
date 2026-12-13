@@ -22,6 +22,8 @@ struct Uniforms {
   shadowOrigin: vec4f,
   effects: vec4f,  // bloom, lamps, reduced motion
   lamps: array<Lamp, 8>,
+  orbit: vec4f, // stellar radius, world count, possible conjunction
+  worlds: array<Lamp, 16>,
 };
 @group(0) @binding(0) var<uniform> g: Uniforms;
 @group(0) @binding(1) var noiseMap: texture_3d<f32>;

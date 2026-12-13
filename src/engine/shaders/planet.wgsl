@@ -395,7 +395,8 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
       slopeLight = mix(slopeLight,diffuse,sky);
     }
   }
-  var shadow = 1.;
+  let eclipse = planetaryShadow(b.center.xyz+normal*b.center.w,b.center.xyz);
+  var shadow = eclipse;
   let angle = dot(b.axis.xyz,light);
   if (b.tint.w > 1.24 && abs(angle)>.0001) {
     let dist = -dot(b.axis.xyz,normal)/angle;
@@ -403,7 +404,7 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
       let ring = length(normal+light*dist);
       let coverage = .007+.57/max(px*abs(angle),.1);
       let optical = ringDensity((ring-1.24)/(b.tint.w-1.24),seed,coverage);
-      shadow = exp(-optical*min(3.43,1.14/abs(angle)));
+      shadow *= exp(-optical*min(3.43,1.14/abs(angle)));
     }
   }
   let hue = mix(vec3f(1.),g.sunlight.rgb,.57);
@@ -417,7 +418,7 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
   if (kind==DUST) {
     haze += b.tint.rgb*(.081*pow(limb,.62)+.037)*smoothstep(-.292,.207,incidence);
   }
-  return lit+ambient+night+(scattering+haze)*air;
+  return lit+ambient+night+(scattering+haze)*air*(.15+.85*eclipse);
 }
 
 // Integrate an exponential emission profile between two samples instead
@@ -513,7 +514,8 @@ fn aurora(b: Body, offset: vec3f, d: f32, ray: vec3f, light: vec3f, px: f32) -> 
       let bright = select(vec3f(.958,.812,.613),vec3f(.715,.883,.993),ice);
       let hue = mix(low,bright,density);
       let saturation = .41+.71*sqrt(abs(dot(b.axis.xyz,light)));
-      let ring = hue*shade*mix(g.sunlight.xyz,vec3f(1.),.38)*saturation;
+      let eclipse = planetaryShadow(b.center.xyz+hit*b.center.w,b.center.xyz);
+      let ring = hue*shade*mix(g.sunlight.xyz,vec3f(1.),.38)*saturation*(.023+.977*eclipse);
       result = mix(result,vec4f(ring,1.),opacity);
       if(opacity>.1){ distance=t; }
     }

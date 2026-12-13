@@ -82,6 +82,7 @@ export class Frame {
   sun: Point = new Vec3(-30, 12, 4);
   sunColor: RGB = [1, .83, .67];
   sunPower = 2.45;
+  sunRadius = 0;
   backgroundStars = true;
   studio = false;
   photograph = false;
@@ -90,6 +91,8 @@ export class Frame {
   environmentMix = 0;
   shadowFocus?: { center: Point; radius: number };
   readonly bodies: Body[] = [];
+  /** Authorized planets, including off-screen bodies that can cast a shadow. */
+  readonly worlds: Body[] = [];
   readonly sprites: (StarSprite | Exhaust)[] = [];
   readonly lines: Stroke[] = [];
   readonly instances: ModelInstance[] = [];
@@ -102,7 +105,8 @@ export class Frame {
     this.delta = delta;
     this.galaxy = this.environment = this.shadowFocus = undefined;
     this.environmentMix = 0;
-    this.bodies.length = this.sprites.length = this.lines.length = 0;
+    this.sunRadius = 0;
+    this.worlds.length = this.bodies.length = this.sprites.length = this.lines.length = 0;
     this.instances.length = this.clouds.length = this.lights.length = 0;
   }
 
@@ -113,6 +117,7 @@ export class Frame {
   star(center: Point, radius: number, type: StarType, id: number, alpha = 1): void {
     const config = STAR_TYPES[type];
     this.sun = center;
+    this.sunRadius = radius;
     this.sunColor = config.color;
     this.sunPower = type === StarType.BlackHole ? 1.45 : 2.55;
     const seed = config.kind === "main-sequence" || config.kind === "red-giant" || config.kind === "brown-dwarf"
@@ -130,8 +135,10 @@ export class Frame {
     const seed = hashString(id);
     const giant = type === PlanetType.Gaseous || type === PlanetType.Methane;
     const ring = rings ?? (giant && seed % 3 !== 0 ? 1.78 + (seed % 7) * .075 : 0);
-    if (alpha <= 0 || !this.camera.extent(center, radius * Math.max(ring, 1.15))) return;
-    this.bodies.push({ center, radius, type, seed, cities: clamp(cities), ring, alpha });
+    if (alpha <= 0) return;
+    const planet = { center, radius, type, seed, cities: clamp(cities), ring, alpha };
+    this.worlds.push(planet);
+    if (this.camera.extent(center, radius * Math.max(ring, 1.15))) this.bodies.push(planet);
   }
 
   model(model: Model, pose: Pose, paint: RGB = DEFAULT_PAINT, damage = 0, highlight = 0): void {

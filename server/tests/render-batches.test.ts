@@ -1,3 +1,4 @@
+import { SCENE_FLOATS } from "../../src/engine/OrbitalLight";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Frame } from "../../src/engine/Frame";
@@ -14,7 +15,7 @@ test("a shadow batch keeps the scaled meshes grazing any light-space plane",()=>
   f.shadowFocus={center,radius:5};
   f.camera.target=center;
   f.camera.update(960,540);
-  const u=new Float32Array(128);
+  const u=new Float32Array(SCENE_FLOATS);
   packUniforms(u,f,960,540);
   const light=Pose.facing(center,center.subtract(f.sun));
   const inside=new Set<number>();
@@ -56,7 +57,7 @@ test("disabling local shadows clears stale focus and preserves the entire colour
   f.shadowFocus={center:new Vec3(),radius:2};
   f.model(part,Pose.at(new Vec3(500,0,0)),undefined,0,.25);
   f.model(part,new Pose(),undefined,0,.5);
-  const u=new Float32Array(128);
+  const u=new Float32Array(SCENE_FLOATS);
   const data=new Float32Array(40);
   packUniforms(u,f,600,400);
   assert.equal(packGroup(data,0,f.instances,f,u),1);

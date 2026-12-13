@@ -63,6 +63,10 @@ bodies, meshes, lights, strokes and effects.
   atmospheres are drawn by [WGSL shaders](../../src/engine/shaders/) and
   [`StellarAtmosphere`](../../src/engine/StellarAtmosphere.ts). Surface seeds are stable.
   Population and habitation control settlement lights.
+  [Orbital lighting](../../src/engine/OrbitalLight.ts) retains known planets outside the
+  frustum. The [lighting shader](../../src/engine/shaders/orbit.wgsl) measures how much
+  of the star remains visible to a surface, ring or hull. Nearby ships also receive
+  light reflected from the day side of a planet. WebGL 2 approximates disk overlap.
 - [`FleetLayer`](../../src/engine/FleetLayer.ts) keeps transforms, banking and trail history
   keyed by ship ID. [`BattleEffects`](../../src/engine/BattleEffects.ts) renders server contacts.
   Damage, movement orders and combat outcomes remain server decisions.

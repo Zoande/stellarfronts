@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { PlanetType, StarType } from "../../src/data/StarMap";
 import { Frame, cityCoverage } from "../../src/engine/Frame";
-import { packBodies } from "../../src/engine/InstanceData";
+import { MAX_WORLDS, SCENE_FLOATS, hasConjunction } from "../../src/engine/OrbitalLight";
+import { packBodies, packUniforms } from "../../src/engine/InstanceData";
 import { ORIGIN, Vec3 } from "../../src/engine/math";
 import { bodyAxis, bodySeed } from "../../src/engine/StellarAtmosphere";
 
@@ -65,4 +66,49 @@ test("city light intensity respects settlement visibility and scales with popula
   assert.ok(cityCoverage(0,true)>0);
   assert.ok(cityCoverage(1e8,true)>cityCoverage(1e5,true));
   assert.equal(cityCoverage(1e12,true),1);
+});
+
+test("off-screen worlds contribute to eclipses until the frame or visibility ends",()=>{
+  const f=camera(4);
+  const facing=f.camera.eye.normalized();
+  const data=new Float32Array(SCENE_FLOATS);
+  const sample=()=>{
+    packUniforms(data,f,f.camera.width,f.camera.height);
+    return [...data.slice(128,131)];
+  };
+  f.star(facing.scale(24),2,StarType.G,0);
+  f.planet(ORIGIN,1,PlanetType.Grassland,"receiver");
+  assert.deepEqual(sample(),[2,1,0]);
+  f.planet(facing.scale(8),.9,PlanetType.Barren,"hidden",0,0);
+  assert.deepEqual(sample(),[2,1,0]);
+  f.planet(facing.scale(8),.9,PlanetType.Barren,"umbra-46",0,.5);
+  assert.deepEqual(sample(),[2,2,1]);
+  assert.deepEqual(f.bodies.map(body=>body.type),[StarType.G,PlanetType.Grassland]);
+  assert.equal(data[147],.5);
+  f.begin(.016,4);
+  assert.deepEqual(sample(),[0,0,0]);
+  assert.equal(f.worlds.length,0);
+  f.star(facing.scale(24),2,StarType.G,0);
+  assert.deepEqual(sample(),[2,0,0]);
+  for(let i=0; i<MAX_WORLDS+2; i++)f.planet(facing.scale(10+i),.1,PlanetType.Arid,"other-"+i);
+  assert.deepEqual(sample(),[2,MAX_WORLDS,1]);
+  assert.ok(data.every(Number.isFinite));
+});
+
+test("the eclipse broad phase includes the ring edge and rejects worlds beyond the star",()=>{
+  const f=camera(5);
+  const sun=new Vec3(0,0,24);
+  f.planet(ORIGIN,1,PlanetType.Methane,"receiver",0,1,2.1);
+  const check=(x:number,z:number,r=.8)=>{
+    f.worlds.length=1;
+    f.planet(new Vec3(x,0,z),.2,PlanetType.Barren,"test");
+    return hasConjunction(f.worlds,sun,r);
+  };
+  assert.ok(check(0,6));
+  assert.ok(check(1.85,6));
+  assert.ok(!check(2.42,6));
+  assert.ok(!check(0,32));
+  assert.ok(!check(0,6,0));
+  f.worlds[0].ring=0;
+  assert.ok(!check(1.85,6));
 });

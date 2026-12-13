@@ -3,6 +3,7 @@ import common from "./shaders/common.wgsl?raw";
 import space from "./shaders/space.wgsl?raw";
 import sky from "./shaders/sky.wgsl?raw";
 import body from "./shaders/body.wgsl?raw";
+import orbit from "./shaders/orbit.wgsl?raw";
 import planet from "./shaders/planet.wgsl?raw";
 import star from "./shaders/star.wgsl?raw";
 import model from "./shaders/model.wgsl?raw";
@@ -54,7 +55,7 @@ async function shader(device: GPUDevice, name: string, ...fragments: string[]): 
 async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const [cosmos, solar, worlds, surfaces, icons, tonemap] = await Promise.all([
     shader(device,"Sky",space,sky), shader(device,"Stars",space,body,star),
-    shader(device,"Planets",body,planet), shader(device,"Materials",model),
+    shader(device,"Planets",body,orbit,planet), shader(device,"Materials",orbit,model),
     shader(device,"Overlay",primitives), shader(device,"Optics",post),
   ]);
   const fragment = GPUShaderStage.FRAGMENT;

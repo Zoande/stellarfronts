@@ -45,6 +45,16 @@ each ship's attachment points and animated joints.
 | ![An enormous storm in blue latitudinal bands under ice rings](showcase/rings.webp) | ![Golden city networks and a green aurora along the polar night](showcase/nightside.webp) |
 | Follow the thin shadow of the rings across the cloud bands. | Turn toward the dark hemisphere to see the aurora above the cities. |
 
+## Chase an eclipse
+
+[![A rocky satellite casting a soft-edged shadow across the sea and clouds of Aurelia](showcase/eclipse.webp)](http://localhost:5173/observatory?tab=planets&item=Grassland&view=Eclipse)
+
+Open [Eclipse](http://localhost:5173/observatory?tab=planets&item=Grassland&view=Eclipse)
+and drag **Transit**. Watch the shadow narrow as it reaches the edge of the planet.
+Try it on [Halcyon](http://localhost:5173/observatory?tab=planets&item=Gaseous&view=Eclipse)
+to move the shadow from the clouds across the rings. The satellite is part of the
+demonstration. In a game the actual orbits determine when two planets line up.
+
 ## Starlight and dust
 
 | [Ember](http://localhost:5173/observatory?tab=stars&item=K) | [The Cradle](http://localhost:5173/observatory?tab=nebulae&item=stellarNursery) |
