@@ -120,6 +120,20 @@ test("system payload is scoped to one system", () => {
   assert.equal(payload.starOwnerId, 1);
 });
 
+test("a visible flash stays at its recorded star after the participants jump or disappear", () => {
+  const recentCombatContacts = [
+    { ...createContact("first", "fleet-b", "ruins"), starId: 0 },
+    { ...createContact("second", "fleet-a", "wreck"), starId: 1 },
+    { ...createContact("last", "lost", "wreck"), starId: 0 },
+    createContact("legacy", "departed", "starbase-b"),
+  ];
+  // The perspective filter has already selected these four observations.
+  const at = (starId: number) => unwrap(buildPayload({ starId, recentCombatContacts }))
+    .recentCombatContacts.map((contact) => contact.id);
+  assert.deepEqual(at(0), ["first", "last"]);
+  assert.deepEqual(at(1), ["second", "legacy"]);
+});
+
 test("system payload revision changes only when system data changes", () => {
   const base = unwrap(buildPayload());
   const unrelated = unwrap(buildPayload({

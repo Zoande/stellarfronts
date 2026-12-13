@@ -128,12 +128,15 @@ export function buildSystemDetailPayload(
   const starbases = input.starbases
     .filter((starbase) => starbase.starId === input.starId)
     .map(summarizeSystemStarbase);
-  const entityStarIds = new Map<string, number>();
-  for (const fleet of fleets) entityStarIds.set(fleet.id, fleet.currentStarId);
-  for (const starbase of starbases) entityStarIds.set(starbase.id, starbase.starId);
+  // Input observations are already permission-filtered. Anchor the effect to
+  // the battle site, even when both actors have since left or been destroyed.
+  // Only older saves need to infer the location from surviving participants.
+  const stations = new Set(starbases.map((starbase) => starbase.id));
+  const present = (id: string) => fleetIds.has(id) || stations.has(id);
   const recentCombatContacts = input.recentCombatContacts.filter((contact) => (
-    entityStarIds.get(contact.sourceId) === input.starId
-    || entityStarIds.get(contact.targetId) === input.starId
+    contact.starId !== undefined
+      ? contact.starId === input.starId
+      : present(contact.sourceId) || present(contact.targetId)
   ));
   const perspectiveFactionId = input.perspective.mode === "faction" ? input.perspective.factionId : null;
   const technology = perspectiveFactionId !== null
