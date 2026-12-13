@@ -82,13 +82,55 @@ export function packBodies(f:Frame,values:Float32Array,order:boolean[]):void {
     }
 }
 
+function column(a:Float32Array,i:number,basis:Point,scale:number):void {
+  a[i]=basis.x*scale;
+  a[i+1]=basis.y*scale;
+  a[i+2]=basis.z*scale;
+  a[i+3]=0;
+}
+
 export function packModel(data:Float32Array,offset:number,inst:ModelInstance,eye:Point):void {
   const {pose,paint,highlight,damage}=inst;
   const i=offset*20;
-  data.set([...pose.x.scale(pose.scale).tuple(),0,...pose.y.scale(pose.scale).tuple(),0,
-    ...pose.z.scale(pose.scale).tuple(),0],i);
+  column(data,i,pose.x,pose.scale);
+  column(data,i+4,pose.y,pose.scale);
+  column(data,i+8,pose.z,pose.scale);
   relative(data,i+12,pose.position,eye,damage);
-  data.set([...paint,highlight],i+16);
+  data[i+16]=paint[0];
+  data[i+17]=paint[1];
+  data[i+18]=paint[2];
+  data[i+19]=highlight;
+}
+
+/** The local shadow projection clips a box one focus radius wide either
+ * side of the light's X and Y axes and twice as deep on Z. Test each
+ * mesh's bounding sphere against those same planes, including the scale
+ * of its parent assembly. Grazing and partially overlapping meshes stay. */
+function casts(inst:ModelInstance,center:Point,u:Float32Array):boolean {
+  const {pose,model}=inst;
+  const x=pose.position.x-center.x, y=pose.position.y-center.y, z=pose.position.z-center.z;
+  const radius=model.radius*pose.scale/u[59];
+  const limit=1.0001+radius;
+  return Math.abs(x*u[44]+y*u[45]+z*u[46])<=limit
+    && Math.abs(x*u[48]+y*u[49]+z*u[50])<=limit
+    && Math.abs(x*u[52]+y*u[53]+z*u[54])<=1.0001+radius*.5;
+}
+
+/** Pack casters at the start of each mesh batch. Both passes can then
+ * share a single instance upload with no per-frame array sorting. */
+export function packGroup(data:Float32Array,offset:number,batch:ModelInstance[],f:Frame,u:Float32Array):number {
+  const focus=u[59]>0?f.shadowFocus:undefined;
+  const eye=f.camera.eye;
+  if(!focus){
+    for(const inst of batch)packModel(data,offset++,inst,eye);
+    return 0;
+  }
+  let first=offset,last=offset+batch.length;
+  for(const inst of batch){
+    const i=casts(inst,focus.center,u)?first++:--last;
+    packModel(data,i,inst,eye);
+  }
+  return first-offset;
 }
 
 export function packEffects(f:Frame,sprites:Float32Array,strokes:Float32Array,clouds:Float32Array):void {

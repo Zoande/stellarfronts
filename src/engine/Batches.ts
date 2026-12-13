@@ -1,6 +1,6 @@
 import { TERRITORY_HEIGHT, TERRITORY_WIDTH, type TerritoryField } from "./Territory";
 import type { Frame, ModelInstance } from "./Frame";
-import { packUniforms,packBodies,packModel,packEffects } from "./InstanceData";
+import { packUniforms,packBodies,packGroup,packEffects } from "./InstanceData";
 import type { Pipelines } from "./Pipelines";
 import type { Model } from "./models/Geometry";
 
@@ -34,7 +34,7 @@ interface MeshBuffer {
   indices: GPUBuffer;
   used: number;
 }
-interface Draw { gpu: MeshBuffer; count: number; offset: number; size: number }
+interface Draw { gpu: MeshBuffer; count: number; casters: number; offset: number; size: number }
 
 function staticBuffer(device:GPUDevice, name:string, data:Float32Array|Uint32Array, usage:GPUBufferUsageFlags):GPUBuffer {
   const buffer = device.createBuffer({ label:name,size:data.byteLength,usage,mappedAtCreation:true });
@@ -129,9 +129,10 @@ export class Batches {
         this.models.set(model,gpu);
       }
       gpu.used=this.tick;
-      this.meshes.push({gpu,count:bucket.length,offset,size:model.indices.length});
+      const casters=packGroup(data,offset,bucket,f,this.uniformArray);
+      this.meshes.push({gpu,count:bucket.length,casters,offset,size:model.indices.length});
       this.triangles+=model.indices.length/3*bucket.length;
-      for(const instance of bucket)packModel(data,offset++,instance,f.camera.eye);
+      offset+=bucket.length;
     }
     this.model.upload(offset*20);
     if (this.tick%90===0) {
@@ -167,9 +168,11 @@ export class Batches {
     pass.setBindGroup(1,this.model.group);
     if (shadow) pass.setBindGroup(2,shadow);
     for (const item of this.meshes) {
+      const count=shadow?item.count:item.casters;
+      if(!count)continue;
       pass.setVertexBuffer(0,item.gpu.vertices);
       pass.setIndexBuffer(item.gpu.indices,"uint32");
-      pass.drawIndexed(item.size,item.count,0,0,item.offset);
+      pass.drawIndexed(item.size,count,0,0,item.offset);
       this.calls++;
     }
   }
