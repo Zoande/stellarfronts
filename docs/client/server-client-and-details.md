@@ -37,6 +37,12 @@ Large or scoped panel data stays out of the main snapshot:
 Scopes include systems, planets, starbases, fleets, management panels, market, technology,
 government, leaders, society, and diplomacy.
 
+[`SystemStream`](../../src/game/SystemStream.ts) prefetches one permitted destination as the
+camera approaches. It waits for the server to confirm the revision before displaying detail,
+acquires the visible stations' building and queue data, and releases its handles when the camera
+leaves. A denied or revoked destination cancels the flight. The Observatory uses its own seeded
+sample data and never starts a match session.
+
 ## Commands
 
 The client sends typed requests but never owns authoritative state. The server runtime-validates the

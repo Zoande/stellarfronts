@@ -93,8 +93,9 @@ npm run server:typecheck
 npm run build
 ```
 
-The build fails if the initial client entry exceeds its budget. The authored BabylonJS
-authentication background is intentionally excluded from that limit.
+The build fails if the initial entry exceeds 450 KiB. Routes and graphics pipelines load
+separately. Run [the graphics checks](../client/scenes-and-rendering.md#browser-checks)
+when changing rendering, camera controls or model data.
 
 Known product limitations remain unchanged: OAuth endpoints return `501`, and email verification is
 still a UI shell.

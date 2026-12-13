@@ -71,7 +71,8 @@ catalog. See [`03-versioning-and-schema.md`](03-versioning-and-schema.md) and
 
 ## Client rendering and payload
 
-The auth/home/dev routes and game route are split into separate chunks. The authored BabylonJS
-authentication background remains part of the login experience and intentionally carries its
-renderer and model-loading cost. The production build enforces a budget only for the initial
-application entry so unrelated route code cannot silently return to that entry.
+The app loads authentication, home, developer, Observatory and game routes separately.
+The authentication backdrop, gallery, game and inspectors share the
+[rendering engine](../client/scenes-and-rendering.md). The browser loads WebGPU pipelines
+or the WebGL 2 compatibility renderer on demand. The production build checks the initial
+application entry against a 450 KiB budget.

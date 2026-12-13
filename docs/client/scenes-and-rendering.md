@@ -1,66 +1,121 @@
-# Scenes & Rendering
+# Scenes and rendering
 
-The in-game 3D view is BabylonJS. There are two scenes (galaxy and system) plus reusable rendering
-subsystems. The engine and render loop are owned by
-[`src/SceneManager.ts`](../../src/SceneManager.ts).
+The map and the local system share one camera, canvas, render loop and coordinate system.
+The [Observatory](http://localhost:5173/observatory) uses the same engine for the gallery
+and its [free-flight galaxy](http://localhost:5173/observatory?tab=flight).
+Run `npm ci` and `npm run dev` to use these pages without a game server.
 
-## SceneManager
+## Controls
 
-[`src/SceneManager.ts`](../../src/SceneManager.ts) initializes the engine (WebGPU, falling back to
-WebGL2), holds the active scene, runs the render loop (calling the scene's `onBeforeRender` then
-`scene.render`), and handles resize. Scenes implement a small `IGameScene` interface
-(`scene`, `setup`, `onBeforeRender`, `dispose`).
+| Gesture | Result |
+| --- | --- |
+| Scroll or pinch in over a star | Approach it and enter its system when accessible |
+| Keep zooming over a planet, station or ship | Follow the object as it moves |
+| Zoom out | Release the close-up, then fly back to the map |
+| Drag, WASD, or Shift + wheel | Pan and release tracking |
+| Right drag, Q or E | Orbit the target |
+| Double-click or F | Focus a body or selection |
+| Home in a system | Frame the star and its orbits |
+| C | Hide or restore the command interface |
+| V in a match | Open graphics, map layers and frame statistics |
+| Esc | Dismiss the current control or step back |
 
-## GalaxyScene
+[`Controls`](../../src/engine/Controls.ts) handles pointer capture, wheel units and touch
+gestures in CSS pixels. A drag or pinch cannot also issue a click on release. The camera,
+[labels](../../src/scenes/system/SystemLabelOverlay.ts) and
+[selection rays](../../src/engine/SpatialIndex.ts) all use the same CSS projection.
+Changing display resolution affects the drawing buffer independently.
 
-[`src/scenes/GalaxyScene.ts`](../../src/scenes/GalaxyScene.ts) — the galaxy map: stars, hyperlanes,
-faction ownership overlay, and fleet/starbase icons, with camera controls; clicking a star opens the
-system view. It composes these subsystems from [`src/systems/`](../../src/systems/):
+## From map to orbit
 
-- [`StarFieldRenderer.ts`](../../src/systems/StarFieldRenderer.ts) — star sprites (halo + core),
-  type-based coloring, highlighting.
-- [`CameraController.ts`](../../src/systems/CameraController.ts) — WASD pan, scroll zoom, orbit, with
-  galaxy-bounds clamping (limits from [`src/data/GalaxyMap.ts`](../../src/data/GalaxyMap.ts)).
-- [`OwnershipOverlayRenderer.ts`](../../src/systems/OwnershipOverlayRenderer.ts) — faction territory
-  from `starOwnership`.
-- [`OrbitSystem.ts`](../../src/systems/OrbitSystem.ts) — orbital positioning math.
+1. [`Universe`](../../src/engine/Universe.ts) routes the pointer to the visible layer.
+   [`GalaxyScene`](../../src/scenes/GalaxyScene.ts) identifies a permitted destination.
+   The same flight controller handles wheel, touch and explicit star navigation.
+2. [`Flight`](../../src/engine/Flight.ts) interpolates log distance. The selected star
+   initially stays near the pointer, then moves toward the center as its system fills the view.
+   A burst of wheel events stays attached to the original destination even if a different
+   body crosses the cursor.
+3. [`SystemStream`](../../src/game/SystemStream.ts) opens one speculative system detail
+   subscription below a target radius of 154 galaxy units. Entering below 61 activates it.
+   The server must confirm the detail for this perspective. A rejected destination or lost
+   visibility cancels the approach. See [detail subscriptions](server-client-and-details.md).
+4. One galaxy unit spans 14 local units. Rebasing around the star moves the camera target
+   and the whole map by the same vector. With a local layer active, the mix rises smoothly
+   between radii 74 and 24. While detail is in flight, the map and known stellar body continue
+   to render. [`SystemScene`](../../src/scenes/SystemScene.ts) joins the existing loop on arrival.
+5. The stream stays active through short reversals and releases after the camera passes 91
+   galaxy units on the way out. This separation between entry and departure prevents repeated
+   subscribe/unsubscribe traffic when hovering near a system.
 
-## SystemScene
+## Drawing a frame
 
-[`src/scenes/SystemScene.ts`](../../src/scenes/SystemScene.ts) — a single system in detail: planets,
-starbases, the star, lane exits, and 3D fleet movement/combat. Its helpers live in
-[`src/scenes/system/`](../../src/scenes/system/):
+[`Viewport`](../../src/engine/Viewport.ts) owns the canvas, scheduling, recovery and render
+targets. It skips work while the document is hidden and limits outstanding submissions.
+It resets a transient [`Frame`](../../src/engine/Frame.ts) and calls the scene to supply its
+bodies, meshes, lights, strokes and effects.
 
-- `SystemObjectRenderer.ts` — loads GLB models (planets, starbases, ships), orbit paths.
-- `SystemLabelOverlay.ts` — DOM labels projected from 3D to screen.
-- `SystemEffectsRenderer.ts` — combat/stellar particle effects.
-- `SystemInputController.ts` — click-to-move, selection, context menus.
-- `SystemActionTargetRenderer.ts` — move/attack/orbit target indicators.
-- `SystemAssetRegistry.ts` — model/material caching.
-- `SystemViewStore.ts` — local view state (selection, targets, toggles).
+- [`GalacticMap`](../../src/engine/GalacticMap.ts) draws known stars, hyperlanes, territory and
+  volumetric nebulae. The camera stays inside the same nebula when entering a member system.
+  [`Territory`](../../src/engine/Territory.ts) updates the ownership field when its inputs change.
+- [`Solar`](../../src/engine/Solar.ts) places bodies with the shared
+  [orbit functions](../../src/data/SystemCoordinates.ts). Stellar activity, terrain, rings and
+  atmospheres are drawn by [WGSL shaders](../../src/engine/shaders/) and
+  [`StellarAtmosphere`](../../src/engine/StellarAtmosphere.ts). Surface seeds are stable.
+  Population and habitation control settlement lights.
+- [`FleetLayer`](../../src/engine/FleetLayer.ts) keeps transforms, banking and trail history
+  keyed by ship ID. [`BattleEffects`](../../src/engine/BattleEffects.ts) renders server contacts.
+  Damage, movement orders and combat outcomes remain server decisions.
+- [`SystemAssetRegistry`](../../src/engine/SystemAssetRegistry.ts) caches hulls, modules, stations
+  and facilities by design and detail level. Livery, damage and highlighting are instance data.
+  The designer and station inspector render the same [assemblies](3d-assets.md) as the game.
+- [`InstanceData`](../../src/engine/InstanceData.ts) subtracts the eye before packing positions
+  into floats. [`Batches`](../../src/engine/Batches.ts) groups instances by mesh, reuses upload
+  buffers and retires unused geometry. Coordinate conventions are Y up and +Z forward.
 
-Shared pointer/menu helpers are in [`src/scenes/shared/`](../../src/scenes/shared/)
-(`ContextActionMenu`, `PointerTarget`, `pointerMath`).
+## Graphics and recovery
 
-## Data flow
+WebGPU requires a secure context, normally HTTPS or localhost.
+[`Pipelines`](../../src/engine/Pipelines.ts) shares one device and compiled programs across active
+views. Each [`WebRenderer`](../../src/engine/WebRenderer.ts) owns its color, reversed-depth,
+shadow and bloom textures. The renderer draws local shadows, sky, gas, bodies, models and
+effects into a linear HDR scene. The final pass applies edge filtering, contact shading,
+optional bloom and a filmic curve. At the lower presets, gas integration reuses a downsampled
+bloom target before bloom extraction. Fine dust remains at display resolution.
 
-Scenes read the latest server state through the `GameServerClient` (snapshot + merged updates; see
-[server-client-and-details.md](server-client-and-details.md)) and re-render in `onBeforeRender`,
-interpolating fleet positions between updates. Effects (weapon hits, explosions) are **visual only** —
-combat is resolved server-side ([combat.md](../systems/combat.md)).
+If WebGPU cannot start, the
+[WebGL 2 renderer](../../src/engine/portable/PortableRenderer.ts) consumes the same geometry
+and camera data with lighter GLSL shading. The View panel disables shadow maps and bloom on
+this backend. Losing a WebGPU device invalidates shared pipelines. Each viewport tries to
+reconnect with increasing delays while keeping its camera and scene. WebGL views rebuild
+resources on the browser's context restoration event.
 
-## How to extend / rules
+[`Graphics`](../../src/engine/Graphics.ts) persists quality preferences under
+`stellarfronts.graphics.v1`. Low, Medium and High adapt the render scale to sustained frame times.
+Ultra uses native volume integration and a fixed scale. Resolution is capped by the device limit
+and the pixel budget of each viewport. A screenshot asks for twice the CSS size subject to those
+same limits. Reduced motion disables ambient animation by default.
 
-- Add galaxy-scale visuals as a subsystem in [`src/systems/`](../../src/systems/) and compose it in
-  GalaxyScene; add system-scale visuals under [`src/scenes/system/`](../../src/scenes/system/).
-- Drive everything from server state; the client never invents authoritative positions/outcomes
-  (interpolation/preview is fine).
-- Reuse `SystemAssetRegistry` for model/material caching rather than loading assets ad hoc.
+## Browser checks
 
-## Key files
+Use a local Chrome or Chromium installation. Set `CHROMIUM_PATH` if it is outside the paths
+in [the test harness](../../scripts/render-browser.mjs). Each check runs its own loopback Vite
+server with no game, authentication service or save.
 
-- Engine: [`src/SceneManager.ts`](../../src/SceneManager.ts).
-- Scenes: [`src/scenes/GalaxyScene.ts`](../../src/scenes/GalaxyScene.ts),
-  [`src/scenes/SystemScene.ts`](../../src/scenes/SystemScene.ts).
-- Subsystems: [`src/systems/`](../../src/systems/), [`src/scenes/system/`](../../src/scenes/system/).
-- Skybox: [`src/utils/proceduralSpaceSkybox.ts`](../../src/utils/proceduralSpaceSkybox.ts).
+| Command | Check |
+| --- | --- |
+| `npm run graphics:test` | Draw every catalogue entry, check nonempty pixels and verify the removal of settlement lights and gas |
+| `npm run graphics:flight` | Inspect and capture assets, use wheel and pinch inputs, interrupt the guided tour, and check for unwanted service traffic |
+| `npm run graphics:recovery` | Force device or context loss, restore two concurrent views and compare their frames |
+| `npm run graphics:thumbnails` | Regenerate the WebGPU catalogue images under `public/observatory/` |
+| `npm run models:check` | Compare all exported GLBs with their procedural assemblies |
+
+For headless Linux with Chromium's software drivers, append `-- --software`. Add `--portable`
+to exercise WebGL 2. Thumbnail generation always uses WebGPU. The software runs check
+correctness. Measure frame rate and GPU memory on the target hardware using the same viewpoint
+and quality settings.
+
+```sh
+npm run graphics:test -- --software
+npm run graphics:flight -- --software --portable
+npm run graphics:recovery -- --software
+```

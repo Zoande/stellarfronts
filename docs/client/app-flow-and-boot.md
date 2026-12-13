@@ -10,7 +10,9 @@ pathname:
 - `/` — login/signup ([`src/pages/LoginPage.tsx`](../../src/pages/LoginPage.tsx),
   [`SignupPage.tsx`](../../src/pages/SignupPage.tsx)).
 - `/home` — game catalog and account summary ([`src/pages/HomePage.tsx`](../../src/pages/HomePage.tsx)).
-- `/game/:gameId` — the BabylonJS command view ([`src/pages/GamePage.tsx`](../../src/pages/GamePage.tsx)).
+- `/observatory` — [interactive catalogue](../../src/pages/ObservatoryPage.tsx) or
+  [free flight](../../src/pages/SurveyPage.tsx) with `?tab=flight`. Both run locally without a session.
+- `/game/:gameId` — the WebGPU command view ([`src/pages/GamePage.tsx`](../../src/pages/GamePage.tsx)).
 - `/dev` — developer panel ([`src/pages/DevPage.tsx`](../../src/pages/DevPage.tsx),
   [`DevVersionPanel.tsx`](../../src/pages/DevVersionPanel.tsx)).
 - `/news` and `/news/:slug` — public news list/article views.
@@ -25,8 +27,9 @@ session (via [`src/auth/client.ts`](../../src/auth/client.ts)), drives loading s
 login→home transition, and coordinates asset warm-up. Auth assets are preloaded in
 [`src/utils/preloadAuthAssets.ts`](../../src/utils/preloadAuthAssets.ts); the procedural login
 backdrop is [`src/components/BackgroundScene.tsx`](../../src/components/BackgroundScene.tsx).
-Routes and the backdrop are code-split. The authentication backdrop intentionally uses BabylonJS
-and authored ship models, so its larger renderer/model chunk loads when the login experience starts.
+The preload step warms the shared graphics device and pipelines. The login patrol in
+[`Dawn.ts`](../../src/engine/Dawn.ts) uses the same ships, celestial bodies and light as
+the game. The form remains available even if the backdrop cannot start.
 
 ## Player-facing failure states
 
@@ -47,10 +50,11 @@ constructs a [`GameSessionController`](../../src/game/GameSessionController.ts),
    ([`src/game/GameServerClient.ts`](../../src/game/GameServerClient.ts)) over WebSocket, awaiting the
    first `snapshot`. It checks `protocolVersion` against `SUPPORTED_SERVER_PROTOCOL_VERSIONS` and
    refuses an unsupported server. Account-resource events keep Dark Matter synchronized afterward.
-2. **Initializes the engine** via [`src/SceneManager.ts`](../../src/SceneManager.ts) (WebGPU with a
-   WebGL2 fallback) and starts the render loop.
-3. **Starts in GalaxyScene** ([`src/scenes/GalaxyScene.ts`](../../src/scenes/GalaxyScene.ts)); clicking
-   a star opens **SystemScene** ([`src/scenes/SystemScene.ts`](../../src/scenes/SystemScene.ts)).
+2. **Initializes the renderer** in [`Viewport`](../../src/engine/Viewport.ts) and associates
+   the canvas with one [`Universe`](../../src/engine/Universe.ts).
+3. **Starts the flight** on [`GalaxyScene`](../../src/scenes/GalaxyScene.ts).
+   Approaching a known star requests its detail. The [system layer](../../src/scenes/SystemScene.ts)
+   joins the same render loop while the camera travels. See [rendering](scenes-and-rendering.md).
 4. **Builds the HUD and panels** ([`src/ui/HudOverlay.ts`](../../src/ui/HudOverlay.ts) plus the
    `src/ui/*Panel.ts` family and `EventModal`/`SituationModal`), wiring each panel's data subscription
    and command callbacks.
@@ -69,5 +73,5 @@ constructs a [`GameSessionController`](../../src/game/GameSessionController.ts),
 
 - Entry/routing: [`src/index.tsx`](../../src/index.tsx), [`src/App.tsx`](../../src/App.tsx).
 - Flow: [`src/hooks/useAppFlow.ts`](../../src/hooks/useAppFlow.ts).
-- Boot: [`src/game/boot.ts`](../../src/game/boot.ts), [`src/SceneManager.ts`](../../src/SceneManager.ts).
+- Boot: [`src/game/boot.ts`](../../src/game/boot.ts), [`src/game/GameUiCoordinator.ts`](../../src/game/GameUiCoordinator.ts).
 - Auth client: [`src/auth/client.ts`](../../src/auth/client.ts).
