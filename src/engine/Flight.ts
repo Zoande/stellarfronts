@@ -16,6 +16,11 @@ const MAX_RADIUS = GALAXY_MAP.camera.maxRadius * GALAXY_SCALE;
 const MIN_FREE_RADIUS = 41 * GALAXY_SCALE;
 const GALAXY_OVERVIEW = GALAXY_MAP.camera.startRadius * GALAXY_SCALE;
 const APPROACH_LIMIT = 12;
+// Fraction of the pointer offset to retain at a particular map scale.
+// Log distance gives an even turn as the visible span changes exponentially.
+function offsetAt(r:number):number {
+  return smooth(Math.log(ENTER_RADIUS),Math.log(PREFETCH_RADIUS*1.28),Math.log(r));
+}
 
 /** Fit wide views to the short edge without moving the thresholds that
  * pick up individual stars. The inverse resize restores the original zoom. */
@@ -79,6 +84,8 @@ export class Flight {
   get star():StarData|null { return this.anchor; }
   get approaching():StarData|null { return this.candidate; }
   get tracking():string|null { return this.subject?.id??null; }
+  get overviewRadius():number { return GALAXY_OVERVIEW*this.galaxyFit; }
+  get systemRadius():number { return SYSTEM_OVERVIEW*this.systemFit; }
   get goalRadius():number { return this.desiredRadius; }
   get galaxyOrigin():Vec3 { return this.origin.scale(-1); }
   get galaxyRadius():number { return this.camera.radius/GALAXY_SCALE; }
@@ -151,7 +158,7 @@ export class Flight {
   }
 
   /** Direct UI navigation uses the same flight path as a continuous zoom. */
-  visit(star:StarData,radius=SYSTEM_OVERVIEW*this.systemFit):void {
+  visit(star:StarData,radius=this.systemRadius):void {
     this.release();
     this.lastZoom=-Infinity;
     if(this.anchor?.id!==star.id){
@@ -180,7 +187,7 @@ export class Flight {
     this.release();
     this.candidate=null;
     this.warmed=null;
-    this.desiredRadius=GALAXY_OVERVIEW*this.galaxyFit;
+    this.desiredRadius=this.overviewRadius;
     this.destination=this.origin.scale(-1);
     this.azimuth=GALAXY_MAP.camera.startAlpha;
     this.tilt=GALAXY_MAP.camera.startBeta;
@@ -227,6 +234,7 @@ export class Flight {
     const sameGesture=this.elapsed-this.lastZoom<.34 && moved<28;
     this.lastZoom=this.elapsed;
     if(!this.anchor){
+      const previous=this.candidate;
       if(inbound && (!this.candidate || moved>41)){
         if(star)this.aim(star);
         else this.candidate=null;
@@ -240,8 +248,12 @@ export class Flight {
       }
       const pivot=this.candidate?galaxyPoint(this.candidate):c.ground(x,y);
       if(inbound&&pivot){
-        const attraction=this.candidate?smooth(PREFETCH_RADIUS,ENTER_RADIUS,next):0;
-        this.destination=Vec3.lerp(this.destination,pivot,1-(next/old)*(1-attraction));
+        // Apply just the portion of the turn crossed by this gesture.
+        // Re-applying the full attraction on each wheel event makes a
+        // high-frequency trackpad recenter much faster than a wheel.
+        const before=this.candidate===previous?offsetAt(old):1;
+        const retain=this.candidate?offsetAt(next)/Math.max(.000001,before):1;
+        this.destination=Vec3.lerp(this.destination,pivot,1-next/old*retain);
       }
       if(!inbound && next>PREFETCH_RADIUS)this.candidate=null;
       this.desiredRadius=next;

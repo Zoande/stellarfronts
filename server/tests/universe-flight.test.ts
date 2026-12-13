@@ -72,6 +72,24 @@ test("inward wheel gestures prefetch once, hold the chosen star and reverse with
   assert.equal(controller.systemMix,0);
 });
 
+test("the approach follows zoom distance independently of wheel event frequency",()=>{
+  const journey=(steps:number)=>{
+    const {controller,camera,advance,events}=setup();
+    const p=camera.project(controller.galaxyPoint(a.x,a.z))!;
+    const interval=Math.log(ENTER_RADIUS*1.65/controller.goalRadius)/steps;
+    for(let i=0;i<steps;i++)controller.zoom(interval,p.x,p.y,a);
+    advance();
+    assert.deepEqual(events,["prefetch-"+a.id]);
+    return camera.project(controller.galaxyPoint(a.x,a.z))!;
+  };
+  const wheel=journey(1);
+  assert.ok(Math.hypot(wheel.x-640,wheel.y-360)>1);
+  for(const steps of [4,15,60,120,240]){
+    const target=journey(steps);
+    assert.ok(Math.hypot(wheel.x-target.x,wheel.y-target.y)<.001,`${steps} events`);
+  }
+});
+
 test("empty or hidden space cannot enter a system. A cancelled target releases exactly once",()=>{
   const {controller,events,advance}=setup();
   for(let i=0;i<44;i++)controller.zoom(-.29,540,313,null);
