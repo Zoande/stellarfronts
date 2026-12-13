@@ -118,6 +118,48 @@ test("deck sockets remain aligned to section, size and slot index through refits
   }
 });
 
+// Cast a ray from directly above a mounting point in its local frame.
+// A centre sample catches sockets that are detached or hidden in the hull,
+// including side fittings attached to inclined and inverted surfaces.
+function heightAtMount(model:Model,mount:Pose):number {
+  const {indices,vertices}=model;
+  const local=new Float64Array(vertices.length/VERTEX_STRIDE*3);
+  const position=mount.position;
+  for(let i=0,j=0;i<vertices.length;i+=VERTEX_STRIDE,j+=3) {
+    const x=vertices[i]-position.x,y=vertices[i+1]-position.y,z=vertices[i+2]-position.z;
+    local[j]=x*mount.x.x+y*mount.x.y+z*mount.x.z;
+    local[j+1]=x*mount.y.x+y*mount.y.y+z*mount.y.z;
+    local[j+2]=x*mount.z.x+y*mount.z.y+z*mount.z.z;
+  }
+  let height=-Infinity;
+  for(let i=0;i<indices.length;i+=3) {
+    const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
+    const ax=local[a],bx=local[b],cx=local[c],az=local[a+2],bz=local[b+2],cz=local[c+2];
+    const det=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);
+    if(Math.abs(det)<1e-12)continue;
+    const u=((cz-bz)*cx+(bx-cx)*cz)/det;
+    const v=((az-cz)*cx+(cx-ax)*cz)/det;
+    if(u<-.00001||v<-.00001||u+v>1.00001)continue;
+    height=Math.max(height,local[a+1]*u+local[b+1]*v+local[c+1]*(1-u-v));
+  }
+  return height/mount.scale;
+}
+
+test("installed equipment seats against the physical hull or its matching deck",()=>{
+  const registry=new SystemAssetRegistry();
+  for(const detail of [1,2] as const)for(const kind of STARBASE_SHIP_KINDS){
+    const ship=registry.ship(kind,detail);
+    for(const {point} of ship.parts) {
+      const rail=point.kind==="utility";
+      const surface=heightAtMount(rail?ship.hull.body:ship.sockets!,point.mount);
+      // A utility shoe reaches down .458 units. Components on the
+      // shared decks sit directly against a rail or on a pivot plate.
+      assert.ok(surface>=(rail?-.458:-.16)&&surface<=.12,
+        `${kind} detail ${detail} ${point.name} sits at ${surface}`);
+    }
+  }
+});
+
 test("construction follows the authorized station, berth order and concurrent shipyard capacity",()=>{
   const design=createDefaultShipDesign(0,"corvette");
   const station={

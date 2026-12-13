@@ -38,7 +38,7 @@ const shoulders=(x:number,y:number,z:number,scale:number,tilt=0) =>
 
 const serviceRails: Record<StarbaseShipKind,Pose[]> = {
   corvette: [
-    ...shoulders(1.184,.522,-1.521,.392),...shoulders(1.794,.214,-1.907,.421),socket(0,.71,-2.962,.369),
+    ...shoulders(1.184,.522,-1.521,.392),...shoulders(2.139,.218,-1.856,.401),socket(0,.71,-2.962,.369),
   ],
   destroyer: [
     ...shoulders(1.297,.568,-1.199,.46),...shoulders(1.229,.587,-2.049,.466),...shoulders(.852,.687,-3.141,.406),
@@ -49,16 +49,16 @@ const serviceRails: Record<StarbaseShipKind,Pose[]> = {
   ],
   battleship: [
     ...shoulders(1.789,.886,-1.018,.492),...shoulders(1.706,.988,-2.118,.529),
-    ...shoulders(1.91,.891,-4.203,.455),...shoulders(1.021,1.147,-2.685,.334),
+    ...shoulders(1.91,1.017,-4.203,.455),...shoulders(1.021,1.147,-2.685,.334),
   ],
   defensePlatform: [
     ...Array.from({length:4},(_,i)=>new Pose().yaw(i*TAU/4).move(0,.756,3.187).scaled(.799)),
     socket(0,-1.873,0,.79,Math.PI),
   ],
-  scienceShip: [...shoulders(.457,.53,-3.044,.334),...shoulders(.42,.252,2.053,.237,.734)],
+  scienceShip: [...shoulders(.457,.661,-3.044,.334),...shoulders(.53,.373,2.053,.237,.734)],
   armyShip: [...shoulders(.855,1.102,.825,.535),socket(0,1.052,-3.162,.625)],
-  constructionShip: [...shoulders(1.367,.934,-3.756,.518),socket(0,.81,-1.533,.514)],
-  colonizationShip: [...shoulders(.658,.907,-3.776,.463),socket(0,.768,3.02,.424)],
+  constructionShip: [...shoulders(1.367,.934,-3.756,.518),socket(0,1.036,-1.533,.514)],
+  colonizationShip: [...shoulders(.658,.907,-3.776,.463),socket(0,.839,3.02,.424)],
 };
 
 const proportions={small:.262,medium:.336,large:.421} as const;
@@ -69,7 +69,7 @@ function weaponPoses(deck: Deck,sizes:WeaponSlotSize[]): Pose[] {
   const base=Math.min(deck.width,deck.length);
   return layout.map(([x,z,lift],i)=>{
     const cap=sizes.length===4?.351:shape==="lll"||shape==="llm"?.365:1;
-    return deck.anchor.move(deck.width*x,.112+lift*base*.75,deck.length*z)
+    return deck.anchor.move(deck.width*x,.101+lift*base*.48,deck.length*z)
       .scaled(base*Math.min(cap,proportions[sizes[i]]));
   });
 }

@@ -52,7 +52,23 @@ function corvette(k:Kit):void {
     k.nozzle(s*1.239,-.108,-4.509,.461);
     if (!k.medium) continue;
     k.radiator(g.at(s*1.86,-.201,-2.677).yaw(s*Math.PI*.5),1.21,.4,10);
-    k.windows(g.at(s*.901,-.023,1.395).yaw(s*1.185),1.023);
+    // The cockpit sill and the two bevelled window bands follow the
+    // taper of the bow and the leading edge of each outer wing.
+    k.viewport(g.at(s*.638,-.016,2.911).yaw(s*1.332),1.831);
+    const edge=g.at(s*2.731,-.079,-1.521).yaw(s*1.085);
+    k.viewport(edge,1.431);
+    k.belt(edge.at(-s*1.144,0,-.042),.669,.163,3);
+    const sill=g.at(s*.521,.555,-1.695).yaw(s*1.494);
+    k.windows(sill,.684);
+    g.beam([s*.47,.748,-1.929],[s*.243,.516,-.684],.046,bronze);
+    g.beam([s*.232,.542,-.621],[s*.407,.817,-1.763],.079,steel,.042);
+    g.beam([s*.14,.021,4.542],[s*.579,.174,2.849],.027,bronze);
+    g.beam([s*.989,.28,-.022],[s*1.541,.199,-.749],.128,hull);
+    g.beam([s*1.037,.315,-.121],[s*1.573,.225,-.838],.044,copper);
+    const fin=pod.at(s*.202,.16,-2.13).roll(-s*.37).roll(Math.PI*.5);
+    fin.plate([[.991,-.948],[1.121,-1.201],[1.121,-1.971],[.991,-1.931]],-.062,.062,paint);
+    fin.plate([[1.183,-1.319],[1.231,-1.422],[1.231,-2.11],[1.183,-2.061]],-.063,.063,paint);
+    k.vent(g.at(s*1.43,.197,-1.078).yaw(-s*.42),.221,.564,6);
     g.beam([s*.2,.041,4.264],[s*.906,.317,1.277],.106,paint,.043);
     g.beam([s*.74,.411,-.322],[s*1.039,.468,-2.682],.088,paint,.051);
     g.beam([s*2.351,.205,-1.259],[s*2.724,.205,-2.73],.158,paint,.043);
@@ -74,6 +90,8 @@ function corvette(k:Kit):void {
   g.hull([[1.215,.38,.175,.094],[1.509,.412,.106,.066],[3.289,.149,.032,.048]],porcelain);
   if (k.medium) {
     g.box(0,-.675,-1.763,.475,.09,1.62,paint,.04);
+    k.vent(g.at(0,.155,3.892).pitch(.099),.204,.527,6);
+    k.vent(g.at(0,-.47,.224).pitch(Math.PI+.123),.57,1.38,11);
     k.windows(g.at(0,.611,-.774),.524);
     k.aerial(g.at(0,-.602,-2.597).pitch(Math.PI),.496);
     g.box(0,-.027,4.914,.091,.052,.23,whiteLight);
@@ -110,7 +128,23 @@ function destroyer(k:Kit):void {
     g.beam([s*.632,-.023,2.065],[s*.561,-.081,4.744],.043,channel);
     g.beam([s*.621,-.143,4.911],[s*.6,-.144,5.341],.067,brass);
     k.radiator(g.at(s*2.181,-.012,-2.307).yaw(s*Math.PI*.5),1.781,.422,14);
-    k.windows(g.at(s*1.488,-.037,2.466).yaw(s*1.445),1.851,2);
+    k.viewport(g.at(s*1.493,-.069,2.467).yaw(s*1.441),1.901,2);
+    k.viewport(g.at(s*.566,-.056,2.956).yaw(-s*1.607),2.017);
+    k.belt(g.at(s*1.74,-.194,.435).yaw(s*1.255),1.511,.413,4);
+    k.vent(g.at(s*.964,.279,3.616).pitch(.164).yaw(-s*.19),.277,.564,7);
+    k.vent(cheek.at(s*.096,.514,.345).yaw(-s*.058),.252,.797,8);
+    const spar=g.at(s*1.212,-.116,4.057).yaw(s*1.262);
+    k.windows(spar,.688);
+    g.beam([s*.847,.32,3.303],[s*.971,.397,2.11],.069,bronze,.031);
+    g.beam([s*1.371,.296,2.973],[s*1.512,.383,1.955],.046,steel,.032);
+    for(let i=0;i<3;i++){
+      const band=g.at(s*(1.094-i*.009),.492-.018*i,1.246+i*.153).pitch(.141);
+      band.box(0,0,0,.796,.047,i===0?.12:.057,i===1?ceramic:paint);
+    }
+    const root=g.at(s*1.705,-.096,-3.791);
+    root.box(0,0,0,.782,.721,.419,hull,.127);
+    root.box(s*.157,.309,0,.396,.128,.362,ceramic,.043);
+    k.windows(root.at(s*.398,.092,0).yaw(s*Math.PI*.5),.312);
     k.chevron(cheek.at(0,.454,-.758),.584,.293);
     k.aerial(cheek.at(0,.44,-1.138),.702);
     g.box(s*1.102,.584,-2.382,.236,.227,1.931,steel,.051);
@@ -152,8 +186,23 @@ function cruiser(k:Kit):void {
     if(!k.medium) continue;
     k.chevron(g.at(s*1.921,.785,-2.114),1.011,.417);
     k.chevron(g.at(s*3.363,.399,-1.361).yaw(-s*.208),.794,.49);
-    k.windows(g.at(s*3.839,-.048,-.366).yaw(s*1.334),2.743,2);
-    k.windows(g.at(s*2.311,.005,2.672).yaw(s*.754),2.435,2);
+    const side=g.at(s*3.946,-.048,-.332).yaw(s*1.334);
+    k.viewport(side.at(s*.423,-.041,0),1.443,2);
+    k.radiator(side.at(-s*.967,.014,.011),1.079,.404,9);
+    k.belt(side.at(s*.189,-.263,-.045),2.33,.124,7);
+    const brow=g.at(s*2.317,-.036,2.676).yaw(s*.743);
+    k.viewport(brow.at(-s*.198,0,0),1.999,2);
+    k.radiator(brow.at(s*1.167,0,-.006),.514,.281,5);
+    k.vent(g.at(s*2.687,.517,1.663).yaw(-s*.187),.347,.345,4);
+    k.vent(g.at(s*3.308,.388,.533).yaw(-s*.23),.376,.813,8);
+    k.vent(g.at(s*.982,.517,2.307).yaw(-s*.097),.274,.83,9);
+    g.beam([s*.623,.536,3.472],[s*.701,.526,1.602],.057,bronze,.026);
+    g.beam([s*.749,.541,3.371],[s*.798,.527,1.518],.041,steel,.028);
+    g.beam([s*1.702,.531,2.819],[s*2.283,.531,1.919],.052,paint,.029);
+    const cheek=g.at(s*3.193,.395,-1.945).yaw(-s*.221);
+    cheek.box(0,.041,0,.913,.134,.267,steel,.049);
+    k.strip(cheek.at(0,.054,.143),.784,windowLight);
+    k.viewport(g.at(s*.575,-.204,3.921).yaw(s*1.369),1.128);
     k.radiator(g.at(s*2.755,.174,-2.028).yaw(s*1.572),1.21,.416,12);
     g.beam([s*.411,.445,2.341],[s*.211,.15,4.501],.133,paint,.032);
     g.beam([s*1.812,.53,2.734],[s*2.406,.53,1.839],.188,paint,.031);
@@ -222,7 +271,15 @@ function battleship(k:Kit):void {
     k.aerial(g.at(s*1.744,1.007,-2.819),.717);
     k.aerial(g.at(s*1.533,.676,-4.61),.921);
     k.aerial(g.at(s*.874,-1.023,-1.119).pitch(Math.PI),.595);
-    k.windows(g.at(s*1.034,.045,4.296).yaw(s*1.221),1.74,2);
+    k.viewport(g.at(s*1.104,-.098,4.334).yaw(s*1.251),1.577,2);
+    k.belt(g.at(s*1.647,-.17,2.497).yaw(s*1.181),1.74,.44,5);
+    k.vent(g.at(s*2.089,.539,-3.241),.414,1.021,10);
+    k.vent(g.at(s*.346,.459,4.843).pitch(.278),.24,.597,6);
+    const band=g.at(s*.96,.061,4.571).yaw(s*1.224);
+    band.box(0,.151,0,1.159,.24,.124,steel,.053);
+    band.box(0,.141,.069,.858,.038,.036,bronze);
+    k.windows(band.at(0,.028,.077),1.053);
+    k.radiator(g.at(s*2.39,-.173,-4.238).yaw(s*1.517),.693,.581,6);
     k.strip(g.at(s*.666,.268,5.417),.346,whiteLight);
     k.radiator(g.at(s*.734,-.988,-2.681).pitch(Math.PI*.5),.562,2.76,9);
     g.box(s*.886,.58,2.469,.227,.091,.921,copper,.018);
@@ -266,7 +323,13 @@ function platform(k:Kit):void {
     if(!k.medium) continue;
     arm.box(0,.781,3.258,.318,.041,.989,paint);
     k.chevron(arm.at(0,.877,2.711),1.318,.171);
-    k.strip(arm.at(0,.007,4.448),.903);
+    arm.box(0,-.091,4.42,.938,.294,.237,hull,.052);
+    k.viewport(arm.at(0,-.083,4.551),.861,2);
+    arm.hull([[3.401,.699,.161,.037],[4.133,.601,.159,.033],[4.537,.274,.066,.028]],paint);
+    for(const s of [-1,1]){
+      k.vent(arm.at(s*.484,.711,3.563).pitch(.164),.237,.641,6);
+      k.belt(arm.at(s*.954,-.06,3.962).yaw(s*1.038),.643,.323,3);
+    }
     k.aerial(arm.at(.711,.719,2.761),.614);
     for(const s of [-1,1]) {
       k.radiator(arm.at(s*1.154,0,3.254).yaw(s*1.25),1.04,.359,8);

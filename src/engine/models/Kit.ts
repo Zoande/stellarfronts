@@ -139,6 +139,55 @@ export class Kit {
     }
   }
 
+  /** A dark glazed deck, framed with a narrow sill and a projecting
+   * visor. Place local +Z outward on the hull. */
+  viewport(g:Geometry,width:number,rows=1):void {
+    if(!this.medium)return;
+    const h=.085*rows+.055;
+    g.box(0,0,-.037,width+.093,h,.126,carbon,.031);
+    this.windows(g.at(0,0,.033),width,rows);
+    if(!this.full)return;
+    g.box(0,h*.5,.014,width+.162,.041,.134,steel,.017);
+    g.box(0,-h*.5,.005,width+.101,.031,.111,bronze,.013);
+    for(const s of [-1,1]){
+      g.box(s*(width*.5+.039),0,.031,.073,h+.031,.113,coolGray,.014);
+    }
+  }
+
+  /** Flush service wells on a horizontal deck with a hinged grille. */
+  vent(g:Geometry,width:number,length:number,fins=7):void {
+    if(!this.medium)return;
+    g.box(0,-.016,0,width+.042,.078,length+.046,steel,.023);
+    g.box(0,.019,0,width,.018,length,recess);
+    if(!this.full)return;
+    const step=(length-.037)/fins;
+    for(let i=0;i<fins;i++){
+      const blade=g.at(0,.037,step*(i-(fins-1)*.5));
+      blade.pitch(.271).box(0,0,0,width*.876,.014,step*.571,i%4===0?copper:bronze);
+    }
+    for(const s of [-1,1])g.box(s*width*.521,.024,0,.013,.016,length,coolGray);
+  }
+
+  /** Reinforced joint running along a side wall. Segmented metal skin,
+   * inset pipes, copper feedthroughs and structural ribs. */
+  belt(g:Geometry,width:number,height:number,count:number):void {
+    if(!this.medium)return;
+    g.box(0,0,-.073,width+.061,height,.227,hull,.041);
+    const step=width/count;
+    for(const s of [-1,1]){
+      g.box(0,s*height*.46,.018,width+.022,.027,.077,steel);
+      if(this.full)g.box(0,s*height*.19,.053,width,.022,.035,s>0?bronze:coolGray);
+    }
+    for(let i=0;i<count;i++){
+      const rib=g.at((i-(count-1)*.5)*step,0,.017);
+      rib.box(0,0,0,step*.672,height*1.082,.159,i%3===0?coolGray:steel,.031);
+      if(!this.full)continue;
+      rib.box(0,.011,.078,step*.413,height*.593,.053,hull,.016);
+      rib.box(0,-height*.117,.109,step*.262,.02,.026,i%3===2?windowLight:copper);
+      rib.box(step*.401,0,.031,.027,height*.915,.036,bronze);
+    }
+  }
+
   /** Navigation crown with continuous glazing, raised dorsal bridge and mast. */
   bridge(g:Geometry,large=false):void {
     g.hull([[-.91,.13,.47,.17],[-.61,.17,.69,.21],[.59,.13,.61,.17],[1.04,.062,.27,.112]],hull);
@@ -147,18 +196,40 @@ export class Kit {
     g.hull([[-.72,.224,.461,.068],[-.46,.272,.641,.079],[.602,.235,.59,.071],[.92,.17,.251,.041]],glass);
     g.hull([[-.93,.014,.469,.074],[-.54,.014,.752,.074],[.71,.014,.63,.074],[1.09,.016,.269,.074]],steel);
     for (const side of [-1,1]) {
-      this.windows(g.at(side*.647,.286,.041).yaw(side*Math.PI*.5),.89);
+      this.viewport(g.at(side*.639,.272,.041).yaw(side*1.531),.93);
+      if (this.full) {
+        g.beam([side*.613,.241,.494],[side*.281,.148,.939],.044,bronze,.031);
+        g.beam([side*.598,.329,.464],[side*.281,.221,.912],.031,steel,.021);
+        const brow=g.at(side*.466,.232,.736).yaw(side*.94).roll(-.142*side);
+        this.windows(brow,.449);
+        g.beam([side*.397,.577,-.466],[side*.347,.491,.38],.032,coolGray);
+        g.beam([side*.496,.172,-.781],[side*.605,.167,-.496],.039,copper);
+      }
       g.box(side*.313,.565,-.315,.17,.13,.48,porcelain,.052);
       this.aerial(g.at(side*.299,.614,-.389),side===1 ? .57 : .395);
     }
     g.box(0,.59,-.34,.192,.086,.7,paint,.032);
-    this.windows(g.at(0,.184,.959),.41);
+    this.viewport(g.at(0,.167,.947),.44);
+    if(this.full){
+      this.vent(g.at(0,.473,.347).pitch(.122),.197,.323,5);
+      g.box(0,.022,-.927,.574,.091,.11,hull,.021);
+      this.windows(g.at(0,.159,-.84).yaw(Math.PI),.754);
+    }
     if (large) {
       g.box(0,.73,-.376,.46,.36,.52,hull,.064);
       g.box(0,.883,-.376,.415,.232,.46,ceramic,.05);
       this.aerial(g.at(0,.92,-.38),.91);
       g.box(0,.907,-.36,1.21,.084,.132,steel);
       this.windows(g.at(0,.814,-.116),.32);
+      if(this.full){
+        for(const s of [-1,1]){
+          const radar=g.at(s*.482,.925,-.346);
+          radar.cylinder(0,.057,0,.063,.149,copper,6,.041);
+          radar.cylinder(0,.153,0,.048,.045,porcelain,6);
+          this.aerial(g.at(s*.117,1.005,-.51),s>0?.514:.629);
+          this.windows(g.at(s*.232,.791,-.332).yaw(s*Math.PI*.5),.312);
+        }
+      }
     }
   }
 

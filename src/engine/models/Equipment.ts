@@ -24,11 +24,26 @@ export function createDecks(kind:StarbaseShipKind,points:Hardpoint[],detail:Deta
     const w=deck.width,l=deck.length;
     const x=w*.5,z=l*.5;
     g.plate([[-x*.723,-z],[x*.723,-z],[x,-z*.763],[x,z*.635],[x*.741,z],[-x*.741,z],[-x,z*.635],[-x,-z*.763]],
-      -.292,.072,steel,.091,hull);
+      -.312,.069,hull,.078,carbon);
     if(detail>0){
-      g.box(0,.039,0,w*.821,.126,l*.922,steel,.051);
+      g.box(0,.031,0,w*.821,.121,l*.922,steel,.046);
+      const inset=g.at(0,-.055,z*.977);
+      inset.box(0,0,0,w*.712,.159,.092,carbon,.028);
+      inset.box(0,.062,.047,w*.657,.024,.021,bronze);
+      if(detail===2){
+        const ports=Math.round(3*w);
+        for(let i=0;i<ports;i++){
+          const x=w*.523*(i/(ports-1)-.5);
+          inset.box(x,-.004,.049,.067,.027,.014,i%4===0?windowLight:steel);
+        }
+      }
       for(const s of [-1,1]){
-        g.box(s*w*.439,.025,0,w*.123,.204,l*.944,coolGray,.043);
+        g.box(s*w*.439,.025,0,w*.123,.204,l*.944,steel,.043);
+        if(detail===2) {
+          const rail=g.at(s*w*.497,.021,0);
+          rail.box(0,0,0,.029,.074,l*.761,bronze);
+          for(let i=-1;i<=1;i++)rail.box(0,0,i*l*.313,.067,.139,l*.189,coolGray,.024);
+        }
         g.box(s*w*.41,.085,l*.472,w*.115,.065,.061,channel);
       }
     }
@@ -37,14 +52,26 @@ export function createDecks(kind:StarbaseShipKind,points:Hardpoint[],detail:Deta
     const g=mesh.place(point.mount);
     if(point.kind==="weapon"){
       const support=(point.mount.position.y-DECKS[kind][point.section].anchor.position.y-.039)/point.mount.scale;
-      g.cylinder(0,.026-support*.5,0,.51,support+.071,hull,detail===2?16:8,.446);
+      g.cylinder(0,.026-support*.5,0,.532,support+.071,hull,detail===2?16:8,.446);
+      if(detail===2){
+        g.at(0,-support*.396,0).ring(.492,.056,.045,bronze,16);
+        g.at(0,-support*.749,0).ring(.51,.048,.057,steel,16);
+        for(let i=0;i<8;i++){
+          const spine=g.yaw(i*TAU/8);
+          spine.box(0,-support*.429,.491,.074,support+.038,.061,steel,.014);
+        }
+      }
       if(detail>0){
         g.cylinder(0,-.011,0,.457,.089,steel,12,.428);
         g.at(0,.032,0).ring(.351,.049,.043,brass,12);
         g.cylinder(0,.044,0,.281,.036,recess,8);
       }
     }else if(point.kind==="utility" && detail>0){
-      g.box(0,-.161,0,.956,.456,1.04,hull,.114);
+      g.box(0,-.192,0,.956,.532,1.04,hull,.114);
+      if(detail===2)for(const s of [-1,1]){
+        g.box(s*.431,-.101,0,.121,.22,.829,coolGray,.048);
+        g.box(s*.493,-.061,0,.021,.047,.571,bronze);
+      }
       g.box(0,.013,0,.681,.123,.87,steel,.059);
     }
   }
