@@ -79,6 +79,7 @@ const FLEET_MANAGER_SCROLL_SELECTORS = [
   ".fmDesignListPane",
   ".fmDesignStatsPane",
   ".fmPaletteList",
+  ".fmPreviewBandScroll",
   ".fmBody",
   ".fmDesignerBody",
 ] as const;
@@ -117,9 +118,8 @@ export class FleetManagerPanel {
   private readonly onPointerMove = (ev: PointerEvent): void => {
     if (!this.isDragging || !this.panelElement) return;
     ev.preventDefault();
-    const rect = this.panelElement.getBoundingClientRect();
-    this.position.x = Math.max(8, Math.min(window.innerWidth - rect.width - 8, ev.clientX - this.dragOffset.x));
-    this.position.y = Math.max(8, Math.min(window.innerHeight - rect.height - 8, ev.clientY - this.dragOffset.y));
+    this.position.x = ev.clientX - this.dragOffset.x;
+    this.position.y = ev.clientY - this.dragOffset.y;
     this.applyPosition();
   };
 
@@ -148,6 +148,7 @@ export class FleetManagerPanel {
       this.panelElement = document.createElement("div");
       this.panelElement.className = "fleetManagerPanel";
       this.root.appendChild(this.panelElement);
+      window.addEventListener("resize", this.applyPosition);
     }
     this.interactionGate.bind(this.panelElement);
 
@@ -182,6 +183,7 @@ export class FleetManagerPanel {
     this.onPointerUp();
     this.clearPendingRefresh();
     this.interactionGate.clear();
+    window.removeEventListener("resize", this.applyPosition);
     this.disposeShipPreview();
     this.panelElement?.remove();
     this.panelElement = null;
@@ -462,11 +464,14 @@ export class FleetManagerPanel {
     });
   }
 
-  private applyPosition(): void {
+  private applyPosition = (): void => {
     if (!this.panelElement) return;
-    this.panelElement.style.left = `${this.position.x}px`;
-    this.panelElement.style.top = `${this.position.y}px`;
-  }
+    const rect = this.panelElement.getBoundingClientRect();
+    const x = Math.max(8, Math.min(this.position.x, window.innerWidth - rect.width - 8));
+    const y = Math.max(8, Math.min(this.position.y, window.innerHeight - rect.height - 8));
+    this.panelElement.style.left = `${x}px`;
+    this.panelElement.style.top = `${y}px`;
+  };
 
   private render(data: FleetManagerPanelData): string {
     return `
@@ -932,7 +937,6 @@ export class FleetManagerPanel {
             <input type="text" value="${this.escapeAttribute(draft.name)}" maxlength="40" data-fm-design-name aria-label="Design name">
             <button class="fmNameSaveButton" type="button" data-fm-save-design-name>Save Name</button>
           </div>
-          ${this.renderCombatReports(data)}
           <div class="fmDesignViewport" data-fm-ship-preview aria-label="Ship preview">
             <div class="fmPreviewOverlay">
               <div class="fmPreviewZoomControls" aria-label="Ship preview zoom">
@@ -998,6 +1002,7 @@ export class FleetManagerPanel {
             <button type="button" data-fm-save-design>Save</button>
             <button type="button" data-fm-decommission-design ${draft.id && activeDesignCount > 1 ? "" : "disabled"}>Decommission</button>
           </div>
+          ${this.renderCombatReports(data)}
         </aside>
       </section>
     `;
@@ -1801,8 +1806,8 @@ export class FleetManagerPanel {
   --fleet-accent: rgba(114, 226, 255, 0.95);
   --fleet-panel-scale: 0.82;
   position: fixed;
-  width: min(1200px, calc(100vw - 32px));
-  height: min(680px, calc(100vh - 32px));
+  width: min(1200px, calc((100vw - 24px) / var(--fleet-panel-scale)));
+  height: min(756px, calc((100dvh - 24px) / var(--fleet-panel-scale)));
   transform: scale(var(--fleet-panel-scale));
   transform-origin: top left;
   z-index: 58;
@@ -2978,6 +2983,8 @@ export class FleetManagerPanel {
   min-height: 0;
   display: grid;
   grid-template-columns: 230px minmax(500px, 1fr) 270px;
+  grid-template-rows: minmax(565px, 1fr);
+  overflow-y: auto;
   gap: 8px;
   padding: 8px;
 }
@@ -3100,6 +3107,7 @@ export class FleetManagerPanel {
 
 .fmDesignWorkbench {
   display: grid;
+  min-width: 0;
   grid-template-rows: 36px minmax(0, 1fr);
   gap: 8px;
 }
@@ -4022,26 +4030,89 @@ export class FleetManagerPanel {
   background: linear-gradient(135deg, rgba(39, 104, 88, 0.82), rgba(13, 39, 39, 0.96));
 }
 
-@media (max-width: 900px) {
+@media (max-width: 970px) {
   .fleetManagerPanel {
+    --fleet-panel-scale: 1;
     width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+    grid-template-rows: 48px minmax(0, 1fr) 44px;
   }
 
-  .fmBody {
-    grid-template-columns: 1fr;
+  .fmBody,
+  .fmDesignerBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+    align-content: start;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .fmDesignerBody {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
+    gap: 6px;
+    padding: 6px;
   }
+
+  .fmDesignListPane {
+    min-width: 0;
+    display: flex;
+    gap: 6px;
+    padding: 5px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .fmNewDesignCard,
+  .fmDesignTypeGroup {
+    display: flex;
+    flex: none;
+    margin: 0;
+  }
+
+  .fmNewDesignCard {
+    flex-direction: column;
+    justify-content: center;
+    width: 65px;
+    gap: 4px;
+    text-align: center;
+  }
+
+  .fmNewDesignCard span { width: 26px; height: 26px; }
+  .fmDesignTypeLabel { display: none; }
+  .fmDesignCard { width: 207px; gap: 5px; }
+  .fmDesignWorkbench { min-height: 570px; padding: 6px; }
+  .fmDesignStatsPane { overflow: visible; }
 
   .fmFleetList,
   .fmCompositionList,
   .fmBuildShipList {
     max-height: none;
   }
+}
+
+@media (max-width: 570px) {
+  .fmDesignWorkbench { min-height: 592px; }
+  .fmDesignNameBar { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+  .fmNameSaveButton { min-width: 76px; }
+  .fmPreviewTopBands { top: 6px; left: 6px; right: 6px; }
+  .fmPreviewBottomBands {
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fmPreviewBand {
+    padding: 3px 4px;
+    gap: 4px;
+    grid-template-columns: 53px minmax(0, 1fr);
+  }
+  .fmPreviewBand .fmSectionModuleSlot { width: 165px; }
+  .fmPreviewZoomControls { top: 116px; right: 8px; }
+  .fmPreviewZoomControls button { background: #051820dc; }
+  .fmPreviewPalette { bottom: 134px; left: 6px; right: 6px; }
+  .fmPaletteHeader { gap: 6px; }
+  .fmPaletteHeader strong { font-size: 11px; }
+  .fmFittingView { padding: 5px 7px; }
 }
     `;
     document.head.appendChild(style);

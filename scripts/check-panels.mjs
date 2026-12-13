@@ -72,7 +72,9 @@ await renderBrowser(async ({page, portable}) => {
     window.empire = {playerFactionId:1, shipDesigns:designs, fleets:[], ships:[],
       technology:{completedTechIds:TECHNOLOGY_DEFINITIONS.map(t=>t.id)}};
     const manager = new FleetManagerPanel();
-    manager.show({...window.empire, clockYear:2100, stars:[], starbases:[],
+    const report = {starId:1, endedAtYear:2100, participantFleetIds:["test"], shipsLost:[],
+      projectilesIntercepted:4, strayHits:2, subsystemCriticals:1, capturedStarbaseIds:[]};
+    manager.show({...window.empire, clockYear:2100, stars:[], starbases:[], combatReports:Array(5).fill(report),
       factions:[{id:1,name:"Aurora",color:[.08,.72,.56]}]});
     window.closeManager = () => manager.dispose();
   });
@@ -124,6 +126,38 @@ await renderBrowser(async ({page, portable}) => {
   assert.equal(await mode.innerText(),"Inspect slot");
   await click('[data-fm-design-slot="weaponSection:0"]');
   assert.equal(await mode.count(),0);
+  // Reports compete with the viewport for height. Resize an already open panel,
+  // then use the lower row of slots without closing and reopening the designer.
+  const desktop = page.viewportSize();
+  for (const [width, height] of [[320,568], [862,478], [575,638], [971,643], [390,844]]) {
+    await page.setViewportSize({width,height});
+    // The resize handler clamps a dragged window in the next rendering step.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => resolve())));
+    const layout = await page.locator(".fleetManagerPanel").evaluate(root => {
+      const r = root.getBoundingClientRect();
+      const bounds = selector => root.querySelector(selector).getBoundingClientRect();
+      const work = bounds(".fmDesignWorkbench");
+      const palette = bounds(".fmPreviewPalette");
+      const bottom = bounds(".fmPreviewBottomBands");
+      const body = root.querySelector(".fmDesignerBody");
+      return {
+        panel: r.toJSON(),
+        fits: root.querySelector(".fmShipPreviewCanvas").clientHeight > 100
+          && r.x >= 0 && r.y >= 0 && r.right <= innerWidth+.5 && r.bottom <= innerHeight+.5
+          && body.scrollWidth <= body.clientWidth+1 && palette.bottom <= bottom.top+1
+          && bottom.bottom <= work.bottom+1,
+      };
+    });
+    assert.ok(layout.fits, `Clipped ship designer at ${width}×${height} ${JSON.stringify(layout.panel)}`);
+  }
+  await click('[data-fm-design-slot="utility:0"]');
+  assert.match(await ship.getAttribute("data-inspecting"),/^utility\./);
+  await mode.click();
+  assert.equal(await ship.getAttribute("data-inspecting"),"");
+  await ships.last().scrollIntoViewIfNeeded();
+  await ships.last().click();
+  assert.equal(await ship.getAttribute("data-inspecting"),"");
+  await page.setViewportSize(desktop);
   await click("[data-fm-close]");
   assert.equal(await ship.count(),0);
   await page.evaluate(() => window.closeManager());
