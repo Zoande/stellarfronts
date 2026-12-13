@@ -107,6 +107,10 @@ await renderBrowser(async ({page, url, portable}) => {
   await zoom(p.x,p.y,-389,4);
   await view("system");
   assert.equal(await canvas.getAttribute("data-system"),p.id);
+  await button("Hyperlane to Dezor-γ").click();
+  await page.waitForSelector("canvas[data-tracking=true]");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("canvas[data-tracking=false]");
   await button("Orbital docks Star Fortress").click();
   await page.waitForSelector("canvas[data-tracking=true]");
   await page.keyboard.press("c");

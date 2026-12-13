@@ -15,6 +15,7 @@ import { VERTEX_STRIDE } from "../../src/engine/models/Geometry";
 import { Vec3 } from "../../src/engine/math";
 import { catalogue, catalogueDesign, paints, type Section } from "../../src/observatory/catalogue";
 import { Exhibit } from "../../src/observatory/Exhibit";
+import { crossing, surveyExits } from "../../src/observatory/Passage";
 import { LANDMARKS, patrolPose, surveyGalaxy } from "../../src/observatory/Survey";
 
 test("the Observatory covers every game asset once and ships a matching strip of thumbnails", () => {
@@ -159,6 +160,32 @@ test("free flight uses a deterministic connected map with every nebula and the f
   const reached=new Set([0]);
   for(const i of reached)for(const neighbor of graph[i])reached.add(neighbor);
   assert.equal(reached.size,first.stars.length);
+});
+
+test("every free-flight exit has a reciprocal lane and the staged transit resets off camera",()=>{
+  const map=surveyGalaxy();
+  const exits=map.stars.map(star=>surveyExits(map,star));
+  assert.equal(exits.flat().length,2*map.lanes.length);
+  for(const [id,connections] of exits.entries()){
+    assert.ok(connections.length);
+    for(const exit of connections){
+      const other=exits[exit.starId].find(x=>x.starId===id)!;
+      assert.equal(other.dx,-exit.dx);
+      assert.equal(other.dz,-exit.dz);
+      assert.equal(exit.name,map.stars[exit.starId].name);
+      assert.equal(exit.systemPosition.y,other.systemPosition.y);
+    }
+  }
+  assert.equal(crossing(0).size,0);
+  assert.equal(crossing(7).size,0);
+  const leaving=crossing(4);
+  const arriving=crossing(9.3);
+  assert.equal(leaving.transit.arriving,false);
+  assert.equal(arriving.transit.arriving,true);
+  assert.equal(leaving.size,1);
+  assert.equal(arriving.size,1);
+  assert.ok(Math.abs(leaving.distance-arriving.distance)<.00001);
+  assert.deepEqual(leaving,crossing(18));
 });
 
 test("the guided camera passes the docks, follows a patrol and a planet, and returns without a cut",()=>{

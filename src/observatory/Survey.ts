@@ -17,6 +17,7 @@ import type { StationStyle } from "../engine/SystemAssetRegistry";
 import { Universe } from "../engine/Universe";
 import { GAME_DAYS_PER_YEAR, GAME_START_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import { getCanvasPoint } from "../scenes/shared/pointerMath";
+import { Passage, surveyExits } from "./Passage";
 import { Flyby, type Leg } from "./Flyby";
 import { paints } from "./catalogue";
 
@@ -67,7 +68,7 @@ class SurveyOrbit {
   private base=getSystemStarbasePosition();
   readonly stops:Stop[];
 
-  constructor(private survey:Survey,private star:StarData) {
+  constructor(private survey:Survey,private star:StarData,private passage:Passage) {
     this.level=STARBASE_LEVEL_ORDER[star.id===LANDMARKS[0]?3:star.id%STARBASE_LEVEL_ORDER.length];
     this.stationSize=STARBASE_MODEL_DEFINITIONS[this.level].targetSize*.5;
     const station=STARBASE_LEVEL_DEFINITIONS[this.level].label;
@@ -75,9 +76,11 @@ class SurveyOrbit {
       {key:"star:"+star.id,name:star.name,type:label(star)},
       {key:"starbase:port",name:station,type:"Orbital docks"},
       {key:"ship:0",name:SHIP_HULL_DEFINITIONS[escorts[0]].baseClassName,type:"Patrol leader"},
+      ...passage.exits.slice(0,1).map(exit=>({key:"hyperlane:"+exit.starId,name:exit.name,type:"Hyperlane to"})),
       ...star.system.planets.map(p=>({key:"planet:"+p.id,name:p.name,type:p.type})),
     ];
     for(const s of this.stops)this.names.set(s.key,s.name);
+    for(const exit of passage.exits)this.names.set("hyperlane:"+exit.starId,"To "+exit.name);
     escorts.forEach((kind,i)=>this.names.set("ship:"+i,SHIP_HULL_DEFINITIONS[kind].baseClassName));
     this.survey.universe.flight.frameStation(this.base,this.stationSize+solarRadius(star)+.8);
   }
@@ -85,7 +88,8 @@ class SurveyOrbit {
   prepare(f:Frame):void {
     this.index.clear();
     const year=GAME_START_YEAR+(f.time-this.survey.orbitEpoch)*1000/(GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY);
-    this.solar.update(this.star,[],year);
+    // The automatic route keeps tactical exits out of the shot.
+    this.solar.update(this.star,this.survey.guided?[]:this.passage.exits,year);
     this.index.put("starbase","port",this.base,this.stationSize);
     for(const [i,kind] of escorts.entries()){
       const pose=this.patrol[i]=patrolPose(this.star.id,i,f.time-this.survey.orbitEpoch);
@@ -96,7 +100,8 @@ class SurveyOrbit {
   draw(f:Frame,hidden:boolean):void {
     const {assets,flight}=this.survey.universe;
     const mix=flight.systemMix;
-    this.solar.draw(f,this.star,[],mix,hidden);
+    const traffic=this.passage.draw(f,assets,flight.tracking);
+    this.solar.draw(f,this.star,[],mix,hidden,traffic);
     if(mix<=0)return;
     const paint=paints[this.star.id%paints.length].rgb;
     const formation=smooth(.08,.84,mix);
@@ -158,8 +163,14 @@ class SurveyOrbit {
   focus(key=this.hoverKey):void {
     const o=key&&this.index.objects.get(key);
     if(!o)return;
-    const range=o.role==="star"&&this.star.type===StarType.BlackHole?9.5:3.85;
-    this.survey.universe.flight.track(this.index.subject(o),o.radius*range);
+    const {flight}=this.survey.universe;
+    if(o.role==="hyperlane"){
+      // Approach the illuminated side, even if the current view is edge-on.
+      const a=Math.atan2(-o.position.z,-o.position.x)+.549-flight.camera.alpha;
+      flight.rotate(Math.atan2(Math.sin(a),Math.cos(a)),1.28-flight.camera.beta);
+    }
+    const range=o.role==="star"&&this.star.type===StarType.BlackHole?9.5:o.role==="hyperlane"?4.61:3.85;
+    flight.track(this.index.subject(o),o.radius*range);
     this.hoverKey=undefined;
   }
   escape():void {
@@ -200,7 +211,7 @@ export class Survey {
     universe.start(this,{
       prefetch:()=>{},
       enter:star=>{
-        this.orbit=new SurveyOrbit(this,star);
+        this.orbit=new SurveyOrbit(this,star,new Passage(surveyExits(this.map,star)));
         universe.setSystem(this.orbit);
         this.notify({system:star,stops:this.orbit.stops});
       },

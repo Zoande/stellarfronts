@@ -35,6 +35,17 @@ Follow the broken band of dust across the sky at Erath-α. The warm patch behind
 points back toward the center of the galaxy. Turn toward the rim to see the cooler
 light of the outer arms. Fly to a different star to see how those arms line up from there.
 
+## At the hyperlane
+
+| Departing cruiser | Arriving destroyer |
+| --- | --- |
+| ![Blue light building ahead of a cruiser as it leaves the system](showcase/departure.webp) | ![A destroyer crossing the amber light of the same gate on its way in](showcase/arrival.webp) |
+
+In [free flight](http://localhost:5173/observatory?tab=flight), choose **Erath-α** and
+select **Hyperlane to Dezor-γ**. The two crossings repeat while you follow the gate.
+With reduced motion enabled, the cruiser holds its approach. In a match the light
+follows the routes of fleets you can see.
+
 ## The orbital city
 
 [![Nine berths on the twin decks of the Star Fortress](showcase/city.webp)](http://localhost:5173/observatory?tab=stations&item=starFortress)
