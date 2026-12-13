@@ -143,3 +143,62 @@ test("the approach keeps a large station clear of its star until the player take
   advance();
   assert.ok(Math.abs(camera.alpha-original-.351)<.001);
 });
+
+test("turning the screen fits both wide views and restores the original zoom",()=>{
+  const {controller,camera,advance}=setup();
+  const portrait=()=>{ for(let i=0;i<120;i++)controller.update(1/60,390,844); };
+  const initial=camera.radius;
+  portrait();
+  for(const x of [-688,688]){
+    const p=camera.project(controller.galaxyPoint(x,0))!;
+    assert.ok(p.x>0 && p.x<390);
+  }
+  assert.ok(controller.galaxyRadius>4000);
+  controller.zoom(.5,195,422);
+  assert.ok(controller.goalRadius>camera.radius);
+  controller.zoom(-Math.log(1.25),195,422);
+  controller.visit(a);
+  portrait();
+  assert.ok(camera.radius>=290);
+  advance();
+  assert.ok(Math.abs(camera.radius-135)<.001);
+  portrait();
+  controller.exit();
+  advance();
+  assert.ok(Math.abs(camera.radius-initial)<.001);
+});
+
+test("a fast wheel burst cannot fall into a star or latch onto passing objects",()=>{
+  const {controller,camera,advance,events}=setup();
+  const point=camera.project(controller.galaxyPoint(a.x,a.z))!;
+  const passing={id:"planet",position:()=>new Vec3(19,0,-12),radius:1.6};
+  for(let i=0;i<16;i++){
+    controller.zoom(-1.3,point.x,point.y,a,passing);
+    advance(1);
+  }
+  assert.deepEqual(events,["prefetch-"+a.id,"enter-"+a.id]);
+  assert.ok(controller.goalRadius>=12);
+  assert.equal(controller.tracking,null);
+  advance();
+  assert.ok(camera.target.length()<.001);
+  controller.zoom(-.25,100,100,null,passing);
+  advance(2);
+  controller.zoom(-.4,102,98,null,{...passing,id:"other"});
+  assert.equal(controller.tracking,"planet");
+  controller.zoom(-.4,300,182,null,{...passing,id:"new"});
+  assert.equal(controller.tracking,"new");
+});
+
+test("a destination revoked at entry returns to the preceding position",()=>{
+  const camera=new Camera();
+  const controller=new Flight(camera,{
+    prefetch:()=>{},enter:()=>controller.cancel(),leave:()=>{},
+  });
+  const initial=camera.radius;
+  controller.visit(a);
+  for(let i=0;i<120;i++)controller.update(1/60,1280,720);
+  assert.equal(controller.star,null);
+  assert.equal(controller.approaching,null);
+  assert.equal(controller.goalRadius,initial);
+  assert.ok(camera.target.length()<.001);
+});

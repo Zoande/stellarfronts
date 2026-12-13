@@ -356,7 +356,6 @@ export class GalaxyScene {
       this.selectionPanel.clear();
       this.starbasePanel.close();
       this.objectPanel.close();
-      this.labels.hide();
       this.selectedFleetIds.clear();
       this.selectedCommandShipId = null;
       this.selectedCommandShipStarId = -1;
@@ -384,7 +383,7 @@ export class GalaxyScene {
       hover: this.hoveredStarId, lanes: this.hyperlanesVisible, core: this.centerCloudVisible,
       stars: this.starsVisible, ownership: this.ownershipVisible, cinematic,
     });
-    if (cinematic || !this.active || flight.systemMix > .75) {
+    if (cinematic || flight.systemMix > .75) {
       this.labels.hide();
       return;
     }

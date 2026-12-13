@@ -132,7 +132,7 @@ export class Universe {
     if(!star)return null;
     const radius=solarRadius(star);
     if(!this.flight.camera.sphereHit(x,y,ORIGIN,radius,10))return null;
-    return {id:"star-"+star.id,radius,position:()=>ORIGIN};
+    return {id:"star:"+star.id,radius,position:()=>ORIGIN};
   }
 
   private doubleClick=(event:MouseEvent):void=>{

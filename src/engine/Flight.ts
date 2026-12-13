@@ -14,6 +14,17 @@ export const LAYER_START = 74 * GALAXY_SCALE;
 export const LAYER_END = 24 * GALAXY_SCALE;
 const MAX_RADIUS = GALAXY_MAP.camera.maxRadius * GALAXY_SCALE;
 const MIN_FREE_RADIUS = 41 * GALAXY_SCALE;
+const GALAXY_OVERVIEW = GALAXY_MAP.camera.startRadius * GALAXY_SCALE;
+const APPROACH_LIMIT = 12;
+
+/** Fit wide views to the short edge without moving the thresholds that
+ * pick up individual stars. The inverse resize restores the original zoom. */
+function refit(radius:number, near:number, before:number, after:number, far=Infinity):number {
+  if(radius<=near || radius>=far || before===after)return radius;
+  if(radius<=before)return mix(near,after,(radius-near)/(before-near));
+  if(!Number.isFinite(far))return radius*after/before;
+  return mix(after,far,(radius-before)/(far-before));
+}
 export interface Subject {
   id: string;
   radius: number;
@@ -40,6 +51,10 @@ export class Flight {
   private candidate: StarData|null=null;
   private aimX=Infinity;
   private aimY=Infinity;
+  private lastZoom=-Infinity;
+  private arriving=false;
+  private galaxyFit=1;
+  private systemFit=1;
   private warmed: number|null=null;
   private anchor: StarData|null=null;
   private subject:Subject|null=null;
@@ -73,6 +88,20 @@ export class Flight {
     return new Vec3(x*GALAXY_SCALE-this.origin.x,y*GALAXY_SCALE,z*GALAXY_SCALE-this.origin.z);
   }
   get galaxyTarget():Vec3 { return this.camera.target.add(this.origin).scale(1/GALAXY_SCALE); }
+
+  private fit(width:number,height:number):void {
+    const aspect=height/Math.max(1,width);
+    const galaxy=clamp(1.59*aspect,1,6);
+    const system=clamp(aspect,1,2.25);
+    if(this.galaxyFit===galaxy && this.systemFit===system)return;
+    const mapRadius=(r:number)=>refit(r,LEAVE_RADIUS*1.6,GALAXY_OVERVIEW*this.galaxyFit,GALAXY_OVERVIEW*galaxy);
+    const localRadius=(r:number)=>refit(r,38,SYSTEM_OVERVIEW*this.systemFit,SYSTEM_OVERVIEW*system,LAYER_END);
+    this.returnRadius=mapRadius(this.returnRadius);
+    this.camera.radius=localRadius(mapRadius(this.camera.radius));
+    this.desiredRadius=localRadius(mapRadius(this.desiredRadius));
+    this.galaxyFit=galaxy;
+    this.systemFit=system;
+  }
 
   /** Render the same point in a new local basis without rounding the world
    * coordinates to floats. GPU-facing positions are later camera-relative. */
@@ -122,12 +151,15 @@ export class Flight {
   }
 
   /** Direct UI navigation uses the same flight path as a continuous zoom. */
-  visit(star:StarData,radius=SYSTEM_OVERVIEW):void {
+  visit(star:StarData,radius=SYSTEM_OVERVIEW*this.systemFit):void {
     this.release();
+    this.lastZoom=-Infinity;
     if(this.anchor?.id!==star.id){
       if(this.anchor)this.leave();
       this.aim(star);
       this.enter();
+      // Access may have been withdrawn synchronously by the stream.
+      if(!this.anchor)return;
     }
     this.returning=false;
     this.destination=new Vec3();
@@ -154,15 +186,18 @@ export class Flight {
     if(!this.anchor)return;
     const p=subject.position();
     if(!p)return;
+    this.arriving=false;
     this.subject=subject;
     this.previousPosition=Vec3.from(p);
     this.destination=Vec3.from(p);
     this.threshold=Math.max(.086,subject.radius*1.53);
-    this.desiredRadius=clamp(distance??this.desiredRadius,this.threshold,LEAVE_RADIUS);
+    this.desiredRadius=clamp(distance===undefined?this.desiredRadius:distance*this.systemFit,this.threshold,LEAVE_RADIUS);
+    this.aimX=this.aimY=Infinity;
   }
 
   release():void {
     this.subject=null;
+    this.arriving=false;
     this.previousPosition=null;
     this.threshold=.38;
   }
@@ -175,9 +210,12 @@ export class Flight {
     const c=this.camera;
     const inbound=delta<0;
     const old=this.desiredRadius;
-    let next=clamp(old*Math.exp(delta),.086,MAX_RADIUS);
+    let next=clamp(old*Math.exp(delta),.086,MAX_RADIUS*this.galaxyFit);
+    const moved=Math.hypot(x-this.aimX,y-this.aimY);
+    const sameGesture=this.elapsed-this.lastZoom<.34 && moved<28;
+    this.lastZoom=this.elapsed;
     if(!this.anchor){
-      if(inbound && (!this.candidate || Math.hypot(x-this.aimX,y-this.aimY)>41)){
+      if(inbound && (!this.candidate || moved>41)){
         if(star)this.aim(star);
         else this.candidate=null;
         this.aimX=x;
@@ -186,7 +224,7 @@ export class Flight {
       if(!this.candidate)next=Math.max(next,MIN_FREE_RADIUS);
       else {
         if(next<PREFETCH_RADIUS)this.warm();
-        next=Math.max(next,12);
+        next=Math.max(next,APPROACH_LIMIT);
       }
       const pivot=this.candidate?galaxyPoint(this.candidate):c.ground(x,y);
       if(inbound&&pivot){
@@ -195,12 +233,24 @@ export class Flight {
       }
       if(!inbound && next>PREFETCH_RADIUS)this.candidate=null;
       this.desiredRadius=next;
-      if(inbound && this.candidate && next<ENTER_RADIUS)this.enter();
+      if(inbound && this.candidate && next<ENTER_RADIUS){
+        this.arriving=true;
+        this.enter();
+      }
       return;
     }
 
-    if(inbound && hit && c.radius<410 && hit.id!==this.subject?.id){
+    // Wheel events can arrive many frames ahead of the eye. Keep a
+    // continuous gesture on its original target as other bodies cross it.
+    if(!sameGesture || !inbound)this.arriving=false;
+    if(inbound && !this.subject && (c.radius>LAYER_END || this.arriving)){
+      this.desiredRadius=Math.max(next,APPROACH_LIMIT);
+      return;
+    }
+    if(inbound && hit && c.radius<=LAYER_END && (!this.subject || !sameGesture) && hit.id!==this.subject?.id){
       this.track(hit);
+      this.aimX=x;
+      this.aimY=y;
     }
     if(this.subject){
       next=Math.max(next,this.threshold);
@@ -257,6 +307,7 @@ export class Flight {
 
   update(dt:number,width:number,height:number):void {
     const c=this.camera;
+    this.fit(width,height);
     this.elapsed+=dt;
     const response=1-Math.exp(-11*dt);
     if(this.subject){
