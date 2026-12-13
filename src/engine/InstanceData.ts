@@ -2,6 +2,7 @@ import { PlanetType, StarType } from "../data/StarMap";
 import { NEBULA_DEFINITIONS, NEBULA_KINDS } from "../data/Nebula";
 import { Body, Frame, ModelInstance, StarSprite } from "./Frame";
 import { clamp, Point, Pose, RGB, Vec3 } from "./math";
+import { bodyAxis, bodySeed } from "./StellarAtmosphere";
 // Explicit shader IDs keep the generated geography independent of enum order.
 const STAR_IDS: Record<StarType, number> = {
   [StarType.B]:-1, [StarType.A]:-2, [StarType.F]:-3, [StarType.G]:-4,
@@ -56,7 +57,7 @@ export function packBodies(f:Frame,values:Float32Array,order:boolean[]):void {
     for (const b of f.bodies.sort((a,b)=>distance(b)-distance(a))) {
       const [id,tint] = ATMOSPHERES[b.type as PlanetType] ?? [STAR_IDS[b.type as StarType],f.sunColor];
       const isStar = id<0;
-      const extent = isStar ? (id===-11 ? 6.8 : id<=-9 ? 11 : 4.8) : Math.max(1.13,b.ring);
+      const extent = isStar ? (id===-11 ? 6.8 : id===-10 ? 15.8 : id===-9 ? 8.7 : 4.8) : Math.max(1.13,b.ring);
       const radius = b.radius*extent;
       if (b.alpha<=0 || !c.extent(b.center,radius)) continue;
 
@@ -72,8 +73,8 @@ export function packBodies(f:Frame,values:Float32Array,order:boolean[]):void {
         top=clamp((py+h)*2*c.focal/c.height,-1,1);
         bottom=clamp((py-h)*2*c.focal/c.height,-1,1);
       }
-      const seed=(b.seed%65521)/1057.1;
-      const axis=new Vec3(.43*Math.sin(seed*17.81+.38),1,.31*Math.cos(seed*9.17-2.78)).normalized();
+      const seed=bodySeed(b.seed);
+      const axis=bodyAxis(seed);
       const offset=order.length*20;
       values.set([...p.tuple(),b.radius,id,seed,b.cities,b.alpha,...tint,b.ring,...axis.tuple(),seed*2.35,
         (left+right)*.5,(top+bottom)*.5,(right-left)*.5,(top-bottom)*.5],offset);

@@ -236,23 +236,53 @@ void main(){
       rgb+=space(normalize(dir-tangent*.238/max(.76,impact)))*(1.-mask);
       alpha=1.-smoothstep(4.,6.,impact);
     }else{
-      vec3 p=local(norm,time*.026+data.y);
-      float f=fbm(p*6.+seed+time*.033)+.49*fbm(p*37.+seed);
-      float surface=sat(.46+.945*f+.24*n(p*94.+seed));
-      float rim=exp(-16.*abs(impact-1.));
-      vec3 base=pow(tint.xyz,vec3(2.12));
-      vec3 hot=mix(base,vec3(1),surface*.42);
+      bool remnant=kind==-9||kind==-10;
+      bool giant=kind==-7;
+      if(impact>(remnant?15.8:4.8))discard;
+      vec3 p=local(norm,time*.021+axis.w);
+      float f=fbm(p*(giant?2.54:6.)+seed+time*.033)+.47*fbm(p*37.+seed);
+      float surface=sat(.49+.84*f+.19*n(p*94.+seed));
+      float rim=exp(-31.*abs(impact-1.));
+      vec3 base=pow(tint.xyz,vec3(2.24));
+      if(kind==-1)base=vec3(.09,.36,1.);
+      if(kind==-4)base=vec3(1.,.51,.103);
+      if(kind==-5)base=vec3(1.,.265,.028);
+      if(kind==-6||giant)base=vec3(1.,giant?.13:.058,.016);
+      vec3 hot=mix(base,vec3(1),.533*smoothstep(.64,1.,surface));
       float mu=sqrt(max(0.,1.-impact*impact));
-      rgb=hot*(.162+surface*surface*3.97)*mix(.49,1.,mu)*mask;
+      rgb=hot*(.14+surface*surface*3.57)*mix(.49,1.,mu)*mask;
       float plume=sat(.48+f+.16*n(p*41.+seed));
-      float corona=exp(-max(0.,impact-1.)*(6.55-3.98*plume));
-      rgb+=base*(.41*rim+.33*corona*plume)*(1.-mask);
-      rgb+=base*max(0.,f)*rim*.941;
-      if(kind==-9||kind==-10){
-        vec3 a=normalize(axis.xyz+vec3(.37*cos(time*.64),0,.242*sin(time*.64)));
-        float perpendicular=abs(dot(dir*d-center,normalize(cross(a,dir))));
-        float jets=exp(-perpendicular*12./(1.+.34*impact))*exp(-impact*.32);
-        rgb+=vec3(.311,.742,1)*jets*(kind==-10?1.83:.64);
+      float corona=exp(-max(0.,impact-1.)*(8.91-3.89*plume)*(giant?.74:1.));
+      rgb+=base*(.67*rim+.49*corona*plume)*(1.-mask);
+      rgb+=base*max(0.,f)*rim*.91;
+      if(kind==-8){
+        float band=fbm(p*vec3(3.,16.,3.)+seed+f*.79);
+        rgb=mix(vec3(.032,.009,.02),vec3(.62,.061,.014),sat(band+.48*surface+.082))*mask;
+        rgb+=base*.06*rim;
+      }
+      if(remnant){
+        bool beacon=kind==-10;
+        vec3 a=normalize(axis.xyz+(beacon?.683:.137)*vec3(cos(time*.61+data.y-1.837),0,sin(time*.61+data.y-1.837)));
+        vec3 across=cross(a,dir);
+        vec3 side=across/max(.00001,length(across));
+        vec3 offset=dir*d-center;
+        vec2 uv=vec2(dot(offset,side),dot(offset,cross(dir,side)));
+        float perpendicular=abs(uv.x);
+        float beam=exp(-sq(perpendicular/(.041+.043*impact)));
+        float glow=exp(-perpendicular/(.11+.17*impact));
+        float jets=(beam*2.7+.61*glow)*exp(-impact*(beacon?.16:.86));
+        float l=log(1.+impact),t=atan(uv.y,uv.x)+1.55*l-time*.041;
+        float swirl=fbm(vec3(cos(t)*l,sin(t)*l,impact*.071)*4.73+data.y);
+        float lanes=exp(-abs(cos(2.*t+swirl*1.72))*4.7);
+        float wind=sq(sat(.48+1.53*swirl))*(.16+.86*lanes);
+        vec3 mist=mix(vec3(.041,.34,1.),vec3(.814,.116,1.),smoothstep(4.,12.,impact+swirl*4.));
+        vec3 gas=vec3(.372,.512,1.)*jets+mist*wind*(beacon?.52:.113);
+        if(!beacon){
+          float shell=impact*impact*impact/max(.001,sq(uv.x));
+          gas+=vec3(.064,.63,.982)*exp(-abs(shell-3.51-.25*swirl)*3.2);
+        }
+        rgb=vec3(.19,.62,1.)*(1.71+surface)*mask;
+        rgb+=(gas*(1.-smoothstep(10.,15.8,impact))+vec3(.079,.482,1.)*corona)*(1.-mask);
       }
       alpha=mask;
     }

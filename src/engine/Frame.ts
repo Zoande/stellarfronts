@@ -2,6 +2,7 @@ import type { NebulaRegion } from "../data/Nebula";
 import { PlanetType, StarType, STAR_TYPES } from "../data/StarMap";
 import type { TerritoryField } from "./Territory";
 import { Camera } from "./Camera";
+import { prominences } from "./StellarAtmosphere";
 import { clamp, hashString, mix, Point, Pose, RGB, TAU, Vec3 } from "./math";
 import type { Model } from "./models/Geometry";
 
@@ -101,10 +102,14 @@ export class Frame {
     this.sun = center;
     this.sunColor = config.color;
     this.sunPower = type === StarType.BlackHole ? 1.45 : 2.55;
-    this.bodies.push({ center, radius, type, seed: id, cities: 0, ring: 0, alpha });
+    const seed = config.kind === "main-sequence" || config.kind === "red-giant" || config.kind === "brown-dwarf"
+      ? hashString(type + id) : id;
+    const star:Body = { center, radius, type, seed, cities: 0, ring: 0, alpha };
+    this.bodies.push(star);
     const px = this.camera.extent(center, radius * 9) / 9;
     if (px > 0 && type !== StarType.BlackHole) {
-      this.sprite(center, Math.max(px * 5, 9), config.color, alpha * .5, "flare");
+      this.sprite(center, Math.max(px * 5, 9), config.color, alpha * .46, "flare");
+      prominences(this,star,px);
     }
   }
 

@@ -113,8 +113,8 @@ export class Exhibit {
       distance=Math.hypot(1,c.focal/scale*(ring?1.33:1.082));
       if(ring)distance=Math.max(distance,c.focal*2.013/(c.width*halfWidth));
     }else if(item.section==="stars"){
-      const reach=item.kind===StarType.BlackHole?3.72:item.kind===StarType.Pulsar?4.6:
-        item.kind===StarType.NeutronStar?2.76:1.324;
+      const reach=item.kind===StarType.BlackHole?3.72:item.kind===StarType.Pulsar?6.86:
+        item.kind===StarType.NeutronStar?3.53:1.324;
       distance=Math.hypot(1,c.focal/scale*reach*(this.option?.491:1));
     }else if(item.section==="nebulae"){
       distance=this.option?.337:Math.hypot(.779,c.focal/scale*.806);
