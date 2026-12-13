@@ -157,6 +157,40 @@ await renderBrowser(async ({page, portable}) => {
         throw new Error("Eclipse regression " + [lit, annular, total, recovered]);
       return [lit, annular, total, recovered].map(v=>Math.round(v));
     };
+    // The landing page uses two theatrical stills and a static alternative
+    // for the live convoy when a 3D context is unavailable.
+    window.homeArt = async (name) => {
+      const strip = document.createElement("canvas");
+      const live = name === "convoy";
+      strip.width = live ? 1140 : 510;
+      strip.height = live ? 456 : 326;
+      const view = new Frame();
+      view.camera.update(strip.width, strip.height);
+      view.settings.detail = 3;
+      view.begin(1/60, 3.8);
+      let art;
+      if (live) {
+        const {Convoy} = await import("/src/engine/Convoy.ts");
+        art = new Convoy();
+      } else {
+        art = new Exhibit();
+        art.cinematic = true;
+        if (name === "frontier") {
+          art.show(catalogue.nebulae.find(item => item.kind==="stellarNursery"));
+          art.zoom(-.25);
+        } else {
+          art.show(catalogue.stations.find(item => item.kind==="starFortress"));
+          art.rotate(-.324,.11);
+          art.zoom(-.16);
+        }
+      }
+      art.draw(view);
+      renderer.render(view, strip.width, strip.height);
+      const data = canvas.toDataURL("image/webp",.9).split(",")[1];
+      if (!data || data.length<5000) throw new Error("Blank home artwork for "+name);
+      art.dispose();
+      return data;
+    };
     window.disposeScene = () => { renderer.dispose(); scene.dispose(); };
     return Object.keys(catalogue);
   }, portable);
@@ -172,5 +206,12 @@ await renderBrowser(async ({page, portable}) => {
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
   console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
+  if (save) {
+    for (const id of ["convoy","frontier","fortress"]) {
+      const data = await page.evaluate(name => window.homeArt(name), id);
+      writeFileSync("public/observatory/" + id + ".webp", Buffer.from(data, "base64"));
+      console.log("Landing page",id,"rendered");
+    }
+  }
   await page.evaluate(() => window.disposeScene());
 });

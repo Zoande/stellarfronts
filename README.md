@@ -179,9 +179,10 @@ wire state.
 | `npm run server:test:coverage` | Run server tests with enforced line, branch, and function coverage floors. |
 | `npm run models:export` / `npm run models:check` | Export or verify the editable GLBs. |
 | `npm run graphics:test` | Draw every asset class in Chromium and check the rendered output. |
+| `npm run graphics:panels` | Check planet, ship and station previews on the game panels. |
 | `npm run graphics:flight` | Check gallery and flight controls with wheel, keyboard and touch. |
 | `npm run graphics:recovery` | Force device or context loss and compare two restored views. |
-| `npm run graphics:thumbnails` | Regenerate the Observatory's WebP strips. |
+| `npm run graphics:thumbnails` | Regenerate the Observatory's WebP strips and home artwork. |
 | `npm run build` | Type-check and build the production client. |
 | `npm run preview` | Preview the production client build. |
 

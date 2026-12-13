@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getGames, getPlayerProfile, joinGame, claimQuestReward } from '@/auth/client';
 import type { AuthAccount, GameSummary, PlayerProfile, QuestInfo, AchievementInfo } from '@/auth/types';
+import { ConvoyBanner } from '@/components/ConvoyBanner';
+import { planetTiles } from '@/data/CelestialAtlas';
+import { hashString } from '@/engine/math';
 import { MessagesPanel } from '@/components/MessagesPanel';
 import { FlagJoinForm } from '@/components/FlagJoinForm';
 import { UserErrorPage } from '@/components/UserErrorPage';
@@ -8,6 +11,7 @@ import type { UserErrorKind } from '@/components/UserErrorPage';
 import { classifyRequestFailure } from '@/errors/UserFacingErrors';
 import type { FlagDesign } from '@/flags/flagTypes';
 import type { SpeciesSetup } from '@/data/Species';
+import '@fontsource-variable/space-grotesk';
 import '../styles/Home.css';
 
 interface HomePageProps {
@@ -24,13 +28,13 @@ const eventCards = [
     header: 'Current Event',
     name: 'Nebula Frontline',
     meta: 'Sign-up ends in 02:13:34:58',
-    image: '/textures/planets/Methane/Methane_04-1024x512.webp',
+    image: '/observatory/frontier.webp',
   },
   {
     header: 'Scenario Rotation',
     name: 'Outer Rim Siege',
     meta: 'Available until 02:13:34:58',
-    image: '/textures/planets/Martian/Martian_03-1024x512.webp',
+    image: '/observatory/fortress.webp',
   },
 ];
 
@@ -213,7 +217,9 @@ function AchievementsSlot({
   const pct = total > 0 ? Math.round((unlocked / total) * 100) : 0;
 
   return (
-    <div className="home-avatar home-achievements-slot" role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
+    <div className="home-avatar home-achievements-slot" role="button" aria-label="View achievements" tabIndex={0} onClick={onClick} onKeyDown={(e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
+    }}>
       <CommanderSigil initial={commanderInitial} color={profile?.levelColor} />
       <div>
         <div className="home-avatar-name">{commanderName}</div>
@@ -224,7 +230,6 @@ function AchievementsSlot({
         <div className="home-progress"><span style={{ width: `${pct}%` }} /></div>
         <span>{unlocked} / {total}</span>
       </div>
-      <div className="home-slot-hint">Click to view</div>
     </div>
   );
 }
@@ -282,7 +287,9 @@ function QuestsSlot({ profile, onClick }: { profile: PlayerProfile | null; onCli
   const claimable = profile ? profile.quests.filter((q) => q.completedAt !== null && q.claimedAt === null).length : 0;
 
   return (
-    <div className="home-stat home-quests-slot" role="button" tabIndex={0} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
+    <div className="home-stat home-quests-slot" role="button" aria-label="View quests" tabIndex={0} onClick={onClick} onKeyDown={(e) => {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onClick(); }
+    }}>
       <div className="home-stat-label home-quests-label">
         Quests
         {claimable > 0 && <span className="home-quest-badge">{claimable}</span>}
@@ -395,11 +402,9 @@ export default function HomePage({ account, onContinuePlaying }: HomePageProps) 
     : account.accountType === 'observer'
       ? 'Observer'
       : 'Commander';
-  const commanderNote = privileged
-    ? 'Command access is synced across active games.'
-    : leadGame
-      ? `${leadGame.name} is ready to resume.`
-      : 'Join a game to claim a country.';
+  const commanderNote = leadGame
+    ? gameStatus(leadGame)
+    : privileged ? 'Command access is synced across active games.' : 'Join a game to claim a country.';
 
   const openGameAction = (game: GameSummary) => {
     if (game.availability !== 'ready') return;
@@ -436,9 +441,10 @@ export default function HomePage({ account, onContinuePlaying }: HomePageProps) 
 
   const renderGameRow = (game: GameSummary) => (
     <article className="home-game-row" key={game.id}>
-      <div className="home-game-art" aria-hidden="true">
-        <img src="/textures/planets/Gaseous/Gaseous_12-1024x512.webp" alt="" />
-      </div>
+      <div className="home-game-art" aria-hidden="true" style={{
+        backgroundSize: `${planetTiles.length * 100}% 100%`,
+        backgroundPosition: `${(hashString(game.id) % planetTiles.length) * 100 / (planetTiles.length - 1)}% 50%`,
+      }} />
       <div className="home-game-copy">
         <div className="home-server-name">{game.name}</div>
         <div className="home-server-meta">{gameStatus(game)}</div>
@@ -480,31 +486,25 @@ export default function HomePage({ account, onContinuePlaying }: HomePageProps) 
 
   return (
     <div className="home-page">
-      <div className="home-space-decor" aria-hidden="true">
-        <span className="home-star-dust dust-left" />
-        <span className="home-star-dust dust-right" />
-        <span className="home-orbital-planet planet-left-large" />
-        <span className="home-orbital-planet planet-left-small" />
-        <span className="home-orbital-planet planet-right-large" />
-        <span className="home-orbital-planet planet-right-small" />
-        <span className="home-deep-star star-left" />
-        <span className="home-deep-star star-right" />
-      </div>
       <div className="home-shell">
-        <header className="home-top-nav" aria-label="Main navigation">
-          {navigationItems.map((item) => (
-            <button
-              key={item}
-              type="button"
-              className={`home-top-link ${item === section ? 'is-active' : ''}`}
-              onClick={() => {
-                if (item === 'Home' || item === 'Games') setSection(item);
-              }}
-            >
-              <span className="home-link-mark" />
-              {item}
-            </button>
-          ))}
+        <header className="home-top-nav">
+          <div className="home-brand"><img src="/favicon.png" alt="" />StellarFronts</div>
+          <nav aria-label="Main navigation">
+            {navigationItems.map((item) => (
+              <button
+                key={item}
+                type="button"
+                aria-current={item === section ? 'page' : undefined}
+                disabled={item !== 'Home' && item !== 'Games'}
+                className={`home-top-link ${item === section ? 'is-active' : ''}`}
+                onClick={() => {
+                  if (item === 'Home' || item === 'Games') setSection(item);
+                }}
+              >
+                {item}
+              </button>
+            ))}
+          </nav>
         </header>
 
         <section className="home-tabs" aria-label="Home sections">
@@ -512,7 +512,8 @@ export default function HomePage({ account, onContinuePlaying }: HomePageProps) 
             <button
               key={item}
               type="button"
-              className={`home-tab ${item === tab ? 'is-active' : ''}`}
+              aria-current={section === 'Home' && item === tab ? 'page' : undefined}
+              className={`home-tab ${section === 'Home' && item === tab ? 'is-active' : ''}`}
               onClick={() => {
                 if (item === 'News') { window.location.href = '/news'; return; }
                 if (item === 'Observatory') { window.location.href = '/observatory'; return; }
@@ -521,6 +522,10 @@ export default function HomePage({ account, onContinuePlaying }: HomePageProps) 
               }}
             >
               {item}
+              {item === 'Observatory' && <svg viewBox="0 0 16 16" width="15" height="15"
+                aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.5">
+                <path d="M3 13 13 3M4 3h9v9" />
+              </svg>}
             </button>
           ))}
         </section>
@@ -585,23 +590,24 @@ export default function HomePage({ account, onContinuePlaying }: HomePageProps) 
             </section>
 
             <section className="home-card home-action">
+              <ConvoyBanner />
               <div className="home-action-frame">
-                <div className="home-ship-holo" aria-hidden="true"><span /></div>
-                <h2 className="home-action-title">Ready For A New Operation?</h2>
+                <div className="home-action-label">{leadGame ? 'Ready to resume' : 'New operation'}</div>
+                <h1 className="home-action-title">{leadGame?.name ?? 'Explore a new galaxy'}</h1>
                 <p className="home-action-subtitle">{commanderNote}</p>
                 <button
                   type="button"
                   className="home-launch-btn"
                   onClick={() => leadGame ? onContinuePlaying(leadGame.id) : setSection('Games')}
                 >
-                  {leadGame ? 'Continue Playing' : 'Browse Games'}
+                  {leadGame ? 'Continue Playing' : 'Browse Games'} <span aria-hidden="true">→</span>
                 </button>
               </div>
             </section>
 
             <section className="home-card home-continue">
               <div className="home-card-heading">
-                <h2 className="home-card-title">Continue Playing</h2>
+                <h2 className="home-card-title">My games</h2>
                 <div className="home-page-buttons">
                   <button
                     type="button"

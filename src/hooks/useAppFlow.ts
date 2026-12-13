@@ -40,14 +40,10 @@ export interface UseAppFlowResult {
 
 const homeVisualAssets = [
   '/textures/galaxy_bg.webp',
-  '/textures/planets/Methane/Methane_03-1024x512.webp',
-  '/textures/planets/Snowy/Snowy_02-1024x512.webp',
-  '/textures/planets/Gaseous/Gaseous_08-1024x512.webp',
-  '/textures/planets/Arid/Arid_04-1024x512.webp',
-  '/textures/planets/Tundra/Tundra_04-1024x512.webp',
-  '/textures/planets/Methane/Methane_04-1024x512.webp',
-  '/textures/planets/Martian/Martian_03-1024x512.webp',
-  '/textures/planets/Gaseous/Gaseous_12-1024x512.webp',
+  '/observatory/planets.webp',
+  '/observatory/convoy.webp',
+  '/observatory/frontier.webp',
+  '/observatory/fortress.webp',
 ];
 
 function preloadImage(src: string): Promise<void> {
@@ -65,12 +61,6 @@ function preloadHomeVisualAssets(): Promise<void> {
 }
 
 function getAuthLoadingDetail(detail: string): string {
-  if (detail.includes('starbase')) return 'Assembling orbital backdrop';
-  if (detail.includes('fighter')) return 'Warming hangar lighting';
-  if (detail.includes('planet')) return 'Decoding planetary textures';
-  if (detail.includes('star glow') || detail.includes('surface')) return 'Decoding stellar textures';
-  if (detail.includes('cameras') || detail.includes('lighting')) return 'Calibrating cameras and lighting';
-  if (detail.includes('background scene')) return 'Creating login backdrop';
   if (detail.includes('ready')) return 'Login station is ready';
   if (detail.includes('auth assets')) return 'Preparing login assets';
   return detail;

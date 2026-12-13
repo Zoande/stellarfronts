@@ -38,7 +38,13 @@ export class Viewport {
   private disposed=false;
   private error?:HTMLElement;
   private resolution=new Resolution();
-  private releaseGraphics=onGraphicsChanged(()=>this.resolution.reset());
+  private onScreen=true;
+  private observer?:IntersectionObserver;
+  private still?:{width:number;height:number;density:number};
+  private releaseGraphics=onGraphicsChanged(()=>{
+    this.resolution.reset();
+    this.still=undefined;
+  });
   private frames=0;
   private measured=0;
   fps=0;
@@ -47,7 +53,15 @@ export class Viewport {
   get stats() { return this.renderer?.stats??{calls:0,triangles:0}; }
   get isDisposed():boolean { return this.disposed; }
 
-  constructor(readonly canvas:HTMLCanvasElement,private kind:ViewKind="game") {}
+  constructor(readonly canvas:HTMLCanvasElement,private kind:ViewKind="game") {
+    if(kind==="backdrop" && typeof IntersectionObserver!=="undefined"){
+      this.observer=new IntersectionObserver(entries=>{
+        this.onScreen=entries[entries.length-1].isIntersecting;
+        if(!this.onScreen)this.last=0;
+      });
+      this.observer.observe(canvas);
+    }
+  }
 
   private restore():void {
     const delay=Math.min(5_000,360*2**this.recoveries++);
@@ -84,6 +98,7 @@ export class Viewport {
         this.renderer=new PortableRenderer(this.canvas);
       }
       this.recoveries=0;
+      this.still=undefined;
       this.canvas.dataset.renderer=this.renderer.name;
       this.error?.remove();
       this.error=undefined;
@@ -109,6 +124,7 @@ export class Viewport {
 
   start(draw:RenderScene):void {
     if(this.disposed)return;
+    this.still=undefined;
     this.draw=draw;
     if(!this.raf)this.raf=requestAnimationFrame(this.tick);
   }
@@ -123,10 +139,13 @@ export class Viewport {
   private tick=(stamp:number):void=>{
     if(this.disposed)return;
     this.raf=requestAnimationFrame(this.tick);
-    if(!this.renderer || !this.draw || this.pending>=2 || document.hidden)return;
+    if(!this.renderer || !this.draw || this.pending>=2 || document.hidden || (!this.onScreen && !this.snapshot))return;
     if(this.renderer.ready && !this.renderer.ready())return;
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
     if(!w||!h)return;
+    const density=devicePixelRatio||1;
+    const freeze=this.kind==="backdrop" && !graphics.motion && !this.snapshot;
+    if(freeze && this.still?.width===w && this.still.height===h && this.still.density===density)return;
     const seconds=this.last?(stamp-this.last)*.001:1/60;
     if(seconds<=0)return;
     if(this.kind==="backdrop"&&this.last&&seconds<1/31)return;
@@ -151,9 +170,10 @@ export class Viewport {
     const factor=this.kind==="preview"?f.settings.resolution:
       this.kind==="backdrop"?Math.min(1,this.resolution.sample(seconds*.5,f.settings)):
       this.resolution.sample(seconds,f.settings);
-    const request=this.snapshot?2:factor*Math.min(1.5,devicePixelRatio||1);
+    const request=this.snapshot?2:factor*Math.min(1.5,density);
     this.scale=Math.min(request,Math.sqrt(budget/(w*h)),maxSize/w,maxSize/h);
     this.renderer.render(f,Math.max(1,Math.floor(w*this.scale)),Math.max(1,Math.floor(h*this.scale)));
+    this.still=freeze?{width:w,height:h,density}:undefined;
     if(this.snapshot){
       const save=this.snapshot;
       this.snapshot=undefined;
@@ -173,6 +193,7 @@ export class Viewport {
     this.generation++;
     cancelAnimationFrame(this.raf);
     clearTimeout(this.restoreTimer);
+    this.observer?.disconnect();
     this.releaseGraphics();
     this.snapshot?.(null);
     this.snapshot=undefined;

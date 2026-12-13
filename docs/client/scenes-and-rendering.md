@@ -85,6 +85,12 @@ bodies, meshes, lights, strokes and effects.
   buffers and retires unused geometry. Each batch places local shadow casters first so that
   both passes share one upload. Coordinate conventions are Y up and +Z forward.
 
+The [login patrol](../../src/engine/Dawn.ts) and [home convoy](../../src/engine/Convoy.ts)
+share hulls, fittings and lighting with flight. Decorative canvases pause outside the
+viewport. With reduced motion they draw once, then redraw as needed after resizing,
+changing graphics options or restoring the device. The home card also has a still
+image for browsers that cannot draw the scene.
+
 ## Graphics and recovery
 
 WebGPU requires a secure context, normally HTTPS or localhost.
@@ -122,7 +128,7 @@ server with no game, authentication service or save.
 | `npm run graphics:panels` | Check planet intelligence, designer previews and station upgrades in the match UI |
 | `npm run graphics:flight` | Check streamed model rigs, inspect and capture assets, use wheel and pinch inputs, interrupt the guided tour, and check for unwanted service traffic |
 | `npm run graphics:recovery` | Force device or context loss, restore two concurrent views and compare their frames |
-| `npm run graphics:thumbnails` | Regenerate the WebGPU catalogue images under `public/observatory/` |
+| `npm run graphics:thumbnails` | Regenerate the WebGPU catalogue strips and home artwork under `public/observatory/` |
 | `npm run models:check` | Compare all exported GLBs with their procedural assemblies |
 
 For headless Linux with Chromium's software drivers, append `-- --software`. Add `--portable`
