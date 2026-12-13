@@ -232,7 +232,7 @@ test("solar visuals, camera subjects and orbiting fleets use the same positions"
   const actual = layer.emitter(fleet.id, ship.id, "beam", 2)!;
   assert.ok(actual.subtract(ship.position).length() > .001);
   assert.ok(actual.subtract(ship.position).length() < ship.radius);
-  index.objects.clear();
+  index.clear();
   store.applyPayload(createPayload([]));
   layer.refresh();
   layer.update(frame, []);
@@ -270,4 +270,27 @@ test("combat feedback uses the event clock, expires and deduplicates replayed co
   }
   assert.equal(impulses, 1);
   assert.equal(frame.lines.length + frame.sprites.length, 0);
+});
+
+test("only current celestial disks occlude system labels, independent of formation size",async()=>{
+  const { SpatialIndex }=await import("../../src/engine/SpatialIndex");
+  const { Camera }=await import("../../src/engine/Camera");
+  const index=new SpatialIndex();
+  const camera=new Camera();
+  camera.radius=30;
+  camera.update(960,540);
+  const target=index.put("fleet","escort",camera.target,1);
+  const middle=camera.eye.scale(.5);
+  for(let i=0;i<500;i++)index.put("ship",i,middle,2);
+  assert.equal(index.visible(camera,target),true);
+  const planet=index.put("planet",1,middle,2);
+  assert.equal(index.visible(camera,target),false);
+  assert.equal(index.visible(camera,planet),true);
+  index.put("planet",1,middle.add(camera.right.scale(8)),2);
+  assert.equal(index.visible(camera,target),true);
+  index.put("star",4,middle,2);
+  assert.equal(index.visible(camera,target),false);
+  index.clear();
+  const fresh=index.put("fleet","escort",camera.target,1);
+  assert.equal(index.visible(camera,fresh),true);
 });

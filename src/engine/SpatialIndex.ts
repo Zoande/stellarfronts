@@ -16,12 +16,21 @@ export interface VisualObject {
  * A tracking handle looks up its key on each frame and expires with the
  * visible object. It never keeps drawing a removed ship from an old payload. */
 export class SpatialIndex {
-  readonly objects=new Map<string,VisualObject>();
+  private readonly items=new Map<string,VisualObject>();
+  private readonly disks=new Map<string,VisualObject>();
+
+  get objects():ReadonlyMap<string,VisualObject> { return this.items; }
+
+  clear():void {
+    this.items.clear();
+    this.disks.clear();
+  }
 
   put(role:Role,id:string|number,p:Point,radius:number,fleetId?:string):VisualObject {
     const key=role+":"+id;
     const item={key,id:String(id),role,position:Vec3.from(p),radius,fleetId};
-    this.objects.set(key,item);
+    this.items.set(key,item);
+    if(role==="star"||role==="planet")this.disks.set(key,item);
     return item;
   }
 
@@ -62,8 +71,8 @@ export class SpatialIndex {
     const p=c.project(object.position);
     if(!p)return false;
     const depth=Vec3.distance(c.eye,object.position)-object.radius*.61;
-    for(const other of this.objects.values()){
-      if(other===object||other.role!=="star"&&other.role!=="planet")continue;
+    for(const other of this.disks.values()){
+      if(other===object)continue;
       const d=c.sphereHit(p.x,p.y,other.position,other.radius);
       if(d!==null && d<depth)return false;
     }

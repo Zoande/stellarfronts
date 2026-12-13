@@ -76,7 +76,7 @@ class SurveyOrbit {
   }
 
   prepare(f:Frame):void {
-    this.index.objects.clear();
+    this.index.clear();
     const year=GAME_START_YEAR+(f.time-this.survey.orbitEpoch)*1000/(GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY);
     this.solar.update(this.star,[],year);
     this.index.put("starbase","port",this.base,this.stationSize);
@@ -164,7 +164,7 @@ class SurveyOrbit {
     if(flight.tracking)flight.visit(this.star);
     else flight.exit();
   }
-  dispose():void { this.index.objects.clear(); }
+  dispose():void { this.index.clear(); }
 }
 
 export class Survey {

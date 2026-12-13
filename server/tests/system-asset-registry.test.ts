@@ -251,3 +251,30 @@ test("construction follows the authorized station, berth order and concurrent sh
   // Even if newer slots reach the renderer first, the earlier model is safe.
   registry.drawStation(frame,registry.station("outpost",1),new Pose(),status);
 });
+
+test("distant ships stay inside the matching hull sphere and keep every drive anchor",()=>{
+  const registry=new SystemAssetRegistry();
+  for(const kind of STARBASE_SHIP_KINDS){
+    const original=registry.ship(kind,0);
+    const profile=registry.distantShip(kind);
+    assert.strictEqual(profile,registry.distantShip(kind));
+    assert.strictEqual(profile.hull.ports,original.hull.ports);
+    const model=profile.hull.body;
+    validate(model);
+    assert.equal(model.radius,original.hull.body.radius);
+    assert.ok(model.indices.length/3<=240,kind);
+    const v=model.vertices;
+    let painted=false;
+    for(let i=0;i<v.length;i+=VERTEX_STRIDE){
+      assert.ok(Math.hypot(v[i],v[i+1],v[i+2])<=model.radius,kind);
+      if(v[i+11]>0)painted=true;
+    }
+    assert.ok(painted,kind);
+    const frame=new Frame();
+    registry.drawShip(frame,profile,new Pose());
+    assert.equal(frame.instances.length,1,kind);
+  }
+  const old=registry.distantShip("corvette");
+  registry.dispose();
+  assert.notStrictEqual(old,registry.distantShip("corvette"));
+});

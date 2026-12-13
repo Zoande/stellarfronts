@@ -202,7 +202,7 @@ export class SystemScene {
   }
 
   prepare(f: Frame): void {
-    this.index.objects.clear();
+    this.index.clear();
     this.solar.update(this.star, this.hyperlaneExits, this.clockYear);
     this.fleetSystemPositions = this.systemStore.getFleetSystemPositions();
     this.fleets.update(f, this.getVisibleFleetViews());

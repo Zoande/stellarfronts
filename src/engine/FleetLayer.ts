@@ -182,6 +182,7 @@ export class FleetLayer {
   draw(f:Frame,alpha:number,selection:ReadonlySet<string>,highlight:string|undefined,cinematic:boolean):void {
     if(alpha<=.001)return;
     this.strongestShadow=0;
+    const profileLimit=14-2*f.settings.detail;
     for(const b of this.store.getStarbases())this.drawStation(f,b,alpha,highlight,cinematic);
     for(const v of this.vehicles.values()){
       const item=this.index.get("ship",v.ship.id);
@@ -197,8 +198,9 @@ export class FleetLayer {
         f.sprite(item.position,Math.max(3,px*2.7),light,alpha*(active?.71:.344),"glow");
       }
       if(alpha<.17||px<.46)continue;
-      const detail=detailFor(px,f.settings.detail);
-      const source=v.source=this.assets.ship(v.ship.shipKind,detail,v.design);
+      const source=v.source=px<profileLimit
+        ? this.assets.distantShip(v.ship.shipKind)
+        : this.assets.ship(v.ship.shipKind,detailFor(px,f.settings.detail),v.design);
       const pose=v.pose=this.assets.shipPose(source,Pose.at(item.position).yaw(v.heading).roll(v.roll),v.diameter);
       this.assets.drawShip(f,source,pose,{
         paint:v.paint,damage,phase:v.phase,thrust:v.thrust,boosted:v.fleet.darkMatterBoostActive,

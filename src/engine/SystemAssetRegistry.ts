@@ -5,6 +5,7 @@ import type { StarbaseBuildingKind, StarbaseLevel, StarbaseShipKind } from "../d
 import { DEFAULT_PAINT, type Frame } from "./Frame";
 import { clamp, Pose, type RGB, Vec3 } from "./math";
 import { createHull, DECKS } from "./models/Hulls";
+import { distantHull } from "./models/Profiles";
 import { createDecks, createEquipment, type Equipment } from "./models/Equipment";
 import { selected, shipHardpoints, type Hardpoint, type SlotSelection } from "./models/Loadout";
 import type { Assembly, Detail } from "./models/Kit";
@@ -67,6 +68,7 @@ export class SystemAssetRegistry {
   private readonly hulls=new Map<string,Assembly>();
   private readonly parts=new Map<string,Equipment>();
   private readonly decks=new Map<string,Model>();
+  private readonly profiles=new Map<StarbaseShipKind,ShipSource>();
   private readonly defaults=new Map<StarbaseShipKind,ShipDesign>();
   private readonly designs=new Map<string,ShipSource>();
 
@@ -87,6 +89,16 @@ export class SystemAssetRegistry {
       this.parts.set(key,asset);
     }
     return asset;
+  }
+
+  distantShip(kind:StarbaseShipKind):ShipSource {
+    let source=this.profiles.get(kind);
+    if(!source){
+      const reference=this.ship(kind,0);
+      source={kind,detail:0,hull:distantHull(kind,reference.hull),parts:[]};
+      this.profiles.set(kind,source);
+    }
+    return source;
   }
 
   ship(kind:StarbaseShipKind,detail:Detail,loadout?:ShipDesign|null):ShipSource {
@@ -276,6 +288,7 @@ export class SystemAssetRegistry {
     this.stations.clear();
     this.facilities.clear();
     this.hulls.clear();
+    this.profiles.clear();
     this.parts.clear();
     this.decks.clear();
     this.defaults.clear();
