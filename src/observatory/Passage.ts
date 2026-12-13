@@ -55,7 +55,7 @@ export class Passage {
       if(px){
         const heading=Pose.facing(center,transit.arriving?axis.scale(-1):axis);
         const kind=transit.arriving?"destroyer":"cruiser";
-        const source=assets.flightShip(kind,px,f.settings.detail);
+        const source=assets.flightShip(kind,px,f.settings.detail,undefined,f.captureScale);
         const pose=assets.shipPose(source,heading,1.52*size);
         assets.drawShip(f,source,pose,{thrust:.81,paint:transit.arriving?[.837,.214,.036]:[.044,.57,.721]});
         f.shadowFocus={center,radius:.97};

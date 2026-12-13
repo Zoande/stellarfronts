@@ -119,11 +119,11 @@ class SurveyOrbit {
         const port:StationStyle={
           ...style,buildings:STARBASE_BUILDING_KINDS,shipyards:[{slot:1,kind:"corvette",fraction:.72}],
         };
-        const base=assets.flightStation(this.level,pixels,f.settings.detail,port);
+        const base=assets.flightStation(this.level,pixels,f.settings.detail,port,f.captureScale);
         assets.drawStation(f,base,Pose.at(o.position,o.radius*formation/base.radius),port);
       }else{
         const i=Number(o.id);
-        const ship=assets.flightShip(escorts[i],pixels,f.settings.detail);
+        const ship=assets.flightShip(escorts[i],pixels,f.settings.detail,undefined,f.captureScale);
         const pose=assets.shipPose(ship,this.patrol[i],o.radius*2*formation);
         assets.drawShip(f,ship,pose,{...style,thrust:.97,phase:i});
       }

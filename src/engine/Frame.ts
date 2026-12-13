@@ -88,7 +88,9 @@ export class Frame {
   sunRadius = 0;
   backgroundStars = true;
   studio = false;
-  photograph = false;
+  /** Output pixels per CSS pixel for an explicit image capture. Zero in play. */
+  captureScale = 0;
+  get photograph():boolean { return this.captureScale > 0; }
   galaxy?: GalaxyLayer;
   /** Observer on the disk, in galaxy units. Independent of territory and intel. */
   horizon?: { x: number; z: number; mix: number; core: boolean };
@@ -108,7 +110,7 @@ export class Frame {
 
   begin(delta: number, time: number): void {
     this.time = time;
-    this.photograph = false;
+    this.captureScale = 0;
     this.delta = delta;
     this.galaxy = this.horizon = this.environment = this.shadowFocus = undefined;
     this.environmentMix = 0;

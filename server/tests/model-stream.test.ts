@@ -81,6 +81,51 @@ test("queued meshes deduplicate, promote on approach and cannot arrive after dis
   });
 });
 
+test("saving a close-up before the worker replies resolves the actual fittings and facilities",()=>{
+  withWorker(()=>{
+    const assets=new SystemAssetRegistry();
+    assets.stream();
+    try {
+      const frame=new Frame();
+      const style={
+        buildings:["shipyard","solarArray","hydroponicsBay"] as const,
+        shipyards:[{slot:0,kind:"corvette" as const,fraction:.74}],
+      };
+      const design=createDefaultShipDesign(0,"destroyer");
+      const draw=(captureScale:number)=>{
+        frame.begin(1/60,4);
+        frame.captureScale=captureScale;
+        const ship=assets.flightShip("destroyer",55,2,design,frame.captureScale);
+        const port=assets.flightStation("starbase",55,2,style,frame.captureScale);
+        assets.drawShip(frame,ship,new Pose());
+        assets.drawStation(frame,port,new Pose(),style);
+        return {ship,port,models:new Set(frame.instances.map(i=>i.model))};
+      };
+      const entering=draw(0);
+      assert.equal(entering.ship.detail,0);
+      assert.equal(entering.port.detail,0);
+      const photo=draw(2);
+      assert.equal(photo.ship.detail,2);
+      assert.equal(photo.port.detail,2);
+      assert.ok(photo.ship.parts.length>0);
+      for(const {component} of photo.ship.parts){
+        if(component)assert.ok(photo.models.has(component.model));
+      }
+      for(const building of style.buildings)assert.ok(photo.models.has(assets.facility(building,2).body));
+      assert.ok(photo.models.has(assets.ship("corvette",1).hull.body));
+      assert.equal(draw(1).ship.detail,1);
+      assert.strictEqual(draw(2).ship,photo.ship);
+      assert.equal(MockWorker.instance.messages.length,1,"no worker response required");
+      frame.begin(1/60,4.1);
+      assert.equal(frame.photograph,false);
+      assert.equal(frame.captureScale,0);
+      assert.ok(assets.streaming);
+    } finally {
+      assets.dispose();
+    }
+  });
+});
+
 test("cold approach uses the tier's profile and recovers if the worker goes away",()=>{
   withWorker(()=>{
     const registry=new SystemAssetRegistry();

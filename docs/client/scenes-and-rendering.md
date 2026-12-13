@@ -146,7 +146,9 @@ resources on the browser's context restoration event.
 `stellarfronts.graphics.v1`. Low, Medium and High adapt the render scale to sustained frame times.
 Ultra uses native volume integration and a fixed scale. Resolution is capped by the device limit
 and the pixel budget of each viewport. A screenshot asks for twice the CSS size subject to those
-same limits. In a match, choose **View → Save image** or press **P**. In cinematic view,
+same limits. Close-up models and their fittings use the saved image size for detail
+selection, even if the worker is still building the live view. In a match, choose
+**View → Save image** or press **P**. In cinematic view,
 tap the canvas to reveal the camera button. The image is generated locally. Reduced
 motion disables ambient animation by default.
 

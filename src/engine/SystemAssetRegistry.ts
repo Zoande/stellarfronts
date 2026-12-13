@@ -159,8 +159,11 @@ export class SystemAssetRegistry {
     return this.assemble(kind,detail,loadout)!;
   }
 
-  flightShip(kind:StarbaseShipKind,pixels:number,quality:number,loadout?:ShipDesign):ShipSource {
-    const detail=detailFor(pixels,quality);
+  flightShip(kind:StarbaseShipKind,pixels:number,quality:number,loadout?:ShipDesign,captureScale=0):ShipSource {
+    // A one-shot exposure cannot swap a placeholder for a finished model
+    // later. Resolve visible close-ups at the actual size of the saved image.
+    const detail=detailFor(pixels*Math.max(1,captureScale),quality);
+    if(captureScale&&detail)return this.ship(kind,detail,loadout);
     if(this.jobs?.active){
       const cold=!this.hulls.has(kind+0);
       if(cold)this.jobs.request({type:"hull",key:kind+0,kind,detail:0},5);
@@ -281,9 +284,9 @@ export class SystemAssetRegistry {
     return pose.compose(mount.point.mount).yaw(bearing).apply(mount.component.emitter);
   }
 
-  flightStation(level:StarbaseLevel,pixels:number,quality:number,style:StationStyle):Station {
-    const detail=detailFor(pixels,quality);
-    if(!this.jobs?.active)return this.station(level,detail);
+  flightStation(level:StarbaseLevel,pixels:number,quality:number,style:StationStyle,captureScale=0):Station {
+    const detail=detailFor(pixels*Math.max(1,captureScale),quality);
+    if(!this.jobs?.active || captureScale&&detail)return this.station(level,detail);
     if(!this.stations.has(level+0))this.jobs.request({type:"station",level,detail:0,key:level+0},5);
     const next=detailFor(pixels*2.35,quality);
     let best:Detail=0;
@@ -337,9 +340,10 @@ export class SystemAssetRegistry {
     const clock=frame.settings.motion?frame.time+phase:0;
     const amber:RGB=[1,.314,.048],blue:RGB=[.091,.616,1];
     drawAssembly(frame,asset,pose,paint,damage,highlight,phase);
+    const streaming=this.streaming&&!frame.photograph;
     if(asset.detail>0){
       const id="weapon_laser_cannon_medium";
-      const battery=this.streaming?this.parts.get(id+asset.detail)??this.parts.get(id+0):this.equipment(id,asset.detail);
+      const battery=streaming?this.parts.get(id+asset.detail)??this.parts.get(id+0):this.equipment(id,asset.detail);
       if(battery)for(const socket of asset.projectors){
         frame.model(battery.model,pose.compose(socket),paint,damage);
       }
@@ -350,7 +354,7 @@ export class SystemAssetRegistry {
       const project=construction?.slot===index?construction:null;
       const module=project?.building??buildings[index];
       if(module && (asset.detail>0 || module==="solarArray" || module==="shipyard")){
-        const shape=this.streaming?this.facilities.get(module+asset.detail)??this.facilities.get(module+0)
+        const shape=streaming?this.facilities.get(module+asset.detail)??this.facilities.get(module+0)
           :this.facility(module,asset.detail);
         const scale=project?.building ? (.29+.71*clamp(project.fraction)):1;
         if(shape)drawAssembly(frame,shape,socket.scaled(scale),paint,damage,selected?.91:0,phase+index);
@@ -376,8 +380,10 @@ export class SystemAssetRegistry {
       const mount=asset.berths[shipyard.slot];
       if(!mount || buildings[shipyard.slot]!=="shipyard")continue;
       const berth=pose.compose(mount).move(0,.587,.816);
-      const source=(asset.detail===2?this.assemble(shipyard.kind,1,shipyard.design,2):undefined)
-        ?? this.flightShip(shipyard.kind,16,2,shipyard.design);
+      const source=streaming
+        ? (asset.detail===2?this.assemble(shipyard.kind,1,shipyard.design,2):undefined)
+          ?? this.flightShip(shipyard.kind,16,2,shipyard.design)
+        : this.ship(shipyard.kind,asset.detail===2?1:0,shipyard.design);
       const size=1.36*(.38+.62*shipyard.fraction);
       this.drawShip(frame,source,this.shipPose(source,berth,size),{paint});
       this.workLights(frame,berth,.956,clock,shipyard.fraction);

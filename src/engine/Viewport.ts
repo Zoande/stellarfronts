@@ -184,10 +184,6 @@ export class Viewport {
     const f=this.frame;
     Object.assign(f.settings,graphics);
     f.begin(dt,this.time);
-    f.photograph=!!this.snapshot;
-    f.camera.update(w,h);
-    this.draw(f);
-    if(this.disposed)return;
     const budget=this.kind==="preview"?2.4e6:this.kind==="backdrop"?2.1e6:8.4e6;
     const maxSize=this.device?.limits.maxTextureDimension2D??4096;
     const factor=this.kind==="preview"?f.settings.resolution:
@@ -195,6 +191,10 @@ export class Viewport {
       this.resolution.sample(seconds,f.settings);
     const request=this.snapshot?2:factor*Math.min(1.5,density);
     this.scale=Math.min(request,Math.sqrt(budget/(w*h)),maxSize/w,maxSize/h);
+    f.captureScale=this.snapshot?this.scale:0;
+    f.camera.update(w,h);
+    this.draw(f);
+    if(this.disposed)return;
     this.renderer.render(f,Math.max(1,Math.floor(w*this.scale)),Math.max(1,Math.floor(h*this.scale)));
     this.still=freeze?{width:w,height:h,density}:undefined;
     if(this.snapshot){

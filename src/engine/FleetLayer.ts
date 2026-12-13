@@ -229,7 +229,7 @@ export class FleetLayer {
         f.sprite(item.position,Math.max(3,px*2.7),light,alpha*(active?.71:.344),"glow");
       }
       if(formation<.01||px<.46)continue;
-      const source=v.source=this.assets.flightShip(v.ship.shipKind,px,f.settings.detail,v.design);
+      const source=v.source=this.assets.flightShip(v.ship.shipKind,px,f.settings.detail,v.design,f.captureScale);
       const pose=v.pose=this.assets.shipPose(source,Pose.at(item.position).yaw(v.heading).roll(v.roll),v.diameter*formation);
       this.assets.drawShip(f,source,pose,{
         paint:v.paint,damage,phase:v.phase,thrust:v.thrust,boosted:v.fleet.darkMatterBoostActive,
@@ -260,7 +260,7 @@ export class FleetLayer {
       return;
     }
     const style=stationActivity(b,this.details.get(b.id),id=>this.designs.get(id));
-    const model=this.assets.flightStation(b.level,px,f.settings.detail,style);
+    const model=this.assets.flightStation(b.level,px,f.settings.detail,style,f.captureScale);
     style.paint=this.paint(b.ownerId);
     style.highlight=!cinematic&&highlight===o.key?.18:0;
     this.assets.drawStation(f,model,Pose.at(o.position,o.radius*formation/model.radius),style);
