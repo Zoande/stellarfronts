@@ -1,0 +1,60 @@
+# From the spiral arms to the shipyard
+
+These are frames from the WebGPU renderer. The same models fly in a match, in the
+ship designer and in the [Observatory](http://localhost:5173/observatory).
+To explore them locally, run `npm ci` and `npm run dev`. The Observatory works without a login.
+
+[![Patrol ships crossing an inhabited world's dawn line on the way to a starhold](showcase/patrol.webp)](http://localhost:5173/observatory?tab=flight&tour=1)
+
+## Fly to Erath-α
+
+[Take the guided flight](http://localhost:5173/observatory?tab=flight&tour=1) into a stellar
+nursery. The camera rounds the docks at Erath-α, follows a moving planet and returns to
+the spiral arms. Drag, pinch or scroll to take control at any point. With reduced motion
+enabled, press **Take a tour** to start.
+
+In [free flight](http://localhost:5173/observatory?tab=flight), point at any star and
+keep scrolling in. Hold the pointer over a ship to follow it as you get closer. Right-drag
+to look along its hull. Scroll out to see the star, the surrounding cloud and the whole galaxy.
+
+## The orbital city
+
+[![Nine berths on the twin decks of the Star Fortress](showcase/city.webp)](http://localhost:5173/observatory?tab=stations&item=starFortress)
+
+The same central spire anchors four generations of stations. Follow the arms out to the
+first two berths on an [outpost](http://localhost:5173/observatory?tab=stations&item=outpost).
+The next upgrade joins the outer docks with an open arc. The starhold closes the ring.
+On the fortress, a second promenade carries traffic below nine industrial and civic berths.
+Switch to [Building](http://localhost:5173/observatory?tab=stations&item=starFortress&view=Building)
+to watch the work lights move.
+
+## A closer look at the fleet
+
+[![Resolute cruiser with ivory hull plates, teal livery and fitted modules](showcase/cruiser.webp)](http://localhost:5173/observatory?tab=ships&item=cruiser)
+
+Look down on the two equipment decks of the [cruiser](http://localhost:5173/observatory?tab=ships&item=cruiser).
+Switch between **Standard**, **Refit** and **Empty slots** without changing the camera.
+On the civilian ships, watch the survey array sweep, the construction arms close and the
+two habitat rings rotate in opposite directions. The [editable models](3d-assets.md) include
+each ship's attachment points and animated joints.
+
+## Weather and local time
+
+| [Nereid](http://localhost:5173/observatory?tab=planets&item=Methane) | [Aurelia at night](http://localhost:5173/observatory?tab=planets&item=Grassland&view=Night) |
+| --- | --- |
+| ![An enormous storm in blue latitudinal bands under ice rings](showcase/rings.webp) | ![Golden city networks and a green aurora along the polar night](showcase/nightside.webp) |
+| Follow the thin shadow of the rings across the cloud bands. | Turn toward the dark hemisphere to see the aurora above the cities. |
+
+## Starlight and dust
+
+| [Ember](http://localhost:5173/observatory?tab=stars&item=K) | [The Cradle](http://localhost:5173/observatory?tab=nebulae&item=stellarNursery) |
+| --- | --- |
+| ![Arches of plasma above the rim of an orange dwarf](showcase/gold.webp) | ![Pink and blue cloud knots and intervening dark dust](showcase/nursery.webp) |
+| Loops of plasma rise above the bright granules. | Switch from **Outside** to **Within** to see how dust divides the cloud. |
+| [Pulsar](http://localhost:5173/observatory?tab=stars&item=Pulsar) | [Black hole](http://localhost:5173/observatory?tab=stars&item=Black%20Hole) |
+| ![Jets and twisting blue and violet filaments](showcase/ion.webp) | ![Light from the rear of the accretion disk bending above the shadow](showcase/horizon.webp) |
+| Rotate around the narrow jets to see the surrounding field. | Tilt the disk nearly edge-on to follow the lensed far side. |
+
+The archive is a sample sky. In a match, exploration and intelligence determine what you
+can see. See [controls and graphics settings](scenes-and-rendering.md) for the differences
+between rendering modes.

@@ -7,6 +7,7 @@ for the rules of the simulation.
 | Guide | Covers |
 | --- | --- |
 | [App flow and boot](app-flow-and-boot.md) | Routing, authentication, startup and cleanup |
+| [Visual tour](visual-tour.md) | In-engine captures and links to the interactive exhibits |
 | [Scenes and rendering](scenes-and-rendering.md) | Flight controls, drawing, quality settings and browser checks |
 | [Ship and station artwork](3d-assets.md) | Editable GLBs, module sockets, facilities and animation |
 | [UI panels](ui-panels.md) | HUD, panels, previews and modals |
