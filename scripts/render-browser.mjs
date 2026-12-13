@@ -29,7 +29,7 @@ export async function renderBrowser(check) {
     if (software) {
       args.push("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-dev-shm-usage");
       if (!portable) args.push("--enable-features=Vulkan", "--use-vulkan=swiftshader",
-        "--disable-vulkan-surface", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist");
+        "--enable-unsafe-webgpu", "--ignore-gpu-blocklist");
     }
     browser = await chromium.launch({executablePath: chromiumPath, args});
     const page = await browser.newPage({viewport: {width: 1200, height: 760}});
