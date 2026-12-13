@@ -18,6 +18,7 @@ import type { ShipDesign } from "../data/ShipDesigns";
 import { NEBULA_DEFINITIONS, getNebulaGatedBuildingKinds } from "../data/Nebula";
 import type { NebulaKind } from "../data/Nebula";
 import { computeStarbasePower } from "../game/combatPower";
+import { modelArt } from "./ModelArt";
 import { StarbasePreview } from "./StarbasePreview";
 import type { ClientCommand, ServerFleet, ServerShip, ServerStarbase, ServerStarbaseSummary } from "../game/GameProtocol";
 import {
@@ -397,7 +398,7 @@ export class StarbasePanel {
 
   private renderHeader(data: StarbasePanelData): string {
     return `
-        <div class="sbHeaderIcon">SB</div>
+        <div class="sbHeaderIcon" aria-hidden="true" style="${modelArt(data.starbase?.level ?? data.summary?.level ?? "outpost")}"></div>
         <div>
           <div class="sbTitle">${this.escapeHtml(data.name)}</div>
           <div class="sbSubtitle">${this.escapeHtml(data.systemName)} | ${this.escapeHtml(data.ownerName ?? "Unknown Command")}</div>
@@ -515,7 +516,7 @@ export class StarbasePanel {
               const hullPercent = platform.maxHull > 0 ? Math.round((platform.hull / platform.maxHull) * 100) : 0;
               const queued = queue.some((item) => item.kind === "upgrade" && item.shipId === platform.id);
               const status = platform.disabled ? (queued ? "Reactivation queued" : "Captured - disabled") : "Online";
-              return `<div class="sbDefensePlatformCard"><span class="sbShipIcon">DP</span><span><strong>${this.escapeHtml(design?.name ?? "Defense Platform")}</strong><small>${status} | Hull ${hullPercent}% | Shield ${Math.round(platform.shield)} / ${Math.round(platform.maxShield)}</small></span>${platform.disabled && !queued ? `<button type="button" data-sb-reactivate-platform="${this.escapeHtml(platform.id)}" ${shipyardCount > 0 ? "" : "disabled"}>Reactivate</button>` : ""}</div>`;
+              return `<div class="sbDefensePlatformCard"><span class="sbShipIcon" aria-hidden="true" style="${modelArt("defensePlatform")}"></span><span><strong>${this.escapeHtml(design?.name ?? "Defense Platform")}</strong><small>${status} | Hull ${hullPercent}% | Shield ${Math.round(platform.shield)} / ${Math.round(platform.maxShield)}</small></span>${platform.disabled && !queued ? `<button type="button" data-sb-reactivate-platform="${this.escapeHtml(platform.id)}" ${shipyardCount > 0 ? "" : "disabled"}>Reactivate</button>` : ""}</div>`;
             }).join("")}
           </div>
         </article>
@@ -525,7 +526,7 @@ export class StarbasePanel {
             <div class="sbDefenseDesignList">
               ${designs.length === 0 ? '<div class="sbQueueEmpty">Create an active defense-platform design in the Ship Designer first.</div>' : designs.map((design) => `
                 <button class="sbDefenseDesignCard" type="button" data-sb-build-defense-design="${this.escapeHtml(design.id)}" ${atCapacity ? "disabled" : ""}>
-                  <span class="sbShipIcon">DP</span><span><strong>${this.escapeHtml(design.name)}</strong><small>Queue platform; picker remains open</small></span>
+                  <span class="sbShipIcon" aria-hidden="true" style="${modelArt("defensePlatform")}"></span><span><strong>${this.escapeHtml(design.name)}</strong><small>Queue platform; picker remains open</small></span>
                 </button>
               `).join("")}
             </div>
@@ -554,7 +555,7 @@ export class StarbasePanel {
       <section class="sbBody sbShipyardBody">
         <article class="sbShipyardColumn sbOrbitColumn">
           <div class="sbShipyardSummary">
-            <div class="sbShipyardIcon">SY</div>
+            <div class="sbShipyardIcon" aria-hidden="true" style="${modelArt("shipyard")}"></div>
             <div>
               <span>Shipyards</span>
               <strong>${shipyardCount}</strong>
@@ -582,7 +583,7 @@ export class StarbasePanel {
                   : shield < 100
                     ? (() => { const rate = ship.maxShield / 60; return `ETA ${Math.ceil((ship.maxShield - ship.shield) / Math.max(0.001, rate))} min | -${(rate * 0.015).toFixed(2)} energy/min`; })()
                     : "";
-              return `<div class="sbDefensePlatformCard"><span class="sbShipIcon">${this.escapeHtml(ship.shipKind.slice(0, 2).toUpperCase())}</span><span><strong>${this.escapeHtml(design?.name ?? ship.shipKind)}</strong><small>S ${shield}% | A ${armor}% | H ${hull}% · ${this.escapeHtml(service)}${criticals ? ` · ${this.escapeHtml(criticals)}` : ""}${serviceDetail ? `<br>${this.escapeHtml(serviceDetail)}` : ""}</small></span></div>`;
+              return `<div class="sbDefensePlatformCard"><span class="sbShipIcon" aria-hidden="true" style="${modelArt(ship.shipKind)}"></span><span><strong>${this.escapeHtml(design?.name ?? ship.shipKind)}</strong><small>S ${shield}% | A ${armor}% | H ${hull}% · ${this.escapeHtml(service)}${criticals ? ` · ${this.escapeHtml(criticals)}` : ""}${serviceDetail ? `<br>${this.escapeHtml(serviceDetail)}` : ""}</small></span></div>`;
             }).join("")}
           </div>
         </article>
@@ -618,7 +619,7 @@ export class StarbasePanel {
                 : `${this.formatCompact(predictedAlloys)} alloys predicted | ${definition.buildDays} days | ${this.formatCompact(definition.crewDemand)} crew`;
               return `
                 <button class="sbAvailableShipCard" type="button" data-sb-build-ship="${kind}" ${canBuild ? "" : "disabled"}>
-                  <span class="sbShipIcon">◆</span>
+                  <span class="sbShipIcon" aria-hidden="true" style="${modelArt(kind)}"></span>
                   <span>
                     <strong>${this.escapeHtml(definition.label)}</strong>
                     <small>${this.escapeHtml(definition.className)}</small>
@@ -711,11 +712,12 @@ export class StarbasePanel {
       const buildingKind = labels[index] ?? null;
       const definition = buildingKind ? STARBASE_BUILDING_DEFINITIONS[buildingKind] : null;
       const queued = queue.find((item) => item.kind === "building" && item.slotIndex === index);
+      const pictured = buildingKind ?? queued?.buildingKind;
       const locked = index >= unlockedSlots;
       const canClick = !!this.currentData?.starbase && !locked && !definition && !queued;
       return `
       <button ${locked ? "" : `data-sb-berth="${index}"`} class="sbSlot ${definition ? "filled" : "empty"} ${locked ? "locked" : ""} ${queued ? "queued" : ""}" type="button" ${canClick ? `data-sb-building-slot="${index}"` : "disabled"}>
-        <span>${definition ? this.escapeHtml(this.getInitials(definition.label)) : queued ? "Q" : "+"}</span>
+        ${pictured && !locked ? `<span aria-hidden="true" style="${modelArt(pictured)}"></span>` : `<span>${queued ? "Q" : "+"}</span>`}
         <small>${locked ? "Locked" : queued ? `${this.escapeHtml(queued.label)} queued` : definition ? this.escapeHtml(definition.label) : `Slot ${index + 1}`}</small>
       </button>
     `;
@@ -743,7 +745,7 @@ export class StarbasePanel {
               : `${this.renderInlineCost(definition.cost)} | ${definition.buildDays} days`;
             return `
               <button class="sbBuildingCard ${lockedByTechnology ? "locked" : ""}" type="button" data-sb-pick-building="${kind}" ${lockedByTechnology ? "disabled" : ""}>
-                <span class="sbBuildingIcon">${this.escapeHtml(this.getInitials(definition.label))}</span>
+                <span class="sbBuildingIcon" aria-hidden="true" style="${modelArt(kind)}"></span>
                 <span class="sbBuildingInfo">
                   <strong>${this.escapeHtml(definition.label)}</strong>
                   <small>${this.escapeHtml(note)}</small>
@@ -826,10 +828,6 @@ export class StarbasePanel {
     return parts.length > 0 ? parts.join(", ") : "None";
   }
 
-  private getInitials(label: string): string {
-    return label.split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase();
-  }
-
   private renderTab(tab: StarbaseTab, label: string): string {
     return `<button class="${this.activeTab === tab ? "active" : ""}" type="button" data-starbase-tab="${tab}">${label}</button>`;
   }
@@ -871,15 +869,11 @@ export class StarbasePanel {
 }
 
 .sbHeaderIcon {
-  width: 34px;
+  flex: 0 0 60px;
   height: 34px;
-  display: grid;
-  place-items: center;
-  clip-path: polygon(50% 0, 94% 25%, 94% 75%, 50% 100%, 6% 75%, 6% 25%);
-  background: var(--starbase-accent);
-  color: #062018;
-  font-weight: 900;
-  font-size: 11px;
+  background: #092230;
+  border: 1px solid rgba(140, 226, 238, .38);
+  border-radius: 3px;
 }
 
 .sbTitle {
@@ -1049,6 +1043,12 @@ export class StarbasePanel {
   font-weight: 900;
 }
 
+.sbSlot:is(.filled, .queued) span {
+  width: 34px;
+  height: 34px;
+  border-color: rgba(140, 226, 238, .26);
+}
+
 .sbSlot small {
   max-width: 100%;
   overflow: hidden;
@@ -1108,6 +1108,7 @@ export class StarbasePanel {
 }
 
 .sbBuildingList {
+  grid-auto-rows: max-content;
   max-height: 250px;
   overflow-y: auto;
   display: grid;
@@ -1127,7 +1128,8 @@ export class StarbasePanel {
 
 .sbBuildingCard {
   display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
+  padding: 8px;
+  grid-template-columns: 38px minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   min-height: 70px;
@@ -1144,9 +1146,8 @@ export class StarbasePanel {
 }
 
 .sbBuildingIcon {
-  width: 34px;
-  height: 34px;
-  margin-left: 7px;
+  width: 38px;
+  height: 38px;
   display: grid;
   place-items: center;
   border: 1px solid rgba(103, 255, 221, 0.42);
@@ -1373,6 +1374,7 @@ export class StarbasePanel {
 
 .sbDefensePlatformList,
 .sbDefenseDesignList {
+  grid-auto-rows: max-content;
   min-height: 0;
   max-height: 250px;
   overflow-y: auto;
@@ -1498,6 +1500,7 @@ export class StarbasePanel {
 .sbOrbitList,
 .sbShipQueueList,
 .sbAvailableShipList {
+  grid-auto-rows: max-content;
   min-height: 0;
   max-height: 236px;
   overflow-y: auto;
@@ -1669,7 +1672,8 @@ export class StarbasePanel {
 
 .sbAvailableShipCard {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
+  padding: 6px;
+  grid-template-columns: 54px minmax(0, 1fr);
   gap: 8px;
   align-items: center;
   min-height: 58px;
@@ -1688,6 +1692,20 @@ export class StarbasePanel {
 
 .sbAvailableShipCard:not(:disabled):hover {
   border-color: rgba(103, 255, 221, 0.72);
+}
+
+.sbDefensePlatformCard, .sbDefenseDesignCard:not(.sbArmyRecruitmentCard) {
+  grid-template-columns: 54px minmax(0, 1fr);
+}
+
+.sbDefensePlatformCard > button {
+  grid-column: 1 / -1;
+}
+
+.sbShipIcon[aria-hidden] {
+  width: 54px;
+  height: 31px;
+  border: 1px solid rgba(140, 226, 238, .26);
 }
 
 .sbShipIcon {

@@ -7,7 +7,7 @@ await renderBrowser(async ({page, portable}) => {
   const sections = await page.evaluate(async (gl) => {
     const {catalogue} = await import("/src/observatory/catalogue.ts");
     const {Exhibit} = await import("/src/observatory/Exhibit.ts");
-    const {Frame} = await import("/src/engine/Frame.ts");
+    const {Frame, DEFAULT_PAINT} = await import("/src/engine/Frame.ts");
     const canvas = document.body.appendChild(document.createElement("canvas"));
     const frame = new Frame();
     const scene = new Exhibit();
@@ -18,18 +18,65 @@ await renderBrowser(async ({page, portable}) => {
     const renderer = gl
       ? new (await import("/src/engine/portable/PortableRenderer.ts")).PortableRenderer(canvas)
       : new (await import("/src/engine/WebRenderer.ts")).WebRenderer(canvas, pipes);
-    const {TILE_WIDTH: width, TILE_HEIGHT: height} = await import("/src/data/CelestialAtlas.ts");
-    frame.camera.update(width, height);
+    const {TILE_WIDTH, TILE_HEIGHT: height} = await import("/src/data/CelestialAtlas.ts");
+    const {STARBASE_BUILDING_KINDS} = await import("/src/data/Starbase.ts");
+    const {Pose, Vec3} = await import("/src/engine/math.ts");
+    const {createFacility} = await import("/src/engine/models/Facilities.ts");
+    const {drawAssembly} = await import("/src/engine/SystemAssetRegistry.ts");
+    const {VERTEX_STRIDE} = await import("/src/engine/models/Geometry.ts");
+
+    // Building picker and occupied berths share square portraits. Fit the
+    // complete assembly in its current pose, including its moving joints.
+    function drawFacility(kind) {
+      const c=frame.camera;
+      frame.studio=true;
+      frame.sun=new Vec3(8,12,6);
+      frame.sunPower=2.61;
+      frame.sunColor=[1,.806,.62];
+      c.alpha=2.437;
+      c.beta=.964;
+      c.update(height,height);
+      drawAssembly(frame,createFacility(kind,2),new Pose(),DEFAULT_PAINT,0,0);
+      const points=[];
+      let left=Infinity, right=-Infinity, low=Infinity, high=-Infinity;
+      for(const {model,pose} of frame.instances) {
+        const v=model.vertices;
+        for(let i=0;i<v.length;i+=VERTEX_STRIDE) {
+          const p=pose.apply(new Vec3(v[i],v[i+1],v[i+2]));
+          points.push(p);
+          const x=c.right.dot(p), y=c.up.dot(p);
+          left=Math.min(left,x);
+          right=Math.max(right,x);
+          low=Math.min(low,y);
+          high=Math.max(high,y);
+        }
+      }
+      c.target=c.right.scale((left+right)*.5).add(c.up.scale((low+high)*.5));
+      c.radius=.1;
+      for(const p of points) {
+        const d=p.subtract(c.target);
+        const edge=Math.max(Math.abs(c.right.dot(d)),Math.abs(c.up.dot(d)));
+        c.radius=Math.max(c.radius,edge*c.focal/(.445*height)-c.forward.dot(d));
+      }
+      c.update(height,height);
+      frame.shadowFocus={center:c.target,radius:Math.max(right-left,high-low)};
+    }
     window.captureSection = async (section) => {
       const strip = document.createElement("canvas");
-      const entries = catalogue[section];
+      const facilities=section==="facilities";
+      const entries=facilities?STARBASE_BUILDING_KINDS.map(kind=>({kind,name:kind})):catalogue[section];
+      const width=facilities?height:TILE_WIDTH;
+      frame.camera.update(width,height);
       strip.width = width * entries.length;
       strip.height = height;
       const ctx = strip.getContext("2d", {willReadFrequently: true});
       for (const [i, entry] of entries.entries()) {
         frame.begin(1 / 60, 3.5);
-        scene.show(entry);
-        scene.draw(frame);
+        if(facilities)drawFacility(entry.kind);
+        else {
+          scene.show(entry);
+          scene.draw(frame);
+        }
         renderer.render(frame, width, height);
         // Read before presentation. A WebGPU canvas may be cleared as soon as
         // its texture is handed back to the compositor (especially headless).
@@ -370,7 +417,7 @@ await renderBrowser(async ({page, portable}) => {
       return data;
     };
     window.disposeScene = () => { renderer.dispose(); scene.dispose(); };
-    return Object.keys(catalogue);
+    return [...Object.keys(catalogue),"facilities"];
   }, portable);
   for (const section of sections) {
     const {count, data} = await page.evaluate(name => window.captureSection(name), section);

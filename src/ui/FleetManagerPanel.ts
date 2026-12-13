@@ -1,3 +1,4 @@
+import { modelArt } from "./ModelArt";
 import { ShipPreview } from "./ShipPreview";
 import type { FactionInfo } from "../data/Factions";
 import {
@@ -887,7 +888,7 @@ export class FleetManagerPanel {
               : `${this.formatResourceList(stats.cost)} | ${stats.buildDays.toFixed(1)} days | ${this.formatCompact(stats.crewDemand)} crew`;
             return `
               <button class="fmBuildShipCard" type="button" data-fm-build-ship="${design.shipKind}" data-fm-build-design="${this.escapeAttribute(design.id)}" ${canBuild ? "" : "disabled"}>
-                <span class="fmShipIcon">${this.escapeHtml(this.getInitials(SHIP_HULL_DEFINITIONS[design.shipKind]?.label ?? design.shipKind))}</span>
+                <span class="fmShipIcon" aria-hidden="true" style="${modelArt(design.shipKind)}"></span>
                 <span>
                   <strong>${this.escapeHtml(design.name)}</strong>
                   <small>${this.escapeHtml(SHIP_HULL_DEFINITIONS[design.shipKind]?.label ?? design.shipKind)}</small>
@@ -1021,12 +1022,12 @@ export class FleetManagerPanel {
           <div class="fmDesignTypeLabel">${this.escapeHtml(hull?.label ?? shipKind)}</div>
           ${designs.map((design) => `
             <button class="fmDesignCard ${draft.id === design.id ? "selected" : ""}" type="button" data-fm-select-design="${this.escapeAttribute(design.id)}">
-              <span class="fmDesignThumb fmShipSilhouette" aria-hidden="true"></span>
+              <span class="fmDesignThumb" aria-hidden="true" style="${modelArt(shipKind)}"></span>
               <span class="fmDesignCardCopy">
                 <strong>${this.escapeHtml(design.name)}</strong>
                 <small>${this.escapeHtml(hull?.label ?? shipKind)}</small>
-                <span class="fmDesignModuleStrip">${this.renderDesignModuleStrip(design)}</span>
               </span>
+              <span class="fmDesignModuleStrip">${this.renderDesignModuleStrip(design)}</span>
             </button>
           `).join("")}
         </div>
@@ -1781,10 +1782,6 @@ export class FleetManagerPanel {
     if (abs >= 1_000_000) return `${(abs / 1_000_000).toFixed(1)}M`;
     if (abs >= 1_000) return `${(abs / 1_000).toFixed(1)}K`;
     return abs.toFixed(abs >= 10 ? 0 : 1);
-  }
-
-  private getInitials(label: string): string {
-    return label.split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase();
   }
 
   private colorToCss(color: [number, number, number] | undefined, alpha: number): string {
@@ -2546,9 +2543,8 @@ export class FleetManagerPanel {
 }
 
 .fmShipIcon {
-  width: 32px;
+  width: 56px;
   height: 32px;
-  font-size: 10px;
 }
 
 .fmCompositionColumn {
@@ -2955,7 +2951,7 @@ export class FleetManagerPanel {
 }
 
 .fmBuildShipCard {
-  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr);
   color: #e9fff8;
   font: inherit;
   text-align: left;
@@ -3023,8 +3019,7 @@ export class FleetManagerPanel {
   background: rgba(103, 255, 221, 0.08);
 }
 
-.fmNewDesignCard > span,
-.fmDesignThumb {
+.fmNewDesignCard > span {
   display: grid;
   place-items: center;
   width: 34px;
@@ -3034,18 +3029,10 @@ export class FleetManagerPanel {
   font-weight: 900;
 }
 
-.fmShipSilhouette {
-  position: relative;
-  overflow: hidden;
-}
-
-.fmShipSilhouette::before {
-  content: "";
-  width: 25px;
-  height: 13px;
-  background: linear-gradient(90deg, rgba(114, 226, 255, 0.9), rgba(117, 255, 155, 0.72));
-  clip-path: polygon(0 50%, 34% 14%, 82% 0, 100% 50%, 82% 100%, 34% 86%);
-  filter: drop-shadow(0 0 5px rgba(114, 226, 255, 0.55));
+.fmDesignThumb {
+  width: 58px;
+  height: 33px;
+  border: 1px solid rgba(130, 199, 222, .27);
 }
 
 .fmDesignTypeGroup {
@@ -3062,13 +3049,14 @@ export class FleetManagerPanel {
 }
 
 .fmDesignCard {
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 58px minmax(0, 1fr);
   min-height: 62px;
   padding: 7px;
 }
 
 .fmDesignCardCopy {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .fmDesignCard.selected,
@@ -3097,8 +3085,9 @@ export class FleetManagerPanel {
 
 .fmDesignModuleStrip {
   display: flex;
-  gap: 3px;
-  margin-top: 5px;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 4px;
   min-height: 16px;
   overflow: hidden;
 }

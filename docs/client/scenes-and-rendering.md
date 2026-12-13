@@ -100,6 +100,8 @@ bodies, meshes, lights, strokes and effects.
   next zoom threshold. A hull and its chosen fittings switch together. The smallest ships
   keep real [3D profiles](../../src/engine/models/Profiles.ts) and their original drive anchors.
   If workers are blocked, the same generators run on the main thread.
+  The ship designer, station inspector and construction menus reuse small
+  [model portraits](../../src/ui/ModelArt.ts) baked from the same geometry.
 - [`InstanceData`](../../src/engine/InstanceData.ts) subtracts the eye before packing positions
   into floats. [`Batches`](../../src/engine/Batches.ts) groups instances by mesh, reuses upload
   buffers and retires unused geometry. Each batch places local shadow casters first so that

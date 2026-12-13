@@ -80,6 +80,11 @@ await renderBrowser(async ({page, portable}) => {
   const ship = page.locator(".fmShipPreviewCanvas[data-renderer]");
   await ship.waitFor();
   assert.equal(await ship.getAttribute("data-renderer"),renderer);
+  const ships = page.locator(".fmDesignThumb");
+  assert.match(await background(ships.first()),/observatory\/ships.webp/);
+  const designs = await ships.evaluateAll(nodes => nodes.map(n => n.style.backgroundPosition));
+  assert.equal(designs.length,8);
+  assert.equal(new Set(designs).size,8);
   await click('[data-fm-design-slot="weapon:0"]');
   const fittings = () => ship.getAttribute("data-fittings");
   const mode = page.locator("[data-fm-fitting-view]");
@@ -145,6 +150,10 @@ await renderBrowser(async ({page, portable}) => {
   await dock.waitFor();
   const originalCanvas = await dock.elementHandle();
   assert.equal(await dock.getAttribute("data-renderer"),renderer);
+  const tier = page.locator(".sbHeaderIcon");
+  assert.match(await background(tier),/observatory\/stations.webp/);
+  const tierCrop = await tier.evaluate(n => n.style.backgroundPosition);
+  assert.match(await background(page.locator(".sbSlot.filled span").first()),/observatory\/facilities.webp/);
   await click("[data-sb-compare]");
   assert.equal(await dock.getAttribute("data-level"),"starhold");
   await click("[data-sb-inspect]");
@@ -153,6 +162,9 @@ await renderBrowser(async ({page, portable}) => {
   await click("[data-sb-compare]");
   await click('[data-sb-building-slot="1"]');
   const option = page.locator('[data-sb-pick-building="researchAnnex"]');
+  assert.match(await background(option.locator(".sbBuildingIcon")),/observatory\/facilities.webp/);
+  assert.ok(await page.locator(".sbBuildingCard").evaluateAll(cards=>cards.every(n=>n.scrollHeight<=n.clientHeight+1)),
+    "Facility descriptions must fit the picking rows");
   await option.hover();
   assert.equal(await dock.getAttribute("data-module"),"researchAnnex");
   await page.mouse.move(2,2);
@@ -165,9 +177,12 @@ await renderBrowser(async ({page, portable}) => {
   // The panel defers server-driven layout updates during clicks and scrolling.
   await page.locator('.sbPreviewCanvas[data-level="starFortress"]').waitFor();
   assert.equal(await dock.getAttribute("data-level"),"starFortress");
+  assert.notEqual(await tier.evaluate(n => n.style.backgroundPosition),tierCrop);
   assert.ok(await originalCanvas.evaluate(el=>el===document.querySelector(".sbPreviewCanvas")));
   await page.setViewportSize({width:390,height:844});
   await click('[data-starbase-tab="shipyard"]');
+  assert.match(await background(page.locator(".sbAvailableShipCard .sbShipIcon").first()),/observatory\/ships.webp/);
+  assert.match(await background(page.locator(".sbShipyardIcon")),/observatory\/facilities.webp/);
   await click("[data-starbase-close]");
   assert.equal(await dock.count(),0);
   await page.evaluate(() => window.closeStation());
