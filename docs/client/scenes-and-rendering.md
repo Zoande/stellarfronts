@@ -106,6 +106,10 @@ shadow and bloom textures. The renderer draws local shadows, sky, gas, bodies, m
 effects into a linear HDR scene. The final pass applies edge filtering, contact shading,
 optional bloom and a filmic curve. At the lower presets, gas integration reuses a downsampled
 bloom target before bloom extraction. Fine dust remains at display resolution.
+[SkyState](../../src/engine/SkyState.ts) allows a stable view to reuse distant light in
+linear HDR. The cache uses up to 32 MiB and is specific to the viewport and resolution.
+Changes to the lens, sky, map projection and ownership invalidate the corresponding
+image. Moving stars, clouds, bodies and ships always draw over it.
 
 If WebGPU cannot start, the
 [WebGL 2 renderer](../../src/engine/portable/PortableRenderer.ts) consumes the same geometry

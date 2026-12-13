@@ -85,14 +85,21 @@ await renderBrowser(async ({page, portable}) => {
       };
       const empty = await sample(null);
       const full = await sample(true);
+      await sample(true);
+      const recorded = await sample(true);
+      const calls = renderer.stats.calls;
+      const reused = await sample(true);
+      if(!gl && renderer.stats.calls>=calls)throw new Error("Repeated sky was drawn again");
       const arms = await sample(false);
       const tactical = await sample(true,false);
       const low = await sample(true,true,1.31);
       const stats = {
         arms: difference(arms,empty), core:difference(full,arms), exposure:difference(full,tactical),
+        saved:difference(full,recorded), reused:difference(full,reused),
         tilt:difference(full,low), stale:difference(empty,await sample(null)), repeat:difference(full,await sample(true)),
       };
-      if(stats.arms<1.6 || stats.core<.75 || stats.exposure<.5 || stats.tilt<5 || stats.stale>.02 || stats.repeat>.02)
+      if(stats.arms<1.6 || stats.core<.75 || stats.exposure<.5 || stats.tilt<5 ||
+        stats.saved>.02 || stats.reused>.02 || stats.stale>.02 || stats.repeat>.02)
         throw new Error("Galaxy regression "+JSON.stringify(stats));
       return Object.fromEntries(Object.entries(stats).map(([k,v])=>[k,+v.toFixed(2)]));
     };

@@ -1,9 +1,13 @@
 import { Batches } from "./Batches";
 import { Frame } from "./Frame";
+import { SkyState } from "./SkyState";
 import { COLOR_USAGE, DEPTH, HDR, Pipelines } from "./Pipelines";
 
 class Targets {
   private textures: GPUTexture[] = [];
+  private readonly color:GPUTexture;
+  private readonly history=new SkyState();
+  private sky?:GPUTexture;
   readonly hdr: GPUTextureView;
   readonly depth: GPUTextureView;
   readonly shadow: GPUTextureView;
@@ -18,7 +22,11 @@ class Targets {
       this.textures.push(t);
       return t.createView();
     };
-    this.hdr=make("HDR",width,height);
+    this.color=p.device.createTexture({
+      label:"HDR",size:[width,height],format:HDR,usage:COLOR_USAGE|GPUTextureUsage.COPY_DST,
+    });
+    this.textures.push(this.color);
+    this.hdr=this.color.createView();
     this.depth=make("Perspective depth",width,height,DEPTH);
     this.shadow=make("Local shadows",shadowSize,shadowSize,DEPTH);
     this.shadowGroup=p.device.createBindGroup({layout:p.shadows,entries:[
@@ -37,6 +45,31 @@ class Targets {
       {binding:2,resource:this.levels[0]},{binding:3,resource:this.depth},
     ]});
   }
+  restoreSky(p:Pipelines,encoder:GPUCommandEncoder,batches:Batches,f:Frame):boolean {
+    const mode=this.history.next(batches.uniformArray,f.galaxy?.territory);
+    if(mode==="direct")return false;
+    const size:GPUExtent3D=[this.width,this.height];
+    if(mode==="record"||!this.sky){
+      if(!this.sky){
+        this.sky=p.device.createTexture({
+          label:"Distant light",size,format:HDR,usage:GPUTextureUsage.RENDER_ATTACHMENT|GPUTextureUsage.COPY_SRC,
+        });
+        this.textures.push(this.sky);
+      }
+      const pass=encoder.beginRenderPass({
+        label:"Distant light",
+        colorAttachments:[{view:this.sky.createView(),loadOp:"clear",storeOp:"store",clearValue:[0,0,0,1]}],
+        depthStencilAttachment:{view:this.depth,depthLoadOp:"clear",depthClearValue:0,depthStoreOp:"discard"},
+      });
+      batches.sky(pass,f);
+      pass.end();
+    }
+    // Preserve all HDR detail. Bloom and tonemapping run after the live
+    // stars, clouds, bodies and ships have been composed over this copy.
+    encoder.copyTextureToTexture({texture:this.sky},{texture:this.color},size);
+    return true;
+  }
+
   dispose():void { this.textures.forEach(t=>t.destroy()); }
 }
 
@@ -98,11 +131,13 @@ export class WebRenderer implements Renderer {
       gas.end();
       volume=t.sources[mip+1];
     }
+    const cached=t.restoreSky(p,encoder,batches,f);
     const scene=encoder.beginRenderPass({
       label:"Universe",
-      colorAttachments:[{view:t.hdr,loadOp:"clear",storeOp:"store",clearValue:[0,0,0,1]}],
+      colorAttachments:[{view:t.hdr,loadOp:cached?"load":"clear",storeOp:"store",clearValue:[0,0,0,1]}],
       depthStencilAttachment:{view:t.depth,depthLoadOp:"clear",depthClearValue:0,depthStoreOp:"store"},
     });
+    if(!cached)batches.sky(scene,f);
     batches.scene(scene,f,t.shadowGroup,volume);
     scene.end();
 

@@ -50,7 +50,7 @@ export class Batches {
   private readonly groups = new Map<Model, ModelInstance[]>();
   private readonly meshes: Draw[] = [];
   private readonly order: boolean[] = [];
-  private readonly uniformArray = new Float32Array(SCENE_FLOATS);
+  readonly uniformArray = new Float32Array(SCENE_FLOATS);
   private readonly globals: GPUBuffer;
   private readonly model: Stream;
   private readonly sprite: Stream;
@@ -193,6 +193,14 @@ export class Batches {
     this.calls++;
   }
 
+  sky(pass:GPURenderPassEncoder,f:Frame):void {
+    pass.setPipeline(f.galaxy?this.pipes.galaxy:this.pipes.background);
+    pass.setBindGroup(0,this.global);
+    if(f.galaxy)pass.setBindGroup(1,this.disk!.group);
+    pass.draw(3);
+    this.calls++;
+  }
+
   scene(pass:GPURenderPassEncoder,f:Frame,shadow:GPUBindGroup,volume?:GPUBindGroup):void {
     const draw=(stream:Stream,pipe:GPURenderPipeline,count:number,first=0)=>{
       if (!count) return;
@@ -201,11 +209,7 @@ export class Batches {
       pass.draw(6,count,0,first);
       this.calls++;
     };
-    pass.setPipeline(f.galaxy?this.pipes.galaxy:this.pipes.background);
     pass.setBindGroup(0,this.global);
-    if(f.galaxy)pass.setBindGroup(1,this.disk!.group);
-    pass.draw(3);
-    this.calls++;
     if(volume){
       pass.setPipeline(this.pipes.integrateVolume);
       pass.setBindGroup(1,this.cloud.group);
