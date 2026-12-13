@@ -28,6 +28,19 @@ export function orbitalClock(year:number):number {
   return DEFAULT_ORBIT_EPOCH_MS+(year-GAME_START_YEAR)*GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY;
 }
 
+/** Owned by the flight so that a late response never replaces or dims the star. */
+export function drawSun(f:Frame,star:StarData,mix:number):void {
+  if(mix<=0)return;
+  const radius=solarRadius(star);
+  f.star(ORIGIN,radius,star.type,star.id,mix);
+  const c=f.camera;
+  const p=c.project(ORIGIN);
+  if(p){
+    const size=c.focal*radius/p.depth;
+    if(size<12)f.sprite(ORIGIN,19,STAR_TYPES[star.type].color,mix*smooth(12,2,size),"star");
+  }
+}
+
 export class Solar {
   private planets:VisualObject[]=[];
   private radii:number[]=[];
@@ -55,8 +68,6 @@ export class Solar {
   draw(f:Frame,star:StarData,states:readonly PlanetState[],mix:number,cinematic:boolean,traffic?:ReadonlyMap<number,Transit>):void {
     if(mix<=0)return;
     const c=f.camera;
-    const solar=solarRadius(star);
-    f.star(ORIGIN,solar,star.type,star.id,mix);
     const tactical=cinematic?0:mix*smooth(10,78,c.radius);
     const orbitColor:RGB=[.178,.396,.61];
     for(const [i,p] of star.system.planets.entries()){
@@ -75,11 +86,6 @@ export class Solar {
           f.sprite(position,Math.max(11,extent*2.7),[.053,.92,.75],.096*tactical);
         }
       }
-    }
-    const p=c.project(ORIGIN);
-    if(p){
-      const size=c.focal*solar/p.depth;
-      if(size<12)f.sprite(ORIGIN,19,STAR_TYPES[star.type].color,mix*smooth(12,2,size),"star");
     }
     for(const portal of this.portals)drawAperture(f,portal,mix,cinematic,traffic?.get(Number(portal.id)));
   }

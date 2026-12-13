@@ -99,7 +99,7 @@ class SurveyOrbit {
 
   draw(f:Frame,hidden:boolean):void {
     const {assets,flight}=this.survey.universe;
-    const mix=flight.systemMix;
+    const mix=flight.detailMix;
     const traffic=this.passage.draw(f,assets,flight.tracking);
     this.solar.draw(f,this.star,[],mix,hidden,traffic);
     if(mix<=0)return;

@@ -3,7 +3,7 @@ import { Controls } from "./Controls";
 import { Flight, LEAVE_RADIUS, type FlightCallbacks, type Subject } from "./Flight";
 import type { Frame } from "./Frame";
 import { ORIGIN } from "./math";
-import { solarRadius } from "./Solar";
+import { drawSun, solarRadius } from "./Solar";
 import { SystemAssetRegistry } from "./SystemAssetRegistry";
 import { Viewport } from "./Viewport";
 
@@ -126,7 +126,7 @@ export class Universe {
 
   private interactive():Layer|undefined {
     if(!this.flight.star)return this.map;
-    return this.flight.systemMix>.4?this.local:undefined;
+    return this.flight.detailMix>.4?this.local:undefined;
   }
 
   private sunAt(x:number,y:number):Subject|null {
@@ -138,7 +138,7 @@ export class Universe {
   }
 
   private doubleClick=(event:MouseEvent):void=>{
-    if(event.button===0 && this.local && this.flight.systemMix>.5)this.focus(event);
+    if(event.button===0 && this.local && this.flight.detailMix>.5)this.focus(event);
   };
 
   private focus(at?:{clientX:number;clientY:number}|{x:number;y:number}):void {
@@ -175,6 +175,7 @@ export class Universe {
     if(this.local===layer)return;
     this.local?.dispose();
     this.local=layer;
+    if(layer)this.flight.detailsArrived();
     if(this.disposed)layer?.dispose();
   }
 
@@ -202,15 +203,15 @@ export class Universe {
     map.draw(f,cinematic);
     const star=flight.star;
     if(star){
-      if(this.local)this.local.draw(f,cinematic);
-      else if(flight.systemMix>0)f.star(ORIGIN,solarRadius(star),star.type,star.id,flight.systemMix);
+      drawSun(f,star,flight.systemMix);
+      this.local?.draw(f,cinematic);
     }
     if (this.debug) {
       const v = this.view;
       this.debug.hidden = this.hidden;
       this.debug.textContent = `${v.name}  ·  ${v.fps.toFixed(0)} fps  ·  ${Math.round(v.scale * 100)}%  ·  ${v.stats.calls} draws  ·  ${v.stats.triangles.toLocaleString()} triangles`;
     }
-    const state=star?this.local&&flight.systemMix>=.99?"system":"approach":"galaxy";
+    const state=star?this.local&&flight.detailMix>=.99?"system":"approach":"galaxy";
     if(this.canvas.dataset.view!==state)this.canvas.dataset.view=state;
     const id=star?String(star.id):"";
     if(this.canvas.dataset.system!==id)this.canvas.dataset.system=id;

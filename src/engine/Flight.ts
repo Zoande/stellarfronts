@@ -69,6 +69,7 @@ export class Flight {
   private turned=false;
   private elapsed=0;
   private enteredAt=0;
+  private detailsAt=0;
   private returning=false;
   private threshold=.38;
   private returnTarget=new Vec3();
@@ -95,7 +96,17 @@ export class Flight {
     // A very slow wheel can cross the entry threshold when the eye is
     // already inside the transition. A free map pan can start even closer.
     // Rebase at zero local opacity and ease into the distance curve.
-    return smooth(LAYER_START,LAYER_END,this.camera.radius)*smooth(0,.24,this.elapsed-this.enteredAt);
+    return this.appearance(this.enteredAt);
+  }
+  private appearance(since:number):number {
+    return smooth(LAYER_START,LAYER_END,this.camera.radius)*smooth(0,.24,this.elapsed-since);
+  }
+
+  /** A delayed subscription can land with the star already at full intensity.
+   * Keep the ongoing flight and bring in only the newly supplied content. */
+  detailsArrived():void { this.detailsAt=this.elapsed; }
+  get detailMix():number {
+    return this.anchor?this.appearance(this.detailsAt):0;
   }
 
   galaxyPoint(x:number,z:number,y=0):Vec3 {
@@ -149,7 +160,7 @@ export class Flight {
     this.warm();
     this.approachAngle=0;
     this.turned=false;
-    this.enteredAt=this.elapsed;
+    this.enteredAt=this.detailsAt=this.elapsed;
     this.rebase(star);
     this.destination=new Vec3();
     this.callbacks.enter(star);
@@ -314,7 +325,7 @@ export class Flight {
 
   rotate(dx:number,dy:number):void {
     this.turned=true;
-    this.azimuth+=dx+this.approachAngle*this.systemMix;
+    this.azimuth+=dx+this.approachAngle*this.detailMix;
     this.approachAngle=0;
     this.tilt=clamp(this.tilt+dy,.047,this.anchor?Math.PI-.07:GALAXY_MAP.camera.maxBeta);
   }
@@ -361,7 +372,7 @@ export class Flight {
     c.radius=newRadius;
     if(!this.anchor||this.desiredRadius>LEAVE_RADIUS)this.tilt=Math.min(this.tilt,GALAXY_MAP.camera.maxBeta);
     this.shake*=Math.exp(-5.4*dt);
-    c.alpha=mix(c.alpha,this.azimuth+this.approachAngle*this.systemMix+this.shake*Math.sin(this.elapsed*71),response);
+    c.alpha=mix(c.alpha,this.azimuth+this.approachAngle*this.detailMix+this.shake*Math.sin(this.elapsed*71),response);
     c.beta=mix(c.beta,this.tilt+this.shake*Math.cos(this.elapsed*85),response);
     if(this.anchor && this.desiredRadius>LEAVE_RADIUS && c.radius>=LEAVE_RADIUS)this.leave();
     if(!this.anchor&&this.returning&&this.camera.radius>=LEAVE_RADIUS){

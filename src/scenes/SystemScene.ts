@@ -195,7 +195,7 @@ export class SystemScene {
   }
 
   draw(f: Frame, cinematic: boolean): void {
-    const mix = this.universe.flight.systemMix;
+    const mix = this.universe.flight.detailMix;
     f.backgroundStars = this.starsVisible;
     const traffic = mix > 0 ? laneTraffic(this.star.id, this.clockYear, this.serverFleets) : undefined;
     this.solar.draw(f, this.star, this.planetStates, mix, cinematic, traffic);

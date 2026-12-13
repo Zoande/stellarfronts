@@ -5,7 +5,7 @@ import type { ServerFleet, ServerShip, ServerStarbase, ServerStarbaseSummary } f
 import { getLayeredFleetFormationOffset, getFleetTacticalRadius } from "../game/tacticalFormation";
 import type { SystemViewStore } from "../scenes/system/SystemViewStore";
 import { DEFAULT_PAINT, type Frame } from "./Frame";
-import { clamp, hashString, mix, Pose, TAU, Vec3, type RGB } from "./math";
+import { clamp, hashString, mix, Pose, smooth, TAU, Vec3, type RGB } from "./math";
 import type { SpatialIndex, VisualObject } from "./SpatialIndex";
 import { GAME_DAYS_PER_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import type { ShieldSurface } from "./Shield";
@@ -211,7 +211,10 @@ export class FleetLayer {
   draw(f:Frame,alpha:number,selection:ReadonlySet<string>,highlight:string|undefined,cinematic:boolean):void {
     if(alpha<=.001)return;
     this.strongestShadow=0;
-    for(const b of this.store.getStarbases())this.drawStation(f,b,alpha,highlight,cinematic);
+    // Keep silhouettes attached to their actual orbits while resolving
+    // them from distant signal lights, just as in free flight.
+    const formation=smooth(.08,.84,alpha);
+    for(const b of this.store.getStarbases())this.drawStation(f,b,alpha,formation,highlight,cinematic);
     for(const v of this.vehicles.values()){
       const item=this.index.get("ship",v.ship.id);
       if(!item)continue;
@@ -225,9 +228,9 @@ export class FleetLayer {
       if(px<4){
         f.sprite(item.position,Math.max(3,px*2.7),light,alpha*(active?.71:.344),"glow");
       }
-      if(alpha<.17||px<.46)continue;
+      if(formation<.01||px<.46)continue;
       const source=v.source=this.assets.flightShip(v.ship.shipKind,px,f.settings.detail,v.design);
-      const pose=v.pose=this.assets.shipPose(source,Pose.at(item.position).yaw(v.heading).roll(v.roll),v.diameter);
+      const pose=v.pose=this.assets.shipPose(source,Pose.at(item.position).yaw(v.heading).roll(v.roll),v.diameter*formation);
       this.assets.drawShip(f,source,pose,{
         paint:v.paint,damage,phase:v.phase,thrust:v.thrust,boosted:v.fleet.darkMatterBoostActive,
         highlight:active?.258:0,bearing:v.bearing,
@@ -247,12 +250,12 @@ export class FleetLayer {
     f.shadowFocus={center:item.position,radius:item.radius*1.14};
   }
 
-  private drawStation(f:Frame,b:ServerStarbaseSummary,alpha:number,highlight:string|undefined,cinematic:boolean):void {
+  private drawStation(f:Frame,b:ServerStarbaseSummary,alpha:number,formation:number,highlight:string|undefined,cinematic:boolean):void {
     const o=this.index.get("starbase",b.id);
     if(!o)return;
     const px=f.camera.extent(o.position,o.radius*1.22)/1.22;
     if(!px)return;
-    if(alpha<.23){
+    if(formation<.01){
       f.sprite(o.position,Math.max(4,px),this.paint(b.ownerId),alpha);
       return;
     }
@@ -260,7 +263,7 @@ export class FleetLayer {
     const model=this.assets.flightStation(b.level,px,f.settings.detail,style);
     style.paint=this.paint(b.ownerId);
     style.highlight=!cinematic&&highlight===o.key?.18:0;
-    this.assets.drawStation(f,model,Pose.at(o.position,o.radius/model.radius),style);
+    this.assets.drawStation(f,model,Pose.at(o.position,o.radius*formation/model.radius),style);
     this.shadow(f,o,px);
   }
 

@@ -7,6 +7,8 @@ import { Resolution } from "../../src/engine/Graphics";
 import { Frame, GRAPHICS } from "../../src/engine/Frame";
 import { GalacticMap } from "../../src/engine/GalacticMap";
 import { Vec3 } from "../../src/engine/math";
+import { drawSun, Solar } from "../../src/engine/Solar";
+import { SpatialIndex } from "../../src/engine/SpatialIndex";
 
 const stars=generateStarMap(600,400,20,872,28);
 const [a,b]=stars;
@@ -134,6 +136,53 @@ test("a slow wheel crossing or a turn toward a star at minimum map radius starts
     advance();
     assert.equal(controller.systemMix,0);
   }
+});
+
+test("late system detail fades in without restarting the star or the sky",()=>{
+  const {controller,camera,advance}=setup();
+  const star=stars.find(s=>s.system.planets.length>0)!;
+  const index=new SpatialIndex();
+  const solar=new Solar(index);
+  const frame=new Frame();
+  controller.visit(star);
+  advance();
+  assert.equal(controller.systemMix,1);
+  solar.update(star,[],2100);
+  // A local subscription can complete well after the flight has settled.
+  controller.detailsArrived();
+  const position=camera.eye;
+  let previous=0;
+  for(let i=0;i<18;i++){
+    frame.begin(1/60,i/60);
+    const alpha=controller.detailMix;
+    assert.equal(controller.systemMix,1);
+    drawSun(frame,star,controller.systemMix);
+    solar.draw(frame,star,[],alpha,true);
+    assert.equal(frame.bodies[0].alpha,1);
+    if(i===0){
+      assert.equal(alpha,0);
+      assert.equal(frame.worlds.length,0);
+    }else{
+      assert.equal(frame.worlds.length,star.system.planets.length);
+      assert.equal(frame.worlds[0].alpha,alpha);
+    }
+    assert.ok(alpha>=previous && alpha-previous<.11);
+    assert.ok(Vec3.distance(position,camera.eye)<.00001);
+    previous=alpha;
+    advance(1);
+  }
+  assert.equal(controller.detailMix,1);
+  controller.exit();
+  advance();
+  assert.equal(controller.detailMix,0);
+  controller.visit(a);
+  controller.detailsArrived();
+  for(let i=0;i<20;i++){
+    advance(1);
+    assert.equal(controller.detailMix,controller.systemMix,"a prefetched layer must follow the original curve");
+  }
+  controller.cancel();
+  assert.equal(controller.detailMix,0);
 });
 
 test("tracking a moving object follows its orbit and releases when it leaves sensor range",()=>{
