@@ -13,6 +13,11 @@ export async function renderBrowser(check, {built = false} = {}) {
   const server = built ? await preview({
     logLevel: "error", preview: { host: "127.0.0.1", port: 0, open: false },
   }) : await createServer({
+    // Each backend can run alongside the app or the other renderer. Keep
+    // dependency scans separate and prebundle the lazy gallery's JSX helper
+    // up front. There's no HMR client to recover from a mid-test reload.
+    cacheDir: "node_modules/.vite-graphics/" + (portable ? "portable" : "webgpu"),
+    optimizeDeps: { include: ["react/jsx-dev-runtime"] },
     logLevel: "error", server: { host: "127.0.0.1", port: 0, open: false, hmr: false },
     plugins: [{
       name: "renderer-check",
