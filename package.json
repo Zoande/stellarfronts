@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite",
     "models:export": "node --import tsx scripts/export-models.ts",
+    "graphics:test": "node scripts/render-catalogue.mjs",
+    "graphics:thumbnails": "node scripts/render-catalogue.mjs --write",
     "models:check": "node --import tsx scripts/export-models.ts --check",
     "server:dev": "node --env-file=.env --import tsx server/index.ts",
     "auth:dev": "node --env-file=.env --import tsx server/auth-server.ts",
@@ -40,6 +42,7 @@
     "@types/ws": "^8.18.1",
     "@webgpu/types": "^0.1.74",
     "concurrently": "^9.2.1",
+    "playwright-core": "^1.66.0",
     "tsx": "^4.21.0",
     "typescript": "^5.7.0",
     "vite": "^6.0.0"

@@ -1,0 +1,185 @@
+import type { NebulaKind, NebulaRegion } from "../data/Nebula";
+import { PlanetType, StarType } from "../data/StarMap";
+import type { StarbaseBuildingKind } from "../data/Starbase";
+import type { Frame } from "../engine/Frame";
+import { clamp, hashString, mix, ORIGIN, Pose, randomStream, TAU, Vec3 } from "../engine/math";
+import { SystemAssetRegistry, type ShipSource } from "../engine/SystemAssetRegistry";
+import type { Station } from "../engine/models/Stations";
+import { fitModel } from "../ui/InspectionOrbit";
+import { catalogueDesign, paints, type Entry } from "./catalogue";
+
+const installations: StarbaseBuildingKind[] = [
+  "listeningStation","shipyard","solarArray","hydroponicsBay","researchAnnex",
+  "alloyAssemblyDock","orbitalFabricator","mineralHarvester","logisticsDepot",
+];
+const identity = new Pose();
+const simulation = {kind: "cruiser", fraction: .62} as const;
+const gas = (kind: PlanetType) => kind === PlanetType.Gaseous || kind === PlanetType.Methane;
+function cloud(kind:NebulaKind,id:number):NebulaRegion {
+  return {id,kind,centerX:0,centerZ:0,radiusWorld:1,starIds:[]};
+}
+const veil = cloud("standard",37);
+const nursery = cloud("stellarNursery",13);
+
+/** The same rig draws the interactive object, its thumbnail and a clean
+ * screenshot. The selected asset remains centred on the orbit pivot. */
+export class Exhibit {
+  private registry = new SystemAssetRegistry();
+  private selected?: Entry;
+  private ship?: ShipSource;
+  private station?: Station;
+  private region?: NebulaRegion;
+  private knots: Vec3[] = [];
+  private azimuth = 0;
+  private tilt = 0;
+  private magnification = 1;
+  private first = true;
+  private option = 0;
+  paint = 0;
+  rotating = false;
+  cinematic = false;
+  thumbnail = false;
+
+  show(entry:Entry,option=0,paint=0):void {
+    const changed = this.selected !== entry;
+    if (!changed && option === this.option) {
+      this.paint=paint;
+      return;
+    }
+    this.selected=entry;
+    this.option=option;
+    this.paint=paint;
+    this.ship=this.station=undefined;
+    this.region=undefined;
+    if (entry.section==="ships") {
+      this.ship=this.registry.ship(entry.kind,2,catalogueDesign(entry.kind,option));
+    } else if (entry.section==="stations") {
+      this.station=this.registry.station(entry.kind,2);
+    } else if (entry.section==="nebulae") {
+      const seed=hashString(entry.kind)%1088;
+      this.region=cloud(entry.kind,seed);
+      const rng=randomStream(seed);
+      this.knots=Array.from({length:47},()=>{
+        const a=rng()*TAU,r=Math.sqrt(rng())*.869;
+        return new Vec3(r*Math.cos(a),(rng()-.5)*.49,r*Math.sin(a));
+      });
+    }
+    if(changed)this.reset();
+  }
+
+  reset():void {
+    this.first=true;
+    this.magnification=1;
+    this.azimuth=this.ship?2.54:this.station?1.961:-Math.PI*.5;
+    this.tilt=this.ship?.891:this.station?1.08:this.region?.901:1.381;
+    if(this.selected?.kind===StarType.BlackHole)this.tilt=1.443;
+  }
+
+  rotate(x:number,y:number):void {
+    this.azimuth+=x;
+    this.tilt=clamp(this.tilt+y,.077,Math.PI-.077);
+  }
+
+  zoom(amount:number):void {
+    this.magnification=clamp(this.magnification*Math.exp(amount),.196,2.4);
+  }
+
+  draw=(f:Frame):void=>{
+    const item=this.selected;
+    if(!item)return;
+    const c=f.camera;
+    const small=this.thumbnail;
+    const wide=c.width>=820 && c.width/c.height>=1.13;
+    const clean=this.cinematic||small;
+    const centerX=clean?.5:wide?.615:.5;
+    const centerY=clean?.5:wide?.444:.386;
+    const halfWidth=clean?.433:wide?.298:.43;
+    const halfHeight=clean?.404:wide?.316:.203;
+    const scale=Math.min(halfHeight*c.height,halfWidth*c.width);
+    const k=this.first?1:1-Math.exp(-13*f.delta);
+    if(this.rotating && f.settings.motion && !small)this.azimuth+=f.delta*(this.ship||this.station?.089:.039);
+    c.alpha=mix(c.alpha,this.azimuth,k);
+    c.beta=mix(c.beta,this.tilt,k);
+    c.update(c.width,c.height);
+    let distance=1,minimum=1.21;
+    const model=this.ship?.hull.body??this.station?.body;
+    if(model){
+      distance=fitModel(f,model,halfWidth,halfHeight);
+      minimum=model.radius*.795;
+    }else if(item.section==="planets"){
+      const ring=gas(item.kind);
+      distance=Math.hypot(1,c.focal/scale*(ring?1.33:1.082));
+      if(ring)distance=Math.max(distance,c.focal*2.013/(c.width*halfWidth));
+    }else if(item.section==="stars"){
+      const reach=item.kind===StarType.BlackHole?3.72:item.kind===StarType.Pulsar?4.6:
+        item.kind===StarType.NeutronStar?2.76:1.324;
+      distance=Math.hypot(1,c.focal/scale*reach*(this.option?.491:1));
+    }else if(item.section==="nebulae"){
+      distance=this.option?.337:Math.hypot(.779,c.focal/scale*.806);
+      minimum=.06;
+    }
+    c.radius=mix(c.radius,Math.max(minimum,distance*this.magnification),k);
+    const offset=c.right.scale((.5-centerX)*c.width/c.focal)
+      .add(c.up.scale((centerY-.5)*c.height/c.focal));
+    c.target=offset.scale(c.radius);
+    c.update(c.width,c.height);
+    this.first=false;
+
+    f.studio=small&&!!model;
+    f.sunColor=[1,.808,.65];
+    f.sunPower=2.57;
+    const stage=(x:number,y:number,d:number)=>c.eye.add(c.forward.scale(d))
+      .add(c.right.scale((x-.5)*d*c.width/c.focal)).add(c.up.scale((.5-y)*d*c.height/c.focal));
+    if(this.ship||this.station){
+      const size=model!.radius;
+      f.sun=c.up.scale(size*4.8).subtract(c.right.scale(size*3.47)).subtract(c.forward.scale(size*2.59));
+      f.sunPower=2.81;
+      f.shadowFocus={center:ORIGIN,radius:size*1.131};
+      f.light(c.right.scale(size*.89).add(c.up.scale(size*.432)),[.125,.56,1],size*1.91,1.57);
+      if(!small){
+        f.clouds.push({center:stage(.795,.284,201),region:veil,radius:103,alpha:.594});
+        f.clouds.push({center:stage(.345,.563,191),region:nursery,radius:106,alpha:.327});
+        const bottom=wide?1.407:1.258;
+        f.planet(stage(.791,bottom,144),77.731,PlanetType.Grassland,"aurelia-421",.92);
+        f.planet(stage(wide?.368:.188,wide?.24:.237,176),4.213,PlanetType.Barren,"vesper");
+      }
+      const paint=paints[this.paint].rgb;
+      if(this.ship){
+        this.registry.drawShip(f,this.ship,identity,{paint,thrust:small?.21:.874});
+      }else if(this.station){
+        const buildings=this.option===2?[]:installations.slice(0,this.station.berths.length);
+        const construction=this.option===1;
+        this.registry.drawStation(f,this.station,identity,{
+          paint,buildings,
+          construction:construction?{slot:0,building:"listeningStation",fraction:.44+.28*Math.sin(f.time*.31)}:undefined,
+          shipyards:construction?[{...simulation,slot:1}]:[],
+        });
+      }
+    }else if(item.section==="planets"){
+      const phase=[.717,1.729,2.736][this.option]??.717;
+      f.sun=new Vec3(-Math.sin(phase),.27,-Math.cos(phase)).scale(22);
+      f.sunColor=[1,.872,.73];
+      f.sunPower=2.39;
+      const settled=item.kind===PlanetType.Grassland||item.kind===PlanetType.Jungle||item.kind===PlanetType.Tundra;
+      const id=item.kind===PlanetType.Grassland?"star-6-planet-1":"survey-"+item.kind;
+      f.planet(ORIGIN,1,item.kind,id,settled?.934:0,1,gas(item.kind)?1.938:0);
+      if(!small)f.clouds.push({center:stage(.865,.461,40),region:veil,radius:24,alpha:.338});
+    }else if(item.section==="stars"){
+      f.star(ORIGIN,1,item.kind,12);
+    }else if(this.region){
+      f.environment=this.region;
+      f.environmentMix=.39;
+      f.clouds.push({center:ORIGIN,radius:1,region:this.region,alpha:1});
+      for(const [i,p] of this.knots.entries()){
+        const warm=i%3===0;
+        const light=warm?[1,.637,.319] as const:[.434,.725,1] as const;
+        const extent=c.extent(p,.034);
+        if(!extent)continue;
+        f.sprite(p,clamp(extent*1.59,4,34),light,.94,"star");
+        if(i%6===0)f.sprite(p,clamp(extent*6,7,89),light,.112);
+      }
+    }
+  };
+
+  dispose():void { this.registry.dispose(); }
+}
