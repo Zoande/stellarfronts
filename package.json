@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "models:export": "node --import tsx scripts/export-models.ts",
+    "models:check": "node --import tsx scripts/export-models.ts --check",
     "server:dev": "node --env-file=.env --import tsx server/index.ts",
     "auth:dev": "node --env-file=.env --import tsx server/auth-server.ts",
     "orchestrator:dev": "node --env-file=.env --import tsx server/orchestrator.ts",
