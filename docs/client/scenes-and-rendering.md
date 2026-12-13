@@ -62,7 +62,9 @@ bodies, meshes, lights, strokes and effects.
   [orbit functions](../../src/data/SystemCoordinates.ts). Stellar activity, terrain, rings and
   atmospheres are drawn by [WGSL shaders](../../src/engine/shaders/) and
   [`StellarAtmosphere`](../../src/engine/StellarAtmosphere.ts). Surface seeds are stable.
-  Population and habitation control settlement lights.
+  Population and habitation control settlement lights. The planet manager and object
+  panels reuse [small crops](../../src/data/CelestialAtlas.ts) of the rendered Observatory
+  strips and request only the appropriate panorama for a known object.
   [Orbital lighting](../../src/engine/OrbitalLight.ts) retains known planets outside the
   frustum. The [lighting shader](../../src/engine/shaders/orbit.wgsl) measures how much
   of the star remains visible to a surface, ring or hull. Nearby ships also receive
@@ -116,7 +118,8 @@ server with no game, authentication service or save.
 
 | Command | Check |
 | --- | --- |
-| `npm run graphics:test` | Draw every catalogue entry, check nonempty pixels and verify the removal of settlement lights and gas |
+| `npm run graphics:test` | Draw every catalogue entry, check nonempty pixels, compare eclipses and verify the removal of settlement lights and gas |
+| `npm run graphics:panels` | Check planet intelligence, designer previews and station upgrades in the match UI |
 | `npm run graphics:flight` | Check streamed model rigs, inspect and capture assets, use wheel and pinch inputs, interrupt the guided tour, and check for unwanted service traffic |
 | `npm run graphics:recovery` | Force device or context loss, restore two concurrent views and compare their frames |
 | `npm run graphics:thumbnails` | Regenerate the WebGPU catalogue images under `public/observatory/` |

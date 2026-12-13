@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { renderBrowser } from "./render-browser.mjs";
+
+await renderBrowser(async ({page, portable}) => {
+  const renderer = portable ? "WebGL 2" : "WebGPU";
+  page.setDefaultTimeout(90_000);
+  const oldTextures = [];
+  page.on("request", r => {
+    if (r.url().includes("/textures/planets/")) oldTextures.push(r.url());
+  });
+  const click = selector => page.locator(selector).click();
+  await page.evaluate(async () => {
+    localStorage.setItem("stellarfronts.graphics.v1", JSON.stringify({resolution:.72, detail:2, adaptive:false}));
+    await import("/src/styles/Auth.css");
+    await import("/src/styles/Game.css");
+    const {CelestialObjectPanel} = await import("/src/ui/CelestialObjectPanel.ts");
+    const {PlanetOperationsPanel} = await import("/src/ui/PlanetOperationsPanel.ts");
+    const {setClientIntelligence} = await import("/src/game/ClientIntelligence.ts");
+    const {createPlanetStateFromConfig, createPlanetObjectDetails, createStarObjectDetails} = await import("/src/data/StarMap.ts");
+    const panel = new CelestialObjectPanel();
+    const planet = {id:"test-planet", name:"Aurelia", type:"Grassland", isHabited:true, diameter:1.2};
+    planet.objectDetails = createPlanetObjectDetails(planet);
+    const planetState = createPlanetStateFromConfig(0,0,planet,{ownerId:1});
+    const details = {...planet, kind:"planet", subtitle:"Erath", objectId:planet.id, planetState, playerFactionId:1};
+    const intel = (known, inhabited) => {
+      const fields = known ? {"objectDetails.typeName":{status:"current",value:planet.type}} : {};
+      if (inhabited) fields.isHabited = {status:"current",value:true};
+      setClientIntelligence({entities:[{kind:"planet",id:planet.id,fields}]});
+    };
+    intel(true,true);
+    panel.show(details);
+    window.refreshIntel = (known, inhabited) => {
+      intel(known,inhabited);
+      panel.refreshPlanetState(planet.id,planetState,planet.objectDetails,true);
+    };
+    window.showStar = () => panel.show({
+      kind:"star",objectId:"test-star",name:"Erath",subtitle:"System",isHabited:false,
+      objectDetails:createStarObjectDetails("G"),
+    });
+    window.showOperations = () => {
+      panel.dispose();
+      const list = new PlanetOperationsPanel();
+      list.show({planets:[{starId:0,starName:"Erath",ownerId:1,planet,planetState}],
+        leaders:[],factions:[],factionEconomies:[],playerFactionId:1});
+      window.closeOperations = () => list.dispose();
+    };
+  });
+  const portrait = page.locator("[data-co-portrait]");
+  const banner = page.locator("[data-co-hero]");
+  const background = node => node.evaluate(el => el.style.backgroundImage);
+  assert.match(await background(portrait), /observatory\/planets.webp/);
+  assert.match(await background(banner), /Grassland_banner_city.webp/);
+  await page.evaluate(() => window.refreshIntel(true,false));
+  assert.match(await background(banner), /Grassland_banner.webp/);
+  await page.evaluate(() => window.refreshIntel(false,false));
+  assert.equal(await background(portrait), "");
+  assert.equal(await background(banner), "");
+  await page.evaluate(() => window.showStar());
+  assert.match(await background(portrait), /observatory\/stars.webp/);
+  await page.evaluate(() => window.showOperations());
+  assert.match(await background(page.locator(".poPlanetPortrait").first()), /observatory\/planets.webp/);
+  await page.evaluate(() => window.closeOperations());
+  assert.deepEqual(oldTextures, []);
+  console.log("World portraits, city visibility, refreshed intelligence and manager rows passed");
+
+  await page.evaluate(async () => {
+    const {FleetManagerPanel} = await import("/src/ui/FleetManagerPanel.ts");
+    const {createDefaultShipDesign} = await import("/src/data/ShipDesigns.ts");
+    const {STARBASE_SHIP_KINDS} = await import("/src/data/Starbase.ts");
+    const {TECHNOLOGY_DEFINITIONS} = await import("/src/data/Technology.ts");
+    const designs = STARBASE_SHIP_KINDS.map(k => createDefaultShipDesign(1,k));
+    window.empire = {playerFactionId:1, shipDesigns:designs, fleets:[], ships:[],
+      technology:{completedTechIds:TECHNOLOGY_DEFINITIONS.map(t=>t.id)}};
+    const manager = new FleetManagerPanel();
+    manager.show({...window.empire, clockYear:2100, stars:[], starbases:[],
+      factions:[{id:1,name:"Aurora",color:[.08,.72,.56]}]});
+    window.closeManager = () => manager.dispose();
+  });
+  await click('[data-fm-tab="shipDesigner"]');
+  const ship = page.locator(".fmShipPreviewCanvas[data-renderer]");
+  await ship.waitFor();
+  assert.equal(await ship.getAttribute("data-renderer"),renderer);
+  await click('[data-fm-design-slot="weapon:0"]');
+  const fittings = () => ship.getAttribute("data-fittings");
+  const original = await fittings();
+  const choice = page.locator("[data-fm-module]:not(.selected)").first();
+  await choice.hover();
+  const refit = await fittings();
+  assert.ok(original && refit && original!==refit);
+  await page.mouse.move(2,2);
+  assert.equal(await fittings(),original);
+  await choice.click();
+  await page.mouse.move(2,2);
+  assert.equal(await fittings(),refit);
+  await click("[data-fm-close]");
+  assert.equal(await ship.count(),0);
+  await page.evaluate(() => window.closeManager());
+  console.log(renderer,"ship refit preview, cancellation and draft selection passed");
+
+  await page.evaluate(async () => {
+    const {StarbasePanel} = await import("/src/ui/StarbasePanel.ts");
+    const {createStarbaseShipQueueItem} = await import("/src/data/Starbase.ts");
+    const station = new StarbasePanel();
+    window.orders = [];
+    const base = {id:"orbital",level:"starbase",ownerId:1,starId:0,
+      buildingSlots:["shipyard",null,"solarArray",null],constructionQueue:[],
+      shipQueue:[createStarbaseShipQueueItem("cruiser",{totalDays:300,remainingDays:160})],
+      status:"online",hull:1600,maxHull:1600};
+    station.show({...window.empire,id:"orbital",name:"Erath Station",ownerColor:[.06,.65,.59],
+      ownerName:"Aurora",systemName:"Erath",power:"11K",starbase:base,
+      onStarbaseCommand:cmd=>window.orders.push(cmd)});
+    window.upgrade = () => station.refreshStarbase({...base,level:"starFortress",
+      buildingSlots:["hydroponicsBay","shipyard","solarArray","orbitalFabricator",null,
+        "mineralHarvester","researchAnnex","listeningStation","logisticsDepot"]});
+    window.closeStation = () => station.dispose();
+  });
+  const dock = page.locator(".sbPreviewCanvas[data-renderer]");
+  await dock.waitFor();
+  const originalCanvas = await dock.elementHandle();
+  assert.equal(await dock.getAttribute("data-renderer"),renderer);
+  await click("[data-sb-compare]");
+  assert.equal(await dock.getAttribute("data-level"),"starhold");
+  await click("[data-sb-inspect]");
+  assert.equal(await page.locator("[data-sb-inspect]").getAttribute("aria-expanded"),"true");
+  await click("[data-sb-inspect]");
+  await click("[data-sb-compare]");
+  await click('[data-sb-building-slot="1"]');
+  const option = page.locator('[data-sb-pick-building="researchAnnex"]');
+  await option.hover();
+  assert.equal(await dock.getAttribute("data-module"),"researchAnnex");
+  await page.mouse.move(2,2);
+  assert.equal(await dock.getAttribute("data-module"),"");
+  assert.equal(await page.evaluate(() => window.orders.length),0);
+  await option.click();
+  assert.equal(await page.evaluate(() => window.orders.length),1);
+  await click("[data-sb-close-building-picker]");
+  await page.evaluate(() => window.upgrade());
+  // The panel defers server-driven layout updates during clicks and scrolling.
+  await page.locator('.sbPreviewCanvas[data-level="starFortress"]').waitFor();
+  assert.equal(await dock.getAttribute("data-level"),"starFortress");
+  assert.ok(await originalCanvas.evaluate(el=>el===document.querySelector(".sbPreviewCanvas")));
+  await page.setViewportSize({width:390,height:844});
+  await click('[data-starbase-tab="shipyard"]');
+  await click("[data-starbase-close]");
+  assert.equal(await dock.count(),0);
+  await page.evaluate(() => window.closeStation());
+  console.log(renderer,"station comparison, installation preview, refresh and mobile shipyard passed");
+});

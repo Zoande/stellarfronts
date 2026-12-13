@@ -7,6 +7,7 @@ import {
   STARBASE_LEVEL_DEFINITIONS, STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS,
   type StarbaseLevel, type StarbaseShipKind,
 } from "../data/Starbase";
+import { planetTiles, starTiles } from "../data/CelestialAtlas";
 import { PlanetType, StarType } from "../data/StarMap";
 import type { RGB } from "../engine/math";
 
@@ -100,11 +101,11 @@ export const catalogue: Record<Section,Entry[]> = {
     return {section:"stations",kind,name:def.label,caption:"Level "+(i+1)+" · "+def.buildingSlots+" berths",label:def.label,
       description:stations[kind],options:["Operational","Building","Frame"]};
   }),
-  planets: (Object.keys(worlds) as PlanetType[]).map(kind => ({
+  planets: planetTiles.map(kind => ({
     section:"planets",kind,name:worlds[kind][0],caption:kind+" world",label:kind,description:worlds[kind][1],
     options:["Daylight","Dusk","Night","Eclipse"],
   })),
-  stars: (Object.keys(stars) as StarType[]).map(kind => {
+  stars: starTiles.map(kind => {
     const label=kind.length===1?"Class "+kind:kind;
     return {section:"stars",kind,name:stars[kind][0],caption:label,label,description:stars[kind][1],
       options:["Corona","Close view"]};

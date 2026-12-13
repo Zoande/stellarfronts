@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { TILE_HEIGHT, TILE_WIDTH } from "../../src/data/CelestialAtlas";
+import { celestialArt } from "../../src/ui/CelestialArt";
 import { NEBULA_KINDS } from "../../src/data/Nebula";
 import { getShipDesignLayout, getShipModulesForComponentSlot } from "../../src/data/ShipDesigns";
 import { STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS } from "../../src/data/Starbase";
@@ -29,9 +31,38 @@ test("the Observatory covers every game asset once and ships a matching strip of
     const extended = header.endsWith("X");
     const width = extended ? strip.readUIntLE(24, 3) + 1 : strip.readUInt16LE(26) & 0x3fff;
     const height = extended ? strip.readUIntLE(27, 3) + 1 : strip.readUInt16LE(28) & 0x3fff;
-    assert.equal(width, 216 * kinds.length);
-    assert.equal(height, 122);
+    assert.equal(width, TILE_WIDTH * kinds.length);
+    assert.equal(height, TILE_HEIGHT);
   }
+});
+
+test("portrait crops match the rendered worlds and only use recognised types", () => {
+  const tiles = new Set<string>();
+  for (const section of ["stars","planets"] as const) {
+    const kind = section==="stars" ? "star" : "planet";
+    for (const [i, entry] of catalogue[section].entries()) {
+      const { portrait, banner } = celestialArt(kind, entry.kind);
+      const settled = celestialArt(kind, entry.kind, true);
+      assert.equal(portrait, settled.portrait);
+      for (const path of [banner, settled.banner]) {
+        assert.match(path, /^\/textures\/planet-banners\/.+\.webp$/);
+        assert.ok(readFileSync(new URL("../../public"+path, import.meta.url)).length > 100);
+      }
+      assert.ok(!banner.includes("_city"));
+      assert.equal(settled.banner.includes("_city"),
+        kind==="planet" && entry.kind!==PlanetType.Barren && entry.kind!==PlanetType.Gaseous);
+      assert.ok(portrait.includes("/observatory/"+section+".webp"));
+      const [width,height,x] = [...portrait.matchAll(/([\d.]+)%/g)].map(m=>Number(m[1])/100);
+      const centre = ((width-1)*x+.5)/width;
+      assert.ok(Math.abs(centre-(i+.5)/catalogue[section].length) < .00001);
+      assert.ok(height>=1 && width>=catalogue[section].length);
+      tiles.add(portrait);
+    }
+    for (const unknown of ["?","toString","", '../../untrusted"']) {
+      assert.deepEqual(celestialArt(kind,unknown,true),{portrait:"",banner:""});
+    }
+  }
+  assert.equal(tiles.size,catalogue.stars.length+catalogue.planets.length);
 });
 
 test("refits use actual designer slots, and empty sockets preserve the default section layout", () => {

@@ -1,5 +1,5 @@
 import { STARBASE_MODEL_DEFINITIONS } from "../data/Starbase";
-import { PLANET_TYPES, applyPlanetStatesToStars, type PlanetConfig, type StarData, type StarType } from "../data/StarMap";
+import { applyPlanetStatesToStars, type PlanetConfig, type StarData } from "../data/StarMap";
 import type { NebulaRegion } from "../data/Nebula";
 import {
   getSystemFleetStagingPosition, getHyperlaneExitSystemPosition, getSystemStarOrbitPosition,
@@ -98,21 +98,6 @@ export interface SystemSceneOptions {
 const FLEET_VISUAL_STACK_KEY_SIZE = 0.18;
 const FLEET_VISUAL_SEPARATION_DISTANCE = 1.05;
 const SYSTEM_ACTION_MARKER_MAX_EMPTY_MOVE_RADIUS = 72;
-const STAR_BANNER_DIR = "/textures/planet-banners";
-const STAR_BANNER_TEXTURES: Record<StarType, string> = {
-  B: `${STAR_BANNER_DIR}/Star_B_banner.webp`,
-  A: `${STAR_BANNER_DIR}/Star_A_banner.webp`,
-  F: `${STAR_BANNER_DIR}/Star_F_banner.webp`,
-  G: `${STAR_BANNER_DIR}/Star_G_banner.webp`,
-  K: `${STAR_BANNER_DIR}/Star_K_banner.webp`,
-  M: `${STAR_BANNER_DIR}/Star_M_banner.webp`,
-  ["M Red Giant"]: `${STAR_BANNER_DIR}/Star_M_Red_Giant_banner.webp`,
-  ["T Brown Dwarf"]: `${STAR_BANNER_DIR}/Star_T_Brown_Dwarf_banner.webp`,
-  ["Neutron Star"]: `${STAR_BANNER_DIR}/Star_Neutron_Star_banner.webp`,
-  Pulsar: `${STAR_BANNER_DIR}/Star_Pulsar_banner.webp`,
-  ["Black Hole"]: `${STAR_BANNER_DIR}/Star_Black_Hole_banner.webp`,
-};
-
 
 /** The local interaction layer shares the galaxy camera, canvas and clock.
  * All displayed positions come from the server timeline via SystemViewStore. */
@@ -1434,7 +1419,6 @@ export class SystemScene {
       isHabited: panelPlanet.isHabited === true,
       objectDetails: panelPlanet.objectDetails,
       planetState,
-      imageUrl: this.getPlanetTextureUrl(panelPlanet),
       accentColor: "rgba(102, 236, 199, 0.95)",
       technology: this.options.technology,
       factionEconomy: this.factionEconomy,
@@ -1500,7 +1484,6 @@ export class SystemScene {
       subtitle: "Stellar Object",
       isHabited: false,
       objectDetails: this.star.objectDetails,
-      imageUrl: this.getStarBannerTextureUrl(),
       accentColor: `rgba(${r}, ${g}, ${b}, 0.95)`,
     });
   }
@@ -1522,7 +1505,6 @@ export class SystemScene {
       isHabited: planet.isHabited === true,
       objectDetails: planet.objectDetails,
       planetState,
-      imageUrl: this.getPlanetTextureUrl(planet),
       accentColor: "rgba(102, 236, 199, 0.95)",
       technology: this.options.technology,
       factionEconomy: this.factionEconomy,
@@ -1548,16 +1530,6 @@ export class SystemScene {
 
   isShowingPlanetDetails(planetId: string): boolean {
     return this.objectPanel.isShowing(planetId, "planet");
-  }
-
-  private getPlanetTextureUrl(planet: PlanetConfig): string {
-    const cfg = PLANET_TYPES[planet.type];
-    const variation = String(planet.textureVariation + 1).padStart(2, "0");
-    return `${cfg.texturePrefix}_${variation}-1024x512.webp`;
-  }
-
-  private getStarBannerTextureUrl(): string {
-    return STAR_BANNER_TEXTURES[this.star.type] ?? "/textures/star_surface.webp";
   }
 
   private requestExit(): void {

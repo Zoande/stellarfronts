@@ -18,7 +18,7 @@ await renderBrowser(async ({page, portable}) => {
     const renderer = gl
       ? new (await import("/src/engine/portable/PortableRenderer.ts")).PortableRenderer(canvas)
       : new (await import("/src/engine/WebRenderer.ts")).WebRenderer(canvas, pipes);
-    const width = 216, height = 122;
+    const {TILE_WIDTH: width, TILE_HEIGHT: height} = await import("/src/data/CelestialAtlas.ts");
     frame.camera.update(width, height);
     window.captureSection = async (section) => {
       const strip = document.createElement("canvas");

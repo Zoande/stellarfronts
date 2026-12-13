@@ -6,7 +6,7 @@ import {
   getPerspectiveVisibleStarIds,
 } from "../data/Factions";
 import type { FactionInfo, GalaxyPerspective } from "../data/Factions";
-import { applyPlanetStatesToStars, generateStarMap, PLANET_TYPES } from "../data/StarMap";
+import { applyPlanetStatesToStars, generateStarMap } from "../data/StarMap";
 import type { PlanetConfig, StarData } from "../data/StarMap";
 import type { PlanetState } from "../data/Economy";
 import type { LeaderState } from "../data/Leaders";
@@ -1528,7 +1528,6 @@ export class GalaxyScene {
       isHabited: planet.isHabited === true,
       objectDetails: planet.objectDetails,
       planetState,
-      imageUrl: this.getPlanetTextureUrl(planet),
       accentColor: "rgba(102, 236, 199, 0.95)",
       technology: this.options.technology,
       assignedLeader: this.getAssignedLeader("planet", planet.id),
@@ -1613,12 +1612,6 @@ export class GalaxyScene {
     }
     if (target.kind === "fleet") return "Fleet rendezvous";
     return this.getStarName(target.starId);
-  }
-
-  private getPlanetTextureUrl(planet: PlanetConfig): string {
-    const cfg = PLANET_TYPES[planet.type];
-    const variation = String(planet.textureVariation + 1).padStart(2, "0");
-    return `${cfg.texturePrefix}_${variation}-1024x512.webp`;
   }
 
   getStars(): StarData[] {
@@ -1826,7 +1819,6 @@ export class GalaxyScene {
       isHabited: planet.isHabited === true,
       objectDetails: planet.objectDetails,
       planetState,
-      imageUrl: this.getPlanetTextureUrl(planet),
       accentColor: "rgba(102, 236, 199, 0.95)",
       technology: this.options.technology,
       assignedLeader: this.getAssignedLeader("planet", planet.id),
