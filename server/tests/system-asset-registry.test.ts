@@ -123,9 +123,14 @@ test("deck sockets remain aligned to section, size and slot index through refits
 // including side fittings attached to inclined and inverted surfaces.
 function heightAtMount(model:Model,mount:Pose):number {
   const {indices,vertices}=model;
-  const local=new Float64Array(vertices.length/VERTEX_STRIDE*3);
   const position=mount.position;
-  for(let i=0,j=0;i<vertices.length;i+=VERTEX_STRIDE,j+=3) {
+  // All station seats face up. Sample them in asset space to avoid
+  // re-projecting an entire city for every probe of every pad.
+  const upright=mount.y.y===1;
+  const local=upright?vertices:new Float64Array(vertices.length/VERTEX_STRIDE*3);
+  const stride=upright?VERTEX_STRIDE:3;
+  const x0=upright?position.x:0,z0=upright?position.z:0;
+  if(!upright)for(let i=0,j=0;i<vertices.length;i+=VERTEX_STRIDE,j+=3) {
     const x=vertices[i]-position.x,y=vertices[i+1]-position.y,z=vertices[i+2]-position.z;
     local[j]=x*mount.x.x+y*mount.x.y+z*mount.x.z;
     local[j+1]=x*mount.y.x+y*mount.y.y+z*mount.y.z;
@@ -133,8 +138,10 @@ function heightAtMount(model:Model,mount:Pose):number {
   }
   let height=-Infinity;
   for(let i=0;i<indices.length;i+=3) {
-    const a=indices[i]*3,b=indices[i+1]*3,c=indices[i+2]*3;
-    const ax=local[a],bx=local[b],cx=local[c],az=local[a+2],bz=local[b+2],cz=local[c+2];
+    const a=indices[i]*stride,b=indices[i+1]*stride,c=indices[i+2]*stride;
+    const ax=local[a]-x0,bx=local[b]-x0,cx=local[c]-x0;
+    if(Math.min(ax,bx,cx)>.00001||Math.max(ax,bx,cx)<-.00001)continue;
+    const az=local[a+2]-z0,bz=local[b+2]-z0,cz=local[c+2]-z0;
     const det=(bz-cz)*(ax-cx)+(cx-bx)*(az-cz);
     if(Math.abs(det)<1e-12)continue;
     const u=((cz-bz)*cx+(bx-cx)*cz)/det;
@@ -142,7 +149,7 @@ function heightAtMount(model:Model,mount:Pose):number {
     if(u<-.00001||v<-.00001||u+v>1.00001)continue;
     height=Math.max(height,local[a+1]*u+local[b+1]*v+local[c+1]*(1-u-v));
   }
-  return height/mount.scale;
+  return (height-(upright?position.y:0))/mount.scale;
 }
 
 test("installed equipment seats against the physical hull or its matching deck",()=>{
@@ -156,6 +163,22 @@ test("installed equipment seats against the physical hull or its matching deck",
       // shared decks sit directly against a rail or on a pivot plate.
       assert.ok(surface>=(rail?-.458:-.16)&&surface<=.12,
         `${kind} detail ${detail} ${point.name} sits at ${surface}`);
+    }
+  }
+});
+
+test("every station berth and equipment pad is attached and clear of the skyline",()=>{
+  const registry=new SystemAssetRegistry();
+  for(const detail of [1,2] as const)for(const level of STARBASE_LEVEL_ORDER){
+    const station=registry.station(level,detail);
+    for(const [role,mounts] of [["berth",station.berths],["pad",station.projectors]] as const){
+      for(const [i,mount] of mounts.entries()){
+        for(const [x,z] of [[0,0],[-.21,0],[.21,0],[0,.21],[0,-.21]]){
+          const h=heightAtMount(station.body,mount.move(x,0,z));
+          assert.ok(h>=-.13 && h<=.066,
+            `${level} detail ${detail} ${role} ${i} at (${x}, ${z}) sits at ${h}`);
+        }
+      }
     }
   }
 });

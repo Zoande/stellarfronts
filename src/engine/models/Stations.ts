@@ -87,6 +87,35 @@ function spire(k:Kit,g:Geometry,level:number):void {
     pod.box(0,0,.139,.129,.054,.044,i%2?channel:windowLight);
   }
   k.joint(crown,"traffic-control",g.pose.move(0,.372,0),t=>new Pose().yaw(t*.084));
+  if(level===3)skyLobby(k,g);
+}
+
+/** A second, slowly turning observation deck above the long freight
+ * bridges. The warm outer ribbon rotates independently of the spindle. */
+function skyLobby(k:Kit,g:Geometry):void {
+  const lobby=new Geometry();
+  const segments=k.round*2;
+  lobby.ring(1.09,.252,.131,glass,segments);
+  lobby.at(0,.075,0).ring(1.092,.279,.056,ceramic,segments);
+  lobby.at(0,-.071,0).ring(1.113,.296,.057,brass,segments);
+  if(k.medium){
+    lobby.at(0,-.091,0).ring(1.11,.223,.071,steel,segments);
+    for(let i=0;i<segments;i++){
+      const window=lobby.yaw(i*TAU/segments);
+      window.box(0,0,1.215,.107,.041,.018,i%7?windowLight:channel);
+      if(i%4===0)window.box(0,0,1.231,.043,.178,.044,copper);
+    }
+  }
+  for(let i=0;i<3;i++){
+    const arm=lobby.yaw(i*TAU/3);
+    arm.hull([[.423,-.039,.241,.077],[.864,-.016,.138,.059],[1.283,.028,.074,.109]],steel);
+    if(k.medium){
+      arm.box(0,.044,.809,.108,.053,.624,porcelain,.018);
+      arm.box(0,.134,1.163,.169,.073,.261,paint,.029);
+      arm.box(0,.068,1.293,.062,.022,.03,whiteLight);
+    }
+  }
+  k.joint(lobby,"observation-deck",g.pose.move(0,1.172,0),t=>new Pose().yaw(-t*.057));
 }
 
 /** The inner and outer promenade decks share the same construction details.
@@ -201,8 +230,61 @@ function deepPort(k:Kit,g:Geometry):void {
       k.strip(pod.at(0,.029,3.479),.398);
       for(let j=0;j<10;j++)g.box(s*.36,-.384,1.12+j*.254,.052,.069,.144,j%2?marking:windowLight);
       g.box(.413*s,.241,1.611,.045,.086,1.119,drive);
+      // Layer the sloped harbour roof over an exposed approach channel.
+      const approach=pod.at(0,.39,2.658).pitch(.267);
+      approach.box(0,0,0,.342,.119,1.42,steel,.047);
+      approach.box(0,.061,-.018,.23,.033,1.34,carbon);
+      for(let j=0;j<4;j++){
+        approach.box(0,.079,.419-.249*j,.124,.019,.072,j===0?whiteLight:channel);
+      }
+      approach.box(.204*s,.048,-.238,.066,.032,1.269,brass);
+      if(k.full){
+        k.vent(pod.at(.018,.627,1.548).pitch(.075),.433,.444,5);
+        k.viewport(pod.at(.287*s,.103,3.051).yaw(1.393*s),.369);
+        for(let i=0;i<3;i++){
+          pod.box(0,.64,-.16-i*.123,.292,.039,.071,i===0?marking:steel);
+          g.box(.371*s,-.243,2.127+i*.449,.048,.077,.219,brass);
+        }
+      }
     }
   }
+}
+
+/** Cantilever a district inboard of the promenade. This keeps the upper
+ * deck clear for the equipment pads and the sweep of the solar wings. */
+function district(k:Kit,g:Geometry,height:number,side:number):void {
+  g.hull([[-.321,.095,.349,.167],[.169,.007,.409,.257],[.841,.012,.27,.15]],hull);
+  g.box(0,.238,-.014,.731,.121,.579,ceramic,.04);
+  const tower=g.at(0,.273,-.039);
+  tower.pitch(-Math.PI*.5).hull([
+    [0,0,.177,.231],[height*.7,0,.177,.231],[height,-.046,.102,.136],
+  ],glass,[hull,ceramic]);
+  if(!k.medium)return;
+  tower.box(0,.426*height,-.236,.107,.893*height,.044,paint);
+  tower.box(0,height+.014,.049,.182,.056,.25,brass,.012);
+  for(const s of [-1,1]){
+    const h=height*(s===side?.67:.43);
+    const annex=tower.at(.247*s,0,0);
+    annex.box(0,h*.5,0,.146,h,.291,s===side?coolGray:porcelain,.037);
+    annex.box(0,h*.76,.147,.147,.08,.019,bronze);
+    annex.box(0,h*.76,.158,.096,.033,.014,windowLight);
+    tower.box(s*.142,.336*height,.235,.03,.69*height,.019,brass);
+    g.beam([s*.311,.136,.123],[s*.23,-.27,.865],.073,bronze);
+  }
+  if(height>1.393)k.aerial(tower.at(0,height,.036),.439,beacon);
+  if(!k.full)return;
+  const floors=Math.floor(height*7);
+  for(let i=0;i<floors;i++){
+    const y=.061+i*.096;
+    for(let j=-1;j<2;j++){
+      if((j+2*i)%5===1)continue;
+      const x=j*.078;
+      tower.face([v(x-.029,y,.233),v(x+.029,y,.233),v(x+.029,y+.039,.233),v(x-.029,y+.039,.233)],
+        (i+j)%7===0?whiteLight:windowLight);
+    }
+  }
+  k.strip(g.at(0,.09,-.324).yaw(Math.PI),.509,windowLight);
+  k.strip(tower.at(0,height*.768,.229),.244,channel);
 }
 
 export function createStation(level:StarbaseLevel,detail:Detail):Station {
@@ -251,30 +333,31 @@ export function createStation(level:StarbaseLevel,detail:Detail):Station {
   for(let i=0;i<slots;i++){
     // Keep projector seats off the building pads at every tier.
     const extra=i>=count;
-    const a=index<2?TAU*(i+.5)/slots:TAU*((i%count)+(extra?.718:i<slots-count?.282:.5))/count;
+    const angle=TAU*(i+.5)/slots;
+    const a=index<2?angle:TAU*((i%count)+(extra?.718:i<slots-count?.282:.5))/count;
     if(index<2){
-      const shoe=g.yaw(a).scale(hubScale).at(0,-.211,1.045);
-      shoe.box(0,0,0,.371,.211,.429,steel,.037);
-      projectors.push(shoe.pose.move(0,.094,.041).scaled(.326));
+      // Leave space for the two access bridges and the outer glazing.
+      const offset=index===1 && (i===0||i===slots-1)?Math.sign(i-1)*.178:0;
+      const shoe=g.yaw(a+offset).scale(hubScale).at(0,.106,1.229);
+      shoe.box(0,-.162,-.116,.271,.24,.374,hull,.042);
+      shoe.box(0,0,0,.388,.133,.501,steel,.036);
+      if(k.medium)shoe.box(0,-.077,.133,.192,.042,.087,brass);
+      projectors.push(shoe.pose.move(0,.064,.021).scaled(.326));
     }else{
       const shoe=g.yaw(a).at(0,index===3?.951:.281,ring);
       shoe.box(0,0,0,.746,.091,.706,steel,.043);
       projectors.push(shoe.pose.move(0,.042,0).scaled(.611));
     }
   }
-  if(index===3&&k.medium){
+  if(index===3){
     const rng=randomStream(1995);
-    for(let i=0;i<36;i++){
-      if(i%4===0)continue;
-      const city=g.yaw(i*TAU/36).at(0,1.016,ring-.179);
-      for(let j=-1;j<2;j++){
-        const h=.173+rng()*.437;
-        const block=city.at(.239*j,h*.5,0);
-        block.box(0,0,0,.208,h,.283,rng()>.57?ceramic:steel,.031);
-        if(k.full){
-          block.box(0,h*.311,.144,.146,.039,.017,windowLight);
-          block.box(0,-h*.051,.144,.104,.028,.017,channel);
-        }
+    for(let i=0;i<count;i++){
+      // Bays with a pair of projectors have a single larger central district.
+      for(const m of i<slots-count?[.5]:[.293,.707]){
+        const tall=i%3===0&&m<.6||i%3===2&&m>.6;
+        const height=(tall?1.392:.478)+rng()*.448;
+        const block=g.yaw((i+m)*TAU/count).at(0,.672,ring-1.071);
+        district(k,block,height,m>.5?1:-1);
       }
     }
   }
