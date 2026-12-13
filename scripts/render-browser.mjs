@@ -1,16 +1,18 @@
 import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { createServer } from "vite";
+import { createServer, preview } from "vite";
 
 /** Only used by the local graphics checks. A loopback server and a blank
  * document keep tests independent of the login service and any game save. */
-export async function renderBrowser(check) {
+export async function renderBrowser(check, {built = false} = {}) {
   const software = process.argv.includes("--software");
   const portable = process.argv.includes("--portable");
   const chromiumPath = process.env.CHROMIUM_PATH ?? [
     "/usr/bin/chromium", "/usr/bin/google-chrome", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   ].find(existsSync);
-  const server = await createServer({
+  const server = built ? await preview({
+    logLevel: "error", preview: { host: "127.0.0.1", port: 0, open: false },
+  }) : await createServer({
     logLevel: "error", server: { host: "127.0.0.1", port: 0, open: false, hmr: false },
     plugins: [{
       name: "renderer-check",
@@ -24,7 +26,7 @@ export async function renderBrowser(check) {
   });
   let browser;
   try {
-    await server.listen();
+    if (!built) await server.listen();
     const args = ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"];
     if (software) {
       args.push("--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-dev-shm-usage");
@@ -40,7 +42,7 @@ export async function renderBrowser(check) {
     });
     if (portable) await page.addInitScript(() => Object.defineProperty(navigator, "gpu", {value: undefined}));
     const url = server.resolvedUrls.local[0];
-    await page.goto(url + "__render");
+    if (!built) await page.goto(url + "__render");
     await check({page, url, portable});
     if (errors.length) throw new Error(errors.join("\n"));
   } finally {

@@ -66,7 +66,7 @@ function getAuthLoadingDetail(detail: string): string {
   return detail;
 }
 
-export function useAppFlow(): UseAppFlowResult {
+export function useAppFlow(loginRoute: boolean): UseAppFlowResult {
   const [authLoadingProgress, setAuthLoadingProgress] = useState(0);
   const [authAssetProgress, setAuthAssetProgress] = useState(0);
   const [authSceneProgress, setAuthSceneProgress] = useState(0);
@@ -90,6 +90,7 @@ export function useAppFlow(): UseAppFlowResult {
   });
 
   useEffect(() => {
+    if (!loginRoute) return;
     let cancelled = false;
 
     void preloadAuthAssets((state) => {
@@ -105,7 +106,7 @@ export function useAppFlow(): UseAppFlowResult {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [loginRoute]);
 
   useEffect(() => {
     let cancelled = false;

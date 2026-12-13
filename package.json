@@ -7,6 +7,7 @@
     "dev": "vite",
     "models:export": "node --import tsx scripts/export-models.ts",
     "graphics:test": "node scripts/render-catalogue.mjs",
+    "graphics:production": "node scripts/check-render-build.mjs",
     "graphics:panels": "node scripts/check-panels.mjs",
     "graphics:flight": "node scripts/check-flight.mjs",
     "graphics:recovery": "node scripts/check-recovery.mjs",

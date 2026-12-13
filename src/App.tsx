@@ -45,6 +45,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
 }
 
 function MainAppFlow() {
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const loginRoute = currentPath === '/';
   const {
     authLoadingProgress,
     authLoadingDetail,
@@ -63,9 +65,8 @@ function MainAppFlow() {
     handleStartGameFromHome,
     homeTransitionTitle,
     handleHomeTransitionHidden,
-  } = useAppFlow();
+  } = useAppFlow(loginRoute);
 
-  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
   const gameRouteMatch = currentPath.match(/^\/game\/([^/]+)$/);
   const gameId = gameRouteMatch?.[1] ? decodeURIComponent(gameRouteMatch[1]) : null;
 
@@ -82,7 +83,11 @@ function MainAppFlow() {
     );
   }
 
-  if ((gameId || currentPath === '/home') && authSessionReady && !auth.isLoggedIn) {
+  // A protected route cannot display the login page while the session
+  // resolves. Avoid mounting a second WebGPU canvas and fetching its art.
+  if (!loginRoute && !authSessionReady) return <RouteFallback />;
+
+  if (!loginRoute && !auth.isLoggedIn) {
     return (
       <Router>
         <UserErrorPage

@@ -88,8 +88,9 @@ bodies, meshes, lights, strokes and effects.
 The [login patrol](../../src/engine/Dawn.ts) and [home convoy](../../src/engine/Convoy.ts)
 share hulls, fittings and lighting with flight. Decorative canvases pause outside the
 viewport. With reduced motion they draw once, then redraw as needed after resizing,
-changing graphics options or restoring the device. The home card also has a still
-image for browsers that cannot draw the scene.
+changing graphics options or restoring the device. Both use a still image when a
+browser cannot draw the scene. Direct links to a game or the home page skip the
+login scene and its assets while the session resolves.
 
 ## Graphics and recovery
 
@@ -128,6 +129,7 @@ server with no game, authentication service or save.
 | `npm run graphics:panels` | Check planet intelligence, designer previews and station upgrades in the match UI |
 | `npm run graphics:flight` | Check streamed model rigs, inspect and capture assets, use wheel and pinch inputs, interrupt the guided tour, and check for unwanted service traffic |
 | `npm run graphics:recovery` | Force device or context loss, restore two concurrent views and compare their frames |
+| `npm run graphics:production` | After `npm run build`, serve `dist/` and test the home page, module worker, flight and sign-in with graphics disabled |
 | `npm run graphics:thumbnails` | Regenerate the WebGPU catalogue strips and home artwork under `public/observatory/` |
 | `npm run models:check` | Compare all exported GLBs with their procedural assemblies |
 

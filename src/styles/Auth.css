@@ -49,6 +49,13 @@ body {
   pointer-events: none;
 }
 
+#authBgCanvas[data-fallback="still"] {
+  background: #04101d url('/observatory/patrol.webp') center / cover;
+}
+@media (max-aspect-ratio: 1/1) {
+  #authBgCanvas[data-fallback="still"] { background-position: 14% center; }
+}
+
 /* Main auth panel */
 .auth-panel {
   width: min(420px, calc(100vw - 40px));

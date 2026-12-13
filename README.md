@@ -1,6 +1,6 @@
 # StellarFronts
 
-[![StellarFronts — a patrol crossing the dawn line](docs/client/showcase/patrol.webp)](docs/client/visual-tour.md)
+[![StellarFronts — a patrol crossing the dawn line](public/observatory/patrol.webp)](docs/client/visual-tour.md)
 
 StellarFronts is a browser-based multiplayer 4X space-strategy prototype. Players claim a country,
 explore a persistent procedural galaxy, build planetary and orbital infrastructure, design fleets,
@@ -182,6 +182,7 @@ wire state.
 | `npm run graphics:panels` | Check planet, ship and station previews on the game panels. |
 | `npm run graphics:flight` | Check gallery and flight controls with wheel, keyboard and touch. |
 | `npm run graphics:recovery` | Force device or context loss and compare two restored views. |
+| `npm run graphics:production` | Test the built site, including the geometry worker, responsive layout and static login. Run `npm run build` first. |
 | `npm run graphics:thumbnails` | Regenerate the Observatory's WebP strips and home artwork. |
 | `npm run build` | Type-check and build the production client. |
 | `npm run preview` | Preview the production client build. |

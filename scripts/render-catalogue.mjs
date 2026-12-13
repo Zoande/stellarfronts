@@ -161,15 +161,19 @@ await renderBrowser(async ({page, portable}) => {
     // for the live convoy when a 3D context is unavailable.
     window.homeArt = async (name) => {
       const strip = document.createElement("canvas");
+      const login = name === "patrol";
       const live = name === "convoy";
-      strip.width = live ? 1140 : 510;
-      strip.height = live ? 456 : 326;
+      strip.width = login ? 1440 : live ? 1140 : 510;
+      strip.height = login ? 810 : live ? 456 : 326;
       const view = new Frame();
       view.camera.update(strip.width, strip.height);
       view.settings.detail = 3;
-      view.begin(1/60, 3.8);
+      view.begin(1/60, login ? 3 : 3.8);
       let art;
-      if (live) {
+      if (login) {
+        const {Dawn} = await import("/src/engine/Dawn.ts");
+        art = new Dawn();
+      } else if (live) {
         const {Convoy} = await import("/src/engine/Convoy.ts");
         art = new Convoy();
       } else {
@@ -186,7 +190,7 @@ await renderBrowser(async ({page, portable}) => {
       }
       art.draw(view);
       renderer.render(view, strip.width, strip.height);
-      const data = canvas.toDataURL("image/webp",.9).split(",")[1];
+      const data = canvas.toDataURL("image/webp",login ? .93 : .9).split(",")[1];
       if (!data || data.length<5000) throw new Error("Blank home artwork for "+name);
       art.dispose();
       return data;
@@ -207,7 +211,7 @@ await renderBrowser(async ({page, portable}) => {
   console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
   if (save) {
-    for (const id of ["convoy","frontier","fortress"]) {
+    for (const id of ["patrol","convoy","frontier","fortress"]) {
       const data = await page.evaluate(name => window.homeArt(name), id);
       writeFileSync("public/observatory/" + id + ".webp", Buffer.from(data, "base64"));
       console.log("Landing page",id,"rendered");

@@ -4,7 +4,7 @@ These are frames from the WebGPU renderer. The same models fly in a match, in th
 ship designer and in the [Observatory](http://localhost:5173/observatory).
 To explore them locally, run `npm ci` and `npm run dev`. The Observatory works without a login.
 
-[![Patrol ships crossing an inhabited world's dawn line on the way to a starhold](showcase/patrol.webp)](http://localhost:5173/observatory?tab=flight&tour=1)
+[![Patrol ships crossing an inhabited world's dawn line on the way to a starhold](../../public/observatory/patrol.webp)](http://localhost:5173/observatory?tab=flight&tour=1)
 
 ## Fly to Erath-α
 

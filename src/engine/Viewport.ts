@@ -100,6 +100,7 @@ export class Viewport {
       this.recoveries=0;
       this.still=undefined;
       this.canvas.dataset.renderer=this.renderer.name;
+      delete this.canvas.dataset.fallback;
       this.error?.remove();
       this.error=undefined;
     } catch(error){
@@ -110,8 +111,13 @@ export class Viewport {
       }
       this.snapshot?.(null);
       this.snapshot=undefined;
+      if(this.kind==="backdrop"){
+        this.canvas.dataset.fallback="still";
+        console.warn("Using the static backdrop",error);
+        return;
+      }
       console.error("Could not start graphics",error);
-      if(this.kind!=="backdrop" && !this.error){
+      if(!this.error){
         this.error=document.createElement("div");
         this.error.setAttribute("role","alert");
         this.error.className="sf-render-error";
@@ -203,5 +209,6 @@ export class Viewport {
     this.draw=undefined;
     this.device=undefined;
     delete this.canvas.dataset.renderer;
+    delete this.canvas.dataset.fallback;
   }
 }
