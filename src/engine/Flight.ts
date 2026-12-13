@@ -68,6 +68,7 @@ export class Flight {
   private approachAngle=0;
   private turned=false;
   private elapsed=0;
+  private enteredAt=0;
   private returning=false;
   private threshold=.38;
   private returnTarget=new Vec3();
@@ -89,7 +90,13 @@ export class Flight {
   get goalRadius():number { return this.desiredRadius; }
   get galaxyOrigin():Vec3 { return this.origin.scale(-1); }
   get galaxyRadius():number { return this.camera.radius/GALAXY_SCALE; }
-  get systemMix():number { return this.anchor ? smooth(LAYER_START,LAYER_END,this.camera.radius) : 0; }
+  get systemMix():number {
+    if(!this.anchor)return 0;
+    // A very slow wheel can cross the entry threshold when the eye is
+    // already inside the transition. A free map pan can start even closer.
+    // Rebase at zero local opacity and ease into the distance curve.
+    return smooth(LAYER_START,LAYER_END,this.camera.radius)*smooth(0,.24,this.elapsed-this.enteredAt);
+  }
 
   galaxyPoint(x:number,z:number,y=0):Vec3 {
     return new Vec3(x*GALAXY_SCALE-this.origin.x,y*GALAXY_SCALE,z*GALAXY_SCALE-this.origin.z);
@@ -142,6 +149,7 @@ export class Flight {
     this.warm();
     this.approachAngle=0;
     this.turned=false;
+    this.enteredAt=this.elapsed;
     this.rebase(star);
     this.destination=new Vec3();
     this.callbacks.enter(star);

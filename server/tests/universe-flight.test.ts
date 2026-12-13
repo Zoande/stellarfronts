@@ -106,6 +106,36 @@ test("empty or hidden space cannot enter a system. A cancelled target releases e
   assert.equal(controller.tracking,null);
 });
 
+test("a slow wheel crossing or a turn toward a star at minimum map radius starts at zero local opacity",()=>{
+  for(const approach of [61.1,41]){
+    const {controller,camera,advance}=setup();
+    controller.zoom(Math.log(approach*GALAXY_SCALE/controller.goalRadius),640,360,approach>61?a:null);
+    advance();
+    const start=controller.star;
+    assert.equal(start,null);
+    assert.equal(controller.systemMix,0);
+    const eye=camera.eye.add(controller.galaxyOrigin.scale(-1));
+    controller.zoom(-.1,640,360,a);
+    assert.equal(controller.star?.id,a.id);
+    assert.ok(Vec3.distance(eye,camera.eye.subtract(controller.galaxyOrigin))<.00001);
+    assert.equal(controller.systemMix,0);
+    let mix=0;
+    for(let i=0;i<30;i++){
+      advance(1);
+      const alpha=controller.systemMix;
+      assert.ok(alpha>=mix && alpha-mix<.121,`step ${alpha-mix} at ${approach} on frame ${i}`);
+      mix=alpha;
+    }
+    assert.ok(mix>.1);
+    controller.zoom(-1.3,640,360,a);
+    advance();
+    assert.equal(controller.systemMix,1);
+    controller.exit();
+    advance();
+    assert.equal(controller.systemMix,0);
+  }
+});
+
 test("tracking a moving object follows its orbit and releases when it leaves sensor range",()=>{
   const {controller,camera,advance}=setup();
   let focus:Vec3|null=new Vec3(13.71,4.8,7);

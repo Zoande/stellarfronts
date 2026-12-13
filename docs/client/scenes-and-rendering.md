@@ -42,7 +42,8 @@ Changing display resolution affects the drawing buffer independently.
    visibility cancels the approach. See [detail subscriptions](server-client-and-details.md).
 4. One galaxy unit spans 14 local units. Rebasing around the star moves the camera target
    and the whole map by the same vector. With a local layer active, the mix rises smoothly
-   between radii 74 and 24. While detail is in flight, the map and known stellar body continue
+   between radii 74 and 24. A 240 ms ease-in starts at zero even if a slow scroll or pan has
+   brought the camera inside this range. While detail is in flight, the map and known stellar body continue
    to render. [`SystemScene`](../../src/scenes/SystemScene.ts) joins the existing loop on arrival.
 5. The stream stays active through short reversals and releases after the camera passes 91
    galaxy units on the way out. This separation between entry and departure prevents repeated
