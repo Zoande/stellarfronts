@@ -5,6 +5,9 @@ import { NEBULA_KINDS } from "../../src/data/Nebula";
 import { getShipDesignLayout, getShipModulesForComponentSlot } from "../../src/data/ShipDesigns";
 import { STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS } from "../../src/data/Starbase";
 import { PlanetType, StarType } from "../../src/data/StarMap";
+import { getPlanetSystemPosition, getSystemStarbasePosition, DEFAULT_ORBIT_EPOCH_MS } from "../../src/data/SystemCoordinates";
+import { Flight } from "../../src/engine/Flight";
+import { Flyby, TOUR_SECONDS, type Leg } from "../../src/observatory/Flyby";
 import { Frame } from "../../src/engine/Frame";
 import { VERTEX_STRIDE } from "../../src/engine/models/Geometry";
 import { Vec3 } from "../../src/engine/math";
@@ -125,4 +128,51 @@ test("free flight uses a deterministic connected map with every nebula and the f
   const reached=new Set([0]);
   for(const i of reached)for(const neighbor of graph[i])reached.add(neighbor);
   assert.equal(reached.size,first.stars.length);
+});
+
+test("the guided orbit follows a moving world and returns on a single continuous camera",()=>{
+  const star=surveyGalaxy().stars[LANDMARKS[0]];
+  for(const [w,h,rate] of [[1280,720,24],[390,844,8],[844,390,60]]){
+    const c=new Frame().camera;
+    const history:string[]=[];
+    const flight=new Flight(c,{
+      enter:s=>{history.push("enter "+s.id);flight.frameStation(getSystemStarbasePosition(),10.9);},
+      leave:s=>history.push("leave "+s.id),
+      prefetch:s=>history.push("warm "+s.id),
+    });
+    const dt=1/rate;
+    flight.update(dt,w,h);
+    const route=new Flyby(flight,star);
+    const legs=new Set<Leg>();
+    let time=0,dock=false,planet=false,finished=false;
+    const moon=star.system.planets[0];
+    const port={id:"starbase:port",position:getSystemStarbasePosition,radius:7};
+    const world={id:"planet:"+moon.id,radius:.894,
+      position:()=>getPlanetSystemPosition(moon,0,DEFAULT_ORBIT_EPOCH_MS+time*1000)};
+    for(let i=0;i<rate*(TOUR_SECONDS+1);i++){
+      time+=dt;
+      if(!finished){
+        const leg=route.step(dt,flight.star?port:undefined,flight.star?world:undefined);
+        if(leg)legs.add(leg);
+        else finished=true;
+      }
+      const previous=c.radius;
+      flight.update(dt,w,h);
+      assert.ok(Math.abs(Math.log(c.radius/previous))<2.61*dt,"sudden scale change");
+      if(flight.star){
+        assert.ok(Vec3.distance(c.eye,port.position())>port.radius);
+        assert.ok(Vec3.distance(c.eye,world.position())>world.radius);
+        assert.ok(c.eye.length()>3);
+        if(flight.tracking===port.id && Vec3.distance(c.target,port.position())<.05)dock=true;
+        if(flight.tracking===world.id && Vec3.distance(c.target,world.position())<.05)planet=true;
+      }
+    }
+    assert.ok(finished&&dock&&planet,JSON.stringify({w,h,finished,dock,planet,history}));
+    assert.deepEqual([...legs],["map","arrival","docks","planet","departure"]);
+    assert.deepEqual(history,["warm "+star.id,"enter "+star.id,"leave "+star.id]);
+    assert.equal(flight.tracking,null);
+    assert.equal(flight.star,null);
+    assert.ok(c.target.length()<.001);
+    assert.ok(Math.abs(c.radius-flight.overviewRadius)<.001);
+  }
 });

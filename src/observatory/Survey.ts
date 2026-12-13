@@ -17,6 +17,7 @@ import { detailFor } from "../engine/SystemAssetRegistry";
 import { Universe } from "../engine/Universe";
 import { GAME_DAYS_PER_YEAR, GAME_START_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import { getCanvasPoint } from "../scenes/shared/pointerMath";
+import { Flyby, type Leg } from "./Flyby";
 import { paints } from "./catalogue";
 
 /** A separate, deterministic miniature match. No authentication, server
@@ -76,7 +77,7 @@ class SurveyOrbit {
 
   prepare(f:Frame):void {
     this.index.objects.clear();
-    const year=GAME_START_YEAR+f.time*1000/(GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY);
+    const year=GAME_START_YEAR+(f.time-this.survey.orbitEpoch)*1000/(GAME_DAYS_PER_YEAR*REAL_MS_PER_GAME_DAY);
     this.solar.update(this.star,[],year);
     this.index.put("starbase","port",this.base,this.stationSize);
     const angle=this.star.id*.173+f.time*.034;
@@ -133,6 +134,14 @@ class SurveyOrbit {
     const point=getCanvasPoint(this.survey.universe.canvas,ev);
     return point?this.index.pick(this.survey.universe.flight.camera,point.canvasX,point.canvasY,12):null;
   }
+  get firstPlanet() {
+    const planet=this.star.system.planets[0];
+    return planet?this.target("planet:"+planet.id):undefined;
+  }
+  target(key:string) {
+    const o=this.index.objects.get(key);
+    return o?this.index.subject(o):undefined;
+  }
   subject(x:number,y:number) {
     const o=this.index.pick(this.survey.universe.flight.camera,x,y,13);
     return o?this.index.subject(o):null;
@@ -164,11 +173,19 @@ export class Survey {
   private orbit?:SurveyOrbit;
   private pointed?:StarData;
   private marked=false;
+  // Start each requested tour at the same orbital phase. Keep that epoch
+  // if the pilot takes over so the planets continue without a jump.
+  orbitEpoch=0;
+  private flyby?:Flyby;
+  private leg:Leg|null=null;
+  private interrupt?:AbortController;
+  get guided():boolean { return !!this.flyby; }
   readonly galaxy:Location={stops:LANDMARKS.map(id=>{
     const star=this.map.stars[id];
     return {key:String(star.id),name:star.name,type:label(star)};
   })};
-  constructor(canvas:HTMLCanvasElement,private marker:HTMLElement,private notify:(where:Location)=>void){
+  constructor(canvas:HTMLCanvasElement,private marker:HTMLElement,private notify:(where:Location)=>void,
+    private onLeg?:(leg:Leg|null)=>void){
     this.universe=new Universe(canvas);
   }
 
@@ -190,6 +207,38 @@ export class Survey {
       },
       abandon:()=>{},
     });
+  }
+
+  startTour():void {
+    if(this.guided||this.universe.view.isDisposed||this.universe.flight.star)return;
+    const {canvas,flight}=this.universe;
+    this.pointed=undefined;
+    this.orbitEpoch=this.universe.view.frame.time;
+    this.flyby=new Flyby(flight,this.map.stars[LANDMARKS[0]]);
+    this.leg="map";
+    this.onLeg?.(this.leg);
+    this.universe.setCinematic(true);
+    this.interrupt=new AbortController();
+    const options={signal:this.interrupt.signal,capture:true};
+    const cancel=()=>this.endTour();
+    canvas.addEventListener("pointerdown",cancel,options);
+    canvas.addEventListener("wheel",cancel,options);
+    window.addEventListener("keydown",event=>{
+      if(event.metaKey||event.ctrlKey||event.altKey)return;
+      if(event.code==="Escape"||event.code==="KeyC")event.preventDefault();
+      else if(!["KeyF","Home","KeyW","KeyS","KeyA","KeyD","KeyQ","KeyE","Minus","Equal"].includes(event.code))return;
+      cancel();
+    },options);
+  }
+
+  endTour():void {
+    if(!this.flyby)return;
+    this.interrupt?.abort();
+    this.flyby.stop();
+    this.flyby=undefined;
+    this.universe.setCinematic(false);
+    this.leg=null;
+    this.onLeg?.(this.leg);
   }
 
   mark(f:Frame,center:Point,name:string,offset:number):void {
@@ -225,7 +274,16 @@ export class Survey {
   }
   escape():void { this.universe.flight.exit(); }
 
-  tick():void {
+  tick(dt:number):void {
+    if(this.flyby){
+      const orbit=this.orbit;
+      const leg=this.flyby.step(dt,orbit?.target("starbase:port"),orbit?.firstPlanet);
+      if(!leg)this.endTour();
+      else if(leg!==this.leg){
+        this.leg=leg;
+        this.onLeg?.(leg);
+      }
+    }
     if(this.marked){
       this.marker.hidden=true;
       this.marked=false;
@@ -241,5 +299,9 @@ export class Survey {
 
   // Universe owns the layers' lifetime. Disposing this map never tears down
   // the parent viewport from within its own disposal path.
-  dispose():void { this.marker.hidden=true; }
+  dispose():void {
+    this.interrupt?.abort();
+    this.flyby=undefined;
+    this.marker.hidden=true;
+  }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon, saveView, Tool } from "../observatory/Buttons";
+import { TOUR_SECONDS, type Leg } from "../observatory/Flyby";
 import { Survey, type Location } from "../observatory/Survey";
 import "@fontsource-variable/space-grotesk";
 import "../observatory/observatory.css";
@@ -10,15 +11,19 @@ export default function SurveyPage() {
   const marker=useRef<HTMLDivElement>(null);
   const scene=useRef<Survey|null>(null);
   const [where,setWhere]=useState<Location>({stops:[]});
+  const [leg,setLeg]=useState<Leg|null>(null);
   const [saving,setSaving]=useState(false);
   const [failed,setFailed]=useState(false);
   const {system,stops}=where;
 
   useEffect(()=>{
     document.title="Free flight · StellarFronts Observatory";
-    const survey=new Survey(canvas.current!,marker.current!,setWhere);
+    const survey=new Survey(canvas.current!,marker.current!,setWhere,setLeg);
     scene.current=survey;
-    void survey.start();
+    void survey.start().then(()=>{
+      if(scene.current===survey && new URLSearchParams(location.search).get("tour")==="1"
+        && !matchMedia("(prefers-reduced-motion: reduce)").matches)survey.startTour();
+    });
     return ()=>{
       scene.current=null;
       survey.universe.dispose();
@@ -40,6 +45,8 @@ export default function SurveyPage() {
     if(system)flight?.visit(system);
     else flight?.overview();
   };
+  const caption=leg==="map"?"StellarFronts":leg==="arrival"?scene.current?.galaxy.stops[0].name:
+    leg==="docks"?stops[1]?.name:leg==="planet"?system?.system.planets[0]?.name:"Galaxy map";
   const saveButton=<Tool icon="photo" title="Save image" disabled={saving} onClick={capture} />;
 
   return <main className="obs obs-flight" aria-label="StellarFronts free flight">
@@ -67,13 +74,24 @@ export default function SurveyPage() {
       <Tool icon="clean" title="Hide controls (C)" onClick={()=>scene.current?.universe.setCinematic(true)} />
     </div>
     <div className="obs-return">
-      <Tool icon="show" title="Show controls (C)" onClick={()=>scene.current?.universe.setCinematic(false)} />
+      {leg?<button type="button" className="obs-end-tour" onClick={()=>scene.current?.endTour()}>
+        <Icon name="close" />End tour
+      </button>:<Tool icon="show" title="Show controls (C)" onClick={()=>scene.current?.universe.setCinematic(false)} />}
       {saveButton}
     </div>
+    {leg && <div className="obs-chapter" key={leg} role="status">
+      <small>{leg==="map"?"Guided flight":leg==="arrival"?"System approach":
+        leg==="docks"?"Orbital docks":leg==="planet"?"Low orbit":"Return flight"}</small>
+      {caption}
+    </div>}
     <section className="obs-guide">
       <p>{system?"Zoom in to follow an object. Zoom out to return.":"Scroll or pinch over a star to fly into its system."}</p>
       <span>Drag to pan · Right drag to orbit · C to hide controls</span>
       <nav className="obs-stops" aria-label={system?"Focus on an object":"Featured systems"} key={system?.id??"map"}>
+        {!system&&stops.length>0&&<button type="button" className="obs-start-tour" aria-label="Start guided tour"
+          onClick={()=>scene.current?.startTour()}>
+          <Icon name="play" /><div><span>{TOUR_SECONDS} seconds</span>Take a tour</div>
+        </button>}
         {stops.map(stop=><button type="button" key={stop.key} onClick={()=>scene.current?.go(stop)}>
           <span>{stop.type}</span>{stop.name}
         </button>)}

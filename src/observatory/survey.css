@@ -60,6 +60,48 @@
   letter-spacing: .025em;
 }
 .obs-stops button:hover { border-color: var(--aqua); background: #16344a; }
+.obs-flight .obs-start-tour, .obs-flight .obs-end-tour {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  background: #103339de;
+  border: 1px solid #6be4d464;
+}
+.obs-flight .obs-start-tour svg { color: var(--aqua); fill: currentColor; }
+.obs-flight .obs-end-tour {
+  border-radius: 22px;
+  padding: 0 16px;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+.obs-flight .obs-end-tour:hover { background: #15424a; border-color: var(--aqua); }
+.obs-flight .obs-return:has(.obs-end-tour) { opacity: .8; }
+.obs-chapter {
+  position: absolute;
+  bottom: calc(var(--base) + 1vh);
+  left: var(--gutter);
+  color: #f2fbff;
+  font-weight: 580;
+  font-size: clamp(20px, 2.2vw, 36px);
+  text-shadow: 0 2px 6px #03070f, 0 0 36px #050b18;
+  pointer-events: none;
+  line-height: 1.24;
+  letter-spacing: -.025em;
+}
+.obs-chapter small {
+  display: block;
+  letter-spacing: .19em;
+  font-weight: 600;
+  font-size: clamp(10px, .75vw, 13px);
+  text-transform: uppercase;
+  color: var(--aqua);
+  margin-bottom: .57em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .obs-chapter { animation: obs-chapter-in .57s both; }
+  @keyframes obs-chapter-in { from { opacity: 0; transform: translateY(6px); } }
+}
 @media (max-width: 819.98px), (max-aspect-ratio: 112.99/100) {
   .obs-flight .obs-header { height: 62px; grid-template-rows: 100%; }
   .obs-flight .obs-tools { top: calc(70px + env(safe-area-inset-top)); }

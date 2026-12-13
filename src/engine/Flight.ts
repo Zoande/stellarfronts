@@ -206,8 +206,10 @@ export class Flight {
     const p=subject.position();
     if(!p)return;
     this.arriving=false;
+    // Changing the range of an existing lock must not swallow the movement
+    // since the previous frame, even when UI code builds a fresh handle.
+    if(this.subject?.id!==subject.id)this.previousPosition=Vec3.from(p);
     this.subject=subject;
-    this.previousPosition=Vec3.from(p);
     this.destination=Vec3.from(p);
     this.threshold=Math.max(.086,subject.radius*1.53);
     this.desiredRadius=clamp(distance===undefined?this.desiredRadius:distance*this.systemFit,this.threshold,LEAVE_RADIUS);

@@ -92,6 +92,23 @@ await renderBrowser(async ({page, url, portable}) => {
   assert.ok(await held.evaluate(c=>c===document.querySelector("canvas")));
   console.log(name,"wheel to system, tracking, cinema and return on a single canvas passed");
 
+  // A guided flight can be interrupted at any scale and must never
+  // consume the next manual gesture.
+  await button("Start guided tour").click();
+  await button("End tour").waitFor();
+  await page.keyboard.press("Escape");
+  await button("Start guided tour").click();
+  await view("system");
+  await button("End tour").waitFor();
+  await page.mouse.move(458,270);
+  await page.mouse.wheel(0,-95);
+  await page.waitForSelector("canvas[data-cinematic=false]");
+  await view("system");
+  await zoom(440,260,388,6);
+  await view("galaxy");
+  assert.ok(await held.evaluate(c=>c===document.querySelector("canvas")));
+  console.log(name,"guided tour and manual takeover passed");
+
   await page.setViewportSize({width:390,height:844});
   await button("Reset view").click();
   // A real two-finger gesture, including pointer capture on the canvas.

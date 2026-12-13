@@ -15,6 +15,7 @@ interface Layer {
   dispose():void;
 }
 interface MapLayer extends Layer {
+  readonly guided?:boolean;
   destination(x:number,y:number):StarData|null;
   tick(dt:number):void;
 }
@@ -190,7 +191,7 @@ export class Universe {
   private draw=(f:Frame):void=>{
     const map=this.map;
     if(!map)return;
-    this.controls.step(f.delta);
+    if(!map.guided)this.controls.step(f.delta);
     map.tick(f.delta);
     this.local?.prepare(f);
     const flight=this.flight;
