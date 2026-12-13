@@ -114,8 +114,9 @@ bodies, meshes, lights, strokes and effects.
   both passes share one upload. Coordinate conventions are Y up and +Z forward.
 
 The [login patrol](../../src/engine/Dawn.ts) and [home convoy](../../src/engine/Convoy.ts)
-share hulls, fittings and lighting with flight. Decorative canvases pause outside the
-viewport. With reduced motion they draw once, then redraw as needed after resizing,
+share hulls, fittings and lighting with flight. Decorative canvases and equipment previews
+stop scheduling frames while offscreen. With reduced motion the backdrops draw once,
+then redraw as needed after resizing,
 changing graphics options or restoring the device. Both use a still image when a
 browser cannot draw the scene. Direct links to a game or the home page skip the
 login scene and its assets while the session resolves.

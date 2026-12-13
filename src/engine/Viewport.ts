@@ -54,10 +54,13 @@ export class Viewport {
   get isDisposed():boolean { return this.disposed; }
 
   constructor(readonly canvas:HTMLCanvasElement,private kind:ViewKind="game") {
-    if(kind==="backdrop" && typeof IntersectionObserver!=="undefined"){
+    if((kind==="backdrop"||kind==="preview") && typeof IntersectionObserver!=="undefined"){
       this.observer=new IntersectionObserver(entries=>{
-        this.onScreen=entries[entries.length-1].isIntersecting;
-        if(!this.onScreen)this.last=0;
+        const visible=entries[entries.length-1].isIntersecting;
+        if(this.onScreen===visible)return;
+        this.onScreen=visible;
+        this.last=0;
+        if(visible)this.schedule();
       });
       this.observer.observe(canvas);
     }
@@ -132,23 +135,37 @@ export class Viewport {
     if(this.disposed)return;
     this.still=undefined;
     this.draw=draw;
-    if(!this.raf)this.raf=requestAnimationFrame(this.tick);
+    this.schedule();
+  }
+
+  private schedule():void {
+    if(this.draw&&!this.disposed&&!this.raf&&(this.onScreen||this.snapshot)){
+      this.raf=requestAnimationFrame(this.tick);
+    }
   }
 
   /** Capture the unadorned scene before presentation. WebGL doesn't need
    * to retain its drawing buffer on any of the other frames. */
   capture():Promise<Blob|null> {
-    if(this.disposed || !this.renderer || this.snapshot)return Promise.resolve(null);
-    return new Promise(resolve=>{ this.snapshot=resolve; });
+    if(this.disposed || !this.renderer || !this.draw || this.snapshot)return Promise.resolve(null);
+    return new Promise(resolve=>{
+      this.snapshot=resolve;
+      this.schedule();
+    });
   }
 
   private tick=(stamp:number):void=>{
-    if(this.disposed)return;
-    this.raf=requestAnimationFrame(this.tick);
-    if(!this.renderer || !this.draw || this.pending>=2 || document.hidden || (!this.onScreen && !this.snapshot))return;
+    this.raf=0;
+    if(this.disposed||(!this.onScreen&&!this.snapshot))return;
+    this.schedule();
+    if(!this.renderer || !this.draw || this.pending>=2 || document.hidden)return;
     if(this.renderer.ready && !this.renderer.ready())return;
     const w=this.canvas.clientWidth,h=this.canvas.clientHeight;
-    if(!w||!h)return;
+    if(!w||!h){
+      this.snapshot?.(null);
+      this.snapshot=undefined;
+      return;
+    }
     const density=devicePixelRatio||1;
     const freeze=this.kind==="backdrop" && !graphics.motion && !this.snapshot;
     if(freeze && this.still?.width===w && this.still.height===h && this.still.density===density)return;

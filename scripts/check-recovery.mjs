@@ -19,8 +19,9 @@ await renderBrowser(async ({page, portable}) => {
       const view = new Viewport(canvas, "preview");
       await view.init();
       if (view.name !== (gl ? "WebGL 2" : "WebGPU")) throw new Error("Missing renderer " + view.name);
-      view.start(scene.draw);
-      return {view, canvas, scene};
+      let draws=0;
+      view.start(frame=>{ draws++; scene.draw(frame); });
+      return {view, canvas, scene, frames:()=>draws};
     };
     const game = await create(catalogue.planets[0]);
     const preview = await create(catalogue.ships[0]);
@@ -94,6 +95,32 @@ await renderBrowser(async ({page, portable}) => {
       return distance/pixels.length;
     });
     if (error.some(value=>value>1.5)) throw new Error("Frames changed after device loss " + error);
+    // Tall equipment panes can scroll completely past the 3D preview.
+    // The game must keep drawing while the preview sleeps. It can still
+    // service one explicit capture and should resume on the next reveal.
+    const move = y => new Promise(resolve => {
+      const observer=new IntersectionObserver(entries=>{
+        if(entries.at(-1).isIntersecting !== (y===0))return;
+        observer.disconnect();
+        requestAnimationFrame(()=>resolve());
+      });
+      preview.canvas.style.transform=`translateY(${y}vh)`;
+      observer.observe(preview.canvas);
+    });
+    const advance = (item,count) => deadline(new Promise(resolve=>{
+      const end=item.frames()+count;
+      const check=()=>item.frames()>=end ? resolve() : requestAnimationFrame(check);
+      check();
+    }),"active view");
+    await deadline(move(-150),"preview to leave the screen");
+    const start=preview.frames();
+    await advance(game,4);
+    if(preview.frames()!==start)throw new Error("Offscreen preview kept rendering");
+    await deadline(sample(preview),"single offscreen capture");
+    await advance(game,3);
+    if(preview.frames()!==start+1)throw new Error("Offscreen capture kept rendering");
+    await deadline(move(0),"preview to return");
+    await advance(preview,2);
     const pending = preview.view.capture();
     for (const {view,scene,canvas} of views) {
       view.dispose();
@@ -103,5 +130,5 @@ await renderBrowser(async ({page, portable}) => {
     if (await pending) throw new Error("Pending capture survived disposal");
     return error;
   }, portable);
-  console.log(portable ? "WebGL 2" : "WebGPU", "two views recovered, mean channel differences", result);
+  console.log(portable ? "WebGL 2" : "WebGPU", "two views recovered, offscreen pause and capture passed, mean channel differences", result);
 });
