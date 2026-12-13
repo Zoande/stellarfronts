@@ -32,7 +32,8 @@ fn storm(p: vec3f, seed: f32) -> vec3f {
 fn cloudDensity(v: vec3f, seed: f32, climate: i32) -> f32 {
   let drift = g.screen.z*.006;
   var q = storm(v,seed);
-  q = vec3f(rotate(q.xz,drift*(1.-2.*q.y*q.y)), q.y).xzy;
+  // Bound latitudinal shear even after hours of continuous play.
+  q = vec3f(rotate(q.xz,drift*.51+.355*sin(drift)*(1.-2.*q.y*q.y)), q.y).xzy;
   let p = q*4.85 + seed;
   let uv = p + .33*(noise3(p*2.).xyz-.5);
   let bands = .12*sin(q.y*13.+fbm(p)*4.);
@@ -43,30 +44,55 @@ fn cloudDensity(v: vec3f, seed: f32, climate: i32) -> f32 {
   return smoothstep(.16,.56,vapor);
 }
 fn gasGiant(v: vec3f, seed: f32, methane: bool) -> vec3f {
-  let shift = g.screen.z*.005;
-  let flow = rotate(v.xz, .026*sin(23.*v.y+seed)+shift*.63*sin(v.y*9.));
-  var q = vec3f(flow.x,v.y,flow.y);
-  q = storm(q,seed+1.314);
-  let p = q*vec3f(6.,19.,6.) + seed;
-  let distortion = .11*detailNoise(p + noise3(p*.49).xyz);
-  let lat = q.y+distortion*.29;
-  let small = fbm(p*6.4 + distortion*14.);
-  let bands = fbm(vec3f(seed,lat*14.,seed-1.))*.83 + .18*sin(38.*lat+seed)+small*.21;
-  let streak = .12*field(vec3f(lat*340.+small,seed,0)) + .18*field(vec3f(lat*104.,seed,0));
-  let palette = sat(.49 + bands*1.17 + streak*.58);
-  let dark = select(vec3f(.15,.049,.021),vec3f(.007,.048,.118),methane);
-  let mid = select(vec3f(.64,.342,.116),vec3f(.035,.365,.429),methane);
-  let high = select(vec3f(.89,.73,.51),vec3f(.664,.909,.934),methane);
-  let ivory = vec3f(1.,.945,.84);
-  var color = mix(dark,mid,smoothstep(.04,.51,palette));
-  color = mix(color,high,smoothstep(.43,.88,palette));
-  let tendrils = sat(.43+small*.72+streak+distortion*6.);
-  color = mix(color,ivory,.52*sq(tendrils));
-  let eye = normalize(vec3f(cos(seed+1.314),.48,sin(seed+1.314)));
-  let oval = length((v-eye)*vec3f(1.,1.62,1.)) + distortion*.47;
-  let iris = select(vec3f(.625,.125,.027),vec3f(.014,.059,.165),methane);
-  color = mix(color,iris,.83*(1.-smoothstep(.056,.142,oval)));
-  return color*(.85+.24*tendrils+.13*small);
+  let shift = g.screen.z*.006;
+  // Differential rotation shears the small vortices along each latitude.
+  let flow = rotate(v.xz,.024*sin(23.*v.y+seed)+.109*sin(shift)*sin(v.y*9.));
+  let original = vec3f(flow.x,v.y,flow.y);
+  let phase = seed+1.314;
+  let eye = normalize(vec3f(-sin(phase),-.31,cos(phase)))*select(1.,-1.,methane);
+  let east = vec3f(cos(phase),0,sin(phase));
+  let north = cross(east,eye);
+  let dv = original-eye;
+  let tangent = vec2f(dot(dv,east),dot(dv,north)*1.76);
+  let radial = length(tangent);
+  let spot = 1.-smoothstep(.2,.41,length(dv));
+  let angle = exp(-radial*radial*19.)*(5.1+.165*sin(shift*6.));
+  let bend = rotate(tangent,angle)-tangent;
+  let curved = normalize(original+spot*(bend.x*east+bend.y*north/1.76));
+  var q = swirl(curved,vec3f(cos(phase),.48,sin(phase)),.214,4.7);
+  q = swirl(q,-eye,.23,-4.2);
+  q = swirl(q,-vec3f(cos(phase),.48,sin(phase)),.19,3.8);
+  let p = q*vec3f(4.9,17.4,4.9)+seed;
+  let curl = noise3(p*.56).xyz-.5;
+  let broad = fbm(p+curl*.71);
+  let filigree = detailNoise(p*3.93+curl+broad*1.78);
+  let lat = q.y+.032*broad+.01*filigree;
+  let layer = vec3f(seed,lat*13.85,seed-1.);
+  let bands = fbm(layer)*.81+.239*sin(34.*lat+seed)+.09*sin(77.*lat+1.7*seed);
+  let streak = .11*field(vec3f(lat*325.+filigree,seed,0))+.143*field(layer*7.61);
+  let palette = sat(.42+bands*.92+streak*.56+filigree*.287);
+  let dark = select(vec3f(.094,.039,.018),vec3f(.004,.023,.071),methane);
+  let mid = select(vec3f(.512,.226,.083),vec3f(.012,.178,.259),methane);
+  let high = select(vec3f(.897,.679,.385),vec3f(.361,.716,.724),methane);
+  let foam = select(vec3f(1.,.92,.76),vec3f(.812,.943,1.),methane);
+  var color = mix(dark,mid,smoothstep(.03,.46,palette));
+  color = mix(color,high,smoothstep(.39,.91,palette));
+  let cloud = sat(.275+filigree*.69+streak+.389*broad+.48*palette);
+  color = mix(color,foam,.61*sq(cloud));
+  if (spot>0.) {
+    // A long-lived anticyclone. Stretch the eyewall across lines of
+    // longitude while wrapping thin ribbons of cloud round the core.
+    let d = radial+.019*filigree+.043*broad;
+    let az = atan2(tangent.y,tangent.x)+angle*1.76+.15*shift;
+    let ribbon = fbm(vec3f(cos(az)*3.1,sin(az)*3.1,d*63.+seed)+filigree);
+    let rim = exp(-abs(d-.179)*69.)+.36*exp(-abs(d-.232)*98.);
+    let tint = select(vec3f(.589,.116,.037),vec3f(.009,.058,.134),methane);
+    let core = mix(tint,dark,.72*(1.-smoothstep(.012,.074,d)));
+    let vortex = mix(core,high,.39*sat(.23+ribbon+.34*filigree));
+    color = mix(color,vortex,spot*(1.-smoothstep(.133,.213,d)));
+    color += spot*foam*rim*sat(.291+filigree*.37+ribbon*.76);
+  }
+  return color*(.759+.26*cloud+.23*filigree);
 }
 
 // Scattered basins with a raised rim and ejecta. Project on a cube only
@@ -208,12 +234,17 @@ fn rock(v: vec3f, seed: f32, kind: i32, towns: f32) -> Ground {
   return Ground(albedo,altitude*(1.-wet),wet,city);
 }
 
-fn ringDensity(r: f32, seed: f32) -> f32 {
-  let fine = field(vec3f(r*195.,seed,0.));
-  let bands = fbm(vec3f(r*22.,seed,r*.13));
-  let gap = (1.-smoothstep(.012,.025,abs(r-.68)))+.75*(1.-smoothstep(.002,.008,abs(r-.43)));
-  return sat(.6+fine*.19+bands*.54+.07*cos(408.*r))*
-    smoothstep(0.,.061,r)*(1.-smoothstep(.88,1.,r))*(1.-gap);
+// Integrate unresolved strands into a continuous band at grazing angles.
+// Resolve the broader divisions all the way from orbit to the surface.
+fn ringDensity(r: f32, seed: f32, footprint: f32) -> f32 {
+  let w = min(.081,footprint);
+  let fine = field(vec3f(r*195.,seed,0.))*(1.-smoothstep(.0012,.012,footprint));
+  let bands = fbm(vec3f(r*22.,seed,r*.13))*(1.-smoothstep(.017,.168,footprint));
+  let gap = (1.-smoothstep(.012,.025+w,abs(r-.68)))*(.033/(.033+w));
+  let crack = (1.-smoothstep(.002,.008+w,abs(r-.43)))*(.012/(.012+w));
+  let streaks = (.174*fine+.081*cos(408.*r))*(1.-smoothstep(.001,.014,footprint));
+  let density = sat(.469+.223*smoothstep(.17,.37,r)+.43*bands+streaks);
+  return density*smoothstep(-w,.061+w,r)*(1.-smoothstep(.88-w,1.+w,r))*(1.-gap-.82*crack);
 }
 
 fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
@@ -260,20 +291,24 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
     }
   }
   var shadow = 1.;
-  if (b.tint.w > 1.) {
-    let dist = -dot(b.axis.xyz,normal)/dot(b.axis.xyz,light);
+  let angle = dot(b.axis.xyz,light);
+  if (b.tint.w > 1.24 && abs(angle)>.0001) {
+    let dist = -dot(b.axis.xyz,normal)/angle;
     if (dist>0.) {
       let ring = length(normal+light*dist);
-      shadow = 1.-.87*ringDensity((ring-1.24)/(b.tint.w-1.24),seed);
+      let coverage = .007+.57/max(px*abs(angle),.1);
+      let optical = ringDensity((ring-1.24)/(b.tint.w-1.24),seed,coverage);
+      shadow = exp(-optical*min(3.43,1.14/abs(angle)));
     }
   }
   let hue = mix(vec3f(1.),g.sunlight.rgb,.57);
   let ambient = color * vec3f(.016,.023,.042);
   let lit = (color*slopeLight*1.39+specular)*hue*shadow;
   let scattering = b.tint.rgb*(.056*pow(limb,.91)+.39*pow(limb,3.8))*day;
-  let glow = mix(vec3f(1.,.295,.068),b.tint.rgb,smoothstep(.03,.34,incidence));
-  let twilight = exp(-abs(incidence+.018)*19.);
-  let haze = (.083*twilight+.41*pow(limb,7.)*(.06+day))*glow;
+  let dusk = select(vec3f(1.,.313,.102),b.tint.rgb*.77,giant);
+  let glow = mix(dusk,b.tint.rgb,smoothstep(.03,.34,incidence));
+  let twilight = exp(-abs(incidence+.018)*14.);
+  let haze = ((.018+.046*limb)*twilight+.41*pow(limb,7.)*(.06+day))*glow;
   return lit+ambient+night+(scattering+haze)*air;
 }
 
@@ -301,17 +336,27 @@ fn terrain(b: Body, normal: vec3f, ray: vec3f, light: vec3f, px: f32) -> vec3f {
     let thickness = exp(-max(0.,atmo)*1.48);
     result += vec4f(b.tint.rgb*(.13+1.48*side),.57)*thickness*(1.-edge);
   }
-  if (b.tint.w>1.) {
-    let t = dot(pos,b.axis.xyz)/dot(ray,b.axis.xyz);
+  let oblique = dot(ray,b.axis.xyz);
+  if (b.tint.w>1.24 && abs(oblique)>.0001) {
+    let t = dot(pos,b.axis.xyz)/oblique;
     let hit = t*ray-pos;
     let r = length(hit);
     if (t>0. && r>=1.24 && r<=b.tint.w && (edge<.5 || t<depth)) {
       let f = (r-1.24)/(b.tint.w-1.24);
-      let opacity = ringDensity(f,b.data.y);
-      let shade = select(1.,.046,dot(hit,light)<0. && length(cross(hit,light))<1.);
-      let hue = mix(vec3f(.392,.295,.194),vec3f(.94,.871,.721),opacity);
-      result = mix(result,vec4f(hue*shade*g.sunlight.xyz,1.),opacity);
-      distance = t;
+      let footprint = t*2.*g.up.w/g.screen.y*length(vec2f(1.,dot(hit,ray)/(r*oblique)))/(b.tint.w-1.24);
+      let density = ringDensity(f,b.data.y,footprint);
+      let opacity = 1.-exp(-density*min(3.15,.85/abs(oblique)));
+      let penumbra = max(.029,.086*length(hit));
+      let gap = length(cross(hit,light));
+      let shade = select(1.,.022+.978*smoothstep(1.-penumbra,1.+penumbra,gap),dot(hit,light)<0.);
+      let ice = i32(b.data.x)==METHANE;
+      let low = select(vec3f(.142,.092,.057),vec3f(.041,.107,.166),ice);
+      let bright = select(vec3f(.958,.812,.613),vec3f(.715,.883,.993),ice);
+      let hue = mix(low,bright,density);
+      let saturation = .41+.71*sqrt(abs(dot(b.axis.xyz,light)));
+      let ring = hue*shade*mix(g.sunlight.xyz,vec3f(1.),.38)*saturation;
+      result = mix(result,vec4f(ring,1.),opacity);
+      if(opacity>.1){ distance=t; }
     }
   }
   if (result.w < .0001) { discard; }

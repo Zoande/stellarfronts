@@ -158,8 +158,9 @@ export class Exhibit {
         });
       }
     }else if(item.section==="planets"){
-      const phase=[.717,1.729,2.736][this.option]??.717;
-      f.sun=new Vec3(-Math.sin(phase),.27,-Math.cos(phase)).scale(22);
+      const phase=[gas(item.kind)?.971:.717,1.729,2.736][this.option]??.717;
+      const elevation=item.kind===PlanetType.Methane?.375:item.kind===PlanetType.Gaseous?.693:.27;
+      f.sun=new Vec3(-Math.sin(phase),elevation,-Math.cos(phase)).scale(22);
       f.sunColor=[1,.872,.73];
       f.sunPower=2.39;
       const settled=item.kind===PlanetType.Grassland||item.kind===PlanetType.Jungle||item.kind===PlanetType.Tundra;

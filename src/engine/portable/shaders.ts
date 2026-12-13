@@ -206,6 +206,15 @@ vec3 local(vec3 nrm,float angle){
   float s=sin(angle),c=cos(angle);
   return vec3(c*f.x-s*f.y,dot(nrm,axis.xyz),s*f.x+c*f.y);
 }
+float rings(float r,float footprint){
+  float w=min(.081,footprint);
+  float bands=fbm(vec3(r*22.,data.y,.13*r))*(1.-smoothstep(.017,.168,footprint));
+  float fine=n(vec3(r*195.,data.y,0))*(1.-smoothstep(.0012,.012,footprint));
+  float gap=(1.-smoothstep(.012,.025+w,abs(r-.68)))*(.033/(.033+w));
+  float crack=(1.-smoothstep(.002,.008+w,abs(r-.43)))*(.012/(.012+w));
+  float density=sat(.469+.223*smoothstep(.17,.37,r)+.43*bands+.174*fine);
+  return density*smoothstep(-w,.061+w,r)*(1.-smoothstep(.88-w,1.+w,r))*(1.-gap-.82*crack);
+}
 void main(){
   vec3 dir=ray(gl_FragCoord.xy);
   vec3 center=sphere.xyz/sphere.w;
@@ -290,16 +299,29 @@ void main(){
     vec3 L=normalize(sun.xyz-sphere.xyz);
     float nl=dot(L,norm),day=smoothstep(-.263,.491,nl);
     float fresnel=pow(1.-sat(dot(norm,-dir)),3.);
-    vec3 p=local(norm,axis.w+time*.016);
+    bool giant=kind==1||kind==9;
+    vec3 p=local(norm,axis.w+time*(giant?.026:.011));
     vec3 v=p*3.7+seed;
     float land=fbm(v+.52*(noise3D(v*1.57)-.5))+.24*fbm(v*4.12);
     float detail=fbm(v*8.14);
     float sea=0.,clouds=0.;
     vec3 albedo=tint.xyz;
-    if(kind==1||kind==9){
-      float belt=p.y+.058*land+.016*detail;
+    if(giant){
+      float phase=data.y+1.314;
+      vec3 eye=normalize(vec3(-sin(phase),-.31,cos(phase)))*(kind==1?1.:-1.);
+      vec3 east=vec3(cos(phase),0,sin(phase));
+      vec3 dv=p-eye;
+      vec2 uv=vec2(dot(dv,east),dot(dv,cross(east,eye))*1.76);
+      float r=length(uv);
+      float spot=1.-smoothstep(.20,.41,length(dv));
+      float a=exp(-19.*r*r)*5.1;
+      float wrap=uv.x*sin(a)+uv.y*(cos(a)-1.);
+      float belt=p.y+.047*land+.013*detail+spot*wrap*.55;
       float bands=.41*sin(37.*belt)+.241*sin(92.*belt)+.087*sin(329.*belt);
-      albedo=mix(tint.rgb*.26,kind==1?vec3(1,.781,.56):vec3(.418,.858,1.),sat(.553+bands+.3*land));
+      albedo=mix(tint.rgb*.126,kind==1?vec3(1,.781,.56):vec3(.418,.858,1.),sat(.553+bands+.3*land+.21*detail));
+      albedo=mix(albedo,kind==1?vec3(.637,.135,.041):vec3(.012,.116,.202),spot*(1.-smoothstep(.074,.21,r+detail*.061)));
+      albedo+=spot*vec3(.22,.23,.25)*exp(-abs(r+.024*detail-.192)*91.);
+
     }else{
       float coast=kind==6?-.083:kind==7?.126:.014;
       bool wet=kind==5||kind==6||kind==7||kind==11;
@@ -324,18 +346,32 @@ void main(){
     rgb*=mask;
     alpha=mask;
     if(kind!=0)rgb+=tint.xyz*exp(-abs(1.-impact)*54.)*(.018+day*.349);
-    if(tint.w>0.){
-      float disc=dot(center,axis.xyz)/dot(dir,axis.xyz);
-      vec3 q=dir*disc-center;
-      float r=length(q);
-      if(disc>0. && (disc<hit||impact>=1.) && r>1.16 && r<tint.w){
-        float band=n(vec3(r*62.,data.y,0));
-        float a=smoothstep(1.16,1.22,r)*(1.-smoothstep(tint.w-.072,tint.w,r))*(.552+.325*band);
-        a*=smoothstep(.011,.026,abs(r-1.584));
-        float shade=dot(q,L)<0. && length(cross(q,L))<1.?.12:1.;
-        rgb=mix(rgb,mix(tint.xyz,vec3(.715,.613,.532),.65)*shade,a);
-        alpha+=a*(1.-alpha);
-        if(a>.24){depth=disc;}
+    if(tint.w>1.24){
+      float span=tint.w-1.24;
+      float angle=dot(axis.xyz,L),oblique=dot(dir,axis.xyz);
+      if(mask>0. && abs(angle)>.0001){
+        float t=-dot(norm,axis.xyz)/angle;
+        if(t>0.){
+          float r=(length(norm+L*t)-1.24)/span;
+          float density=rings(r,.007+.57*edge/abs(angle));
+          rgb*=exp(-density*min(3.43,1.14/abs(angle)));
+        }
+      }
+      if(abs(oblique)>.0001){
+        float disc=dot(center,axis.xyz)/oblique;
+        vec3 q=dir*disc-center;
+        float r=length(q);
+        if(disc>0. && (disc<hit||impact>=1.) && r>1.24 && r<tint.w){
+          float footprint=disc*2.*up.w/screen.y*length(vec2(1.,dot(q,dir)/(r*oblique)))/span;
+          float density=rings((r-1.24)/span,footprint);
+          float a=1.-exp(-density*min(3.15,.85/abs(oblique)));
+          float shade=dot(q,L)<0.?.022+.978*smoothstep(1.-.086*r,1.+.086*r,length(cross(q,L))):1.;
+          vec3 low=kind==9?vec3(.041,.107,.166):vec3(.142,.092,.057);
+          vec3 high=kind==9?vec3(.715,.883,.993):vec3(.958,.812,.613);
+          rgb=mix(rgb,mix(low,high,density)*shade*(.41+.71*sqrt(abs(angle))),a);
+          alpha+=a*(1.-alpha);
+          if(a>.1)depth=disc;
+        }
       }
     }
   }
