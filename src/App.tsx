@@ -10,6 +10,7 @@ const GamePage = lazy(() => import('./pages/GamePage'));
 const HomePage = lazy(() => import('./pages/HomePage'));
 const DevPage = lazy(() => import('./pages/DevPage'));
 const NewsPage = lazy(() => import('./pages/NewsPage'));
+const ObservatoryPage = lazy(() => import('./pages/ObservatoryPage'));
 const BackgroundScene = lazy(() => import('./components/BackgroundScene'));
 
 function RouteFallback() {
@@ -203,6 +204,14 @@ function App() {
           <DevPage />
         </Suspense>
       </Router>
+    );
+  }
+
+  if (currentPath === '/observatory' || currentPath === '/observatory/') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        <ObservatoryPage />
+      </Suspense>
     );
   }
 

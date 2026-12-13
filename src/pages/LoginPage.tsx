@@ -177,6 +177,7 @@ export default function LoginPage({ onLoginSubmit, onSignupSubmit }: LoginPagePr
       <nav className="auth-community-nav" aria-label="Community navigation">
         <a href="/">Home</a>
         <a href="/news">News</a>
+        <a href="/observatory">Observatory</a>
         {communityNavItems.map((item) => (
           <button key={item} type="button" aria-disabled="true">
             {item}

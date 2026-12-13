@@ -33,6 +33,7 @@ export class Viewport {
   private pending=0;
   private restoreTimer=0;
   private generation=0;
+  private snapshot?:BlobCallback;
   private disposed=false;
   private error?:HTMLElement;
   private resolution=new Resolution();
@@ -94,6 +95,13 @@ export class Viewport {
     if(!this.raf)this.raf=requestAnimationFrame(this.tick);
   }
 
+  /** Capture the unadorned scene before presentation. WebGL doesn't need
+   * to retain its drawing buffer on any of the other frames. */
+  capture():Promise<Blob|null> {
+    if(this.disposed || !this.renderer || this.snapshot)return Promise.resolve(null);
+    return new Promise(resolve=>{ this.snapshot=resolve; });
+  }
+
   private tick=(stamp:number):void=>{
     if(this.disposed)return;
     this.raf=requestAnimationFrame(this.tick);
@@ -124,8 +132,14 @@ export class Viewport {
     const factor=this.kind==="preview"?f.settings.resolution:
       this.kind==="backdrop"?Math.min(1,this.resolution.sample(seconds*.5,f.settings)):
       this.resolution.sample(seconds,f.settings);
-    this.scale=Math.min(factor*Math.min(1.5,devicePixelRatio||1),Math.sqrt(budget/(w*h)),maxSize/w,maxSize/h);
+    const request=this.snapshot?2:factor*Math.min(1.5,devicePixelRatio||1);
+    this.scale=Math.min(request,Math.sqrt(budget/(w*h)),maxSize/w,maxSize/h);
     this.renderer.render(f,Math.max(1,Math.floor(w*this.scale)),Math.max(1,Math.floor(h*this.scale)));
+    if(this.snapshot){
+      const save=this.snapshot;
+      this.snapshot=undefined;
+      try { this.canvas.toBlob(save,"image/png"); } catch { save(null); }
+    }
     if(this.device){
       const current=this.device;
       this.pending++;
@@ -141,6 +155,8 @@ export class Viewport {
     cancelAnimationFrame(this.raf);
     clearTimeout(this.restoreTimer);
     this.releaseGraphics();
+    this.snapshot?.(null);
+    this.snapshot=undefined;
     this.renderer?.dispose();
     this.error?.remove();
     this.renderer=undefined;

@@ -16,7 +16,7 @@ interface HomePageProps {
 }
 
 const navigationItems = ['Home', 'Games', 'Ranking', 'Alliance', 'Shop'];
-const tabItems = ['Overview', 'News', 'Messages'];
+const tabItems = ['Overview', 'News', 'Messages', 'Observatory'];
 const CONTINUE_PAGE_SIZE = 3;
 
 const eventCards = [
@@ -515,6 +515,7 @@ export default function HomePage({ account, onContinuePlaying }: HomePageProps) 
               className={`home-tab ${item === tab ? 'is-active' : ''}`}
               onClick={() => {
                 if (item === 'News') { window.location.href = '/news'; return; }
+                if (item === 'Observatory') { window.location.href = '/observatory'; return; }
                 if (item === 'Messages') { setTab('Messages'); setSection('Home'); return; }
                 if (item === 'Overview') { setTab('Overview'); setSection('Home'); return; }
               }}

@@ -1482,6 +1482,7 @@ body {
 
 @media (max-width: 560px) {
   .auth-community-nav { width: 96%; gap: 9px; }
+  .auth-community-nav button[aria-disabled] { display: none; }
   .auth-community-nav a, .auth-community-nav button { font-size: 10px; }
 
   .auth-panel--login .stellar-title {

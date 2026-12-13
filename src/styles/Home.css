@@ -1193,7 +1193,11 @@
     bottom: 2px;
   }
 
-  .home-tabs,
+  .home-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-flow: row;
+  }
+
   .home-profile-row,
   .home-server-row,
   .home-game-row,

@@ -89,15 +89,17 @@ export class Exhibit {
     if(!item)return;
     const c=f.camera;
     const small=this.thumbnail;
-    const wide=c.width>=820 && c.width/c.height>=1.13;
+    // Match the narrow and landscape HUD layouts in observatory.css.
+    const short=c.height<480 && c.width/c.height>=1.13;
+    const wide=short || c.width>=820 && c.width/c.height>=1.13;
     const clean=this.cinematic||small;
     const centerX=clean?.5:wide?.615:.5;
     const centerY=clean?.5:wide?.444:.386;
     const halfWidth=clean?.433:wide?.298:.43;
-    const halfHeight=clean?.404:wide?.316:.203;
+    const halfHeight=clean?.404:short?.278:wide?.316:.203;
     const scale=Math.min(halfHeight*c.height,halfWidth*c.width);
     const k=this.first?1:1-Math.exp(-13*f.delta);
-    if(this.rotating && f.settings.motion && !small)this.azimuth+=f.delta*(this.ship||this.station?.089:.039);
+    if(this.rotating && !small)this.azimuth+=f.delta*(this.ship||this.station?.089:.039);
     c.alpha=mix(c.alpha,this.azimuth,k);
     c.beta=mix(c.beta,this.tilt,k);
     c.update(c.width,c.height);
