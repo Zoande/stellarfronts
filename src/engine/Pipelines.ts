@@ -130,16 +130,21 @@ export type Pipelines = Awaited<ReturnType<typeof compile>>;
 let shared: Promise<Pipelines | null> | undefined;
 export function getPipelines(): Promise<Pipelines | null> {
   if (!shared) {
-    shared = (async () => {
+    const invalidate = () => { if (shared === request) shared = undefined; };
+    const request: Promise<Pipelines | null> = (async () => {
       const gpu=navigator.gpu as GPU|undefined;
       if(!gpu)return null;
       const adapter = await gpu.requestAdapter({ powerPreference:"high-performance" });
       if (!adapter) return null;
       const device = await adapter.requestDevice({ label:"StellarFronts" });
-      void device.lost.then(() => { shared = undefined; });
+      void device.lost.then(invalidate);
       device.addEventListener("uncapturederror",event=>console.error("StellarFronts WebGPU",event.error.message));
       return compile(device,gpu.getPreferredCanvasFormat());
-    })().catch(error=>{ shared=undefined; throw error; });
+    })();
+    shared = request;
+    // A driver restart can temporarily report that no adapters exist.
+    // Keep a successful compile, but allow another attempt after a miss.
+    void request.then(p => { if (!p) invalidate(); }, invalidate);
   }
   return shared;
 }

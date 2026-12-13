@@ -32,6 +32,7 @@ export class Viewport {
   private time=0;
   private pending=0;
   private restoreTimer=0;
+  private recoveries=0;
   private generation=0;
   private snapshot?:BlobCallback;
   private disposed=false;
@@ -47,6 +48,11 @@ export class Viewport {
   get isDisposed():boolean { return this.disposed; }
 
   constructor(readonly canvas:HTMLCanvasElement,private kind:ViewKind="game") {}
+
+  private restore():void {
+    const delay=Math.min(5_000,360*2**this.recoveries++);
+    this.restoreTimer=window.setTimeout(()=>void this.init(),delay);
+  }
 
   async init():Promise<void> {
     const pass=++this.generation;
@@ -65,18 +71,30 @@ export class Viewport {
           this.renderer=undefined;
           this.device=undefined;
           this.pending=0;
-          this.restoreTimer=window.setTimeout(()=>void this.init(),360);
+          delete this.canvas.dataset.renderer;
+          this.restore();
         });
+      }else if(this.recoveries){
+        // A canvas that has presented WebGPU frames cannot be rebound as
+        // WebGL. Give the OS time to make its adapters available again.
+        throw new Error("Graphics adapter is restarting");
       }else{
         const {PortableRenderer}=await import("./portable/PortableRenderer");
         if(pass!==this.generation||this.disposed)return;
         this.renderer=new PortableRenderer(this.canvas);
       }
+      this.recoveries=0;
       this.canvas.dataset.renderer=this.renderer.name;
       this.error?.remove();
       this.error=undefined;
     } catch(error){
-      if(this.disposed)return;
+      if(this.disposed||pass!==this.generation)return;
+      if(this.recoveries && this.recoveries<9){
+        this.restore();
+        return;
+      }
+      this.snapshot?.(null);
+      this.snapshot=undefined;
       console.error("Could not start graphics",error);
       if(this.kind!=="backdrop" && !this.error){
         this.error=document.createElement("div");

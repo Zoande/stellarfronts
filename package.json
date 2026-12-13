@@ -8,6 +8,7 @@
     "models:export": "node --import tsx scripts/export-models.ts",
     "graphics:test": "node scripts/render-catalogue.mjs",
     "graphics:flight": "node scripts/check-flight.mjs",
+    "graphics:recovery": "node scripts/check-recovery.mjs",
     "graphics:thumbnails": "node scripts/render-catalogue.mjs --write",
     "models:check": "node --import tsx scripts/export-models.ts --check",
     "server:dev": "node --env-file=.env --import tsx server/index.ts",
