@@ -135,9 +135,10 @@ export class Exhibit {
     if(this.ship||this.station){
       const size=model!.radius;
       f.sun=c.up.scale(size*4.8).subtract(c.right.scale(size*3.47)).subtract(c.forward.scale(size*2.59));
-      f.sunPower=2.81;
+      f.sunPower=2.62;
+      f.sunColor=[1,.702,.459];
       f.shadowFocus={center:ORIGIN,radius:size*1.131};
-      f.light(c.right.scale(size*.89).add(c.up.scale(size*.432)),[.125,.56,1],size*1.91,1.57);
+      f.light(c.right.scale(size*.89).add(c.up.scale(size*.432)),[.146,.494,1],size*1.91,.934);
       if(!small){
         f.clouds.push({center:stage(.795,.284,201),region:veil,radius:103,alpha:.594});
         f.clouds.push({center:stage(.345,.563,191),region:nursery,radius:106,alpha:.327});

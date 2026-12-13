@@ -21,7 +21,9 @@ struct Surface {
   @location(2) color: vec3f,
   @location(3) local: vec3f,
   @location(4) alloy: vec4f,
-  @location(5) originalNormal: vec3f,
+  @location(5) uv: vec2f,
+  @location(6) tangent: vec3f,
+  @location(7) bitangent: vec3f,
 }
 fn objectSpace(inst: Instance) -> mat3x3f {
   return mat3x3f(inst.x.xyz,inst.y.xyz,inst.z.xyz);
@@ -40,8 +42,14 @@ fn shadowUV(p: vec3f) -> vec3f {
   let basis = objectSpace(inst);
   let p = basis*v.position+inst.center.xyz;
   let color = mix(v.color,inst.paint.rgb,v.alloy.z);
+  let n = abs(v.normal);
+  let roof = n.y>max(n.x,n.z);
+  let side = !roof && n.x>n.z;
+  let u = select(vec3f(1,0,0),vec3f(0,0,1),side);
+  let t = select(vec3f(0,1,0),vec3f(0,0,1),roof);
+  let uv = vec2f(dot(v.position,u),dot(v.position,t)*select(1.73,1.,roof));
   return Surface(project(p),p,normalize(basis*v.normal),color,v.position,
-    vec4f(v.alloy.x,v.alloy.y,inst.center.w,inst.paint.w),v.normal);
+    vec4f(v.alloy.x,v.alloy.y,inst.center.w,inst.paint.w),uv,normalize(basis*u),normalize(basis*t));
 }
 fn shadowAt(p: vec3f, normal: vec3f) -> f32 {
   if (g.shadowOrigin.w<=0.) { return 1.; }
@@ -71,54 +79,84 @@ fn brdf(albedo: vec3f, metal: f32, rough: f32, normal: vec3f, eye: vec3f, L: vec
   let specular = D*vis*F;
   return (albedo*(1.-F)*(1.-metal)/pi + specular)*nl;
 }
-// Bevels are real geometry. The micro-panels are a triplanar material layer
-// fading with footprint to avoid moire on distant tactical ships.
-fn panel(p: vec2f) -> vec2f {
-  let cell = p*vec2f(2.6,1.34);
-  let id = floor(cell);
-  let uv = fract(cell);
-  let key = hash2(id);
+// Only the dominant face is projected. The physical hull supplies its
+// chamfers. An inset, a raised seal and a few flush service plates are
+// resolved where the projected footprint can carry them.
+struct Cladding {
+  diffuse: f32,
+  roughness: f32,
+  slope: vec2f,
+}
+fn panel(p: vec2f) -> Cladding {
+  var uv = p*vec2f(1.967,1.076);
+  let footprint = max(fwidth(uv),vec2f(.0001));
+  uv.y += .61*hash2(vec2f(floor(uv.x),6.59));
+  let id = floor(uv);
+  uv = fract(uv);
+  let key = hash2(id+.89);
   let edge = min(uv,1.-uv);
-  let d = min(edge.x*.58,edge.y);
-  let w = max(.001,length(fwidth(cell)));
-  let seam = (1.-smoothstep(.001,.008+w,d))*sat(.024/w);
-  let inset = step(.67,key)*step(.15,uv.y)*step(uv.y,.31)*step(.22,uv.x)*step(uv.x,.39);
-  let bolts = 1.-smoothstep(.011,.013+w,length(edge-.061));
-  return vec2f(1.-.49*seam-.25*inset-.39*bolts, key);
+  // Distances in local model units. Use per-axis pixel widths to stop
+  // skinny bevels flashing as the view passes parallel to the hull.
+  let scale = vec2f(.51,.93);
+  let d = edge*scale;
+  let w = footprint*scale;
+  let sharp = min(vec2f(1.),.014/w);
+  let seams = (1.-smoothstep(-.32*w,.008+.55*w,d))*sharp;
+  let gap = max(seams.x,seams.y);
+  let lip = (1.-smoothstep(vec2f(.002),.006+.46*w,abs(d-.012)))*sharp;
+  let slope = sign(uv-.5)*(.36*lip+.18*seams);
+  let variation = .831+.221*key;
+  let grime = .174*exp(-min(d.x,d.y)*26.);
+  let seal = sat(.93*gap+grime-.153*max(lip.x,lip.y));
+  let latch = max(abs(uv.x-.251)-.103,abs(uv.y-.123)-.029);
+  let wear = max(w.x,w.y);
+  let hatch = step(.723,key)*(1.-smoothstep(-.004,.012+wear,latch));
+  let slot = (1.-smoothstep(.028,.036+wear,abs(uv.x-.767)))*
+    (1.-smoothstep(.061,.069+wear,abs(uv.y-.825)))*step(key,.181);
+  let bore = length(d-vec2f(.033,.039));
+  let screw = (1.-smoothstep(.004,.009+wear*.59,bore))*sat(.014/wear);
+  let fastener = .821*hatch+.731*slot+.882*screw;
+  return Cladding(variation*(1.-seal)*(1.-sat(fastener)),key-.5,slope);
 }
 @fragment fn modelFragment(input: Surface) -> @location(0) vec4f {
   let eye = normalize(-input.relative);
-  let normal = normalize(input.normal);
+  let original = normalize(input.normal);
   let sun = normalize(g.sun.xyz-input.relative);
   let p = input.local;
-  let orient = abs(input.originalNormal);
-  let a = panel(p.xz);
-  let b = panel(p.zy);
-  let c = panel(p.xy);
-  let detail = select(select(c,b,orient.x>orient.z),a,orient.y>max(orient.x,orient.z));
-  let amount = 1.-smoothstep(.014,.19,length(fwidth(p)));
+  let clad = panel(input.uv);
+  let amount = (1.-smoothstep(.016,.09,length(fwidth(p))))*select(1.,.04,input.alloy.y>.1);
+  let relief = (input.tangent*clad.slope.x+input.bitangent*clad.slope.y)*amount;
+  let normal = normalize(original+relief);
   let micro = field(p*73.);
   let metal = input.alloy.x;
-  let rough = clamp(.47-metal*.21 + (detail.y-.5)*.11+.056*micro,.16,.66);
-  var albedo = input.color*mix(1.,detail.x*(.92+.113*detail.y+.043*micro),amount);
+  let rough = clamp(.53-metal*.269+(.15*clad.roughness+.074*micro)*amount,.17,.72);
+  var albedo = input.color*mix(1.,max(.011,clad.diffuse*(.948+.066*micro)),amount);
+  // A warm mineral glaze over a dark structural alloy. Keep luminous
+  // glass and faction insignia saturated.
+  let porcelain = smoothstep(.49,.76,min(albedo.r,min(albedo.g,albedo.b)));
+  albedo *= mix(vec3f(1.),vec3f(.813,.733,.654),porcelain);
   let damage = input.alloy.z;
   let ember = fbm(p*2.7)*.8 + damage - .81;
   let soot = smoothstep(-.19,.13,ember)*smoothstep(.01,.45,damage);
   albedo *= 1.-.89*soot;
 
-  let shadow = shadowAt(input.relative,normal);
+  let shadow = shadowAt(input.relative,original);
   let nl = max(0.,dot(normal,sun));
   let tint = mix(g.sunlight.xyz,vec3f(1),.18);
-  let key = brdf(albedo,metal,rough,normal,eye,sun) * tint * (g.sun.w*1.75);
+  let key = brdf(albedo,metal,rough,normal,eye,sun) * tint * (g.sun.w*1.51);
   let rim = pow(1.-sat(dot(normal,eye)),4.);
-  let fill = vec3f(.172,.236,.34)*(.62+.38*normal.y);
+  let fill = vec3f(.086,.114,.166)*(.73+.27*normal.y);
   let reflection = reflect(-eye,normal);
   let stripe = exp(-sq((reflection.y-.26)*7.));
-  let frost = vec3f(.36,.655,1.)*pow(sat(dot(normal,normalize(vec3f(.78,.32,-.57)))),4.);
+  let frost = vec3f(.279,.561,.932)*pow(sat(dot(normal,normalize(vec3f(.78,.32,-.57)))),4.);
   var light = key*shadow+albedo*fill;
   light += frost*(albedo*.46+.14)*(.43+rim);
-  light += mix(vec3f(.076),albedo,metal) * (stripe*.56+.15)*vec3f(.58,.78,1.)*(.44+rim);
-  light += vec3f(.096,.233,.34)*rim*(.31+.69*nl);
+  let base = mix(vec3f(.054),albedo,metal);
+  let horizon = exp(-sq((reflection.y+.191)*9.));
+  let daylight = vec3f(.49,.749,1.)*(stripe*.596+.113)*(.395+rim);
+  let dusk = vec3f(.66,.213,.061)*horizon*(.33+.614*rim);
+  light += base*(daylight+dusk);
+  light += vec3f(.079,.177,.303)*rim*(.31+.69*nl);
   for (var i=0; i<i32(g.effects.y); i++) {
     let lamp = g.lamps[i];
     let path = lamp.center.xyz-input.relative;
