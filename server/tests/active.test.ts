@@ -190,4 +190,12 @@ test("a rejected scouting route is remembered across saves and does not repeat e
   observation.snapshot.clock.year += 0.3;
   decideActive(observation, restored);
   assert.deepEqual(restored.blockedScoutTargets, {});
+  // The next check-in may be several game years later. Keep the failed
+  // destination out of ordinary exploration without blocking emergency relief.
+  observation.snapshot.clock.year += 3;
+  assert.ok(!decideActive(observation, restored).some(({ action }) => action.type === "moveFleet"
+    && action.fleetId === move.fleetId && action.targetStarId === move.targetStarId));
+  observation.snapshot.clock.year += 7;
+  decideActive(observation, restored);
+  assert.deepEqual(restored.scoutRetryYearByStar, {});
 });

@@ -1,3 +1,4 @@
+import { scoutRoute } from "./active-scouting";
 import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
 import { rememberWarBorders, peaceAssessment } from "./active-diplomacy";
@@ -236,20 +237,14 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     }
   }
 
-  const known = new Set(snapshot.knownStarIds ?? []);
+  for (const [id, until] of Object.entries(episode.scoutRetryYearByStar ?? {})) if (until <= year) delete episode.scoutRetryYearByStar![id];
   for (const [key, until] of Object.entries(episode.blockedScoutTargets ?? {})) if (until <= year) delete episode.blockedScoutTargets![key];
   const scienceExists = fleets.ships.some((ship) => ship.ownerId === factionId && ship.shipKind === "scienceShip");
   for (const scout of idle.filter((fleet) => !occupied.has(fleet.id) && (fleet.shipIds.some((id) => fleets.ships.some((ship) => ship.id === id && ship.shipKind === "scienceShip"))
     || !scienceExists && !wars.length && fleet.id === main?.id))) {
     if (!episode.exploredStarIds.includes(scout.currentStarId)) episode.exploredStarIds.push(scout.currentStarId);
-    const destinations = candidates.movement.filter((action) => action.type === "moveFleet" && action.fleetId === scout.id
-      && (episode.blockedScoutTargets?.[`${scout.id}:${action.targetStarId}`] ?? 0) <= year
-      && !episode.exploredStarIds.includes(action.targetStarId)
-      && !fleets.fleets.some((fleet) => fleet.ownerId !== factionId && fleet.currentStarId === action.targetStarId && wars.some((country) => country.faction.id === fleet.ownerId)));
-    const score = (starId: number) => snapshot.hyperlanes.filter(([a, b]) => a === starId && !known.has(b) || b === starId && !known.has(a)).length * 10
-      + (owners.get(starId) === factionId ? 0 : 1);
-    destinations.sort((a, b) => a.type === "moveFleet" && b.type === "moveFleet" ? score(b.targetStarId) - score(a.targetStarId) || a.targetStarId - b.targetStarId : 0);
-    if (destinations[0]) decisions.push({ action: destinations[0] });
+    const action = scoutRoute(observation, episode, scout, candidates);
+    if (action) decisions.push({ action });
   }
   return decisions;
 }
@@ -275,6 +270,11 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
 export function recordActiveRejection(episode: ActiveEpisode, action: GameAction, year: number, message: string): void {
   recordDevelopment(episode, action, year, false);
   if (action.type === "declareWar") delete episode.warBaselineSystems?.[`pending:${action.targetFactionId}`];
-  if (action.type === "moveFleet" && message.includes("route")) (episode.blockedScoutTargets ??= {})[`${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
+  if (action.type === "moveFleet" && message.includes("route")) {
+    (episode.blockedScoutTargets ??= {})[`${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
+    // A player's next regular visit can be several game years away. Keep
+    // longer scouting memory without delaying urgent relief or retreats.
+    (episode.scoutRetryYearByStar ??= {})[action.targetStarId] = year + 10;
+  }
   if (action.type === "retreatFleetTo" && message.includes("route")) (episode.blockedScoutTargets ??= {})[`retreat:${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
 }

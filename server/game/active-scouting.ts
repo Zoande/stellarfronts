@@ -1,0 +1,66 @@
+import type { PlannerObservation } from "./ai-observation";
+import type { AiCandidates } from "./ai-candidates";
+import type { GameAction } from "./actions";
+import type { ActiveEpisode } from "./types";
+import type { ServerFleet } from "../../src/game/GameProtocol";
+
+type Move = Extract<GameAction, { type: "moveFleet" }>;
+
+/** Rank the observed frontier by the number of uncharted exits and distance.
+ * A failed attempt can mean any intermediate hop was closed. Do not treat it
+ * as intelligence about who owns a system. Try other paths for a while. */
+export function scoutRoute(
+  view: PlannerObservation,
+  episode: ActiveEpisode,
+  fleet: ServerFleet,
+  candidates: AiCandidates,
+): Move | undefined {
+  const { snapshot, factionId } = view;
+  const year = snapshot.clock.year;
+  const known = new Set(snapshot.knownStarIds);
+  const owners = new Map(snapshot.starOwnership);
+  const explored = new Set(episode.exploredStarIds);
+  const hostile = new Set(view.diplomacy.countries.filter((country) => country.atWar).map((country) => country.faction.id));
+  const danger = new Set(view.fleets.fleets.filter((other) => hostile.has(other.ownerId)).map((other) => other.currentStarId));
+  const moves = new Map<number, Move>();
+  for (const action of candidates.movement) {
+    if (action.type !== "moveFleet" || action.fleetId !== fleet.id) continue;
+    const id = action.targetStarId;
+    if (danger.has(id) || hostile.has(owners.get(id) ?? -1)
+      || (episode.blockedScoutTargets?.[`${fleet.id}:${id}`] ?? 0) > year
+      || (episode.scoutRetryYearByStar?.[id] ?? 0) > year) continue;
+    moves.set(id, action);
+  }
+  if (!moves.size) return;
+  const adjacent = new Map<number, number[]>();
+  for (const [a, b] of snapshot.hyperlanes) {
+    if (!adjacent.has(a)) adjacent.set(a, []);
+    if (!adjacent.has(b)) adjacent.set(b, []);
+    adjacent.get(a)!.push(b);
+    adjacent.get(b)!.push(a);
+  }
+  const queue = [fleet.currentStarId];
+  const distance = new Map([[fleet.currentStarId, 0]]);
+  let best: Move | undefined;
+  let bestScore = -Infinity;
+  for (let i = 0; i < queue.length; ++i) {
+    const here = queue[i];
+    const jumps = distance.get(here)!;
+    const neighbors = adjacent.get(here) ?? [];
+    for (const next of neighbors) {
+      if (!moves.has(next) || distance.has(next)) continue;
+      distance.set(next, jumps + 1);
+      queue.push(next);
+    }
+    if (explored.has(here) || !moves.has(here)) continue;
+    const exits = neighbors.filter((id) => !known.has(id)).length;
+    const frontier = neighbors.filter((id) => !explored.has(id) && (owners.get(id) ?? -1) < 0).length;
+    const score = 5 * Math.min(exits, 2) + Math.min(frontier, 3) - 3 * jumps
+      + (owners.get(here) === factionId ? 0 : 1);
+    if (score > bestScore || score === bestScore && best && here < best.targetStarId) {
+      best = moves.get(here);
+      bestScore = score;
+    }
+  }
+  return best;
+}
