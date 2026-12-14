@@ -10,8 +10,6 @@ pathname:
 - `/` — login/signup ([`src/pages/LoginPage.tsx`](../../src/pages/LoginPage.tsx),
   [`SignupPage.tsx`](../../src/pages/SignupPage.tsx)).
 - `/home` — game catalog and account summary ([`src/pages/HomePage.tsx`](../../src/pages/HomePage.tsx)).
-- `/observatory` — [interactive catalogue](../../src/pages/ObservatoryPage.tsx) or
-  [free flight](../../src/pages/SurveyPage.tsx) with `?tab=flight`. Both run locally without a session.
 - `/game/:gameId` — the WebGPU command view ([`src/pages/GamePage.tsx`](../../src/pages/GamePage.tsx)).
 - `/dev` — developer panel ([`src/pages/DevPage.tsx`](../../src/pages/DevPage.tsx),
   [`DevVersionPanel.tsx`](../../src/pages/DevVersionPanel.tsx)).

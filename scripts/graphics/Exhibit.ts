@@ -1,12 +1,12 @@
-import type { NebulaKind, NebulaRegion } from "../data/Nebula";
-import { PlanetType, StarType } from "../data/StarMap";
-import type { StarbaseBuildingKind } from "../data/Starbase";
-import type { Frame } from "../engine/Frame";
-import { clamp, hashString, mix, ORIGIN, Pose, randomStream, TAU, Vec3 } from "../engine/math";
-import { SystemAssetRegistry, type ShipSource } from "../engine/SystemAssetRegistry";
-import type { Station } from "../engine/models/Stations";
-import { fieldShape, shieldImpact, type ShieldSurface } from "../engine/Shield";
-import { fitModel } from "../engine/Framing";
+import type { NebulaKind, NebulaRegion } from "../../src/data/Nebula";
+import { PlanetType, StarType } from "../../src/data/StarMap";
+import type { StarbaseBuildingKind } from "../../src/data/Starbase";
+import type { Frame } from "../../src/engine/Frame";
+import { clamp, hashString, mix, ORIGIN, Pose, randomStream, TAU, Vec3 } from "../../src/engine/math";
+import { SystemAssetRegistry, type ShipSource } from "../../src/engine/SystemAssetRegistry";
+import type { Station } from "../../src/engine/models/Stations";
+import { fieldShape, shieldImpact, type ShieldSurface } from "../../src/engine/Shield";
+import { fitModel } from "../../src/engine/Framing";
 import { catalogueDesign, paints, type Entry } from "./catalogue";
 import { RingOrbit } from "./RingOrbit";
 
@@ -130,7 +130,7 @@ export class Exhibit {
     if(!item)return;
     const c=f.camera;
     const small=this.thumbnail;
-    // Match the narrow and landscape HUD layouts in observatory.css.
+    // Exercise narrow and landscape framing in renderer tests.
     const short=c.height<480 && c.width/c.height>=1.13;
     const wide=short || c.width>=820 && c.width/c.height>=1.13;
     const clean=this.cinematic||small;
@@ -223,7 +223,7 @@ export class Exhibit {
       const settled=item.kind===PlanetType.Grassland||item.kind===PlanetType.Jungle||item.kind===PlanetType.Tundra;
       const id=item.kind===PlanetType.Grassland?"star-6-planet-1":"survey-"+item.kind;
       f.planet(ORIGIN,1,item.kind,id,settled?.934:0,1,gas(item.kind)?1.938:0);
-      // Only the Observatory stages this alignment. In a game the same
+      // The eclipse test stages this alignment. In a game the same
       // shader uses the actual star and the known orbiting worlds.
       if(this.option===3){
         const ring=gas(item.kind);

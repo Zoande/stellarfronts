@@ -50,7 +50,7 @@ body {
 }
 
 #authBgCanvas[data-fallback="still"] {
-  background: #04101d url('/observatory/patrol.webp') center / cover;
+  background: #04101d url('/portraits/patrol.webp') center / cover;
 }
 @media (max-aspect-ratio: 1/1) {
   #authBgCanvas[data-fallback="still"] { background-position: 14% center; }

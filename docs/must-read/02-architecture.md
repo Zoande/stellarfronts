@@ -71,8 +71,8 @@ catalog. See [`03-versioning-and-schema.md`](03-versioning-and-schema.md) and
 
 ## Client rendering and payload
 
-The app loads authentication, home, developer, Observatory and game routes separately.
-The authentication backdrop, gallery, game and inspectors share the
+The app loads authentication, home, developer and game routes separately.
+The authentication backdrop, game and inspectors share the
 [rendering engine](../client/scenes-and-rendering.md). The browser loads WebGPU pipelines
 or the WebGL 2 compatibility renderer on demand. The production build checks the initial
 application entry against a 450 KiB budget.

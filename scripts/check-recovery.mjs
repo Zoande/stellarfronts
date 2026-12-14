@@ -6,8 +6,8 @@ await renderBrowser(async ({page, portable}) => {
   const result = await page.evaluate(async gl => {
     const { Viewport } = await import("/src/engine/Viewport.ts");
     const { setGraphics } = await import("/src/engine/Graphics.ts");
-    const { Exhibit } = await import("/src/observatory/Exhibit.ts");
-    const { catalogue } = await import("/src/observatory/catalogue.ts");
+    const { Exhibit } = await import("/scripts/graphics/Exhibit.ts");
+    const { catalogue } = await import("/scripts/graphics/catalogue.ts");
     setGraphics({ motion: false, resolution: .5, adaptive: false, shadows: true, detail: 2 });
     const create = async entry => {
       const canvas = document.body.appendChild(document.createElement("canvas"));

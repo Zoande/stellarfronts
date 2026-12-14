@@ -50,7 +50,7 @@ await renderBrowser(async ({page, portable}) => {
   const portrait = page.locator("[data-co-portrait]");
   const banner = page.locator("[data-co-hero]");
   const background = node => node.evaluate(el => el.style.backgroundImage);
-  assert.match(await background(portrait), /observatory\/planets.webp/);
+  assert.match(await background(portrait), /portraits\/planets.webp/);
   assert.match(await background(banner), /Grassland_banner_city.webp/);
   await page.evaluate(() => window.refreshIntel(true,false));
   assert.match(await background(banner), /Grassland_banner.webp/);
@@ -58,9 +58,9 @@ await renderBrowser(async ({page, portable}) => {
   assert.equal(await background(portrait), "");
   assert.equal(await background(banner), "");
   await page.evaluate(() => window.showStar());
-  assert.match(await background(portrait), /observatory\/stars.webp/);
+  assert.match(await background(portrait), /portraits\/stars.webp/);
   await page.evaluate(() => window.showOperations());
-  assert.match(await background(page.locator(".poPlanetPortrait").first()), /observatory\/planets.webp/);
+  assert.match(await background(page.locator(".poPlanetPortrait").first()), /portraits\/planets.webp/);
   await page.evaluate(() => window.closeOperations());
   assert.deepEqual(oldTextures, []);
   console.log("World portraits, city visibility, refreshed intelligence and manager rows passed");
@@ -85,7 +85,7 @@ await renderBrowser(async ({page, portable}) => {
   await ship.waitFor();
   assert.equal(await ship.getAttribute("data-renderer"),renderer);
   const ships = page.locator(".fmDesignThumb");
-  assert.match(await background(ships.first()),/observatory\/ships.webp/);
+  assert.match(await background(ships.first()),/portraits\/ships.webp/);
   const designs = await ships.evaluateAll(nodes => nodes.map(n => n.style.backgroundPosition));
   assert.equal(designs.length,8);
   assert.equal(new Set(designs).size,8);
@@ -187,9 +187,9 @@ await renderBrowser(async ({page, portable}) => {
   const originalCanvas = await dock.elementHandle();
   assert.equal(await dock.getAttribute("data-renderer"),renderer);
   const tier = page.locator(".sbHeaderIcon");
-  assert.match(await background(tier),/observatory\/stations.webp/);
+  assert.match(await background(tier),/portraits\/stations.webp/);
   const tierCrop = await tier.evaluate(n => n.style.backgroundPosition);
-  assert.match(await background(page.locator(".sbSlot.filled span").first()),/observatory\/facilities.webp/);
+  assert.match(await background(page.locator(".sbSlot.filled span").first()),/portraits\/facilities.webp/);
   await click("[data-sb-compare]");
   assert.equal(await dock.getAttribute("data-level"),"starhold");
   await click("[data-sb-inspect]");
@@ -198,7 +198,7 @@ await renderBrowser(async ({page, portable}) => {
   await click("[data-sb-compare]");
   await click('[data-sb-building-slot="1"]');
   const option = page.locator('[data-sb-pick-building="researchAnnex"]');
-  assert.match(await background(option.locator(".sbBuildingIcon")),/observatory\/facilities.webp/);
+  assert.match(await background(option.locator(".sbBuildingIcon")),/portraits\/facilities.webp/);
   assert.ok(await page.locator(".sbBuildingCard").evaluateAll(cards=>cards.every(n=>n.scrollHeight<=n.clientHeight+1)),
     "Facility descriptions must fit the picking rows");
   await option.hover();
@@ -217,8 +217,8 @@ await renderBrowser(async ({page, portable}) => {
   assert.ok(await originalCanvas.evaluate(el=>el===document.querySelector(".sbPreviewCanvas")));
   await page.setViewportSize({width:390,height:844});
   await click('[data-starbase-tab="shipyard"]');
-  assert.match(await background(page.locator(".sbAvailableShipCard .sbShipIcon").first()),/observatory\/ships.webp/);
-  assert.match(await background(page.locator(".sbShipyardIcon")),/observatory\/facilities.webp/);
+  assert.match(await background(page.locator(".sbAvailableShipCard .sbShipIcon").first()),/portraits\/ships.webp/);
+  assert.match(await background(page.locator(".sbShipyardIcon")),/portraits\/facilities.webp/);
   await click("[data-starbase-close]");
   assert.equal(await dock.count(),0);
   await page.evaluate(() => window.closeStation());
@@ -302,7 +302,7 @@ await renderBrowser(async ({page, portable}) => {
   const detail = page.locator(".fleetSelectionExpand");
   const follow = page.locator("[data-follow-ship]");
   assert.equal(await follow.count(),9);
-  assert.match(await background(follow.first().locator(".fleetSelectionShipThumb")),/observatory\/ships.webp/);
+  assert.match(await background(follow.first().locator(".fleetSelectionShipThumb")),/portraits\/ships.webp/);
   assert.match(await follow.last().getAttribute("aria-label"),/Follow CS-8 "Falcon"/);
   for (const [width,height] of [[320,568],[390,844],[600,700],[750,420],[1280,720]]) {
     await page.setViewportSize({width,height});

@@ -1,6 +1,6 @@
 # Client engineering
 
-React hosts account pages, the game selector and the Observatory. A running match uses
+React hosts account pages and the game selector. A running match uses
 an HTML command interface over a WebGPU or WebGL 2 canvas. See the [gameplay guides](../systems/)
 for the rules of the simulation.
 
@@ -21,6 +21,5 @@ for the rules of the simulation.
   is needed and return the subscription handle on close.
 - Put input and game-specific visual state in [`src/scenes`](../../src/scenes/).
   [`src/engine`](../../src/engine/) handles projection, graphics resources and drawing.
-  [`src/observatory`](../../src/observatory/) exercises those same components without a server.
 - Render the latest permitted server state. Send a command for changes to the match.
   See [compatibility](../must-read/04-backward-compatibility.md) before touching the protocol.

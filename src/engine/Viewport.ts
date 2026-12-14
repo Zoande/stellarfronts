@@ -4,7 +4,7 @@ import type { Renderer } from "./WebRenderer";
 import type { Pipelines } from "./Pipelines";
 
 type RenderScene=(frame:Frame)=>void;
-type ViewKind="game"|"preview"|"backdrop"|"gallery";
+type ViewKind="game"|"preview"|"backdrop";
 
 async function webGPU():Promise<Pipelines|null> {
   if(!navigator.gpu)return null;

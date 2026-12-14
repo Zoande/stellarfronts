@@ -40,10 +40,14 @@ export interface UseAppFlowResult {
 
 const homeVisualAssets = [
   '/textures/galaxy_bg.webp',
-  '/observatory/planets.webp',
-  '/observatory/convoy.webp',
-  '/observatory/frontier.webp',
-  '/observatory/fortress.webp',
+  '/textures/planets/Methane/Methane_03-1024x512.webp',
+  '/textures/planets/Snowy/Snowy_02-1024x512.webp',
+  '/textures/planets/Gaseous/Gaseous_08-1024x512.webp',
+  '/textures/planets/Arid/Arid_04-1024x512.webp',
+  '/textures/planets/Tundra/Tundra_04-1024x512.webp',
+  '/textures/planets/Methane/Methane_04-1024x512.webp',
+  '/textures/planets/Martian/Martian_03-1024x512.webp',
+  '/textures/planets/Gaseous/Gaseous_12-1024x512.webp',
 ];
 
 function preloadImage(src: string): Promise<void> {
