@@ -2450,6 +2450,8 @@ function processContinuousFleetCombatStep(
   elapsedGameHours: number,
   elapsedGameDays: number,
   deferDamageIntel = false,
+  shipsById = new Map(ctx.state.ships.map((ship) => [ship.id, ship])),
+  profilesReady = false,
 ): {
   combatContactsChanged: boolean;
   shipsChanged: boolean;
@@ -2464,10 +2466,11 @@ function processContinuousFleetCombatStep(
   let starbasesChanged = false;
   let factionEconomiesChanged = false;
   let visibilityChanged = false;
-  const shipsById = new Map(ctx.state.ships.map((ship) => [ship.id, ship]));
   decrementWeaponCooldowns(ctx, elapsedGameHours);
-  for (const fleet of ctx.state.fleets as GameFleet[]) {
-    if (updateFleetTacticalProfile(ctx, fleet, shipsById)) fleetsChanged = true;
+  if (!profilesReady) {
+    for (const fleet of ctx.state.fleets as GameFleet[]) {
+      if (updateFleetTacticalProfile(ctx, fleet, shipsById)) fleetsChanged = true;
+    }
   }
   const priorFleetCount = ctx.state.fleets.length;
   let actors = buildContinuousCombatActors(ctx, shipsById, true);
@@ -2623,11 +2626,21 @@ function processContinuousFleetCombatSteps(
     visibilityChanged: false,
   };
   let remaining = totalHours;
+  // Designs and assignments cannot change during this synchronous loop.
+  // Keep the live ship objects, never their health, position or targets.
+  let priorProfiles: Map<string, GameShip> | undefined;
   while (remaining > 1e-9) {
     const stepHours = Math.min(0.1, remaining);
     cursorYear += stepHours / GAME_HOURS_PER_YEAR;
     ctx.state.clock.year = cursorYear;
-    const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory);
+    const ships = ctx.state.ships;
+    const fleetCount = ctx.state.fleets.length;
+    const byId: Map<string, GameShip> = priorProfiles ?? new Map(ships.map((ship) => [ship.id, ship]));
+    const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory, byId, !!priorProfiles);
+    // Rebuild after destruction (replaces ships), a retreat detachment
+    // (adds a fleet), or capture (changes station and platform ownership).
+    priorProfiles = !options.disableDesignCache && ships === ctx.state.ships && fleetCount === ctx.state.fleets.length
+      && !result.factionEconomiesChanged ? byId : undefined;
     for (const key of Object.keys(aggregate) as Array<keyof typeof aggregate>) aggregate[key] ||= result[key];
     remaining -= stepHours;
     // With no mutations and no scheduled combat work, further substeps can

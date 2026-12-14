@@ -9,16 +9,22 @@ import { GAME_HOURS_PER_YEAR } from "../../src/game/GameTime";
 test("per-update design caching preserves orbit and battle state, effects, and RNG", () => {
   const idle = createHeadlessGame({ worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
   const battle = prepareScenario("combat-repair", { worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 } });
+  for (const ship of battle.state.ships.filter((s) => s.ownerId === 1 && s.shipKind === "corvette")) {
+    ship.shield = ship.armor = 0;
+    ship.hull = 1;
+  }
+  for (const fleet of battle.state.fleets) fleet.combatSettings.retreatPreset = "fightOn";
   for (const saved of [idle, battle]) {
     const fast = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: structuredClone(saved.state) });
     const slow = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: structuredClone(saved.state) });
-    const hours = saved === idle ? 24 : 2;
+    const hours = saved === idle ? 24 : 96;
     fast.context.state.clock.year += hours / GAME_HOURS_PER_YEAR;
     slow.context.state.clock.year += hours / GAME_HOURS_PER_YEAR;
     const fastEffects = processContinuousFleetCombat(fast.context, hours, hours / 24, { disableIdleSkip: true });
     const slowEffects = processContinuousFleetCombat(slow.context, hours, hours / 24, { disableIdleSkip: true, disableDesignCache: true });
     assert.deepEqual(fastEffects, slowEffects);
     assert.equal(stateDigest(fast.context.state), stateDigest(slow.context.state));
+    if (saved === battle) assert.ok(fast.context.state.ships.length < saved.state.ships.length, "exercise cache invalidation after losses");
   }
 });
 

@@ -1,0 +1,136 @@
+{
+  "source": "10a3ea08b5810b451577c67e887ecaa722cd10ce+source:944d8a0ae74f0960e501675a33f7c17ae12d4c8af41e1365e940797a762d6e62",
+  "runtime": "v24.22.3",
+  "sourceHash": "6231cddfb88befa206c064660bd18dd977cb6ef2ced538affd4a6196ec57ab12",
+  "seed": 53,
+  "profile": "monthly",
+  "activity": "regular",
+  "startDay": 39600,
+  "days": 36,
+  "initial": {
+    "countries": 4,
+    "stars": 48,
+    "ships": 144,
+    "fleets": 23,
+    "planets": 15
+  },
+  "final": {
+    "countries": 4,
+    "stars": 48,
+    "ships": 143,
+    "fleets": 19,
+    "planets": 15
+  },
+  "orderCount": 8,
+  "orderDigest": "755bbdb348efeb406bd82b21cda9611ab9521421a8fc2d3d0e0b751ad635d619",
+  "initialDigest": "8cc037728af3f0b144b0fa1f1cef0abc0592f93ade37daae20fe974f170b355c",
+  "finalDigest": "e28c39b9a048869e964ffba591fac157e0837fe5fe6a55f0de76397f27213b78",
+  "runtimeMs": 4265.372486,
+  "steps": [
+    [
+      17000,
+      "approach",
+      388.59749599999986
+    ],
+    [
+      7000,
+      "visit",
+      388.7516019999998
+    ],
+    [
+      11600,
+      "approach",
+      318.591455
+    ],
+    [
+      12400,
+      "visit",
+      239.26550400000042
+    ],
+    [
+      24000,
+      "approach",
+      314.04509400000006
+    ],
+    [
+      100,
+      "travel",
+      65.96266100000003
+    ],
+    [
+      24000,
+      "engagement",
+      307.26740900000004
+    ],
+    [
+      24000,
+      "engagement",
+      273.25627099999974
+    ],
+    [
+      16200,
+      "approach",
+      249.898909
+    ],
+    [
+      100,
+      "travel",
+      44.74155900000005
+    ],
+    [
+      24000,
+      "engagement",
+      290.4349909999996
+    ],
+    [
+      24000,
+      "engagement",
+      231.21273599999995
+    ],
+    [
+      1600,
+      "approach",
+      78.61230199999954
+    ],
+    [
+      100,
+      "travel",
+      42.73595899999964
+    ],
+    [
+      5400,
+      "travel",
+      125.26134700000057
+    ],
+    [
+      24000,
+      "engagement",
+      273.3064009999998
+    ],
+    [
+      24000,
+      "engagement",
+      213.74024499999996
+    ],
+    [
+      24000,
+      "engagement",
+      203.01193499999954
+    ],
+    [
+      24000,
+      "engagement",
+      75.76607899999999
+    ],
+    [
+      432500,
+      "accounting",
+      80.23732000000018
+    ],
+    [
+      144000,
+      "sample",
+      58.92098400000032
+    ]
+  ]
+}
