@@ -13,6 +13,7 @@ import { Flyby, TOUR_SECONDS, type Leg } from "../../src/observatory/Flyby";
 import { Frame } from "../../src/engine/Frame";
 import { VERTEX_STRIDE } from "../../src/engine/models/Geometry";
 import { Vec3 } from "../../src/engine/math";
+import { bodyAxis, bodySeed } from "../../src/engine/StellarAtmosphere";
 import { catalogue, catalogueDesign, paints, type Section } from "../../src/observatory/catalogue";
 import { Exhibit } from "../../src/observatory/Exhibit";
 import { crossing, surveyExits } from "../../src/observatory/Passage";
@@ -99,7 +100,12 @@ test("switching between subjects, variants and canvas shapes keeps the model in 
           exhibit.reset();
           exhibit.draw(f);
           const origin = f.camera.project({x: 0, y: 0, z: 0});
-          assert.ok(origin && origin.x > 0 && origin.y > 0 && origin.x < width && origin.y < height);
+          if(item.options[option]==="Rings"){
+            // The equatorial view frames the planet’s horizon.
+            const hit=(x:number)=>f.camera.sphereHit(width*x,height*.5,new Vec3(),1);
+            assert.ok((hit(.86) ?? 0) > 0);
+            assert.equal(hit(.18),null);
+          }else assert.ok(origin && origin.x > 0 && origin.y > 0 && origin.x < width && origin.y < height);
           if (item.section === "ships" || item.section === "stations") assert.ok(f.instances.length);
           else if (item.section === "nebulae") assert.equal(f.clouds[0].region.kind, item.kind);
           else assert.equal(f.bodies[0].type, item.kind);
@@ -109,6 +115,48 @@ test("switching between subjects, variants and canvas shapes keeps the model in 
     }
   }
   exhibit.dispose();
+});
+
+test("ring orbits cross the actual equator, keep the sun fixed and stay above the cloud tops",()=>{
+  const ex=new Exhibit(),f=new Frame(),c=f.camera;
+  const draw=()=>{
+    f.begin(1/60,4);
+    c.update(1040,597);
+    ex.draw(f);
+  };
+  const giants=catalogue.planets.filter(e=>e.options.includes("Rings"));
+  assert.deepEqual(giants.map(e=>e.kind).sort(),[PlanetType.Gaseous,PlanetType.Methane].sort());
+  for(const item of giants) {
+    ex.show(item,item.options.indexOf("Rings"));
+    draw();
+    const axis=bodyAxis(bodySeed(f.bodies[0].seed));
+    const sun=f.sun;
+    const start=c.eye;
+    assert.ok(c.eye.dot(axis)>.004);
+    assert.ok(c.eye.length()>1.24 && c.eye.length()<f.bodies[0].ring);
+    ex.transit=50;
+    ex.rotate(1.3,0);
+    for(let i=0;i<100;i++)draw();
+    assert.ok(Math.abs(c.eye.dot(axis))<1e-6);
+    assert.ok(Vec3.distance(c.eye,start)>1);
+    assert.deepEqual(f.sun,sun);
+    ex.transit=41;
+    for(let i=0;i<100;i++)draw();
+    assert.ok(c.eye.dot(axis)<-.01);
+    ex.zoom(-4);
+    for(let i=0;i<100;i++){
+      draw();
+      assert.ok(c.eye.length()>1.17);
+    }
+    const inner=c.eye.length();
+    ex.zoom(.1);
+    draw();
+    assert.ok(c.eye.length()>inner);
+    ex.show(item,0);
+    draw();
+    assert.ok(c.eye.length()>f.bodies[0].ring);
+  }
+  ex.dispose();
 });
 
 test("articulated ships, refits and occupied stations fit around the Observatory controls",()=>{

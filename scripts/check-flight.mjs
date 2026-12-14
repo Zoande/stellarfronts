@@ -84,7 +84,31 @@ await renderBrowser(async ({page, url, portable}) => {
   assert.equal(png.readUInt32BE(20),1296);
   assert.ok(png.length>100_000, "Blank image download");
   await file.delete();
-  console.log(name,"gallery, reload, keyboard and capture passed");
+  await button("Gaseous").click();
+  await button("Rings").click();
+  const altitude=page.getByRole("slider",{name:"Altitude"});
+  for(const [width,height] of [[320,585],[390,844],[690,352],[840,546],[1280,720]]){
+    await page.setViewportSize({width,height});
+    for(const entry of [button("Daylight"),button("Rings"),altitude]){
+      const rect=await entry.boundingBox();
+      assert.ok(rect && rect.x>0 && rect.x+rect.width<width && rect.y>0 &&
+        rect.y+rect.height<height, "Ring controls clipped at "+width+"×"+height);
+    }
+  }
+  await altitude.focus();
+  const start=Number(await altitude.inputValue());
+  for(let i=0;i<start-50;i++)await page.keyboard.press("ArrowLeft");
+  assert.equal(await altitude.getAttribute("aria-valuetext"),"In the ring plane");
+  assert.equal(await page.locator("h1").innerText(),"Halcyon");
+  await button("Methane").click();
+  assert.ok(await altitude.isHidden());
+  await button("Rings").click();
+  await page.reload();
+  await ready();
+  assert.equal(await button("Rings").getAttribute("aria-pressed"),"true");
+  assert.equal(await page.locator("h1").innerText(),"Nereid");
+  assert.equal(Number(await altitude.inputValue()),start);
+  console.log(name,"gallery, ring navigation, reload, keyboard and capture passed");
 
   await page.setViewportSize({width:914,height:546});
   await page.getByRole("link",{name:"Explore galaxy"}).click();

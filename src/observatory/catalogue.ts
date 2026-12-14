@@ -103,7 +103,8 @@ export const catalogue: Record<Section,Entry[]> = {
   }),
   planets: planetTiles.map(kind => ({
     section:"planets",kind,name:worlds[kind][0],caption:kind+" world",label:kind,description:worlds[kind][1],
-    options:["Daylight","Dusk","Night","Eclipse"],
+    options:kind===PlanetType.Gaseous||kind===PlanetType.Methane
+      ? ["Daylight","Dusk","Night","Eclipse","Rings"] : ["Daylight","Dusk","Night","Eclipse"],
   })),
   stars: starTiles.map(kind => {
     const label=kind.length===1?"Class "+kind:kind;

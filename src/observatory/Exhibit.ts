@@ -8,6 +8,7 @@ import type { Station } from "../engine/models/Stations";
 import { fieldShape, shieldImpact, type ShieldSurface } from "../engine/Shield";
 import { fitModel } from "../engine/Framing";
 import { catalogueDesign, paints, type Entry } from "./catalogue";
+import { RingOrbit } from "./RingOrbit";
 
 const installations: StarbaseBuildingKind[] = [
   "listeningStation","shipyard","solarArray","hydroponicsBay","researchAnnex",
@@ -31,6 +32,7 @@ export class Exhibit {
   private ship?: ShipSource;
   private station?: Station;
   private region?: NebulaRegion;
+  private ringOrbit?: RingOrbit;
   private knots: Vec3[] = [];
   private azimuth = 0;
   private tilt = 0;
@@ -54,6 +56,8 @@ export class Exhibit {
     }
     this.transit=MID_TRANSIT;
     this.impact=this.field=this.start=undefined;
+    const wasInRing = !!this.ringOrbit;
+    this.ringOrbit = entry.section==="planets" && option===4 && gas(entry.kind) ? new RingOrbit(entry.kind) : undefined;
     this.selected=entry;
     this.option=option;
     this.paint=paint;
@@ -72,13 +76,19 @@ export class Exhibit {
         return new Vec3(r*Math.cos(a),(rng()-.5)*.49,r*Math.sin(a));
       });
     }
-    if(changed)this.reset();
+    if(changed || wasInRing || this.ringOrbit)this.reset();
   }
 
   reset():void {
     this.first=true;
     this.start=this.impact=undefined;
     this.magnification=1;
+    this.transit=MID_TRANSIT;
+    if(this.ringOrbit){
+      this.azimuth=0;
+      this.tilt=Math.PI*.5;
+      return;
+    }
     this.azimuth=this.ship?2.54:this.station?1.961:-Math.PI*.5;
     this.tilt=this.ship?.891:this.station?1.08:this.region?.901:1.381;
     if(this.selected?.kind===StarType.BlackHole)this.tilt=1.443;
@@ -131,6 +141,11 @@ export class Exhibit {
     const scale=Math.min(halfHeight*c.height,halfWidth*c.width);
     const k=this.first?1:1-Math.exp(-13*f.delta);
     if(this.rotating && !small)this.azimuth+=f.delta*(this.ship||this.station?.089:.039);
+    if(this.ringOrbit){
+      this.ringOrbit.draw(f,this.azimuth,this.tilt,this.magnification,this.transit,k);
+      this.first=false;
+      return;
+    }
     c.alpha=mix(c.alpha,this.azimuth,k);
     c.beta=mix(c.beta,this.tilt,k);
     c.update(c.width,c.height);

@@ -4,6 +4,7 @@ import { Controls } from "../engine/Controls";
 import { Viewport } from "../engine/Viewport";
 import { Exhibit, MID_TRANSIT } from "../observatory/Exhibit";
 import { catalogue, paints, sections, type Entry, type Section } from "../observatory/catalogue";
+import { ringHeight } from "../observatory/RingOrbit";
 import { saveView } from "../engine/Capture";
 import { Icon, Tool } from "../observatory/Buttons";
 import "@fontsource-variable/space-grotesk";
@@ -68,6 +69,7 @@ export default function ObservatoryPage() {
   const [saving,setSaving]=useState(false);
   const [failed,setFailed]=useState(false);
   const livery=entry.section==="ships"||entry.section==="stations";
+  const rings=entry.section==="planets" && option===4;
   const select=(next:Entry)=>setSelection(old=>old.entry===next ? old : {...old,entry:next,option:0});
 
   useEffect(()=>{
@@ -93,7 +95,7 @@ export default function ObservatoryPage() {
           const delta=e.key==="ArrowRight"?1:-1;
           return {...old,option:0,entry:items[(items.indexOf(old.entry)+delta+items.length)%items.length]};
         });
-      }else if(e.key==="0"){ exhibit.reset(); setTransit(MID_TRANSIT); }
+      }else if(e.key==="0"){ setRotating(false); exhibit.reset(); setTransit(MID_TRANSIT); }
       else if(e.key==="+"||e.key==="="||e.key==="-")exhibit.zoom(e.key==="-"?.21:-.21);
       else if(e.key==="Escape")setHidden(false);
       else if(!e.repeat&&e.code==="KeyC")setHidden(h=>!h);
@@ -169,6 +171,7 @@ export default function ObservatoryPage() {
           <h1 className={entry.name.length>9?"obs-long":""}>{entry.name}</h1>
           <p className="obs-description">{livery && option===3
             ? "Tap the shield to send a pulse across its surface. Drag to see how the light wraps around the hull."
+            : rings ? "Move the altitude slider through the ring plane. Drag to orbit the planet, or zoom to travel between bands."
             : entry.description}</p>
         </div>
         <div className="obs-settings">
@@ -176,10 +179,12 @@ export default function ObservatoryPage() {
             {entry.options.map((label,i)=><button type="button" key={label} aria-pressed={i===option}
               onClick={()=>setSelection({...selection,option:i})}>{label}</button>)}
           </div>
-          {entry.section==="planets"&&option===3&&<label className="obs-transit">
-            <span>Transit</span>
+          {entry.section==="planets"&&(option===3||rings)&&<label className="obs-transit">
+            <span>{rings?"Altitude":"Transit"}</span>
             <input type="range" min="0" max="100" step="1" value={transit}
+              aria-valuetext={rings?(transit===50?"In the ring plane":(Math.abs(ringHeight(transit))*100).toFixed(1)+"% of a planet radius"+(transit>50?" above":" below")+" the ring plane"):undefined}
               onChange={event=>setTransit(event.currentTarget.valueAsNumber)} />
+            {rings&&<span className="obs-side" aria-hidden="true">{transit===50?"Level":transit>50?"Above":"Below"}</span>}
           </label>}
           {livery&&<div className="obs-paint" role="group" aria-label="Livery">
             <span>Livery</span>
