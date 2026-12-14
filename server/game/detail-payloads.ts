@@ -258,6 +258,45 @@ export function getVisibleFullShips(
     .map((view) => createPartialShip({ id: view.id }, view));
 }
 
+export function createPlanetManagerEntries(ctx: RuntimeContext, perspective: GalaxyPerspective) {
+  const ownerId = perspective.mode === "faction" ? perspective.factionId : null;
+  return ctx.state.planetStates
+    .filter((planetState) => ownerId === null || planetState.ownerId === ownerId || (ctx.state.starOwnership[planetState.starId] ?? -1) === ownerId)
+    .filter((planetState) => canAccessPlanet(ctx, perspective, planetState))
+    .map((planetState) => {
+      const star = ctx.state.stars[planetState.starId];
+      const planet = getPlanetConfig(ctx, planetState);
+      if (!star || !planet) return null;
+      const partial = createPartialPlanetDetail(ctx, perspective, planetState, planet);
+      if (!partial) return null;
+      const systemOwnerId = ctx.state.starOwnership[planetState.starId] ?? -1;
+      const relevantFactionId = ownerId ?? systemOwnerId;
+      const foundingSpeciesId = relevantFactionId >= 0
+        ? ctx.state.factions.find((faction) => faction.id === relevantFactionId)?.foundingSpeciesId
+          ?? getFactionFoundingSpeciesId(relevantFactionId)
+        : null;
+      const foundingSpeciesName = foundingSpeciesId
+        ? ctx.state.species.find((species) => species.id === foundingSpeciesId)?.name ?? foundingSpeciesId
+        : null;
+      const colonizationEligibility = relevantFactionId >= 0
+        ? getFactionPlanetColonizationEligibility(ctx, relevantFactionId, planetState.id)
+        : null;
+      return {
+        starId: planetState.starId,
+        starName: star.name,
+        ownerId: planetState.ownerId ?? -1,
+        systemOwnerId,
+        planet: partial.planet,
+        planetState: partial.planetState,
+        foundingSpeciesId,
+        foundingSpeciesName,
+        foundingSpeciesHabitability: colonizationEligibility?.foundingSpeciesHabitability ?? null,
+        colonizationEligibility: colonizationEligibility ?? undefined,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+}
+
 export function createVisibleDetailState(ctx: RuntimeContext, perspective: GalaxyPerspective) {
   const visibleState = createVisibleState(ctx, perspective);
   const fleets = getVisibleFullFleets(ctx, perspective);
@@ -636,42 +675,7 @@ export function createDetailPayload(
 
   if (scope === "planetManager") {
     const detailState = createVisibleDetailState(ctx, perspective);
-    const ownerId = perspective.mode === "faction" ? perspective.factionId : null;
-    const planets = ctx.state.planetStates
-      .filter((planetState) => ownerId === null || planetState.ownerId === ownerId || (ctx.state.starOwnership[planetState.starId] ?? -1) === ownerId)
-      .filter((planetState) => canAccessPlanet(ctx, perspective, planetState))
-      .map((planetState) => {
-        const star = ctx.state.stars[planetState.starId];
-        const planet = getPlanetConfig(ctx, planetState);
-        if (!star || !planet) return null;
-        const partial = createPartialPlanetDetail(ctx, perspective, planetState, planet);
-        if (!partial) return null;
-        const systemOwnerId = ctx.state.starOwnership[planetState.starId] ?? -1;
-        const relevantFactionId = ownerId ?? systemOwnerId;
-        const foundingSpeciesId = relevantFactionId >= 0
-          ? ctx.state.factions.find((faction) => faction.id === relevantFactionId)?.foundingSpeciesId
-            ?? getFactionFoundingSpeciesId(relevantFactionId)
-          : null;
-        const foundingSpeciesName = foundingSpeciesId
-          ? ctx.state.species.find((species) => species.id === foundingSpeciesId)?.name ?? foundingSpeciesId
-          : null;
-        const colonizationEligibility = relevantFactionId >= 0
-          ? getFactionPlanetColonizationEligibility(ctx, relevantFactionId, planetState.id)
-          : null;
-        return {
-          starId: planetState.starId,
-          starName: star.name,
-          ownerId: planetState.ownerId ?? -1,
-          systemOwnerId,
-          planet: partial.planet,
-          planetState: partial.planetState,
-          foundingSpeciesId,
-          foundingSpeciesName,
-          foundingSpeciesHabitability: colonizationEligibility?.foundingSpeciesHabitability ?? null,
-          colonizationEligibility: colonizationEligibility ?? undefined,
-        };
-      })
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+    const planets = createPlanetManagerEntries(ctx, perspective);
     const payload = {
       planets,
       leaders: detailState.leaders,

@@ -1,10 +1,10 @@
 import { STARBASE_SHIP_DEFINITIONS } from "../../src/data/Starbase";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 
 const MILITARY = new Set(["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"]);
 /** Potential threat uses currently visible forces near our borders, never stale
  * sightings as proof of an immediate danger or private opponent designs. */
-export function hasVisibleMilitaryThreat(observation: AiObservation): boolean {
+export function hasVisibleMilitaryThreat(observation: PlannerObservation): boolean {
   const owners = new Map(observation.snapshot.starOwnership);
   const borders = new Set(observation.snapshot.hyperlanes.flatMap(([a, b]) => owners.get(a) === observation.factionId ? [a, b]
     : owners.get(b) === observation.factionId ? [a, b] : []));
@@ -19,7 +19,7 @@ export function hasVisibleMilitaryThreat(observation: AiObservation): boolean {
     && power(fleet.ownerId, fleet.shipIds) > Math.max(100, ownPower * 1.25));
 }
 
-export function hasPeaceExpansionGoal(observation: AiObservation): boolean {
+export function hasPeaceExpansionGoal(observation: PlannerObservation): boolean {
   if (observation.diplomacy.countries.some((country) => country.atWar) || hasVisibleMilitaryThreat(observation)) return false;
   if (!observation.fleets.ships.some((ship) => ship.ownerId === observation.factionId && ship.shipKind === "constructionShip" && ship.hull > 0)) return false;
   const owners = new Map(observation.snapshot.starOwnership), known = new Set(observation.snapshot.knownStarIds);
@@ -45,7 +45,7 @@ export function hasPeaceExpansionGoal(observation: AiObservation): boolean {
 
 /** Local objectives use remembered public defenses, with a reserve for unseen
  * reinforcements. Missing observations never imply an undefended system. */
-export function localWarOpportunities(observation: AiObservation) {
+export function localWarOpportunities(observation: PlannerObservation) {
   const { factionId, snapshot, fleets, diplomacy } = observation;
   const owners = new Map(snapshot.starOwnership);
   const targets = new Set(snapshot.hyperlanes.flatMap(([a, b]) => owners.get(a) === factionId && (owners.get(b) ?? -1) >= 0 && owners.get(b) !== factionId ? [b]

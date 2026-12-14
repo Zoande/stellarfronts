@@ -1,7 +1,7 @@
 import { RESOURCE_KINDS, PLANET_DEFENSE_BUILDING_DEFINITIONS, getPlanetBuildingKind, type ResourceCounts } from "../../src/data/Economy";
 import { OUTPOST_CONSTRUCTION_COST, STARBASE_BUILDING_DEFINITIONS, STARBASE_LEVEL_DEFINITIONS } from "../../src/data/Starbase";
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import { getAiCandidates } from "./ai-candidates";
 import type { GameAction } from "./actions";
 import type { ActiveEpisode } from "./types";
@@ -16,12 +16,12 @@ const PROJECTS = new Set(["buildDistrict", "buildPlanetBuilding", "upgradePlanet
 
 /** Counterfactual affordability is advisory only. Real commands and actual
  * reserve checks still use the original detached observation and inventory. */
-export function projectPlanningView(observation: AiObservation): AiObservation {
+export function projectPlanningView(observation: PlannerObservation): PlannerObservation {
   return { ...observation, snapshot: { ...observation.snapshot, factionEconomies: observation.snapshot.factionEconomies.map((entry) => entry.factionId === observation.factionId
     ? { ...entry, stockpiles: Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, 1e12])) as ResourceCounts } : entry) } };
 }
 
-function projectUpkeep(observation: AiObservation, project: GameAction): Partial<ResourceCounts> {
+function projectUpkeep(observation: PlannerObservation, project: GameAction): Partial<ResourceCounts> {
   const change = developmentForecast(observation, project);
   if (change) return Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, -change[resource]]));
   if (project.type === "buildStarbaseShip" || project.type === "buildPlanetShip") {
@@ -39,7 +39,7 @@ function projectUpkeep(observation: AiObservation, project: GameAction): Partial
 
 /** Relative to ordinary consumption and protected stocks, not resource units
  * alone. A large mineral stock still has value when it funds the next outpost. */
-export function resourceAllocation(observation: AiObservation) {
+export function resourceAllocation(observation: PlannerObservation) {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId)!;
   const expansion = hasPeaceExpansionGoal(observation);
   const pending = aiResourceReserve(observation, undefined, true);
@@ -57,7 +57,7 @@ export function resourceAllocation(observation: AiObservation) {
  * can give way to research or less abundant production without a shortage.
  * Keeping profitable output is preferable to disabling it merely to flatten
  * stockpiles, so require a useful worker transfer and sustainable trade. */
-export function activeAllocationAction(observation: AiObservation, episode: ActiveEpisode): GameAction | undefined {
+export function activeAllocationAction(observation: PlannerObservation, episode: ActiveEpisode): GameAction | undefined {
   if (!episode.managedJobLocks?.length) return;
   const allocation = resourceAllocation(observation);
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId)!;
@@ -83,7 +83,7 @@ export function activeAllocationAction(observation: AiObservation, episode: Acti
  * useful even when every commodity is positive. Forecasts must retain basic
  * reserves or profitable recurring trade; speculative unlimited-stock plans
  * are never enough to authorize an otherwise harmful project. */
-export function activeInvestmentProject(observation: AiObservation, episode: ActiveEpisode): GameAction | undefined {
+export function activeInvestmentProject(observation: PlannerObservation, episode: ActiveEpisode): GameAction | undefined {
   if (!tradeBudget(observation).sustainable) return;
   const projected = projectPlanningView(observation), candidates = getAiCandidates(projected);
   const ordinary = decidePassive(projected, structuredClone(episode), true, candidates).find(({ action }) => PROJECTS.has(action.type))?.action;
@@ -122,7 +122,7 @@ export function activeInvestmentProject(observation: AiObservation, episode: Act
 /** Convert genuinely available surplus into the selected project. Reserve its
  * inputs, existing queues, six months of forecast deficits and peace expansion
  * funds before selling. A single real trade is issued per decision. */
-export function fundActiveProject(observation: AiObservation, project: GameAction): GameAction | undefined {
+export function fundActiveProject(observation: PlannerObservation, project: GameAction): GameAction | undefined {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId)!;
   const extra = projectUpkeep(observation, project);
   if (!tradeBudget(observation, extra).sustainable) return;

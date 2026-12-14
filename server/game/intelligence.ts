@@ -1029,6 +1029,12 @@ export function getKnownLanePairs(state: GameState, factionId: number): Array<[n
   return Object.values(getStore(state, factionId).lanes).map((lane) => [...lane.value] as [number, number]);
 }
 
+/** The map includes current and last-known positive reports of habitation. */
+export function hasKnownHabitation(state: GameState, factionId: number, planetId: string): boolean {
+  ensureEvaluation(state, factionId);
+  return getStore(state, factionId).entities[intelEntityKey("planet", planetId)]?.fields.isHabited?.value === true;
+}
+
 export function getKnownSystemOwner(state: GameState, factionId: number, starId: number): number {
   ensureEvaluation(state, factionId);
   const owner = getStore(state, factionId).entities[intelEntityKey("system", starId)]?.fields.ownerId;

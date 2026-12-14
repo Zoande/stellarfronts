@@ -1,5 +1,5 @@
 import { countPlanetShipyards } from "../../src/data/Economy";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import type { GameAction } from "./actions";
 import { tradeBudget } from "./active-trade";
 import { localWarOpportunities, hasPeaceExpansionGoal, hasVisibleMilitaryThreat } from "./active-strategy";
@@ -34,7 +34,7 @@ export interface AiDecisionRecord {
 }
 /** Laboratory-only diagnostics, computed from the same restricted observation.
  * Candidate counts are advisory; selected actions are the planner's actual output. */
-export function aiDecisionRecord(observation: AiObservation, mode: AiDecisionRecord["mode"], selected: GameAction[], warTag: boolean, episode: object): AiDecisionRecord {
+export function aiDecisionRecord(observation: PlannerObservation, mode: AiDecisionRecord["mode"], selected: GameAction[], warTag: boolean, episode: object): AiDecisionRecord {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId)!;
   const candidates = getAiCandidates(observation);
   const navy = observation.fleets.fleets.filter((fleet) => fleet.ownerId === observation.factionId && !fleet.stationaryPlanetId && !fleet.stationaryStarbaseId)

@@ -192,7 +192,7 @@ import {
 } from "./game/economy-tick";
 import { normalizeResourceCounts, normalizeStarbase, syncFleetMembership, syncSystemOwnershipFromStarbases, fleetHasConstructionShip, getFleetColonizationShip, syncShipsForDesign, normalizeSpeciesRightsForFactions, assignFoundingSpeciesToOwnedPops, getFactionFoundingSpeciesId } from "./game/state-normalization";
 import { decodeClientCommand } from "./game/client-command-codec";
-import { createAiObservation } from "./game/ai-observation";
+import { createAiObservation, createPlannerObservation } from "./game/ai-observation";
 import { CARETAKER_AFK_MS, createCaretakerEpisode, decideCaretaker } from "./game/caretaker";
 import {
   applyMutationEffects,
@@ -3650,8 +3650,9 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
     }
     const previous = mode === "active" ? activeEpisodes[factionId] : mode === "passive" ? passiveEpisodes[factionId] : episodes[factionId];
     if (previous && ctx.state.clock.year + 1e-9 < previous.nextDecisionYear) continue;
-    const observation = createAiObservation(ctx, factionId);
-    options.onAiObservation?.(observation);
+    const fullObservation = options.onAiObservation && createAiObservation(ctx, factionId);
+    if (fullObservation) options.onAiObservation?.(fullObservation);
+    const observation = fullObservation ?? createPlannerObservation(ctx, factionId);
     const episode = previous ?? (mode === "active"
       ? activeEpisodes[factionId] = createActiveEpisode(observation, membership ? accountId : null, lastActivityAt, realNow)
       : mode === "passive"

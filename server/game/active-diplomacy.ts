@@ -1,4 +1,4 @@
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import type { ActiveEpisode } from "./types";
 import { countPlanetShipyards } from "../../src/data/Economy";
 import { countStarbaseShipyards, type StarbaseShipQueueItem } from "../../src/data/Starbase";
@@ -21,7 +21,7 @@ function soonArmyPower(queue: StarbaseShipQueueItem[], slots: number): number {
   return power;
 }
 
-function promisingInvasion(observation: AiObservation, rival: number): boolean {
+function promisingInvasion(observation: PlannerObservation, rival: number): boolean {
   const ground = groundAssessment(observation), owners = new Map(observation.snapshot.starOwnership);
   const targets = ground.targets.filter((target) => target.ownerId === rival && owners.get(target.starId) === observation.factionId);
   if (!targets.length) return false;
@@ -45,7 +45,7 @@ function promisingInvasion(observation: AiObservation, rival: number): boolean {
 }
 
 /** Remember only our own borders, never the private global pre-war map. */
-export function rememberWarBorders(observation: AiObservation, episode: ActiveEpisode) {
+export function rememberWarBorders(observation: PlannerObservation, episode: ActiveEpisode) {
   const own = observation.snapshot.starOwnership.filter(([, owner]) => owner === observation.factionId).map(([starId]) => starId);
   const baselines = episode.warBaselineSystems ??= {};
   for (const war of observation.diplomacy.wars.filter((entry) => !entry.endedAtYear && [entry.attackerFactionId, entry.defenderFactionId].includes(observation.factionId))) {
@@ -55,7 +55,7 @@ export function rememberWarBorders(observation: AiObservation, episode: ActiveEp
   }
 }
 
-export function peaceAssessment(observation: AiObservation, episode: ActiveEpisode, rival: number, solvent: boolean, hasNavy: boolean) {
+export function peaceAssessment(observation: PlannerObservation, episode: ActiveEpisode, rival: number, solvent: boolean, hasNavy: boolean) {
   const war = observation.diplomacy.wars.find((entry) => !entry.endedAtYear && [entry.attackerFactionId, entry.defenderFactionId].includes(rival)
     && [entry.attackerFactionId, entry.defenderFactionId].includes(observation.factionId));
   const owners = new Map(observation.snapshot.starOwnership);

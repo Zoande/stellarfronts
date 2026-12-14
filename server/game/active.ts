@@ -5,7 +5,7 @@ import { getPlanetBuildingKind, getUnlockedPlanetDefenseSlots } from "../../src/
 import { getRequiredTechIdsForPlanetDefenseBuilding } from "../../src/data/Technology";
 import { activeArmyRecruitment, activeGroundOrders, groundAssessment } from "./active-ground";
 import { ARMY_TOTAL_CREW_DEMAND, getArmyCurrentPower, getArmyHabitabilityMultiplier } from "../../src/data/Armies";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import { getAiCandidates, isAiFleetReady } from "./ai-candidates";
 import type { GameAction } from "./actions";
 import type { CaretakerDecision } from "./caretaker";
@@ -20,19 +20,19 @@ export const ACTIVE_AFK_MS = 7 * 24 * 60 * 60 * 1000;
 export const ACTIVE_UNCLAIMED_MS = 72 * 60 * 60 * 1000;
 const MILITARY = new Set(["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"]);
 
-export function createActiveEpisode(observation: AiObservation, accountId: number | null, lastActivityAt: number, realNow: number): ActiveEpisode {
+export function createActiveEpisode(observation: PlannerObservation, accountId: number | null, lastActivityAt: number, realNow: number): ActiveEpisode {
   return { ...createPassiveEpisode(observation, accountId, lastActivityAt, realNow),
     nextWarYear: observation.snapshot.clock.year, nextDiplomacyYear: observation.snapshot.clock.year,
     nextArmyYear: observation.snapshot.clock.year, exploredStarIds: [] };
 }
 
 /** A deliberately rough estimate from remembered hulls, never hidden rival designs or queues. */
-function strength(observation: AiObservation, fleet: ServerFleet): number {
+function strength(observation: PlannerObservation, fleet: ServerFleet): number {
   return observation.fleets.ships.filter((ship) => fleet.shipIds.includes(ship.id) && MILITARY.has(ship.shipKind))
     .reduce((sum, ship) => sum + Math.max(0, ship.hull) + Math.max(0, ship.armor) + Math.max(0, ship.shield), 0);
 }
 
-export function decideActive(observation: AiObservation, episode: ActiveEpisode, allowWarDeclarations = false, allowPeace = true): CaretakerDecision[] {
+export function decideActive(observation: PlannerObservation, episode: ActiveEpisode, allowWarDeclarations = false, allowPeace = true): CaretakerDecision[] {
   const { factionId, snapshot, fleets, diplomacy } = observation;
   const year = snapshot.clock.year;
   const owners = new Map(snapshot.starOwnership);

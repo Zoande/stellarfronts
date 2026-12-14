@@ -3,7 +3,7 @@ import { ARMY_POPULATION_PER_CAP, ARMY_TOTAL_CREW_DEMAND, ARMY_TYPE_DEFINITIONS,
 import { countPlanetShipyards, getPlanetBuildingKind, isPlanetBuildingEnabled, RESOURCE_KINDS, type PlanetState } from "../../src/data/Economy";
 import { PlanetType } from "../../src/data/StarMap";
 import type { IntelEntityView } from "../../src/data/Intelligence";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import type { ActiveEpisode } from "./types";
 import type { GameAction } from "./actions";
 import { isAiFleetReady, isAiOwnedStarbase, type AiCandidates } from "./ai-candidates";
@@ -19,7 +19,7 @@ function value<T>(entity: IntelEntityView, key: string, fallback: T): T {
 
 /** These are estimates from player intelligence, never authoritative enemy armies.
  * A missing building observation is uncertainty, not proof of zero garrisons. */
-export function groundAssessment(observation: AiObservation, prepareConquests = false) {
+export function groundAssessment(observation: PlannerObservation, prepareConquests = false) {
   const { snapshot, factionId, fleets } = observation;
   const enemies = new Set(observation.diplomacy.countries.filter((country) => country.atWar).map((country) => country.faction.id));
   const navy = fleets.ships.filter((ship) => ship.ownerId === factionId && ARMED.has(ship.shipKind) && ship.shipKind !== "defensePlatform")
@@ -55,7 +55,7 @@ export function groundAssessment(observation: AiObservation, prepareConquests = 
 }
 
 /** All orders still pass the normal player command validators. */
-export function activeGroundOrders(observation: AiObservation, candidates: AiCandidates, occupied: Set<string>, prepareConquests = false, blockedRoutes: Record<string, number> = {}): GameAction[] {
+export function activeGroundOrders(observation: PlannerObservation, candidates: AiCandidates, occupied: Set<string>, prepareConquests = false, blockedRoutes: Record<string, number> = {}): GameAction[] {
   const { snapshot, factionId, fleets } = observation;
   const assessment = groundAssessment(observation, prepareConquests), owners = new Map(snapshot.starOwnership);
   const enemies = new Set(observation.diplomacy.countries.filter((country) => country.atWar).map((country) => country.faction.id));
@@ -140,7 +140,7 @@ export function activeGroundOrders(observation: AiObservation, candidates: AiCan
   return actions;
 }
 
-export function activeArmyRecruitment(observation: AiObservation, episode: ActiveEpisode, prepareConquests = false): GameAction | undefined {
+export function activeArmyRecruitment(observation: PlannerObservation, episode: ActiveEpisode, prepareConquests = false): GameAction | undefined {
   const { snapshot, factionId, fleets } = observation;
   const assessment = groundAssessment(observation, prepareConquests);
   if (!assessment.requiredAttack || snapshot.clock.year < (episode.nextArmyYear ?? -Infinity)) return;

@@ -4,7 +4,7 @@ import { getRequiredTechIdsForBuilding, getRequiredTechIdsForBuildingLevel, getR
 import { OUTPOST_CONSTRUCTION_COST, countStarbaseShipyards, getStarbaseShipConstructionCostMultiplier, STARBASE_BUILDING_DEFINITIONS } from "../../src/data/Starbase";
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
 import type { GameAction } from "./actions";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import type { ServerFleet } from "../../src/game/GameProtocol";
 
 /** Completed travel normally ends in orbit, which can accept ordinary orders. */
@@ -24,7 +24,7 @@ export function isAiFleetReady(fleet: ServerFleet): boolean {
 
 /** Actual owned bases have current owner intelligence. Remembered ownership
  * after losing sensors is useful enemy intel, but cannot authorize purchases. */
-export function isAiOwnedStarbase(observation: AiObservation, base: { id: string; ownerId: number }): boolean {
+export function isAiOwnedStarbase(observation: PlannerObservation, base: { id: string; ownerId: number }): boolean {
   const owner = observation.snapshot.intelligence.entities.find((entity) => entity.kind === "starbase" && entity.id === base.id)?.fields.ownerId;
   return base.ownerId === observation.factionId && owner?.status === "current" && owner.value === observation.factionId;
 }
@@ -41,7 +41,7 @@ export interface AiCandidates {
 }
 
 /** Advisory candidates, computed only from detached observations and public catalogs. */
-export function getAiCandidates(observation: AiObservation): AiCandidates {
+export function getAiCandidates(observation: PlannerObservation): AiCandidates {
   const { factionId, snapshot, fleets, planets } = observation;
   const result: AiCandidates = { economy: [], research: [], repairs: [], movement: [], expansion: [], colonization: [], ships: [], infrastructure: [] };
   const economy = snapshot.factionEconomies.find((e) => e.factionId === factionId);

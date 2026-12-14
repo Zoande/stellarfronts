@@ -5,7 +5,7 @@ import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
 import { OUTPOST_CONSTRUCTION_COST, STARBASE_BUILDING_DEFINITIONS } from "../../src/data/Starbase";
 import { TECHNOLOGY_BY_ID } from "../../src/data/Technology";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import { getAiCandidates, isAiOwnedStarbase } from "./ai-candidates";
 import type { GameAction } from "./actions";
 import { createCaretakerEpisode, decideCaretaker } from "./caretaker";
@@ -21,17 +21,17 @@ export const PASSIVE_OUTPOST_DAYS = 90;
 export const PASSIVE_COLONY_DAYS = 360;
 const MILITARY_KINDS = new Set(["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"]);
 
-export function createPassiveEpisode(observation: AiObservation, accountId: number | null, lastActivityAt: number, realNow: number): PassiveEpisode {
+export function createPassiveEpisode(observation: PlannerObservation, accountId: number | null, lastActivityAt: number, realNow: number): PassiveEpisode {
   return { ...createCaretakerEpisode(observation, accountId ?? -1, lastActivityAt, realNow),
     source: accountId === null ? "unclaimed" : "afk", nextOutpostYear: observation.snapshot.clock.year,
     nextColonyYear: observation.snapshot.clock.year, nextDevelopmentYear: observation.snapshot.clock.year, nextShipYear: observation.snapshot.clock.year };
 }
 
-function economyOf(observation: AiObservation) {
+function economyOf(observation: PlannerObservation) {
   return observation.snapshot.factionEconomies.find((economy) => economy.factionId === observation.factionId);
 }
 
-export function aiActionCost(observation: AiObservation, action: GameAction): Partial<ResourceCounts> {
+export function aiActionCost(observation: PlannerObservation, action: GameAction): Partial<ResourceCounts> {
   if (action.type === "buildDistrict") return DISTRICT_COSTS[action.districtKind];
   if (action.type === "buildPlanetDefenseBuilding") return PLANET_DEFENSE_BUILDING_DEFINITIONS[action.buildingKind].levels[1].cost;
   if (action.type === "queueArmyRecruitment") return ARMY_TYPE_DEFINITIONS[action.armyTypeId].cost;
@@ -53,7 +53,7 @@ export function aiActionCost(observation: AiObservation, action: GameAction): Pa
 }
 
 /** Elective growth retains construction funds and six months of recurring deficits. */
-export function affordableWithReserve(observation: AiObservation, action: GameAction, tradeBacked = false): boolean {
+export function affordableWithReserve(observation: PlannerObservation, action: GameAction, tradeBacked = false): boolean {
   const economy = economyOf(observation);
   if (!economy) return false;
   const cost = aiActionCost(observation, action);
@@ -63,7 +63,7 @@ export function affordableWithReserve(observation: AiObservation, action: GameAc
 
 /** Shared by execution planning and project funding, including all outstanding
  * ship construction installments rather than only their five-percent deposit. */
-export function aiResourceReserve(observation: AiObservation, action?: GameAction, tradeBacked = false): ResourceCounts {
+export function aiResourceReserve(observation: PlannerObservation, action?: GameAction, tradeBacked = false): ResourceCounts {
   const economy = economyOf(observation)!;
   const cost = action ? aiActionCost(observation, action) : {};
   const importBacked = tradeBacked && hasTradeLiquidity(observation, {}, cost);
@@ -78,7 +78,7 @@ export function aiResourceReserve(observation: AiObservation, action?: GameActio
     + Math.max(floors[resource] ?? 0, -economy.monthlyDelta[resource] * (importBacked && resource !== "energy" ? 2 : 6))])) as ResourceCounts;
 }
 
-function healthy(observation: AiObservation, active = false): boolean {
+function healthy(observation: PlannerObservation, active = false): boolean {
   const economy = economyOf(observation);
   return !!economy && (["energy", "minerals", "food", "goods", "alloys"] as const).every((resource) =>
     economy.stockpiles[resource] > 0 && (economy.monthlyDelta[resource] >= 0
@@ -87,7 +87,7 @@ function healthy(observation: AiObservation, active = false): boolean {
       && entry.planetState.economy.populationDecline.active && entry.planetState.economy.populationDecline.cause === "famine");
 }
 
-function researchAction(observation: AiObservation, candidates: ReturnType<typeof getAiCandidates>): GameAction | undefined {
+function researchAction(observation: PlannerObservation, candidates: ReturnType<typeof getAiCandidates>): GameAction | undefined {
   const technology = observation.snapshot.technologies.find((entry) => entry.factionId === observation.factionId);
   if (technology?.technologies.some((entry) => entry.id === technology.activeTechId && !entry.completed)) return;
   const economy = economyOf(observation);
@@ -100,7 +100,7 @@ function researchAction(observation: AiObservation, candidates: ReturnType<typeo
   })[0];
 }
 
-function fundFamineConstruction(observation: AiObservation, candidates: ReturnType<typeof getAiCandidates>): GameAction | undefined {
+function fundFamineConstruction(observation: PlannerObservation, candidates: ReturnType<typeof getAiCandidates>): GameAction | undefined {
   const economy = economyOf(observation);
   const cost = DISTRICT_COSTS.agriculture;
   const owned = observation.planets.planets.filter((entry) => entry.planetState.ownerId === observation.factionId && entry.planetState.isHabited);
@@ -121,7 +121,7 @@ function fundFamineConstruction(observation: AiObservation, candidates: ReturnTy
   return { type: "marketTrade", resourceId: "food", tradeType: "buy", amount };
 }
 
-function developmentAction(observation: AiObservation, candidates: ReturnType<typeof getAiCandidates>, active = false): GameAction | undefined {
+function developmentAction(observation: PlannerObservation, candidates: ReturnType<typeof getAiCandidates>, active = false): GameAction | undefined {
   const economy = economyOf(observation);
   if (!economy) return;
   {
@@ -172,7 +172,7 @@ function developmentAction(observation: AiObservation, candidates: ReturnType<ty
 }
 
 /** Includes player queues and accepted receipts whose intelligence has not caught up. */
-function pendingShips(observation: AiObservation, episode: PassiveEpisode) {
+function pendingShips(observation: PlannerObservation, episode: PassiveEpisode) {
   const queue = new Map<string, { shipKind: string; designId: string | null }>();
   for (const item of [
     ...observation.fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base)).flatMap((base) => base.shipQueue),
@@ -184,7 +184,7 @@ function pendingShips(observation: AiObservation, episode: PassiveEpisode) {
   return [...queue.values()];
 }
 
-function shipAction(observation: AiObservation, episode: PassiveEpisode, candidates: ReturnType<typeof getAiCandidates>, active = false): CaretakerDecision | undefined {
+function shipAction(observation: PlannerObservation, episode: PassiveEpisode, candidates: ReturnType<typeof getAiCandidates>, active = false): CaretakerDecision | undefined {
   const pending = pendingShips(observation, episode);
   if (pending.length >= 2) return;
   const ownShips = observation.fleets.ships.filter((ship) => ship.ownerId === observation.factionId && ship.hull > 0);
@@ -232,7 +232,7 @@ function shipAction(observation: AiObservation, episode: PassiveEpisode, candida
 }
 
 /** Passive controllers only receive the same detached country information as players. */
-export function decidePassive(observation: AiObservation, episode: PassiveEpisode, active = false, candidates = getAiCandidates(observation)): CaretakerDecision[] {
+export function decidePassive(observation: PlannerObservation, episode: PassiveEpisode, active = false, candidates = getAiCandidates(observation)): CaretakerDecision[] {
   const year = observation.snapshot.clock.year;
   let decisions = decideCaretaker(observation, episode, candidates).filter(({ action }) =>
     action.type !== "buildStarbase" && action.type !== "buildStarbaseShip" && action.type !== "buildPlanetShip");

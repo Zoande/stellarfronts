@@ -4,14 +4,14 @@ import { getStarbaseShipConstructionCostMultiplier } from "../../src/data/Starba
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { GameAction } from "./actions";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import { getAiCandidates, isAiFleetAvailable, isAiFleetReady } from "./ai-candidates";
 import type { CaretakerEpisode, RuntimeContext } from "./types";
 
 export const CARETAKER_AFK_MS = 48 * 60 * 60 * 1000;
 
 /** Owned, observed ships at activation are the hard replacement ceiling. */
-export function createCaretakerEpisode(observation: AiObservation, accountId: number, lastActivityAt: number, realNow: number): CaretakerEpisode {
+export function createCaretakerEpisode(observation: PlannerObservation, accountId: number, lastActivityAt: number, realNow: number): CaretakerEpisode {
   const ships = new Map(observation.fleets.ships.filter((ship) => ship.ownerId === observation.factionId).map((ship) => [ship.id, ship]));
   return {
     accountId, startedAt: realNow, lastActivityAt, nextDecisionYear: observation.snapshot.clock.year,
@@ -38,14 +38,14 @@ export function registerCaretakerShipCompletion(ctx: RuntimeContext, queueItemId
   }
 }
 
-function currentEnemyFleetIds(observation: AiObservation): Set<string> {
+function currentEnemyFleetIds(observation: PlannerObservation): Set<string> {
   return new Set(observation.snapshot.intelligence.entities
     .filter((entity) => entity.kind === "fleet" && entity.fields.existence?.status === "current" && entity.fields.existence.value === true
       && entity.fields.ownerId?.status === "current" && entity.fields.currentStarId?.status === "current")
     .map((entity) => entity.id));
 }
 
-function economyAction(observation: AiObservation, candidates: ReturnType<typeof getAiCandidates>): GameAction | null {
+function economyAction(observation: PlannerObservation, candidates: ReturnType<typeof getAiCandidates>): GameAction | null {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId);
   if (!economy) return null;
   const needs = RESOURCE_KINDS
@@ -99,7 +99,7 @@ function economyAction(observation: AiObservation, candidates: ReturnType<typeof
   return null;
 }
 
-function replacementAction(observation: AiObservation, episode: CaretakerEpisode): { action: GameAction; fleetId: string } | null {
+function replacementAction(observation: PlannerObservation, episode: CaretakerEpisode): { action: GameAction; fleetId: string } | null {
   const confirmedLost = new Set(observation.fleets.combatReports.filter((report) => report.ownerId === observation.factionId)
     .flatMap((report) => report.shipsLost));
   for (const entity of observation.snapshot.intelligence.entities) {
@@ -155,7 +155,7 @@ function replacementAction(observation: AiObservation, episode: CaretakerEpisode
 export interface CaretakerDecision { action: GameAction; replacementForFleetId?: string }
 
 /** A deterministic, deliberately conservative policy over detached faction information. */
-export function decideCaretaker(observation: AiObservation, episode: CaretakerEpisode, candidates = getAiCandidates(observation)): CaretakerDecision[] {
+export function decideCaretaker(observation: PlannerObservation, episode: CaretakerEpisode, candidates = getAiCandidates(observation)): CaretakerDecision[] {
   const { factionId, snapshot, fleets } = observation;
   const decisions: CaretakerDecision[] = [];
   const owners = new Map(snapshot.starOwnership);

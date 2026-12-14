@@ -4,7 +4,7 @@ import { hasTradeLiquidity, tradeBudget } from "./active-trade";
 import { calculatePlanetEconomy, createPlanetBuildingState, DISTRICT_COSTS, DISTRICT_BUILD_DAYS, getEffectivePlanetDistrictLimits, getQueuedDistrictCount, getPlanetBuildingKind, getPlanetBuildingLevel, isBuildingCompatible, RESOURCE_KINDS } from "../../src/data/Economy";
 import type { PlanetState, ResourceKind } from "../../src/data/Economy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import type { AiCandidates } from "./ai-candidates";
 import type { GameAction } from "./actions";
 import type { PassiveEpisode } from "./types";
@@ -18,7 +18,7 @@ export const jobLockKey = (action: JobLock) => JSON.stringify([action.planetId, 
 
 /** Job locks retain the currently staffed species allocations, exactly as the
  * player command does. They cannot directly fill an empty job. */
-export function workforceForecast(observation: AiObservation, action: JobLock, next?: GameAction) {
+export function workforceForecast(observation: PlannerObservation, action: JobLock, next?: GameAction) {
   const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
   if (!entry) return;
   const planet = structuredClone(entry.planetState), before = calculatePlanetEconomy(planet);
@@ -61,7 +61,7 @@ function applyDevelopment(planet: PlanetState, action: GameAction): boolean {
   return true;
 }
 
-export function developmentForecast(observation: AiObservation, action: GameAction) {
+export function developmentForecast(observation: PlannerObservation, action: GameAction) {
   if (action.type !== "buildDistrict" && action.type !== "buildPlanetBuilding" && action.type !== "upgradePlanetBuilding" && action.type !== "setUrbanSubDistrict") return;
   const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
   if (!entry) return;
@@ -73,7 +73,7 @@ export function developmentForecast(observation: AiObservation, action: GameActi
 
 /** Preserve essential staff before construction adds higher-priority job slots.
  * The next decision forecasts the project again with the accepted lock. */
-export function protectDevelopmentWorkforce(observation: AiObservation, project: GameAction): JobLock | undefined {
+export function protectDevelopmentWorkforce(observation: PlannerObservation, project: GameAction): JobLock | undefined {
   const estimate = developmentForecast(observation, project);
   if (!estimate || !("planetId" in project)) return;
   const economy = observation.snapshot.factionEconomies.find((item) => item.factionId === observation.factionId);
@@ -89,7 +89,7 @@ export function protectDevelopmentWorkforce(observation: AiObservation, project:
   }
 }
 
-export function improvesProduction(observation: AiObservation, action: GameAction, resource: ResourceKind): boolean {
+export function improvesProduction(observation: PlannerObservation, action: GameAction, resource: ResourceKind): boolean {
   const economy = observation.snapshot.factionEconomies.find((item) => item.factionId === observation.factionId);
   const change = developmentForecast(observation, action);
   return !!economy && !!change && change[resource] > 1 && BASIC.every((input) => change[input] >= 0
@@ -99,7 +99,7 @@ export function improvesProduction(observation: AiObservation, action: GameActio
 
 /** Marginal forecast from our own visible planet and public rules, not rival state.
  * Government/species modifiers can change the estimate; reserves provide a margin. */
-function toggleForecast(observation: AiObservation, action: Toggle) {
+function toggleForecast(observation: PlannerObservation, action: Toggle) {
   const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
   if (!entry) return;
   const planet = structuredClone(entry.planetState);
@@ -114,7 +114,7 @@ function toggleForecast(observation: AiObservation, action: Toggle) {
 
 /** Preserve strategic output, fund lasting supply, and shed optional demand when
  * inputs run out. Only buildings paused by this episode may be restarted. */
-export function economicRecoveryAction(observation: AiObservation, episode: PassiveEpisode, candidates: AiCandidates): GameAction | undefined {
+export function economicRecoveryAction(observation: PlannerObservation, episode: PassiveEpisode, candidates: AiCandidates): GameAction | undefined {
   const economy = observation.snapshot.factionEconomies.find((item) => item.factionId === observation.factionId);
   if (!economy) return;
   const atWar = observation.diplomacy.countries.some((country) => country.atWar);

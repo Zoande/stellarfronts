@@ -5,7 +5,7 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { createGameCore } from "./game-runtime";
 import { createHeadlessGame, createMemoryAuth, stateDigest, type GameCheckpoint } from "./game/headless-game";
-import { createAiObservation } from "./game/ai-observation";
+import { createAiObservation, createPlannerObservation } from "./game/ai-observation";
 import { createActiveEpisode, decideActive } from "./game/active";
 import { processEconomyHours } from "./game/economy-tick";
 import { refreshIntelligence } from "./game/intelligence";
@@ -48,6 +48,7 @@ bench("intel projected", () => refreshIntelligence(state, true));
 bench("intel remembered", () => refreshIntelligence(state));
 const observe = () => state.factions.map(({ id }) => createAiObservation(ctx, id));
 bench("observe all", observe);
+bench("planner observations", () => state.factions.map(({ id }) => createPlannerObservation(ctx, id)));
 const views = observe();
 bench("plan all", () => {
   for (const view of views) decideActive(view, createActiveEpisode(view, null, 0, 0), true);

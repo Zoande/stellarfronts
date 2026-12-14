@@ -2,9 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createGameCore } from "../game-runtime";
 import { createHeadlessGame, createMemoryAuth, stateDigest } from "../game/headless-game";
-import { createAiObservation } from "../game/ai-observation";
+import { createAiObservation, createPlannerObservation, type PlannerObservation } from "../game/ai-observation";
 import { createActiveEpisode, decideActive } from "../game/active";
-import { getIntelEntityView, withIntelViewAssembly } from "../game/intelligence";
+import { createPassiveEpisode, decidePassive } from "../game/passive";
+import { createCaretakerEpisode, decideCaretaker } from "../game/caretaker";
+import { getIntelEntityView, withIntelViewAssembly, refreshIntelligence } from "../game/intelligence";
 
 test("scoped views preserve full observations and compact observations preserve decisions", () => {
   const checkpoint = createHeadlessGame({ worldSeed: 19, initialWorld: { starCount: 12, factionCount: 3 } }).exportCheckpoint();
@@ -32,4 +34,45 @@ test("scoped views preserve full observations and compact observations preserve 
   if (population.status !== "unknown") population.value = 0;
   const fresh = getIntelEntityView(core.context.state, 0, "planet", planet.id)!.fields.population;
   assert.notEqual(fresh.status !== "unknown" ? fresh.value : undefined, 0, "ordinary client views remain detached after a failed assembly");
+});
+
+test("every planning value comes from the human view, including stale contacts", () => {
+  const checkpoint = createHeadlessGame({ worldSeed: 23, initialWorld: { starCount: 45, factionCount: 4 } }).exportCheckpoint();
+  const { context: ctx } = createGameCore(checkpoint.game, createMemoryAuth(), { initialState: checkpoint.state, now: () => checkpoint.nowMs });
+  const scout = ctx.state.fleets[0];
+  const home = scout.currentStarId;
+  function choices(view: PlannerObservation) {
+    const active = createActiveEpisode(view, null, 0, 0);
+    const passive = createPassiveEpisode(view, null, 0, 0);
+    const caretaker = createCaretakerEpisode(view, 1, 0, 0);
+    return {
+      orders: [decideActive(view, active, true), decidePassive(view, passive), decideCaretaker(view, caretaker)],
+      active, passive, caretaker,
+    };
+  }
+  for (const where of [home, ctx.state.factions[1].homeStarId, home]) {
+    ctx.state.clock.year += 0.01;
+    scout.currentStarId = where;
+    refreshIntelligence(ctx.state);
+    const before = stateDigest(ctx.state);
+    for (const { id } of ctx.state.factions) {
+      const view = createPlannerObservation(ctx, id);
+      const full = createAiObservation(ctx, id);
+      const { clock, factionEconomies, starOwnership, knownStarIds, hyperlanes, habitedPlanetSystemIds,
+        technologies, armies, groundBattles, intelligence } = full.snapshot;
+      const { fleets, ships, shipDesigns, combatReports, starbases } = full.fleets;
+      assert.deepEqual(view, {
+        factionId: id, fleetUpkeepMultipliers: full.fleetUpkeepMultipliers, newShipUpkeepMultiplier: full.newShipUpkeepMultiplier,
+        snapshot: { clock, factionEconomies, starOwnership, knownStarIds, hyperlanes, habitedPlanetSystemIds,
+          technologies, armies, groundBattles, intelligence: { entities: intelligence.entities } },
+        planets: { planets: full.planets.planets }, fleets: { fleets, ships, shipDesigns, combatReports, starbases },
+        market: { marketFee: full.market.marketFee, resources: full.market.resources.map(({ resourceId, buyPrice, sellPrice, ownedAmount }) =>
+          ({ resourceId, buyPrice, sellPrice, ownedAmount })) },
+        diplomacy: full.diplomacy,
+      });
+      assert.ok(Object.isFrozen(view.snapshot.factionEconomies[0].stockpiles));
+      assert.deepEqual(choices(view), choices(full));
+    }
+    assert.equal(stateDigest(ctx.state), before);
+  }
 });

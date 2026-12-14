@@ -30,6 +30,7 @@ import {
   getGalaxyIntelligenceView,
   getIntelEntityView,
   getKnownDiscreteEntityViews,
+  hasKnownHabitation,
   getKnownLanePairs,
   getKnownStarIds,
   getKnownSystemOwner,
@@ -200,8 +201,7 @@ export function createHabitedPlanetSystemIds(ctx: RuntimeContext, perspective: G
     if (perspective.mode === "observer") {
       if (!planetState.isHabited) continue;
     } else {
-      const habitation = getIntelEntityView(ctx.state, perspective.factionId, "planet", planetState.id)?.fields.isHabited;
-      if (!habitation || habitation.status === "unknown" || habitation.value !== true) continue;
+      if (!hasKnownHabitation(ctx.state, perspective.factionId, planetState.id)) continue;
     }
     systemIds.add(planetState.starId);
   }
@@ -237,7 +237,7 @@ export function createDiplomacyMovementPayload(ctx: RuntimeContext, perspective:
 
 type VisibleState = Omit<GameSnapshot, "type" | "protocolVersion" | "perspective" | "intelligence" | "stars">;
 
-function createVisibleClock(ctx: RuntimeContext): GameSnapshot["clock"] {
+export function createVisibleClock(ctx: RuntimeContext): GameSnapshot["clock"] {
   return {
     year: ctx.state.clock.year,
     speedMultiplier: ctx.state.clock.speedMultiplier,
@@ -248,13 +248,33 @@ function createVisibleClock(ctx: RuntimeContext): GameSnapshot["clock"] {
   };
 }
 
-function createVisibleFactionEconomies(
+export function createVisibleFactionEconomies(
   ctx: RuntimeContext,
   perspective: GalaxyPerspective,
 ): GameSnapshot["factionEconomies"] {
   return perspective.mode === "faction"
     ? ctx.state.factionEconomies.filter((economy) => economy.factionId === perspective.factionId)
     : [];
+}
+
+export function createVisibleGroundForces(ctx: RuntimeContext, perspective: GalaxyPerspective) {
+  return {
+    // Persistent unit records contain exact manpower, HP, species, and
+    // transport identity. Never leak them merely because a system was once
+    // discovered: non-participants use the existing planet-defense/fleet intel
+    // fields, which carry current/stale/unknown status instead.
+    armies: perspective.mode === "observer"
+      ? ctx.state.armies
+      : (() => {
+        const participantArmyIds = new Set(ctx.state.groundBattles
+          .filter((battle) => battle.attackerFactionId === perspective.factionId || battle.defenderFactionId === perspective.factionId)
+          .flatMap((battle) => [...battle.attackerArmyIds, ...battle.defenderArmyIds]));
+        return ctx.state.armies.filter((army) => army.ownerId === perspective.factionId || participantArmyIds.has(army.id));
+      })(),
+    groundBattles: perspective.mode === "observer"
+      ? ctx.state.groundBattles
+      : ctx.state.groundBattles.filter((battle) => battle.attackerFactionId === perspective.factionId || battle.defenderFactionId === perspective.factionId),
+  };
 }
 
 export function createVisibleState(ctx: RuntimeContext, perspective: GalaxyPerspective): VisibleState {
@@ -383,21 +403,7 @@ export function createVisibleState(ctx: RuntimeContext, perspective: GalaxyPersp
     situations,
     events,
     tradeAlerts,
-    // Persistent unit records contain exact manpower, HP, species, and
-    // transport identity. Never leak them merely because a system was once
-    // discovered: non-participants use the existing planet-defense/fleet intel
-    // fields, which carry current/stale/unknown status instead.
-    armies: perspective.mode === "observer"
-      ? ctx.state.armies
-      : (() => {
-        const participantArmyIds = new Set(ctx.state.groundBattles
-          .filter((battle) => battle.attackerFactionId === perspective.factionId || battle.defenderFactionId === perspective.factionId)
-          .flatMap((battle) => [...battle.attackerArmyIds, ...battle.defenderArmyIds]));
-        return ctx.state.armies.filter((army) => army.ownerId === perspective.factionId || participantArmyIds.has(army.id));
-      })(),
-    groundBattles: perspective.mode === "observer"
-      ? ctx.state.groundBattles
-      : ctx.state.groundBattles.filter((battle) => battle.attackerFactionId === perspective.factionId || battle.defenderFactionId === perspective.factionId),
+    ...createVisibleGroundForces(ctx, perspective),
   };
 }
 

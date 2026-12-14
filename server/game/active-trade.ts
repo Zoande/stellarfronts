@@ -1,10 +1,10 @@
 import { RESOURCE_KINDS, type ResourceCounts } from "../../src/data/Economy";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 
 /** Conservative steady-state cashflow at the country's own visible quotes.
  * Export only recurring surplus, discount receipts, stress import prices, and
  * exclude research (not a commodity). Existing inventory is not income. */
-export function tradeBudget(observation: AiObservation, additional: Partial<ResourceCounts> = {}) {
+export function tradeBudget(observation: PlannerObservation, additional: Partial<ResourceCounts> = {}) {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId);
   let imports = 0, exports = 0;
   if (!economy) return { imports: Infinity, exports: 0, cashflow: -Infinity, sustainable: false };
@@ -21,7 +21,7 @@ export function tradeBudget(observation: AiObservation, additional: Partial<Reso
   return { imports, exports, cashflow, sustainable: Number.isFinite(cashflow) && cashflow >= 5 };
 }
 
-export function hasTradeLiquidity(observation: AiObservation, additional: Partial<ResourceCounts> = {}, cost: Partial<ResourceCounts> = {}) {
+export function hasTradeLiquidity(observation: PlannerObservation, additional: Partial<ResourceCounts> = {}, cost: Partial<ResourceCounts> = {}) {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId);
   const budget = tradeBudget(observation, additional);
   return !!economy && budget.sustainable && economy.stockpiles.energy - (cost.energy ?? 0) >= Math.max(500, budget.imports * 2)
