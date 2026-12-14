@@ -619,6 +619,14 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
   };
   const { truthByStar, sensorSources, shipsById } = index;
   for (const source of sensorSources.filter((candidate) => candidate.factionId === factionId)) {
+    // A ship or station at the entrance can plot the local lane even when
+    // nebula interference blocks every field at the other end. This is a
+    // bearing, not a sensor contact or permission to relay through fog.
+    for (const neighbor of state.adjacency[source.starId] ?? []) {
+      if (state.stars[source.starId]?.nebulaId !== undefined || state.stars[neighbor]?.nebulaId !== undefined) {
+        evaluation.currentLanes.add(intelLaneKey(source.starId, neighbor));
+      }
+    }
     for (const suiteId of new Set(source.suites)) {
       const coverage = computeCoverage(state, source, suiteId, evaluation);
       const suite = SENSOR_SUITE_DEFINITIONS[suiteId];
@@ -642,7 +650,7 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
           );
         }
       }
-      // A lane is disclosed only when both endpoints belong to this same source's covered network.
+      // Remote lanes require both endpoints in this same source's covered network.
       for (const [a, b] of state.hyperlanes) {
         if (!coverage.has(a) || !coverage.has(b)) continue;
         evaluation.currentLanes.add(intelLaneKey(a, b));

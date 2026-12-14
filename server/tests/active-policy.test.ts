@@ -49,3 +49,23 @@ test("shortage and war can change the next goal without churning accepted resear
   view.diplomacy.countries.push({ atWar: true } as typeof view.diplomacy.countries[number]);
   assert.deepEqual(researchPriority(view, episode), { type: "setActiveTechnology", techId: "heavy_corvette_frames" });
 });
+
+test("a science ship can survey one marked exit without crossing a second unknown system", async () => {
+  const { scoutRoute } = await import("../game/active-scouting");
+  const { getAiCandidates } = await import("../game/ai-candidates");
+  const { view, episode } = opening();
+  const ship = view.fleets.ships.find((s) => s.ownerId === 0)!;
+  const fleet = view.fleets.fleets.find((f) => f.id === ship.fleetId)!;
+  const start = fleet.currentStarId;
+  view.snapshot.knownStarIds = [start];
+  view.snapshot.hyperlanes = [[start, 100], [100, 101]];
+  episode.exploredStarIds = [start];
+  const route = () => scoutRoute(view, episode, fleet, getAiCandidates(view));
+  ship.shipKind = "scienceShip";
+  assert.equal(route()?.targetStarId, 100);
+  episode.scoutRetryYearByStar = { 100: view.snapshot.clock.year + 1 };
+  assert.equal(route(), undefined);
+  episode.scoutRetryYearByStar = {};
+  ship.shipKind = "corvette";
+  assert.equal(route(), undefined);
+});

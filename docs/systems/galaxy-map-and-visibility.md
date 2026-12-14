@@ -52,6 +52,10 @@ the same `planetaryCapitalSensors` suite; changing tier never silently removes p
 
 Nebula systems block propagation across their boundary, so a remote source covers the near side but
 not the system inside. A source located inside a nebula covers only its own system.
+Sensors physically present at a nebula lane entrance can plot the local exit.
+The far end remains an unknown signal. It can be a destination for one exploratory
+jump. It cannot be used to route farther until charted. Active AI science ships
+use these same visible lanes.
 
 Owned ships, fleets, starbases, and planets always provide current information, regardless of
 sensor coverage or ship transit. Orders require ownership and the normal action-specific checks.

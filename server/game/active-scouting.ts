@@ -31,7 +31,11 @@ export function scoutRoute(
       || (episode.scoutRetryYearByStar?.[id] ?? 0) > year) continue;
     moves.set(id, action);
   }
-  if (!moves.size) return;
+  // As in the player map, a visible lane can end in an unknown signal.
+  // Reserve these exploratory moves for science ships. Do not query hidden
+  // owners, infer undisclosed edges or use uncharted destinations as relays.
+  const survey = view.fleets.ships.some((ship) => ship.ownerId === factionId &&
+    ship.shipKind === "scienceShip" && fleet.shipIds.includes(ship.id) && ship.hull > 0);
   const adjacent = new Map<number, number[]>();
   for (const [a, b] of snapshot.hyperlanes) {
     if (!adjacent.has(a)) adjacent.set(a, []);
@@ -48,6 +52,16 @@ export function scoutRoute(
     const jumps = distance.get(here)!;
     const neighbors = adjacent.get(here) ?? [];
     for (const next of neighbors) {
+      if (survey && !known.has(next) && !explored.has(next) && !danger.has(next)
+        && (episode.scoutRetryYearByStar?.[next] ?? 0) <= year
+        && (episode.blockedScoutTargets?.[`${fleet.id}:${next}`] ?? 0) <= year) {
+        const score = 7 - 3 * (jumps + 1);
+        if (score > bestScore || score === bestScore && best && next < best.targetStarId) {
+          best = { type: "moveFleet", fleetId: fleet.id, targetStarId: next };
+          bestScore = score;
+        }
+        continue;
+      }
       if (!moves.has(next) || distance.has(next)) continue;
       distance.set(next, jumps + 1);
       queue.push(next);
