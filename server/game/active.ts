@@ -1,3 +1,4 @@
+import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
 import { rememberWarBorders, peaceAssessment } from "./active-diplomacy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { ServerFleet } from "../../src/game/GameProtocol";
@@ -13,8 +14,8 @@ import { affordableWithReserve, createPassiveEpisode, decidePassive, recordPassi
 import type { ActiveEpisode } from "./types";
 import { localWarOpportunities } from "./active-strategy";
 import { hasTradeLiquidity } from "./active-trade";
-import { activeRecoveryAction, improvesProduction, protectDevelopmentWorkforce } from "./active-economy";
-import { activeAllocationAction, activeInvestmentProject, fundActiveProject, projectPlanningView } from "./active-investment";
+import { activeRecoveryAction, protectDevelopmentWorkforce } from "./active-economy";
+import { activeAllocationAction, infrastructureProject, fundActiveProject, projectPlanningView } from "./active-investment";
 
 export const ACTIVE_AFK_MS = 7 * 24 * 60 * 60 * 1000;
 export const ACTIVE_UNCLAIMED_MS = 72 * 60 * 60 * 1000;
@@ -38,12 +39,21 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   const owners = new Map(snapshot.starOwnership);
   const candidates = getAiCandidates(observation);
   const opportunities = localWarOpportunities(observation);
-  let decisions = decidePassive(observation, episode, true, candidates);
-  let recovery = activeRecoveryAction(observation, episode, candidates);
-  const development = recovery ?? decisions.find(({ action }) => ["buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type))?.action;
-  if (development) recovery = protectDevelopmentWorkforce(observation, development) ?? recovery;
-  if (recovery) decisions = [...decisions.filter(({ action }) => !["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding", "buildPlanetDefenseBuilding", "buildStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip", "colonizePlanet"].includes(action.type)), { action: recovery }];
+  let decisions = decidePassive(observation, episode, true, candidates, false);
   const economy = snapshot.factionEconomies.find((entry) => entry.factionId === factionId);
+  const growth = planDevelopment(observation, episode);
+  const low = !!economy && (["food", "energy", "minerals", "goods", "alloys"] as const).some((r) =>
+    economy.monthlyDelta[r] < 0 && economy.stockpiles[r] < Math.max(100, -economy.monthlyDelta[r] * 24));
+  const emergency = low && !growth?.action ? activeRecoveryAction(observation, episode, candidates) : undefined;
+  const recovery = growth?.urgent && growth.action ? growth.action
+    : emergency && emergency.type !== "marketTrade" ? protectDevelopmentWorkforce(observation, emergency) ?? emergency
+    : low ? financeDevelopment(observation) ?? emergency : undefined;
+  const spending = new Set(["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding",
+    "buildPlanetDefenseBuilding", "buildStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip", "colonizePlanet"]);
+  const spend = (action: GameAction) => [...decisions.filter((d) => !spending.has(d.action.type)), { action }];
+  if (recovery) decisions = spend(recovery);
+  // A pending procurement order must not lose funding to discretionary ships.
+  else if (growth?.urgent) decisions = decisions.filter((d) => !spending.has(d.action.type));
   const solvent = !!economy && (["energy", "minerals", "food", "goods", "alloys"] as const).every((resource) =>
     economy.stockpiles[resource] > Math.max(100, -economy.monthlyDelta[resource] * 6) || hasTradeLiquidity(observation));
   const ownedPlanets = observation.planets.planets.filter((entry) => entry.planetState.ownerId === factionId && entry.planetState.isHabited);
@@ -75,31 +85,26 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
       }
     }
     if (prerequisite) {
-      // Fund the productive fix selected by the economy planner before adding
-      // a new training/research input that would prolong an existing deficit.
-      const supply = activeInvestmentProject(observation, episode);
-      if (supply && (["food", "energy", "minerals", "goods"] as const).some((resource) =>
-        economy!.monthlyDelta[resource] < 0 && improvesProduction(observation, supply, resource))) prerequisite = supply;
       const action = affordableWithReserve(observation, prerequisite, true) ? protectDevelopmentWorkforce(observation, prerequisite) ?? prerequisite : fundActiveProject(observation, prerequisite);
-      if (action) decisions = [...decisions.filter(({ action }) => !["buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding", "buildStarbase", "colonizePlanet", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip"].includes(action.type)), { action }];
+      if (action) decisions = spend(action);
     }
   }
-  const expense = decisions.find(({ action }) => ["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding", "buildPlanetDefenseBuilding", "buildStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip", "colonizePlanet"].includes(action.type))?.action;
+  const expense = decisions.find(({ action }) => spending.has(action.type))?.action;
   const militaryExpense = expense && (expense.type === "buildStarbaseShip" || expense.type === "buildPlanetShip") && MILITARY.has(expense.shipKind);
   if (!recovery && solvent && (!expense || militaryExpense) && year >= episode.nextDevelopmentYear) {
-    const project = activeInvestmentProject(observation, episode);
-    if (project && JSON.stringify(project) !== JSON.stringify(expense)) {
-      // Existing ship decisions carry fleet-assignment receipts. Keep them
-      // intact, and let the ordinary planner issue newly funded ship orders.
-      const ship = project.type === "buildStarbaseShip" || project.type === "buildPlanetShip";
-      const action = !ship && affordableWithReserve(observation, project, true) ? protectDevelopmentWorkforce(observation, project) ?? project : fundActiveProject(observation, project);
-      if (action) decisions = [...decisions.filter(({ action }) => action !== expense), { action }];
+    if (growth?.action) decisions = spend(growth.action);
+    else if (!growth?.urgent) {
+      const project = infrastructureProject(observation, episode);
+      // The ordinary ship decision carries the reinforcement receipt.
+      if (project && JSON.stringify(project) !== JSON.stringify(expense)) {
+        const action = fundActiveProject(observation, project);
+        if (action) decisions = spend(action);
+      }
     }
   }
-  if (!recovery && solvent && !decisions.some(({ action }) => action.type === "setPlanetJobLock")) {
+  if (!recovery && !growth && solvent && !decisions.some(({ action }) => action.type === "setPlanetJobLock")) {
     const allocation = activeAllocationAction(observation, episode);
-    // Re-evaluate building forecasts after any workforce change.
-    if (allocation) decisions = [...decisions.filter(({ action }) => !["buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type)), { action: allocation }];
+    if (allocation) decisions.push({ action: allocation });
   }
   const occupied = new Set(decisions.flatMap(({ action }) =>
     "fleetId" in action && typeof action.fleetId === "string" ? [action.fleetId]
@@ -249,6 +254,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
 
 export function recordActiveAcceptance(episode: ActiveEpisode, action: GameAction, year: number): void {
   recordPassiveAcceptance(episode, action, year);
+  recordDevelopment(episode, action, year, true);
   if ((action.type === "buildStarbaseShip" || action.type === "buildPlanetShip") && MILITARY.has(action.shipKind)) episode.militaryOrdersSinceOutpost = (episode.militaryOrdersSinceOutpost ?? 0) + 1;
   if (action.type === "buildStarbase") episode.militaryOrdersSinceOutpost = 0;
   if (action.type === "buildStarbase") episode.nextOutpostYear = year + 7 / GAME_DAYS_PER_YEAR;
@@ -264,6 +270,7 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
 /** A failed route is ordinary player-visible feedback, not a reveal of hidden
  * borders. Try other scouting destinations before revisiting the same failure. */
 export function recordActiveRejection(episode: ActiveEpisode, action: GameAction, year: number, message: string): void {
+  recordDevelopment(episode, action, year, false);
   if (action.type === "declareWar") delete episode.warBaselineSystems?.[`pending:${action.targetFactionId}`];
   if (action.type === "moveFleet" && message.includes("route")) (episode.blockedScoutTargets ??= {})[`${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
   if (action.type === "retreatFleetTo" && message.includes("route")) (episode.blockedScoutTargets ??= {})[`retreat:${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;

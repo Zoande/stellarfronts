@@ -1,0 +1,234 @@
+import {
+  getPlanetBuildingKind, getPlanetBuildingLevel, isPlanetBuildingEnabled, RESOURCE_KINDS,
+  type PlanetEconomySummary, type PlanetState, type ResourceCounts,
+} from "../../src/data/Economy";
+import { MARKET_RESOURCE_KINDS } from "../../src/data/Market";
+import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
+import { aiActionCost, aiResourceReserve } from "./passive";
+import { marketCost, affordableImport } from "./active-trade";
+import { buildingKey, jobLockKey } from "./active-economy";
+import { planetForecast, productionChange } from "./ai-forecast";
+import { getAiCandidates } from "./ai-candidates";
+import { projectPlanningView } from "./active-investment";
+import type { GameAction } from "./actions";
+import type { ActiveEpisode, EconomicPlan } from "./types";
+import type { PlannerObservation } from "./ai-observation";
+
+const goods = ["energy", "food", "minerals", "goods", "alloys"] as const;
+const value: ResourceCounts = { food: 1.8, energy: 1.3, minerals: 1.15, goods: 2.7, alloys: 2.3, research: 0 };
+const floors: ResourceCounts = { food: 300, energy: 550, minerals: 700, goods: 250, alloys: 300, research: 0 };
+const buffer: ResourceCounts = { food: 25, energy: 45, minerals: 65, goods: 10, alloys: 16, research: 0 };
+// A night offline lasts 40–50 game months. Use a little more than one visit
+// of growth, with a much shorter horizon for immediate cash constraints.
+const HORIZON = 36;
+const REVIEW_DAYS = 30;
+const PLAN_DAYS = 1800;
+const same = (a: GameAction | undefined, b: GameAction) => a && JSON.stringify(a) === JSON.stringify(b);
+type Plan = { project: GameAction; purpose: EconomicPlan["purpose"]; score: number; urgent: boolean };
+
+function pressure(production: ResourceCounts, balance: ResourceCounts, stocks: ResourceCounts) {
+  let penalty = 0;
+  for (const r of goods) {
+    // Operating losses matter even when the warehouse is full. A deficit
+    // that will exhaust supplies before the next visit matters much more.
+    const delta = balance[r], surplus = Math.max(0, stocks[r] - floors[r]);
+    const goal = Math.max(buffer[r], production[r] * 0.1);
+    const shortage = Math.max(0, -delta - surplus / HORIZON);
+    const losses = Math.max(0, -delta);
+    const gap = Math.max(0, goal - Math.max(0, delta) - surplus / 200);
+    penalty += value[r] * (shortage * 3 + losses * 0.75 + gap * 0.38);
+  }
+  return penalty;
+}
+
+function localPressure(p: PlanetEconomySummary, population: number) {
+  const crowded = Math.max(0, population * 1.04 - p.housing) / 1e9;
+  return crowded * 24 + Math.max(0, 55 - p.stability) * 2 + Math.max(0, p.crime - 8)
+    + Math.min(population * 0.25, p.unemployedPopulation) / 1e9 * 6;
+}
+
+function optionsFor(planet: PlanetState, candidates: GameAction[], episode: ActiveEpisode, year: number, atWar: boolean) {
+  const seen = new Set<string>(), choices: GameAction[] = [];
+  const paused = new Set([...Object.values(planet.buildings).flat(), ...planet.urbanSubDistricts.flatMap((s) => s.buildings)]
+    .filter((slot) => slot && !isPlanetBuildingEnabled(slot)).map(getPlanetBuildingKind));
+  for (const action of candidates) {
+    if (!("planetId" in action) || action.planetId !== planet.id) continue;
+    if (action.type === "setPlanetBuildingEnabled") {
+      const pausedAt = episode.pausedBuildings?.[buildingKey(action)];
+      if (action.enabled && pausedAt !== undefined && year - pausedAt >= 30 / GAME_DAYS_PER_YEAR) choices.push(action);
+      continue;
+    }
+    if (planet.constructionQueue.length >= 2 || year + 1e-9 < episode.nextDevelopmentYear) continue;
+    if (action.type === "buildDistrict") choices.push(action);
+    if (action.type !== "upgradePlanetBuilding" && action.type !== "buildPlanetBuilding") continue;
+    const slot = (action.area === "urbanSubDistrict" ? planet.urbanSubDistricts[action.subDistrictIndex ?? -1]?.buildings : planet.buildings[action.area])?.[action.slotIndex];
+    const kind = action.type === "buildPlanetBuilding" ? action.buildingKind : getPlanetBuildingKind(slot);
+    if (!kind || paused.has(kind)) continue;
+    // Equivalent open slots never need separate forecasts.
+    const key = kind + "/" + (slot ? getPlanetBuildingLevel(slot) : 0);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    choices.push(action);
+  }
+  for (const lock of planet.jobLocks) {
+    const action = { type: "setPlanetJobLock", planetId: planet.id, locked: false, job: lock.job } as const;
+    if (episode.managedJobLocks?.includes(jobLockKey(action))) choices.push(action);
+  }
+  if (!atWar && year >= (episode.nextZoningYear?.[planet.id] ?? 0)) {
+    const present = new Set<string>();
+    for (const [index, sub] of planet.urbanSubDistricts.entries()) {
+      if (present.has(sub.kind) || sub.buildings.some(Boolean) || planet.constructionQueue.some((item) => item.subDistrictIndex === index)) continue;
+      present.add(sub.kind);
+      for (const kind of ["residential", "mixedIndustry", "civilianIndustry", "heavyIndustry", "researchCampus"] as const) {
+        if (kind === sub.kind) continue;
+        choices.push({ type: "setUrbanSubDistrict", planetId: planet.id, subDistrictIndex: index, subDistrictKind: kind });
+      }
+    }
+  }
+  return choices;
+}
+
+function adjusted(base: ResourceCounts, change: Partial<ResourceCounts>, factor = 1): ResourceCounts {
+  const result = { ...base };
+  for (const r of RESOURCE_KINDS) result[r] += (change[r] ?? 0) * factor;
+  return result;
+}
+
+export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode): Plan | undefined {
+  const economy = view.snapshot.factionEconomies.find((row) => row.factionId === view.factionId);
+  if (!economy) return;
+  const { stockpiles, monthlyDelta } = economy, year = view.snapshot.clock.year;
+  const atWar = view.diplomacy.countries.some((country) => country.atWar);
+  const projects = getAiCandidates(projectPlanningView(view)).economy;
+  const colonies = view.planets.planets.filter(({ planetState: p }) => p.isHabited && p.ownerId === view.factionId);
+  const models = colonies.map((entry) => {
+    const planet = entry.planetState;
+    const future = planetForecast(view, entry, HORIZON, true);
+    const near = planetForecast(view, entry, 6, true);
+    return { planet, future, near, local: localPressure(future.before, future.population) };
+  });
+  const net = (model: "future" | "near") => models.reduce((running, m) =>
+    adjusted(running, productionChange(m.planet.economy, m[model].before)), monthlyDelta);
+  const futureNet = net("future"), soon = net("near");
+  const totals = models.reduce((sum, m) => adjusted(sum, m.future.before.production), { food: 0, energy: 0, minerals: 0, goods: 0, alloys: 0, research: 0 });
+  const futurePenalty = pressure(totals, futureNet, stockpiles), nearPenalty = pressure(totals, soon, stockpiles);
+  const research = view.snapshot.technologies.find((c) => c.factionId === view.factionId)?.technologies.some((t) => !t.completed);
+  const distracted = atWar || year < (episode.nextInvestmentYear ?? 0);
+  let best: Plan | undefined;
+  for (const { planet, near, future, local } of models) {
+    for (const project of optionsFor(planet, projects, episode, year, atWar)) {
+      const later = future.after(project);
+      if (!later) continue;
+      const change = productionChange(future.before, later);
+      const cost = aiActionCost(view, project);
+      const next = adjusted(futureNet, change);
+      const stocks = adjusted(stockpiles, cost, -1);
+      const relief = futurePenalty - pressure(totals, next, stocks);
+      const housing = local - localPressure(later, future.population);
+      const science = research ? change.research * 0.75 : 0;
+      const restart = project.type === "setPlanetBuildingEnabled" ? 9 : 0;
+      const keeping = same(episode.economicPlan?.project, project);
+      if (relief + housing + science + restart < 3 && !keeping) continue;
+      const immediate = near.after(project);
+      if (!immediate) continue;
+      const shortNet = adjusted(soon, productionChange(near.before, immediate));
+      const shortRelief = nearPenalty - pressure(totals, shortNet, stocks);
+      const urgent = relief > 20 || shortRelief > 20 || housing > 24;
+      if (!urgent && distracted) continue;
+      if (atWar && change.alloys < -1 && next.alloys < 0) continue;
+      const consumption = goods.reduce((sum, r) => sum + (cost[r] ?? 0) * value[r], 0);
+      // A paid structural fix needs time to amortize. A reversible zoning
+      // switch needs a clear gain and a long cooldown to avoid oscillation.
+      const fee = project.type === "setUrbanSubDistrict" ? 28 : consumption / 140;
+      const raw = 0.7 * relief + 0.3 * shortRelief + housing + science + restart - fee;
+      const score = keeping ? raw * 1.18 + 5 : raw;
+      if (score <= (best?.score ?? 5)) continue;
+      const purpose = housing > Math.max(10, relief) ? "housing" : urgent ? "supply" : "investment";
+      best = { project, purpose, score, urgent };
+    }
+  }
+  return best;
+}
+
+/** One order per decision. On the next decision re-read the actual balance,
+ * installed jobs and paid queues before spending any of the proceeds. */
+export function financeDevelopment(view: PlannerObservation, project?: GameAction): GameAction | undefined {
+  const economy = view.snapshot.factionEconomies.find((row) => row.factionId === view.factionId);
+  if (!economy) return;
+  const { stockpiles: stock, monthlyDelta: income } = economy;
+  const cost = project ? aiActionCost(view, project) : {};
+  const commitments = aiResourceReserve(view, project);
+  const target = adjusted(commitments, cost);
+  if (project && goods.every((r) => !cost[r] || stock[r] >= target[r])) return project;
+  const need = (r: typeof goods[number]) => Math.max(0, target[r] - stock[r]);
+  // First fund the construction bill. In the absence of an investable plan
+  // buy a bridge to the next visit, with food taking priority over industry.
+  const shortage = (r: typeof goods[number]) => Math.max(0, floors[r] - stock[r] - income[r] * HORIZON);
+  const missing = MARKET_RESOURCE_KINDS.filter((r) => project ? cost[r] && need(r) > 0 : income[r] < 0 && shortage(r) > 0)
+    .sort((a, b) => (a === "food" ? -1 : b === "food" ? 1 :
+      stock[a] / Math.max(1, -income[a]) - stock[b] / Math.max(1, -income[b])))[0];
+  const wanted = missing ? Math.ceil(project ? need(missing) : shortage(missing)) : 0;
+  const energyTarget = project ? target.energy : Math.max(target.energy, floors.energy - income.energy * HORIZON);
+  const budget = stock.energy - energyTarget;
+  const amount = missing ? affordableImport(view, missing, budget, wanted) : 0;
+  if (missing && amount > 0 && (amount >= wanted || amount >= Math.max(50, -income[missing] * 4) && !project)) {
+    return { type: "marketTrade", resourceId: missing, tradeType: "buy", amount };
+  }
+  const shortfall = Math.max(0, (missing ? marketCost(view, missing, wanted) : 0) - budget);
+  if (shortfall < 1) return;
+  const atWar = view.diplomacy.countries.some((country) => country.atWar);
+  const sales = MARKET_RESOURCE_KINDS.filter((r) => r !== missing).map((r) => {
+    const surplus = Math.floor(stock[r] - Math.max(target[r], floors[r] * (atWar && r === "alloys" ? 6 : 2), -income[r] * 60));
+    const max = Math.min(1_000_000, surplus);
+    return { r, max, profit: marketCost(view, r, max, "sell") };
+  }).filter((s) => s.max >= 50 && s.profit > 0).sort((a, b) => b.profit - a.profit);
+  const sale = sales[0];
+  if (sale) {
+    // Limit liquidation to enough for the purchase and one month's margin.
+    const desired = shortfall + Math.max(100, -income.energy);
+    let low = 0, high = sale.max;
+    while (low + 1 < high && sale.profit > desired) {
+      const mid = Math.floor((low + high) / 2);
+      if (marketCost(view, sale.r, mid, "sell") >= desired) high = mid;
+      else low = mid;
+    }
+    return { type: "marketTrade", resourceId: sale.r, tradeType: "sell", amount: high };
+  }
+  if (missing && !project && amount >= Math.max(25, -income[missing] / 2)) {
+    return { type: "marketTrade", resourceId: missing, tradeType: "buy", amount };
+  }
+}
+
+/** Persistent intentions are never executable instructions. Re-score their
+ * benefit and re-check eligibility at each review, including after reload. */
+export function planDevelopment(view: PlannerObservation, episode: ActiveEpisode) {
+  const year = view.snapshot.clock.year;
+  const old = episode.economicPlan;
+  const target = old && "planetId" in old.project ? old.project.planetId : undefined;
+  if (old && (old.expiresYear <= year || !target
+    || !view.planets.planets.some((e) => e.planetState.id === target
+      && e.planetState.ownerId === view.factionId && e.planetState.isHabited))) delete episode.economicPlan;
+  if (year + 1e-9 < (episode.nextReviewYear ?? 0)) return;
+  const choice = rankDevelopment(view, episode);
+  if (!choice) {
+    delete episode.economicPlan;
+    episode.nextReviewYear = year + REVIEW_DAYS / GAME_DAYS_PER_YEAR;
+    return;
+  }
+  const { project, purpose, urgent } = choice;
+  const sinceYear = same(episode.economicPlan?.project, project) ? episode.economicPlan!.sinceYear : year;
+  episode.economicPlan = { project, purpose, reserve: aiActionCost(view, project), sinceYear, expiresYear: sinceYear + PLAN_DAYS / GAME_DAYS_PER_YEAR };
+  const action = financeDevelopment(view, project);
+  if (!action) episode.nextReviewYear = year + REVIEW_DAYS / GAME_DAYS_PER_YEAR;
+  return { action, urgent, project };
+}
+
+export function recordDevelopment(episode: ActiveEpisode, action: GameAction, year: number, accepted: boolean) {
+  if (same(episode.economicPlan?.project, action)) {
+    delete episode.economicPlan;
+    episode.nextReviewYear = year + (accepted ? 7 : REVIEW_DAYS) / GAME_DAYS_PER_YEAR;
+  }
+  if (accepted && action.type === "setUrbanSubDistrict") {
+    (episode.nextZoningYear ??= {})[action.planetId] = year + 5;
+  }
+}

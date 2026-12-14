@@ -67,7 +67,19 @@ export interface PassiveEpisode extends CaretakerEpisode {
   managedJobLocks?: string[];
 }
 
+export interface EconomicPlan {
+  /** A reservation in the planner only. Authoritative funds are never moved. */
+  project: import("./actions").GameAction;
+  purpose: "housing" | "supply" | "investment";
+  reserve: Partial<import("../../src/data/Economy").ResourceCounts>;
+  sinceYear: number;
+  expiresYear: number;
+}
+
 export interface ActiveEpisode extends PassiveEpisode {
+  economicPlan?: EconomicPlan;
+  nextReviewYear?: number;
+  nextZoningYear?: Record<string, number>;
   nextWarYear: number;
   nextDiplomacyYear: number;
   /** Prevent scouts from endlessly alternating between equally useful systems. */

@@ -232,10 +232,11 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
 }
 
 /** Passive controllers only receive the same detached country information as players. */
-export function decidePassive(observation: PlannerObservation, episode: PassiveEpisode, active = false, candidates = getAiCandidates(observation)): CaretakerDecision[] {
+export function decidePassive(observation: PlannerObservation, episode: PassiveEpisode, active = false, candidates = getAiCandidates(observation), manageDevelopment = true): CaretakerDecision[] {
   const year = observation.snapshot.clock.year;
   let decisions = decideCaretaker(observation, episode, candidates).filter(({ action }) =>
-    action.type !== "buildStarbase" && action.type !== "buildStarbaseShip" && action.type !== "buildPlanetShip");
+    action.type !== "buildStarbase" && action.type !== "buildStarbaseShip" && action.type !== "buildPlanetShip"
+    && (manageDevelopment || !["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type)));
   if (!active) {
     const recovery = economicRecoveryAction(observation, episode, candidates);
     if (recovery) {
@@ -245,12 +246,12 @@ export function decidePassive(observation: PlannerObservation, episode: PassiveE
         ...(research ? [{ action: research }] : []), { action }];
     }
   }
-  const famineFunding = fundFamineConstruction(observation, candidates);
+  const famineFunding = manageDevelopment && fundFamineConstruction(observation, candidates);
   if (famineFunding) decisions = [...decisions.filter(({ action }) => !["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type)), { action: famineFunding }];
   const research = researchAction(observation, candidates);
   if (research) decisions.push({ action: research });
   const hasEconomyAction = decisions.some(({ action }) => ["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type));
-  if (!hasEconomyAction && year + 1e-9 >= episode.nextDevelopmentYear) {
+  if (manageDevelopment && !hasEconomyAction && year + 1e-9 >= episode.nextDevelopmentYear) {
     const development = developmentAction(observation, candidates, active);
     if (development) decisions.push({ action: !active ? protectDevelopmentWorkforce(observation, development) ?? development : development });
   }

@@ -123,7 +123,10 @@ test("exhausted mine capacity funds a productive processing upgrade instead of d
   assert.ok(action.amount + economy.stockpiles.minerals >= 2700, "funds the 2,000 mineral upgrade and the retained buffer: " + JSON.stringify(action));
   economy.stockpiles.minerals += action.amount;
   const next = decideActive(observation, episode);
-  assert.ok(next.some(({ action }) => action.type === "upgradePlanetBuilding" && action.area === "mining" && action.slotIndex === 0), JSON.stringify(next));
+  // A stability improvement may now beat the mine. Require at least the
+  // same gain in monthly mineral output as the already-funded upgrade.
+  const gain = developmentForecast(observation, project)!.minerals;
+  assert.ok(next.some(({ action }) => (developmentForecast(observation, action)?.minerals ?? 0) >= gain), JSON.stringify(next));
 });
 
 test("an energy crisis can sell surplus output without shutting wartime alloy production", () => {

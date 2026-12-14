@@ -15,6 +15,7 @@ export interface AiDecisionRecord {
   selected: GameAction[];
   stockpiles: Record<string, number>;
   income: Record<string, number>;
+  economicPlan?: import("./types").EconomicPlan;
   allocation?: ReturnType<typeof resourceAllocation>;
   runwayMonths: Record<string, number | null>;
   trade: ReturnType<typeof tradeBudget>;
@@ -42,11 +43,12 @@ export function aiDecisionRecord(observation: PlannerObservation, mode: AiDecisi
       && ["corvette", "destroyer", "cruiser", "battleship"].includes(ship.shipKind)).reduce((sum, ship) => sum + ship.hull + ship.armor + ship.shield, 0) }));
   const bases = observation.fleets.starbases.filter((base) => base.ownerId === observation.factionId);
   const ownPlanets = observation.planets.planets.filter(({ planetState }) => planetState.ownerId === observation.factionId);
-  const memory = episode as { pausedBuildings?: Record<string, number>; militaryOrdersSinceOutpost?: number };
+  const memory = episode as Partial<import("./types").ActiveEpisode>;
   const ground = groundAssessment(observation, mode === "active" && warTag);
   return { factionId: observation.factionId, mode, year: observation.snapshot.clock.year, selected,
     stockpiles: economy.stockpiles, income: economy.monthlyDelta,
     allocation: resourceAllocation(observation),
+    economicPlan: memory.economicPlan && structuredClone(memory.economicPlan),
     runwayMonths: Object.fromEntries(Object.entries(economy.monthlyDelta).map(([resource, delta]) => [resource, delta < 0 ? economy.stockpiles[resource as keyof typeof economy.stockpiles] / -delta : null])),
     trade: tradeBudget(observation), visibleThreat: hasVisibleMilitaryThreat(observation), expansionGoal: hasPeaceExpansionGoal(observation),
     candidates: Object.fromEntries(Object.entries(candidates).map(([key, actions]) => [key, actions.length])),
