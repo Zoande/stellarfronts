@@ -6,7 +6,7 @@ import { createAiObservation, createPlannerObservation, type PlannerObservation 
 import { createActiveEpisode, decideActive } from "../game/active";
 import { createPassiveEpisode, decidePassive } from "../game/passive";
 import { createCaretakerEpisode, decideCaretaker } from "../game/caretaker";
-import { getIntelEntityView, withIntelViewAssembly, refreshIntelligence } from "../game/intelligence";
+import { getIntelEntityView, withIntelViewAssembly, refreshIntelligence, useLaboratoryIntelRoots } from "../game/intelligence";
 
 test("scoped views preserve full observations and compact observations preserve decisions", () => {
   const checkpoint = createHeadlessGame({ worldSeed: 19, initialWorld: { starCount: 12, factionCount: 3 } }).exportCheckpoint();
@@ -74,5 +74,25 @@ test("every planning value comes from the human view, including stale contacts",
       assert.deepEqual(choices(view), choices(full));
     }
     assert.equal(stateDigest(ctx.state), before);
+  }
+});
+
+test("the laboratory can omit nested tooltips without changing any player-visible planning input", () => {
+  const saved = createHeadlessGame({ worldSeed: 39, initialWorld: { starCount: 18, factionCount: 3 } }).exportCheckpoint();
+  const full = createGameCore(saved.game, createMemoryAuth(), { initialState: structuredClone(saved.state) }).context;
+  const lab = createGameCore(saved.game, createMemoryAuth(), { initialState: structuredClone(saved.state) }).context;
+  refreshIntelligence(full.state, true);
+  useLaboratoryIntelRoots(lab.state);
+  assert.ok(JSON.stringify(lab.state.intelligenceByFaction).length < JSON.stringify(full.state.intelligenceByFaction).length);
+  for (const star of [0, 1, 0]) {
+    for (const ctx of [full, lab]) {
+      ctx.state.fleets[0].currentStarId = ctx.state.factions[star].homeStarId;
+      ctx.state.planetStates.find((p) => p.ownerId === 0)!.economy.production.food++;
+      ctx.state.clock.year += 0.1;
+      refreshIntelligence(ctx.state);
+    }
+    for (const { id } of lab.state.factions) {
+      assert.deepEqual(createPlannerObservation(lab, id), createPlannerObservation(full, id));
+    }
   }
 });

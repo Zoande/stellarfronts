@@ -67,6 +67,7 @@ interface Disclosure {
   explicitFields: readonly IntelFieldId[];
 }
 interface FactionEvaluation {
+  rootsOnly?: boolean;
   disclosures?: Map<string, Disclosure[]>;
   reused?: Set<string>;
   sourceSetCache?: SourceSetCache;
@@ -509,7 +510,7 @@ function expandGrant(
   sourceId: string,
   explicitFields: readonly IntelFieldId[] = [],
 ): void {
-  expandEntityFields(entity, bundles, explicitFields);
+  if (!evaluation.rootsOnly) expandEntityFields(entity, bundles, explicitFields);
   const key = intelEntityKey(entity.kind, entity.id);
   if (!entity.fieldIndex) {
     entity.fieldIndex = new Map();
@@ -603,6 +604,7 @@ function resolveDisclosures(state: GameState, evaluation: FactionEvaluation): vo
 
 function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean): FactionEvaluation {
   const evaluation: FactionEvaluation = {
+    rootsOnly: compactLaboratories.has(state),
     disclosures: incremental ? new Map() : undefined,
     reused: incremental ? new Set() : undefined,
     sourceSetCache: shareSources ? { singletons: new Map(), extensions: new WeakMap() } : undefined,
@@ -750,6 +752,7 @@ function rememberObservation(
   observedAtYear: number,
   sourceIds: Iterable<string>,
   copies?: WeakMap<object, unknown>,
+  rootsOnly = false,
 ): void {
   const key = intelEntityKey(entity.kind, entity.id);
   const stored = store.entities[key] ??= { kind: entity.kind, fields: {} };
@@ -764,7 +767,8 @@ function rememberObservation(
           if (child && typeof child === "object" && !copies.has(child)) rememberCopies(child, (target as Record<string, unknown>)[key]);
         }
       };
-      rememberCopies(value, copied);
+      if (rootsOnly) copies.set(value, copied);
+      else rememberCopies(value, copied);
     }
   } else copied = cloneIntelValue(value);
   stored.fields[fieldId] = { value: copied, observedAtYear, sourceIds: [...sourceIds].sort() };
@@ -827,6 +831,23 @@ function seedStartingIntelligence(state: GameState, truth: Map<string, TruthEnti
     }
   }
   state.startingIntelligenceSeeded = true;
+}
+
+// Never serialized or enabled by the server. Batch runs can omit redundant
+// per-leaf UI tooltips while retaining complete values at every granted root.
+// Dotted roots such as objectDetails.size and defenses.armies are independent.
+const compactLaboratories = new WeakSet<GameState>();
+export function useLaboratoryIntelRoots(state: GameState): void {
+  compactLaboratories.add(state);
+  for (const store of Object.values(state.intelligenceByFaction)) {
+    for (const entity of Object.values(store.entities)) {
+      for (const key of Object.keys(entity.fields)) {
+        const separator = key.indexOf(".");
+        if (separator > 0 && Object.hasOwn(entity.fields, key.slice(0, separator))) delete entity.fields[key];
+      }
+    }
+  }
+  refreshIntelligence(state, true);
 }
 
 export function refreshIntelligence(state: GameState, preserveObservations = false, options: { disableSharedSources?: boolean; disableIncremental?: boolean } = {}): void {
@@ -896,7 +917,7 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
       }
       for (const [fieldId, sources] of fieldMap) {
         const field = entity.fields[fieldId];
-        if (field) rememberObservation(store, entity, fieldId, field.value, state.clock.year, sources, copies);
+        if (field) rememberObservation(store, entity, fieldId, field.value, state.clock.year, sources, copies, evaluation.rootsOnly);
       }
     }
     for (const laneKey of preserveObservations ? [] : evaluation.currentLanes) {
