@@ -184,6 +184,19 @@ function buildTruth(state: GameState): Map<string, TruthEntity> {
   const planetStatesByLocation = new Map(
     state.planetStates.map((planetState) => [`${planetState.starId}:${planetState.planetIndex}`, planetState]),
   );
+  const fleetsById = new Map(state.fleets.map((fleet) => [fleet.id, fleet]));
+  const governors = new Map<string, GameState["leaders"][number]>();
+  for (const leader of state.leaders) {
+    if (leader.status !== "dead" && leader.assignment?.kind === "planet" && !governors.has(leader.assignment.targetId)) {
+      governors.set(leader.assignment.targetId, leader);
+    }
+  }
+  const armiesByPlanet = new Map<string, number>();
+  for (const army of state.armies) {
+    if (army.location.kind !== "planet" || army.hp <= 0 || army.manpower <= 0) continue;
+    const id = army.location.planetId;
+    armiesByPlanet.set(id, (armiesByPlanet.get(id) ?? 0) + 1);
+  }
   const put = (entity: TruthEntity): void => {
     truth.set(intelEntityKey(entity.kind, entity.id), entity);
   };
@@ -244,14 +257,10 @@ function buildTruth(state: GameState): Map<string, TruthEntity> {
         addStructuredFields(fields, "urbanSubDistricts", planetState.urbanSubDistricts, "planetCivilian");
         addStructuredFields(fields, "constructionQueue", planetState.constructionQueue, "planetCivilian");
         addStructuredFields(fields, "defense", planetState.defense, "planetDefense");
-        addStructuredFields(fields, "governor", state.leaders.find((leader) => (
-          leader.status !== "dead"
-          && leader.assignment?.kind === "planet"
-          && leader.assignment.targetId === planetState.id
-        )) ?? null, "planetCivilian");
+        addStructuredFields(fields, "governor", governors.get(planetState.id) ?? null, "planetCivilian");
       }
       addField(fields, "defenses.armies", planetState
-        ? state.armies.filter((army) => army.location.kind === "planet" && army.location.planetId === planetState.id && army.hp > 0 && army.manpower > 0).length
+        ? armiesByPlanet.get(planetState.id) ?? 0
         : 0, "planetDefense");
       addField(
         fields,
@@ -300,7 +309,7 @@ function buildTruth(state: GameState): Map<string, TruthEntity> {
   }
 
   for (const ship of state.ships) {
-    const fleet = state.fleets.find((candidate) => candidate.id === ship.fleetId);
+    const fleet = fleetsById.get(ship.fleetId);
     const fields: Record<string, TruthField> = {};
     addField(fields, "existence", ship.hull > 0, "fleetContact");
     addField(fields, "ownerId", ship.ownerId, "fleetContact");
@@ -336,8 +345,7 @@ function buildTruth(state: GameState): Map<string, TruthEntity> {
   return truth;
 }
 
-function getShipSuites(state: GameState, shipId: string): SensorSuiteId[] {
-  const ship = state.ships.find((candidate) => candidate.id === shipId);
+function getShipSuites(state: GameState, ship: GameState["ships"][number] | undefined): SensorSuiteId[] {
   if (!ship || ship.hull <= 0) return [];
   const design = resolveShipDesign(state.shipDesigns, ship.ownerId, ship.shipKind, ship.designId, state.clock.year);
   const suites = new Set<SensorSuiteId>();
@@ -347,7 +355,7 @@ function getShipSuites(state: GameState, shipId: string): SensorSuiteId[] {
   return Array.from(suites);
 }
 
-function collectSensorSources(state: GameState): SensorSource[] {
+function collectSensorSources(state: GameState, shipsById: Map<string, GameState["ships"][number]>): SensorSource[] {
   const sources: SensorSource[] = [];
   for (const planet of state.planetStates) {
     if (planet.ownerId === null) continue;
@@ -383,7 +391,7 @@ function collectSensorSources(state: GameState): SensorSource[] {
     // Fleets in a lane self-report but deliberately scan no system.
     if (fleet.hyperlanePosition) continue;
     const suites = new Set<SensorSuiteId>();
-    for (const shipId of fleet.shipIds) for (const suite of getShipSuites(state, shipId)) suites.add(suite);
+    for (const shipId of fleet.shipIds) for (const suite of getShipSuites(state, shipsById.get(shipId))) suites.add(suite);
     if (suites.size > 0) sources.push({ id: `fleet:${fleet.id}`, factionId: fleet.ownerId, starId: fleet.currentStarId, suites: Array.from(suites) });
   }
   return sources;
@@ -398,19 +406,34 @@ const MILITARY_SENSOR_TARGET_KINDS = new Set([
   "armyShip",
 ]);
 
-function isMilitarySensorTarget(state: GameState, entity: TruthEntity): boolean {
-  if (entity.kind === "ship") {
-    const ship = state.ships.find((candidate) => candidate.id === entity.id);
-    return Boolean(ship && MILITARY_SENSOR_TARGET_KINDS.has(ship.shipKind));
+// A refresh is synchronous and read-only with respect to the world. Build these
+// indexes once per refresh. Never retain them across commands or ticks.
+function spatialIndex(state: GameState, truth: Map<string, TruthEntity>) {
+  const shipsById = new Map(state.ships.map((ship) => [ship.id, ship]));
+  const militaryFleets = new Set(state.fleets.filter((fleet) => fleet.shipIds.some((id) => {
+    const ship = shipsById.get(id);
+    return ship && ship.hull > 0 && MILITARY_SENSOR_TARGET_KINDS.has(ship.shipKind);
+  })).map((fleet) => fleet.id));
+  const truthByStar = new Map<number, TruthEntity[]>();
+  const owned = new Map<number, TruthEntity[]>();
+  const factions: TruthEntity[] = [];
+  for (const entity of truth.values()) {
+    if (entity.starId !== null) {
+      const entries = truthByStar.get(entity.starId) ?? [];
+      entries.push(entity);
+      truthByStar.set(entity.starId, entries);
+    }
+    if (entity.kind === "faction") factions.push(entity);
+    if (entity.kind !== "planet" && entity.kind !== "starbase" && entity.kind !== "fleet" && entity.kind !== "ship") continue;
+    const owner = entity.fields.ownerId?.value;
+    if (typeof owner !== "number") continue;
+    const entries = owned.get(owner) ?? [];
+    entries.push(entity);
+    owned.set(owner, entries);
   }
-  if (entity.kind === "fleet") {
-    const fleet = state.fleets.find((candidate) => candidate.id === entity.id);
-    return Boolean(fleet?.shipIds.some((shipId) => {
-      const ship = state.ships.find((candidate) => candidate.id === shipId);
-      return Boolean(ship && ship.hull > 0 && MILITARY_SENSOR_TARGET_KINDS.has(ship.shipKind));
-    }));
-  }
-  return true;
+  const sensorSources = collectSensorSources(state, shipsById);
+  const lanes = new Map(state.hyperlanes.map((pair) => [intelLaneKey(...pair), pair]));
+  return { truthByStar, owned, factions, militaryFleets, shipsById, sensorSources, lanes };
 }
 
 function computeCoverage(
@@ -494,7 +517,7 @@ function grantEntityBundles(
   }
 }
 
-function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, sensorSources = collectSensorSources(state), shareSources = true): FactionEvaluation {
+function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources = true): FactionEvaluation {
   const evaluation: FactionEvaluation = {
     sourceSetCache: shareSources ? { singletons: new Map(), extensions: new WeakMap() } : undefined,
     factionId,
@@ -506,14 +529,7 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
     sourceBands: [],
     nebulaBlocks: [],
   };
-  const truthByStar = new Map<number, TruthEntity[]>();
-  for (const entity of truth.values()) {
-    if (entity.starId === null) continue;
-    const entries = truthByStar.get(entity.starId) ?? [];
-    entries.push(entity);
-    truthByStar.set(entity.starId, entries);
-  }
-
+  const { truthByStar, sensorSources, shipsById } = index;
   for (const source of sensorSources.filter((candidate) => candidate.factionId === factionId)) {
     for (const suiteId of new Set(source.suites)) {
       const coverage = computeCoverage(state, source, suiteId, evaluation);
@@ -525,7 +541,10 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
         evaluation.sourceBands.push({ sourceId: source.id, suiteId, starId, distance });
         const bundles = new Set(band.bundles);
         for (const entity of truthByStar.get(starId) ?? []) {
-          if (band.fleetDetection === "militaryOnly" && !isMilitarySensorTarget(state, entity)) continue;
+          if (band.fleetDetection === "militaryOnly") {
+            if (entity.kind === "ship" && !MILITARY_SENSOR_TARGET_KINDS.has(String(entity.fields.shipKind?.value))) continue;
+            if (entity.kind === "fleet" && !index.militaryFleets.has(entity.id)) continue;
+          }
           grantEntityBundles(
             evaluation,
             entity,
@@ -545,9 +564,7 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
 
   // Owned assets always report current information, including ships in transit
   // or without working sensors. This reveals no foreign assets or remote systems.
-  for (const entity of truth.values()) {
-    if (!["planet", "starbase", "fleet", "ship"].includes(entity.kind)
-      || entity.fields.ownerId?.value !== factionId) continue;
+  for (const entity of index.owned.get(factionId) ?? []) {
     const sourceId = `owner:${entity.kind}:${entity.id}`;
     grantEntityBundles(evaluation, entity, new Set(Object.values(entity.fields).map((field) => field.bundle)), sourceId);
     if (entity.starId !== null && (entity.kind === "planet" || entity.kind === "starbase")) {
@@ -567,7 +584,7 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
   ]);
   for (const fleet of state.fleets) {
     if (fleet.ownerId !== factionId || fleet.hyperlanePosition || fleet.phase === "missingInAction"
-      || fleet.combatStatus === "destroyed" || !fleet.shipIds.some((id) => state.ships.some((ship) => ship.id === id && ship.hull > 0))) continue;
+      || fleet.combatStatus === "destroyed" || !fleet.shipIds.some((id) => (shipsById.get(id)?.hull ?? 0) > 0)) continue;
     const position = getFleetSystemPosition(state, fleet);
     const sourceId = `visual-contact:${fleet.id}`;
     const reveal = (kind: IntelEntityKind, id: string | number, target: { x: number; z: number }) => {
@@ -593,16 +610,15 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
   }
 
   // Public faction identity and the faction's central, non-spatial authority ledger.
-  for (const entity of truth.values()) {
-    if (entity.kind !== "faction") continue;
+  for (const entity of index.factions) {
     grantEntityBundles(evaluation, entity, PUBLIC_BUNDLES, "public-registry");
     if (Number(entity.id) === factionId) grantEntityBundles(evaluation, entity, OWN_AUTHORITY_BUNDLES, "internal-authority");
   }
 
   // Trade Privilege continuously shares civilian information from every partner-owned planet.
   for (const partnerId of getActiveTreatyPartnersForArticle(state.diplomacy, factionId, TRADE_PRIVILEGE_ARTICLE_ID)) {
-    for (const entity of truth.values()) {
-      if (entity.kind !== "planet" || entity.fields.ownerId?.value !== partnerId) continue;
+    for (const entity of index.owned.get(partnerId) ?? []) {
+      if (entity.kind !== "planet") continue;
       grantEntityBundles(
         evaluation,
         entity,
@@ -645,7 +661,7 @@ function rememberObservation(
   fieldId: string,
   value: unknown,
   observedAtYear: number,
-  sourceIds: string[],
+  sourceIds: Iterable<string>,
   copies?: WeakMap<object, unknown>,
 ): void {
   const key = intelEntityKey(entity.kind, entity.id);
@@ -730,10 +746,10 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
   const truth = buildTruth(state);
   seedStartingIntelligence(state, truth);
   const cache = new Map<number, FactionEvaluation>();
-  const sensorSources = collectSensorSources(state);
+  const index = spatialIndex(state, truth);
   const copies = new WeakMap<object, unknown>();
   for (const faction of state.factions) {
-    const evaluation = createEvaluation(state, faction.id, truth, sensorSources, !options.disableSharedSources);
+    const evaluation = createEvaluation(state, faction.id, truth, index, !options.disableSharedSources);
     const store = getStore(state, faction.id);
     // Upgrade old authority-ledger observations that contained the full private
     // war ownership map, including its individually addressable array leaves.
@@ -763,35 +779,35 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
       };
       clearWarMaps(observation.value);
     }
-    const lastKnownStars = new Map(Object.entries(store.entities).map(([key, stored]) => {
-      const fleetId = stored.fields.fleetId?.value;
-      const fleet = typeof fleetId === "string" ? store.entities[intelEntityKey("fleet", fleetId)] : undefined;
-      return [key, Number(stored.fields.starId?.value ?? stored.fields.currentStarId?.value ?? fleet?.fields.currentStarId?.value)] as const;
-    }));
+    const absent: string[] = [];
     // Remove a discrete ghost only when a live source scans its last-known
     // location with a band capable of detecting that entity's existence.
     for (const [entityKey, stored] of Object.entries(preserveObservations ? {} : store.entities)) {
       if (!["fleet", "ship", "starbase"].includes(stored.kind)) continue;
       if (evaluation.fieldSources.get(entityKey)?.get("existence")?.size) continue;
-      const starId = lastKnownStars.get(entityKey)!;
+      const fleetId = stored.fields.fleetId?.value;
+      const fleet = typeof fleetId === "string" ? store.entities[intelEntityKey("fleet", fleetId)] : undefined;
+      const starId = Number(stored.fields.starId?.value ?? stored.fields.currentStarId?.value ?? fleet?.fields.currentStarId?.value);
       if (!Number.isInteger(starId)) continue;
       const requiredBundle: IntelBundleId = stored.kind === "starbase" ? "starbaseIdentity" : "fleetContact";
       const confirmedAbsent = evaluation.sourceBands.some((entry) => (
         entry.starId === starId
         && SENSOR_SUITE_DEFINITIONS[entry.suiteId].bands[entry.distance]?.bundles.includes(requiredBundle)
       ));
-      if (confirmedAbsent) delete store.entities[entityKey];
+      if (confirmedAbsent) absent.push(entityKey);
     }
+    // Ships may need their last-known fleet location even when both ghosts disappear.
+    for (const key of absent) delete store.entities[key];
     for (const [entityKey, fieldMap] of preserveObservations ? [] : evaluation.fieldSources) {
       const entity = truth.get(entityKey);
       if (!entity) continue;
       for (const [fieldId, sources] of fieldMap) {
         const field = entity.fields[fieldId];
-        if (field) rememberObservation(store, entity, fieldId, field.value, state.clock.year, Array.from(sources), copies);
+        if (field) rememberObservation(store, entity, fieldId, field.value, state.clock.year, sources, copies);
       }
     }
     for (const laneKey of preserveObservations ? [] : evaluation.currentLanes) {
-      const pair = state.hyperlanes.find(([a, b]) => intelLaneKey(a, b) === laneKey);
+      const pair = index.lanes.get(laneKey);
       if (!pair) continue;
       store.lanes[laneKey] = { value: pair, observedAtYear: state.clock.year, sourceIds: ["sensor-coverage"] };
     }
@@ -859,13 +875,13 @@ export function getIntelEntityView(
 }
 
 export function getAllIntelEntityViews(state: GameState, factionId: number, kinds?: ReadonlySet<IntelEntityKind>): IntelEntityView[] {
-  const evaluation = ensureEvaluation(state, factionId);
-  const keys = new Set([...evaluation.truth.keys(), ...Object.keys(getStore(state, factionId).entities)]);
+  ensureEvaluation(state, factionId);
+  const keys = Object.keys(getStore(state, factionId).entities);
   const views: IntelEntityView[] = [];
   for (const key of keys) {
     const separator = key.indexOf(":");
     const kind = key.slice(0, separator) as IntelEntityKind;
-    if (kinds && !kinds.has(kind) || !getStore(state, factionId).entities[key]) continue;
+    if (kinds && !kinds.has(kind)) continue;
     const id = key.slice(separator + 1);
     const view = getIntelEntityView(state, factionId, kind, id);
     if (view && (viewAssemblyCaches.get(state)?.lazyFields ? Object.keys(getStore(state, factionId).entities[key]?.fields ?? {}).length > 0
@@ -904,9 +920,10 @@ export function getObserverEntityView(state: GameState, kind: IntelEntityKind, i
 
 export function getKnownStarIds(state: GameState, factionId: number): Set<number> {
   const result = new Set<number>();
+  ensureEvaluation(state, factionId);
+  const { entities } = getStore(state, factionId);
   for (const star of state.stars) {
-    const view = getIntelEntityView(state, factionId, "star", star.id);
-    if (view?.fields.type && view.fields.type.status !== "unknown") result.add(star.id);
+    if (entities[intelEntityKey("star", star.id)]?.fields.type) result.add(star.id);
   }
   return result;
 }
@@ -920,8 +937,9 @@ export function getKnownLanePairs(state: GameState, factionId: number): Array<[n
 }
 
 export function getKnownSystemOwner(state: GameState, factionId: number, starId: number): number {
-  const owner = getIntelEntityView(state, factionId, "system", starId)?.fields.ownerId;
-  return owner && owner.status !== "unknown" ? Number(owner.value) : -1;
+  ensureEvaluation(state, factionId);
+  const owner = getStore(state, factionId).entities[intelEntityKey("system", starId)]?.fields.ownerId;
+  return owner ? Number(owner.value) : -1;
 }
 
 export function isFleetCurrentlyVisible(state: GameState, factionId: number, fleetId: string): boolean {
