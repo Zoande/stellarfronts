@@ -499,3 +499,19 @@ test("simultaneous outbound awards for several species cannot empty the last set
   assert.equal(ctx.state.planetStates[0].population, 1_000_000);
   assert.equal(ctx.state.planetStates[1].populationMigration.inbound, 100);
 });
+
+test("migration diagnostics count every person who actually moves, including pressure and borders", () => {
+  for (const ctx of [migrationContext(), foreignMigrationContext(true)]) {
+    const [source, target] = ctx.state.planetStates;
+    source.economy.populationGrowth.capacity = source.population - 1;
+    let moved = 0;
+    processMonthlyMigration(ctx, 1, (from, to, people, crowded) => {
+      assert.equal(from, source.ownerId);
+      assert.equal(to, target.ownerId);
+      assert.ok(crowded);
+      moved += people;
+    });
+    assert.ok(moved > 0);
+    assert.equal(moved, ctx.state.planetStates[1].populationMigration.inbound);
+  }
+});

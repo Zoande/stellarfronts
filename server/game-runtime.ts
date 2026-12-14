@@ -2810,7 +2810,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
 
   const nextPopulationWeek = gameYearToWeekIndex(ctx.state.clock.year);
   const nextPopulationMonth = gameYearToMonthIndex(ctx.state.clock.year);
-  if (processPopulationPeriods(ctx, nextPopulationWeek, nextPopulationMonth, options.laboratory?.profile === "sweep")) {
+  if (processPopulationPeriods(ctx, nextPopulationWeek, nextPopulationMonth, options.laboratory?.profile === "sweep", options.laboratory?.onMigration)) {
     changed.add("factionEconomies");
     changed.add("habitedPlanetSystems");
   }

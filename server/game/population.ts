@@ -1,7 +1,7 @@
 import { GAME_HOURS_PER_MONTH, GAME_HOURS_PER_WEEK } from "../../src/game/GameTime";
 import { processMonthlyFamine } from "./population-famine";
 import { processWeeklyPopulationGrowth } from "./population-growth";
-import { processMonthlyMigration } from "./population-migration";
+import { processMonthlyMigration, type MigrationObserver } from "./population-migration";
 import type { RuntimeContext } from "./types";
 
 export function processPopulationPeriods(
@@ -9,6 +9,7 @@ export function processPopulationPeriods(
   targetWeek: number,
   targetMonth: number,
   groupWeeks = false,
+  onMigration?: MigrationObserver,
 ): boolean {
   let week = ctx.state.clock.lastProcessedPopulationWeek ?? targetWeek;
   let month = ctx.state.clock.lastProcessedPopulationMonth ?? targetMonth;
@@ -34,7 +35,7 @@ export function processPopulationPeriods(
       if (famine || migrationPending) ctx.recalculatePlanetEconomies();
       changed ||= famine;
       month += 1;
-      changed = processMonthlyMigration(ctx, month) || changed;
+      changed = processMonthlyMigration(ctx, month, onMigration) || changed;
       migrationPending = true;
       ctx.state.clock.lastProcessedPopulationMonth = month;
     }

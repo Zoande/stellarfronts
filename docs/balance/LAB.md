@@ -64,3 +64,7 @@ npm run balance:replay -- --input docs/balance/runs/m6-support-peace/seed-73 --g
 ```
 
 The replay uses the current source, starting from the last durable state of the input. It never writes to the original batch. Use only a trusted local V8 checkpoint from this lab and a compatible game schema. This intentionally allows a change of source, unlike resume. Keep the fixture, day count, schedule, Node version and hardware fixed. Compare initial, final and order digests in `replay.json` before using timings as evidence of an equivalent optimization. The timer excludes load, startup and final serialization. A replay is a diagnostic continuation, unsuitable for measuring unlock times from a fresh start.
+
+### Reading population flows
+
+From the migration instrumentation onward, each seat and sample includes cumulative people who moved internally, arrived across a border, or departed across a border. `fromCrowded` overlaps internal and departing moves and counts people leaving a world above support at the start of the month. These are moves, so an individual can count more than once. Totals include each monthly settlement even in the sweep profile. Compare the sum of all arrivals with the sum of all departures as a conservation check. Worlds also record support and populations by species. Missing fields on historical runs mean unmeasured.

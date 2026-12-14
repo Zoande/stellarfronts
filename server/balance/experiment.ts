@@ -48,6 +48,7 @@ function initializeStats(activities: SeatActivity[], strategies: Strategy[]) {
     intervals: {} as Record<string, { steps: number; days: number; ms: number }>,
     seats: activities.map((activity, id) => ({
       id, activity, strategy: strategies[id], decisions: 0, visits: 0, accepted: 0, rejected: 0,
+      migration: { internal: 0, arrivals: 0, departures: 0, fromCrowded: 0 },
       orders: {} as Record<string, number>, rejections: {} as Record<string, number>,
       unlocked: {} as Record<string, number>, depletedDays: {} as Record<string, number>,
       famineDays: 0, shortageDays: 0, firstOutpost: null as number | null,
@@ -70,6 +71,7 @@ export function sampleState(state: Readonly<GameState>, stats: Stats, day: numbe
         ...entry, activity: seat.activity, strategy: seat.strategy, visits: seat.visits, decisions: seat.decisions,
         accepted: seat.accepted, rejected: seat.rejected, famineDays: seat.famineDays,
         depletedDays: seat.depletedDays, shortageDays: seat.shortageDays,
+        migration: seat.migration,
         tech: technology.activeTechId ?? null, unlocked: technology.completedTechIds,
         completedOutposts: state.starbases.filter((b) => b.ownerId === entry.id && b.status === "online").length,
         shipKinds: Object.fromEntries([...new Set(ships.map((s) => s.shipKind))].map((kind) =>
@@ -77,6 +79,7 @@ export function sampleState(state: Readonly<GameState>, stats: Stats, day: numbe
         worlds: planets.map((p) => ({
           id: p.id, population: p.population, stability: p.economy.stability, housing: p.economy.housing,
           employed: p.economy.employedPopulation, unemployed: p.economy.unemployedPopulation,
+          capacity: p.economy.populationGrowth.capacity, species: p.speciesPopulations,
           jobs: p.economy.jobCapacity, netGrowth: p.economy.populationGrowth.netPerWeek,
           districts: p.builtDistricts, buildings: p.buildings, urban: p.urbanSubDistricts,
         })),
@@ -152,6 +155,15 @@ export function runExperiment(request: RunRequest, onCheckpoint?: (day: number) 
     checkpoint: initial, stepMs: REAL_DAY_MS, enableActiveAi: true, activeFactionIds: stats.seats.map(({ id }) => id),
     laboratory: {
       profile: ex.profile, resume: !!restored, strategies,
+      onMigration: (from, to, people, crowded) => {
+        const source = stats.seats[from].migration;
+        if (from === to) source.internal += people;
+        else {
+          source.departures += people;
+          stats.seats[to].migration.arrivals += people;
+        }
+        if (crowded) source.fromCrowded += people;
+      },
       orderLimit: (id, nowMs) => {
         const window = decisionAt(activities[id], nowMs - EPOCH_MS);
         if (!window) return 0;

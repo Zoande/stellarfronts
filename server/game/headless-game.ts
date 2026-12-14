@@ -60,6 +60,8 @@ export interface GameCheckpoint {
 }
 /** Optional batch-only execution policy. The network server never sets it. */
 export interface LaboratoryPolicy {
+  /** Aggregate actual flows even when a step spans several monthly ledgers. */
+  onMigration?: import("./population-migration").MigrationObserver;
   strategies?: readonly import("./active-policy").Strategy[];
   profile: import("../balance/schedule").Profile;
   /** Receives only a country ID and the synthetic time, never the state. */

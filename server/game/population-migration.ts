@@ -277,7 +277,9 @@ function applySpeciesDelta(
     .map(([nextSpeciesId, population]) => ({ speciesId: nextSpeciesId, population }));
 }
 
-export function processMonthlyMigration(ctx: RuntimeContext, monthIndex: number): boolean {
+export type MigrationObserver = (from: number, to: number, people: number, crowded: boolean) => void;
+
+export function processMonthlyMigration(ctx: RuntimeContext, monthIndex: number, onMigration?: MigrationObserver): boolean {
   const profiles = createProfiles(ctx);
   const cohorts = createCohorts(profiles);
   const inbound = new Map<number, number>();
@@ -291,6 +293,7 @@ export function processMonthlyMigration(ctx: RuntimeContext, monthIndex: number)
   const addFlow = (cohort: MigrationCohort, target: MigrationProfile, vacancyClass: JobClass, amount: number): void => {
     const flow = Math.max(0, Math.floor(amount));
     if (flow <= 0) return;
+    onMigration?.(cohort.source.ownerId, target.ownerId, flow, cohort.source.pressure > 0);
     cohort.remaining -= flow;
     sourceRemaining.set(cohort.source.index, (sourceRemaining.get(cohort.source.index) ?? 0) - flow);
     target.intakeRemaining -= flow;
