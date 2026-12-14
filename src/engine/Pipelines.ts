@@ -7,6 +7,7 @@ import body from "./shaders/body.wgsl?raw";
 import orbit from "./shaders/orbit.wgsl?raw";
 import planet from "./shaders/planet.wgsl?raw";
 import ring from "./shaders/ring.wgsl?raw";
+import debris from "./shaders/debris.wgsl?raw";
 import star from "./shaders/star.wgsl?raw";
 import model from "./shaders/model.wgsl?raw";
 import aperture from "./shaders/aperture.wgsl?raw";
@@ -59,7 +60,7 @@ async function shader(device: GPUDevice, name: string, ...fragments: string[]): 
 async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const [cosmos, solar, worlds, surfaces, icons, tonemap] = await Promise.all([
     shader(device,"Sky",space,disk,sky), shader(device,"Stars",space,body,star),
-    shader(device,"Planets",body,orbit,planet,ring), shader(device,"Materials",orbit,model),
+    shader(device,"Planets",body,orbit,planet,ring,debris), shader(device,"Materials",orbit,model),
     shader(device,"Overlay",primitives,shield,aperture), shader(device,"Optics",post),
   ]);
   const fragment = GPUShaderStage.FRAGMENT;
@@ -99,7 +100,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     fragment:{ module, entryPoint:fs, targets:[{ format:target, blend:alpha ? blend : undefined }] },
     depthStencil,
   });
-  const [background,galaxy,paintDisk,diskMip,paintHorizon,clouds,volume,integrateVolume,stars,planets,rings,mesh,shadow,strokes,sprites,shields,apertures,bright,down,up,final] = await Promise.all([
+  const [background,galaxy,paintDisk,diskMip,paintHorizon,clouds,volume,integrateVolume,stars,planets,rings,debrisLayer,mesh,shadow,strokes,sprites,shields,apertures,bright,down,up,final] = await Promise.all([
     pipeline(base,cosmos,"skyVertex","skyFragment",transparent),
     pipeline(blur,cosmos,"skyVertex","galaxyFragment",transparent),
     pipeline(base,cosmos,"diskVertex","paintDisk",undefined,false,"rgba8unorm"),
@@ -111,6 +112,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     pipeline(stream,solar,"bodyVertex","starFragment",opaque,true),
     pipeline(stream,worlds,"bodyVertex","planetFragment",opaque,true),
     pipeline(stream,worlds,"bodyVertex","ringFragment",transparent,true),
+    pipeline(stream,worlds,"debrisVertex","debrisFragment",opaque,true),
     pipeline(lit,surfaces,"modelVertex","modelFragment",opaque),
     device.createRenderPipelineAsync({
       label:"Local directional shadows", layout:stream,
@@ -129,7 +131,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const linear: GPUSamplerDescriptor = { magFilter:"linear", minFilter:"linear" };
   return {
     global, storage, shadows, filter, output,
-    background, galaxy, paintDisk, diskMip, paintHorizon, clouds, volume, integrateVolume, stars, planets, rings, mesh, shadow, strokes, sprites, shields, apertures, bright, down, up, final,
+    background, galaxy, paintDisk, diskMip, paintHorizon, clouds, volume, integrateVolume, stars, planets, rings, debris:debrisLayer, mesh, shadow, strokes, sprites, shields, apertures, bright, down, up, final,
     device, format, noise:makeNoise(device),
     clamp:device.createSampler(linear),
     trilinear:device.createSampler({...linear,mipmapFilter:"linear"}),

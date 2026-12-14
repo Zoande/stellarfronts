@@ -164,8 +164,10 @@ await renderBrowser(async ({page, portable}) => {
       strip.width=w;
       strip.height=h;
       const ctx=strip.getContext("2d",{willReadFrequently:true});
-      const sample=async (ring,probe,height)=>{
-        f.begin(.016,3);
+      const sample=async (ring,probe,height,time=3,motion=true,detail=2)=>{
+        f.begin(.016,time);
+        f.settings.motion=motion;
+        f.settings.detail=detail;
         f.settings.bloom=false;
         f.studio=true;
         f.sun=n.add(radial).scale(18);
@@ -198,7 +200,12 @@ await renderBrowser(async ({page, portable}) => {
       const crossing=difference(await sample(true,0,.000025),await sample(true,0,-.000025));
       if(front>.35 || shade<3 || transmitted<5 || edge<1 || crossing>4)
         throw new Error("Ring depth or continuity regression "+[front,shade,transmitted,edge,crossing]);
-      return [front,shade,transmitted,edge,crossing].map(n=>n.toFixed(2));
+      const spin=difference(middle,await sample(true,0,0,7));
+      const still=difference(await sample(true,0,0,3,false),await sample(true,0,0,7,false));
+      const resolved=difference(middle,await sample(true,0,0,3,true,0));
+      if(!gl && (spin<.25 || still>.02 || resolved<.25))
+        throw new Error("Ring motion or detail regression "+[spin,still,resolved]);
+      return [front,shade,transmitted,edge,crossing,spin,still,resolved].map(n=>n.toFixed(2));
     };
 
     // Sample the projected gate alone. A foreground hull occludes it and
@@ -485,7 +492,7 @@ await renderBrowser(async ({page, portable}) => {
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
   console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
   console.log("Occluded, near surface and full shield",await page.evaluate(() => window.checkShield()));
-  console.log("Ring foreground, attenuation, transmission, edge-on light and crossing delta",await page.evaluate(() => window.checkRings()));
+  console.log("Ring foreground, attenuation, transmission, edge, crossing, motion, still and detail",await page.evaluate(() => window.checkRings()));
   console.log("Gate, arrival, animation, reduced motion and occlusion",await page.evaluate(() => window.checkAperture()));
   console.log("Spiral disk",await page.evaluate(() => window.checkDisk()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));

@@ -87,6 +87,12 @@ bodies, meshes, lights, strokes and effects.
   frustum. The [lighting shader](../../src/engine/shaders/orbit.wgsl) measures how much
   of the star remains visible to a surface, ring or hull. Nearby ships also receive
   light reflected from the day side of a planet. WebGL 2 approximates disk overlap.
+- [Rings](../../src/engine/shaders/ring.wgsl) have a finite thickness. Each ray can
+  pass through two arcs of dust. The renderer integrates their density after the
+  opaque surfaces, keeping ships visible through gaps. On WebGPU at Medium or higher,
+  [individual fragments](../../src/engine/shaders/debris.wgsl) resolve near the camera.
+  Each ring draws only the nearest eighth of each orbit. Larger pieces get rotating
+  facets and chipped surfaces. Reduced motion freezes the dust and debris.
 - [`Hyperlane`](../../src/engine/Hyperlane.ts) places each aperture at the corresponding
   route endpoint. Its three layers turn independently. Only a supplied movement plan
   can light an exit in a match. Departures intensify in cyan, arrivals fade in amber,

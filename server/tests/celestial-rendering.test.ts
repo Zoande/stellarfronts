@@ -81,6 +81,37 @@ test("ring passes share packed body order and forget faded or removed planets",(
   assert.deepEqual(rings,[]);
 });
 
+test("nearby ring debris is culled on both sides, inside the gap and at low detail",()=>{
+  const f=camera(8);
+  const buffer=new Float32Array(20);
+  const order:boolean[]=[],rings:number[]=[],debris:number[]=[];
+  const id="gaseous-a";
+  const sample=(offset:number,height:number)=>{
+    f.begin(.016,4);
+    f.planet(ORIGIN,1,PlanetType.Gaseous,id,0,1,1.93);
+    const n=bodyAxis(bodySeed(f.bodies[0].seed));
+    const p=n.cross(new Vec3(1,0,0)).normalized().scale(offset).add(n.scale(height));
+    const c=f.camera;
+    c.target=new Vec3();
+    c.radius=p.length();
+    c.alpha=Math.atan2(p.z,p.x);
+    c.beta=Math.acos(p.y/c.radius);
+    c.update(1024,640);
+    packBodies(f,buffer,order,rings,debris);
+    assert.deepEqual(rings,[0]);
+    return debris.length;
+  };
+  assert.equal(sample(1.59,.18),1);
+  assert.equal(sample(1.59,-.18),1);
+  assert.equal(sample(1.59,.48),0);
+  assert.equal(sample(1.59,-.48),0);
+  assert.equal(sample(1.6,0),1);
+  assert.equal(sample(2.44,0),0);
+  assert.equal(sample(.54,0),0);
+  f.settings.detail=0;
+  assert.equal(sample(1.6,0),0);
+});
+
 test("city light intensity respects settlement visibility and scales with population",()=>{
   assert.equal(cityCoverage(1e10,false),0);
   assert.ok(cityCoverage(0,true)>0);

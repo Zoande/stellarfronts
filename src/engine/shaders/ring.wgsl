@@ -32,12 +32,23 @@ fn ringChord(b: Body, ray: vec3f, pos: vec3f, lo: f32, hi: f32, halfWidth: f32) 
   let oblique = max(.001,abs(dot(ray,axis)));
   let pixel = mid*2.*g.up.w/g.screen.y*length(vec2f(1.,radial/oblique));
   let footprint = max(.00001,max(pixel,(hi-lo)*abs(radial)*.051)/span);
-  let density = ringDensity((radius-ringInner)/span,b.data.y,footprint);
-  // Individual fragments take over as the eye enters the band.
-  let unresolved = mix(.029,1.,smoothstep(.018,.445,mid));
+  var density = ringDensity((radius-ringInner)/span,b.data.y,footprint);
+  // Close in, the strands separate into wakes of powder carried around
+  // the planet. Filter the grain as it shrinks below a screen pixel.
+  let near = 1.-smoothstep(.38,1.34,mid);
+  if (near>.0 && g.screen.w>=1.) {
+    let q = rotateWorld(hit,b.axis.xyz,b.axis.w+select(g.screen.z*.0059,0.,g.effects.z>.5));
+    let wake = field(vec3f(q.xz*36.,radius*224.));
+    let grain = field(vec3f(q.xz*319.,b.data.y+radius*36.));
+    let specks = field(vec3f(q.xz*1436.,b.data.y));
+    let fine = (1.-smoothstep(.0012,.008,pixel))*grain*.48
+      +(1.-smoothstep(.00022,.002,pixel))*specks*.37;
+    density *= mix(1.,clamp(.847+.26*wake+fine,.07,1.39),near);
+  }
+  let unresolved = mix(.029,1.,smoothstep(.018,.469,mid));
   let opacity = 1.-exp(-density*min(3.15,.85*column)*unresolved);
   let light = normalize(g.sun.xyz-b.center.xyz);
-  let hue = ringColor(i32(b.data.x)==METHANE,density);
+  let hue = ringColor(i32(b.data.x)==METHANE,min(1.13,density));
   let saturation = .41+.71*sqrt(abs(dot(axis,light)));
   let rgb = hue*ringSun(b,hit,light)*mix(g.sunlight.xyz,vec3f(1.),.38)*saturation;
   return vec4f(rgb,1.)*opacity;

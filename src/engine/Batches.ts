@@ -53,6 +53,7 @@ export class Batches {
   private readonly meshes: Draw[] = [];
   private readonly order: boolean[] = [];
   private readonly rings: number[] = [];
+  private readonly debris: number[] = [];
   readonly uniformArray = new Float32Array(SCENE_FLOATS);
   private readonly globals: GPUBuffer;
   private readonly model: Stream;
@@ -163,7 +164,7 @@ export class Batches {
     this.triangles=this.calls=0;
     packUniforms(this.uniformArray,f,width,height);
     this.pipes.device.queue.writeBuffer(this.globals,0,this.uniformArray);
-    packBodies(f,this.body.allocate(f.bodies.length*20),this.order,this.rings);
+    packBodies(f,this.body.allocate(f.bodies.length*20),this.order,this.rings,this.debris);
     this.body.upload(this.order.length*20);
     this.modelsFor(f);
     packEffects(f,this.sprite.allocate(f.sprites.length*12),this.stroke.allocate(f.lines.length*12),this.cloud.allocate(f.clouds.length*16));
@@ -252,6 +253,17 @@ export class Batches {
     // The disk attenuates ships and moons behind it without punching an
     // opaque hole in the scene depth used by all the other effects.
     for(const i of this.rings)draw(this.body,this.pipes.rings,1,i);
+    if(this.debris.length){
+      // A 45-degree sector, 128 radial lanes × 64 cells per detail layer.
+      const grains=128*64*f.settings.detail;
+      pass.setPipeline(this.pipes.debris);
+      pass.setBindGroup(1,this.body.group);
+      for(const i of this.debris){
+        pass.draw(6*grains,1,0,i);
+        this.calls++;
+        this.triangles+=grains*2;
+      }
+    }
     draw(this.aperture,this.pipes.apertures,f.apertures.length*APERTURE_LAYERS);
     // Two roots of the same ellipsoid, depth tested independently.
     draw(this.shield,this.pipes.shields,f.shields.length*2);
