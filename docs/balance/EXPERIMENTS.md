@@ -102,3 +102,30 @@ The [first autonomous pact](runs/m6-pact/) revealed two separate problems. Playe
 ### Another performance check
 
 On a [peaceful day 10 checkpoint](benchmarks/m8-peace-input/) opposing fleet pushes exactly cancelled, keeping the combat loop busy. Comparing net displacement after all interactions reduced that replay from 108.51 to 11.24 seconds under shared load. Initial, order and final game hashes matched.
+
+## M7 openings
+
+The [map audit](../../server/balance/openings.ts) measures each empire before its first decision. Repeat with `npm run balance:openings -- --start 100 --maps 24 --stars 80 --countries 6 --out work/survey`. "Short" means starting reserves divided by the current deficit gives less than nine real hours, holding everything else constant. A candidate is an uninhabited world at 50 or better effective habitability in the home system or a neutral system within two jumps. The survey has access to true map data. A controller still has to discover, afford and reach the site.
+
+| Survey | Seats | Goods deficit | Short | No candidate |
+| --- | ---: | ---: | ---: | ---: |
+| [Original, seeds 100–123](openings/m7-natural/) | 144 | 96 | 2 | 5 |
+| [Native species on their homeworld](openings/m7-habitat/) | 144 | 4 | 0 | 4 |
+| [Smaller ideal climate premium](openings/m7-premium/) | 144 | 17 | 0 | 4 |
+| [Spacing and connectivity](openings/m7-connected/) | 144 | 14 | 0 | 0 |
+| [Held out, 321–352](openings/m7-unseen/) | 192 | 33 | 0 | 0 |
+| [Large, 501–515](openings/m7-500/) | 225 | 33 | 0 | 0 |
+
+Generated founding species previously missed homeworld benefits keyed to the literal ID "human". Preserve the original native species after conquest. Above 80 habitability, half the production, living cost and happiness bonuses now apply. This keeps beneficial terrain desirable while limiting the combined advantage. Median opening goods fell from +24 to +4.5 on the first 24 maps.
+
+The first [spacing pass](openings/m7-spaced/) left seat 4 on map 123 cut off. Every star is now reachable from each of the 561 tested starts, with rival capitals at least three jumps apart. Dense maps can require closer neighbors. Existing galaxies retain their saved connections and homes. The 500-star setting generated **404–430** stars under the existing minimum spacing constraint. One capital started with 10 billion residents and support for 9.5 billion. Overflow is permitted.
+
+The [14-day premium trial](runs/m7-premium-14/) ran before the new placement rules. All eight countries maintained supplies. Median first colony was at 0.7 days and median alloy reserves reached 88,540. No wars occurred. This makes an economic control, with very limited evidence on military spending.
+
+## M8 early research trials
+
+Using the original 41 non-starting technologies, the [first science trial](runs/m8-discovery/) applied diminishing returns to monthly research before political multipliers. It retained the old mixed-species bug. The [corrected census](runs/m8-census/) replayed seed 53 after the births fix. Its four regular players had median research completion of 45.1% on day 14, 61% on day 21 and 75.6% on day 30. All four unlocked battleships between days 19.2 and 29.6. By day 30, 12 of 31 worlds were above local support. There had been 42.54 billion international moves and 24.20 billion moves from crowded worlds, including domestic relocation. The two categories overlap. Rejections included orders issued to fleets already destroyed. A later change clears losses for their owner while retaining stale foreign contacts.
+
+## M9 movement correction
+
+A [day 11 position](benchmarks/m7-orbit-input/) from the habitability trial put an attacking fleet at the exact center of an enemy outpost. A normal tactical step of 0.034 fell inside the 0.05 arrival tolerance regardless of remaining distance. In [36 game days](benchmarks/m7-orbit-stuck/) the fleet registered no further contact and remained stuck. After [checking distance to destination](benchmarks/m7-orbit-mobile/) the same eight orders recaptured the base for seat 3, losing one ship. [Reusing stable profiles](benchmarks/m7-orbit-fast/) reduced the corrected replay from 4.27 to 3.00 seconds, matching the command and state hashes. Times on a shared machine are indicative. Discard pre-fix combat outcomes for cost tuning.
