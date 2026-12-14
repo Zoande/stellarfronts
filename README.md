@@ -1,7 +1,5 @@
 # StellarFronts
 
-[![StellarFronts — a patrol crossing the dawn line](public/observatory/patrol.webp)](docs/client/visual-tour.md)
-
 StellarFronts is a browser-based multiplayer 4X space-strategy prototype. Players claim a country,
 explore a persistent procedural galaxy, build planetary and orbital infrastructure, design fleets,
 research technologies, trade, negotiate, and fight real-time battles. The custom WebGPU renderer
@@ -11,10 +9,6 @@ The command HUD uses HTML over the game canvas.
 Balance and content are still in active development.
 
 ## Try the flight controls
-
-[Watch a 38-second flight](docs/client/showcase/flight.mp4) from the spiral arms to a shipyard,
-alongside a cruiser and down to low orbit. [Open the gallery](docs/client/visual-tour.md)
-for ships, stations and stellar phenomena.
 
 Run `npm ci` and `npm run dev`. Open
 [the Observatory](http://localhost:5173/observatory) to inspect the ships, station tiers,
