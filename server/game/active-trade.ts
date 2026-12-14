@@ -23,6 +23,22 @@ export function affordableImport(view: PlannerObservation, resource: MarketResou
   return low;
 }
 
+/** Raise a specific amount of working capital in one sale. Units below
+ * the caller's reservation never reach the order book. */
+export function exportAmount(view: PlannerObservation, resource: MarketResourceKind, surplus: number, cash: number) {
+  if (!(cash > 0) || !(surplus >= 1)) return 0;
+  let low = 0, high = Math.min(1_000_000, Math.floor(surplus));
+  const price = marketCost(view, resource, high, "sell");
+  if (!(price > 0)) return 0;
+  if (price <= cash) return high;
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (marketCost(view, resource, mid, "sell") >= cash) high = mid;
+    else low = mid;
+  }
+  return high;
+}
+
 /** Conservative steady-state cashflow at the country's own visible quotes.
  * Export only recurring surplus, discount receipts, stress import prices, and
  * exclude research (not a commodity). Existing inventory is not income. */

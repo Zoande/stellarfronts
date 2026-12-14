@@ -5,7 +5,7 @@ import {
 import { MARKET_RESOURCE_KINDS } from "../../src/data/Market";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import { aiActionCost, aiResourceReserve } from "./passive";
-import { marketCost, affordableImport } from "./active-trade";
+import { exportAmount, marketCost, affordableImport } from "./active-trade";
 import { buildingKey, jobLockKey } from "./active-economy";
 import { planetForecast, productionChange } from "./ai-forecast";
 import { getAiCandidates } from "./ai-candidates";
@@ -36,6 +36,9 @@ function pressure(production: ResourceCounts, balance: ResourceCounts, stocks: R
     const shortage = Math.max(0, -delta - surplus / HORIZON);
     const losses = Math.max(0, -delta);
     const gap = Math.max(0, goal - Math.max(0, delta) - surplus / 200);
+    // Keep an industrial base after the first colonization ship. Inventory
+    // earned before rezoning cannot finance a navy indefinitely.
+    if (r === "alloys") penalty += Math.max(0, 15 - Math.max(0, delta) - surplus / 300) * 2.5;
     penalty += value[r] * (shortage * 3 + losses * 0.75 + gap * 0.38);
   }
   return penalty;
@@ -45,6 +48,14 @@ function localPressure(p: PlanetEconomySummary, population: number) {
   const crowded = Math.max(0, population * 1.04 - p.housing) / 1e9;
   return crowded * 24 + Math.max(0, 55 - p.stability) * 2 + Math.max(0, p.crime - 8)
     + Math.min(population * 0.25, p.unemployedPopulation) / 1e9 * 6;
+}
+
+function developmentRoom(economy: PlanetEconomySummary, population: number) {
+  const capacity = economy.populationGrowth.capacity;
+  const target = population + Math.max(0.9e9, population * 0.1);
+  // A full world needs productive jobs and housing *before* more people
+  // can arrive. Give the first working district on a colony extra weight.
+  return Math.min(1.25, Math.max(0, target - capacity) / 1e9) * (population < 1e9 ? 38 : 19);
 }
 
 function optionsFor(planet: PlanetState, candidates: GameAction[], episode: ActiveEpisode, year: number, atWar: boolean) {
@@ -125,10 +136,11 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
       const stocks = adjusted(stockpiles, cost, -1);
       const relief = futurePenalty - pressure(totals, next, stocks);
       const housing = local - localPressure(later, future.population);
+      const room = developmentRoom(future.before, future.population) - developmentRoom(later, future.population);
       const science = research ? change.research * 0.75 : 0;
       const restart = project.type === "setPlanetBuildingEnabled" ? 9 : 0;
       const keeping = same(episode.economicPlan?.project, project);
-      if (relief + housing + science + restart < 3 && !keeping) continue;
+      if (relief + housing + room + science + restart < 3 && !keeping) continue;
       const immediate = near.after(project);
       if (!immediate) continue;
       const shortNet = adjusted(soon, productionChange(near.before, immediate));
@@ -140,7 +152,7 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
       // A paid structural fix needs time to amortize. A reversible zoning
       // switch needs a clear gain and a long cooldown to avoid oscillation.
       const fee = project.type === "setUrbanSubDistrict" ? 28 : consumption / 140;
-      const raw = 0.7 * relief + 0.3 * shortRelief + housing + science + restart - fee;
+      const raw = 0.7 * relief + 0.3 * shortRelief + housing + room + science + restart - fee;
       const score = keeping ? raw * 1.18 + 5 : raw;
       if (score <= (best?.score ?? 5)) continue;
       const purpose = housing > Math.max(10, relief) ? "housing" : urgent ? "supply" : "investment";
@@ -186,13 +198,8 @@ export function financeDevelopment(view: PlannerObservation, project?: GameActio
   if (sale) {
     // Limit liquidation to enough for the purchase and one month's margin.
     const desired = shortfall + Math.max(100, -income.energy);
-    let low = 0, high = sale.max;
-    while (low + 1 < high && sale.profit > desired) {
-      const mid = Math.floor((low + high) / 2);
-      if (marketCost(view, sale.r, mid, "sell") >= desired) high = mid;
-      else low = mid;
-    }
-    return { type: "marketTrade", resourceId: sale.r, tradeType: "sell", amount: high };
+    const amount = exportAmount(view, sale.r, sale.max, desired);
+    if (amount > 0) return { type: "marketTrade", resourceId: sale.r, tradeType: "sell", amount };
   }
   if (missing && !project && amount >= Math.max(25, -income[missing] / 2)) {
     return { type: "marketTrade", resourceId: missing, tradeType: "buy", amount };

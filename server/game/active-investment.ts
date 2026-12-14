@@ -8,7 +8,7 @@ import type { ActiveEpisode } from "./types";
 import { aiActionCost, aiResourceReserve, decidePassive } from "./passive";
 import { developmentForecast, jobLockKey, workforceForecast } from "./active-economy";
 import { hasPeaceExpansionGoal } from "./active-strategy";
-import { marketCost, tradeBudget } from "./active-trade";
+import { exportAmount, marketCost, tradeBudget } from "./active-trade";
 
 const FLOORS: ResourceCounts = { food: 300, minerals: 700, energy: 1000, goods: 300, alloys: 500, research: 0 };
 const COMMODITIES = ["food", "minerals", "goods", "alloys"] as const;
@@ -100,7 +100,6 @@ export function fundActiveProject(observation: PlannerObservation, project: Game
     -(economy.monthlyDelta[resource] - (extra[resource] ?? 0)) * 6) + (expansion ? OUTPOST_CONSTRUCTION_COST[resource] : 0)])) as ResourceCounts;
   const missing = COMMODITIES.filter((resource) => economy.stockpiles[resource] + 1e-6 < targets[resource]);
   if (!missing.length && economy.stockpiles.energy >= targets.energy) return;
-  const quotes = new Map(observation.market.resources.map((quote) => [quote.resourceId, quote]));
   const purchaseCost = missing.reduce((sum, resource) => sum + marketCost(observation, resource, Math.ceil(targets[resource] - economy.stockpiles[resource])), 0);
   if (missing.length && economy.stockpiles.energy >= targets.energy + purchaseCost) {
     const resource = missing[0];
@@ -110,8 +109,13 @@ export function fundActiveProject(observation: PlannerObservation, project: Game
   const allocation = resourceAllocation(observation);
   const sales = COMMODITIES.filter((resource) => economy.monthlyDelta[resource] > 0).map((resource) => {
     const threshold = Math.max(targets[resource], allocation[resource].threshold, FLOORS[resource] * (atWar && resource === "alloys" ? 4 : 2));
-    return { resource, amount: Math.floor(economy.stockpiles[resource] - threshold), price: quotes.get(resource)?.sellPrice ?? 0 };
-  }).filter((sale) => sale.amount > 100 && sale.price > 0).sort((a, b) => b.amount * b.price - a.amount * a.price);
+    const available = Math.min(1_000_000, Math.floor(economy.stockpiles[resource] - threshold));
+    return { resource, available, profit: marketCost(observation, resource, available, "sell") };
+  }).filter((sale) => sale.available > 100 && sale.profit > 0).sort((a, b) => b.profit - a.profit);
   const sale = sales[0];
-  if (sale) return { type: "marketTrade", resourceId: sale.resource, tradeType: "sell", amount: Math.min(500, sale.amount) };
+  if (sale && Number.isFinite(purchaseCost)) {
+    const needed = targets.energy + purchaseCost - economy.stockpiles.energy + Math.max(100, -economy.monthlyDelta.energy);
+    const amount = exportAmount(observation, sale.resource, sale.available, needed);
+    if (amount > 0) return { type: "marketTrade", resourceId: sale.resource, tradeType: "sell", amount };
+  }
 }

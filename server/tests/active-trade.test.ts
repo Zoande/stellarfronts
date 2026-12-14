@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHeadlessGame } from "../game/headless-game";
-import { affordableImport, marketCost, tradeBudget, hasTradeLiquidity } from "../game/active-trade";
+import { exportAmount, affordableImport, marketCost, tradeBudget, hasTradeLiquidity } from "../game/active-trade";
 
 test("import funding requires stressed recurring exports and liquid reserves", () => {
   const observation = structuredClone(createHeadlessGame({ initialWorld: { starCount: 6, factionCount: 2 } }).observe(0));
@@ -41,4 +41,15 @@ test("bulk orders preserve liquid reserves at the actual price of each quantity,
   }
   assert.equal(affordableImport(access.observe(), "goods", 0, 1000), 0);
   assert.equal(affordableImport(access.observe(), "food", 1e15, 2e6), 1e6);
+});
+
+test("liquidation raises working capital without selling long-term reserves or dozens of small batches", () => {
+  const view = createHeadlessGame({ worldSeed: 41, initialWorld: { starCount: 48, factionCount: 4 } }).observe(0);
+  const target = 1600;
+  const amount = exportAmount(view, "minerals", 5000, target);
+  assert.ok(amount > 500 && amount <= 5000);
+  assert.ok(marketCost(view, "minerals", amount, "sell") >= target);
+  assert.ok(marketCost(view, "minerals", amount - 1, "sell") < target);
+  assert.equal(exportAmount(view, "minerals", 100, target), 100);
+  assert.equal(exportAmount(view, "minerals", -3, target), 0);
 });
