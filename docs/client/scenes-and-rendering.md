@@ -1,9 +1,6 @@
 # Scenes and rendering
 
 The map and the local system share one camera, canvas, render loop and coordinate system.
-The [Observatory](http://localhost:5173/observatory) uses the same engine for the gallery
-and its [free-flight galaxy](http://localhost:5173/observatory?tab=flight).
-Run `npm ci` and `npm run dev` to use these pages without a game server.
 
 ## Controls
 
@@ -61,13 +58,6 @@ long transfers and bends around obstructions. Wheel and pan gestures can interru
 move. A surface check also keeps manual movements outside celestial bodies without
 changing the requested orbit angles or zoom.
 
-The optional [patrol](http://localhost:5173/observatory?tab=flight&tour=1)
-and [ring crossing](http://localhost:5173/observatory?tab=flight&tour=rings) in free flight use
-[`Flyby`](../../src/observatory/Flyby.ts) to steer the same camera. Both last 38 seconds.
-A gesture takes control at the current position. During the crossing it also keeps the
-offset view, so a drag can reframe the horizon. Choose **End tour** or press **Esc**
-to restore the interface. Reduced-motion preferences disable automatic starts.
-
 ## Drawing a frame
 
 [`Viewport`](../../src/engine/Viewport.ts) owns the canvas, scheduling, recovery and render
@@ -93,7 +83,7 @@ bodies, meshes, lights, strokes and effects.
   WebGPU restricts surface shading to the projected disk and the glow to a narrow
   strip around its edge. Exact ray intersections determine the visible outline.
   Population and habitation control settlement lights. The planet manager and object
-  panels reuse [small crops](../../src/data/CelestialAtlas.ts) of the rendered Observatory
+  panels reuse [small crops](../../src/data/CelestialAtlas.ts) of the rendered portrait
   strips and request only the appropriate panorama for a known object.
   [Orbital lighting](../../src/engine/OrbitalLight.ts) retains known planets outside the
   frustum. The [lighting shader](../../src/engine/shaders/orbit.wgsl) measures how much
@@ -106,9 +96,6 @@ bodies, meshes, lights, strokes and effects.
   [individual fragments](../../src/engine/shaders/debris.wgsl) resolve near the camera.
   Each ring draws only the nearest eighth of each orbit. Larger pieces get rotating
   facets and chipped surfaces. Reduced motion freezes the dust and debris.
-  In the gallery, [RingOrbit](../../src/observatory/RingOrbit.ts) uses the same
-  seeded axis to position the camera. The **Altitude** slider crosses the
-  equator at its midpoint and has finer control near the dust layer.
 - [`Hyperlane`](../../src/engine/Hyperlane.ts) places each aperture at the corresponding
   route endpoint. Its three layers turn independently. Only a supplied movement plan
   can light an exit in a match. Departures intensify in cyan, arrivals fade in amber,
@@ -136,11 +123,10 @@ bodies, meshes, lights, strokes and effects.
   buffers and retires unused geometry. Each batch places local shadow casters first so that
   both passes share one upload. Coordinate conventions are Y up and +Z forward.
 
-The [login patrol](../../src/engine/Dawn.ts) and [home convoy](../../src/engine/Convoy.ts)
-share hulls, fittings and lighting with flight. Decorative canvases and equipment previews
-stop scheduling frames while offscreen. With reduced motion the backdrops draw once,
-then redraw as needed after resizing,
-changing graphics options or restoring the device. Both use a still image when a
+The [login patrol](../../src/engine/Dawn.ts) shares hulls, fittings and lighting with flight. Decorative canvases and equipment previews
+stop scheduling frames while offscreen. With reduced motion the backdrop draws once,
+then redraws as needed after resizing,
+changing graphics options or restoring the device. The login page uses a still image when a
 browser cannot draw the scene. Direct links to a game or the home page skip the
 login scene and its assets while the session resolves.
 
@@ -185,10 +171,10 @@ server with no game, authentication service or save.
 | --- | --- |
 | `npm run graphics:test` | Draw every catalogue entry, check nonempty pixels, compare eclipses and galaxy layers, and verify the removal of settlement lights and gas |
 | `npm run graphics:panels` | Check planet intelligence, designer previews and station upgrades in the match UI |
-| `npm run graphics:flight` | Check streamed model rigs, inspect and capture assets, use wheel and pinch inputs, interrupt both guided routes, and check for unwanted service traffic |
+| `npm run graphics:flight` | Compare streamed ship and station models with the editor |
 | `npm run graphics:recovery` | Force device or context loss, restore two concurrent views and compare their frames |
-| `npm run graphics:production` | After `npm run build`, serve `dist/` and test the home page, module worker, flight and sign-in with graphics disabled |
-| `npm run graphics:thumbnails` | Regenerate the WebGPU catalogue strips and home artwork under `public/observatory/` |
+| `npm run graphics:production` | After `npm run build`, serve `dist/` and test the home page and sign-in with graphics disabled |
+| `npm run graphics:thumbnails` | Regenerate the WebGPU portraits and login backdrop under `public/portraits/` |
 | `npm run models:check` | Compare all exported GLBs with their procedural assemblies |
 
 For headless Linux with Chromium's software drivers, append `-- --software`. Add `--portable`

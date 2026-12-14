@@ -11,7 +11,7 @@ function portrait(strip: string, count: number, index: number, crop: number): st
   const size = count * TILE_WIDTH;
   const x = ((index + .5) * TILE_WIDTH - crop / 2) / (size - crop);
   // CSS background-position measures the remaining space after sizing.
-  return `background-image:url(/observatory/${strip}.webp);`
+  return `background-image:url(/portraits/${strip}.webp);`
     + `background-size:${size / crop * 100}% ${TILE_HEIGHT / crop * 100}%;`
     + `background-position:${x * 100}% 50%;background-repeat:no-repeat`;
 }

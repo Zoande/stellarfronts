@@ -9,8 +9,8 @@ import { VERTEX_STRIDE } from "../../src/engine/models/Geometry";
 import { fieldShape, FIELD_FLOATS, packShields, shieldImpact } from "../../src/engine/Shield";
 import { SpatialIndex } from "../../src/engine/SpatialIndex";
 import { SystemAssetRegistry } from "../../src/engine/SystemAssetRegistry";
-import { catalogue } from "../../src/observatory/catalogue";
-import { Exhibit } from "../../src/observatory/Exhibit";
+import { catalogue } from "../../scripts/graphics/catalogue";
+import { Exhibit } from "../../scripts/graphics/Exhibit";
 import { SystemViewStore } from "../../src/scenes/system/SystemViewStore";
 
 test("ship and station shield volumes contain each fitted assembly and project within the viewer",()=>{

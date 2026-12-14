@@ -22,7 +22,7 @@ StellarFronts is not one server — it is three cooperating pieces (plus the bro
 
 | Process | Entry point | Default port | Responsibility |
 | --- | --- | --- | --- |
-| **Client** | `src/index.tsx` → [`src/App.tsx`](../../src/App.tsx) | `5173` (Vite) | React UI, Observatory and WebGPU command view with WebGL 2 support. |
+| **Client** | `src/index.tsx` → [`src/App.tsx`](../../src/App.tsx) | `5173` (Vite) | React UI and WebGPU command view with WebGL 2 support. |
 | **Auth server** | [`server/auth-server.ts`](../../server/auth-server.ts) | `8788` | HTTP: accounts, sessions, game catalog, progression, news/messages, dev panel. SQLite-backed. |
 | **Game server** | [`server/index.ts`](../../server/index.ts) | `8787` | WebSocket: the live game simulation and per-client snapshots. One game = one runtime. |
 | **Orchestrator** | [`server/orchestrator.ts`](../../server/orchestrator.ts) | `8790` control, `8787` gateway | Optional. Hosts multiple **code versions** as git worktrees and proxies clients to the right one. |
@@ -40,7 +40,6 @@ src/                     Client + shared gameplay data/logic (bundled into the b
   game/                  Client/server shared: GameProtocol, GameServerClient, GameTime, boot, combat helpers
   data/                  Shared gameplay model: Economy, Technology, Starbase, ShipDesigns, Government, Leaders, Species, Market, Diplomacy, StarMap, Factions, …
   engine/, scenes/        WebGPU renderer, models, camera and interactive map layers
-  observatory/            Standalone gallery and sample flights
   ui/                    DOM-overlay panels (HUD, planet, fleet, market, tech, …)
   flags/                 Procedural faction-flag generation
   auth/                  Auth client + types

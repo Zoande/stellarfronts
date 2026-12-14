@@ -7,20 +7,15 @@ import { NEBULA_KINDS } from "../../src/data/Nebula";
 import { getShipDesignLayout, getShipModulesForComponentSlot } from "../../src/data/ShipDesigns";
 import { SHIP_MODEL_DEFINITIONS, STARBASE_LEVEL_ORDER, STARBASE_SHIP_KINDS, STARBASE_MODEL_DEFINITIONS } from "../../src/data/Starbase";
 import { PlanetType, StarType } from "../../src/data/StarMap";
-import { getPlanetSystemPosition, getPlanetVisualDiameter, getSystemOrbitLayout, getSystemStarbasePosition, DEFAULT_ORBIT_EPOCH_MS } from "../../src/data/SystemCoordinates";
-import { Flight } from "../../src/engine/Flight";
-import { Flyby, TOUR_SECONDS, type Leg } from "../../src/observatory/Flyby";
 import { Frame } from "../../src/engine/Frame";
 import { VERTEX_STRIDE } from "../../src/engine/models/Geometry";
 import { Vec3, hashString } from "../../src/engine/math";
 import { solarRadius } from "../../src/engine/Solar";
 import { bodyAxis, bodySeed } from "../../src/engine/StellarAtmosphere";
-import { catalogue, catalogueDesign, paints, type Section } from "../../src/observatory/catalogue";
-import { Exhibit } from "../../src/observatory/Exhibit";
-import { crossing, surveyExits } from "../../src/observatory/Passage";
-import { LANDMARKS, RING_SYSTEM, patrolPose, surveyGalaxy } from "../../src/observatory/Survey";
+import { catalogue, catalogueDesign, paints, type Section } from "../../scripts/graphics/catalogue";
+import { Exhibit } from "../../scripts/graphics/Exhibit";
 
-test("the Observatory covers every game asset once and ships a matching strip of thumbnails", () => {
+test("renderer fixtures cover each asset and match the in-game portrait strips", () => {
   const sources = {
     ships: STARBASE_SHIP_KINDS, stations: STARBASE_LEVEL_ORDER, planets: Object.values(PlanetType),
     stars: Object.values(StarType), nebulae: NEBULA_KINDS,
@@ -28,7 +23,8 @@ test("the Observatory covers every game asset once and ships a matching strip of
   for (const section of Object.keys(sources) as Section[]) {
     const kinds = catalogue[section].map(e => e.kind);
     assert.deepEqual(kinds.slice().sort(), [...sources[section]].sort());
-    const strip = readFileSync(new URL("../../public/observatory/" + section + ".webp", import.meta.url));
+    if (section==="nebulae") continue;
+    const strip = readFileSync(new URL("../../public/portraits/" + section + ".webp", import.meta.url));
     const header = strip.toString("ascii", 8, 16);
     assert.match(header, /^WEBPVP8[X ]$/);
     const extended = header.endsWith("X");
@@ -54,7 +50,7 @@ test("portrait crops match the rendered worlds and only use recognised types", (
       assert.ok(!banner.includes("_city"));
       assert.equal(settled.banner.includes("_city"),
         kind==="planet" && entry.kind!==PlanetType.Barren && entry.kind!==PlanetType.Gaseous);
-      assert.ok(portrait.includes("/observatory/"+section+".webp"));
+      assert.ok(portrait.includes("/portraits/"+section+".webp"));
       const [width,height,x] = [...portrait.matchAll(/([\d.]+)%/g)].map(m=>Number(m[1])/100);
       const centre = ((width-1)*x+.5)/width;
       assert.ok(Math.abs(centre-(i+.5)/catalogue[section].length) < .00001);
@@ -160,7 +156,7 @@ test("ring orbits cross the actual equator, keep the sun fixed and stay above th
   ex.dispose();
 });
 
-test("articulated ships, refits and occupied stations fit around the Observatory controls",()=>{
+test("articulated ships, refits and occupied stations fit within the preview frame",()=>{
   const ex=new Exhibit(),f=new Frame(),vertex=new Vec3();
   for(const entry of [...catalogue.ships,...catalogue.stations]){
     for(const [w,h,time,yaw,pitch,variant] of [
@@ -191,128 +187,4 @@ test("articulated ships, refits and occupied stations fit around the Observatory
     }
   }
   ex.dispose();
-});
-
-test("free flight uses a deterministic connected map with every nebula and the featured destinations",()=>{
-  const first=surveyGalaxy();
-  assert.deepEqual(first.stars,surveyGalaxy().stars);
-  assert.deepEqual(first.nebulae.map(c=>c.kind).sort(),[...NEBULA_KINDS].sort());
-  assert.deepEqual(LANDMARKS.map(id=>first.stars[id].type),[
-    StarType.G,StarType.BlackHole,StarType.Pulsar,StarType.MRedGiant,
-  ]);
-  assert.ok(first.stars[LANDMARKS[0]].system.planets.some(p=>p.isHabited));
-  const graph=first.stars.map(()=>new Set<number>());
-  for(const [a,b] of first.lanes) {
-    graph[a].add(b);
-    graph[b].add(a);
-  }
-  const reached=new Set([0]);
-  for(const i of reached)for(const neighbor of graph[i])reached.add(neighbor);
-  assert.equal(reached.size,first.stars.length);
-});
-
-test("every free-flight exit has a reciprocal lane and the staged transit resets off camera",()=>{
-  const map=surveyGalaxy();
-  const exits=map.stars.map(star=>surveyExits(map,star));
-  assert.equal(exits.flat().length,2*map.lanes.length);
-  for(const [id,connections] of exits.entries()){
-    assert.ok(connections.length);
-    for(const exit of connections){
-      const other=exits[exit.starId].find(x=>x.starId===id)!;
-      assert.equal(other.dx,-exit.dx);
-      assert.equal(other.dz,-exit.dz);
-      assert.equal(exit.name,map.stars[exit.starId].name);
-      assert.equal(exit.systemPosition.y,other.systemPosition.y);
-    }
-  }
-  assert.equal(crossing(0).size,0);
-  assert.equal(crossing(7).size,0);
-  const leaving=crossing(4);
-  const arriving=crossing(9.3);
-  assert.equal(leaving.transit.arriving,false);
-  assert.equal(arriving.transit.arriving,true);
-  assert.equal(leaving.size,1);
-  assert.equal(arriving.size,1);
-  assert.ok(Math.abs(leaving.distance-arriving.distance)<.00001);
-  assert.deepEqual(leaving,crossing(18));
-});
-
-for(const tour of ["patrol","rings"] as const)test(`the ${tour} flight reaches every stop and returns without a cut`,()=>{
-  const star=surveyGalaxy().stars[tour==="rings"?RING_SYSTEM:LANDMARKS[0]];
-  for(const [w,h,rate,motion] of [
-    [1280,720,24,true], [390,844,8,true], [844,390,60,true], [320,568,30,false], [360,880,24,false],
-  ] as const){
-    const c=new Frame().camera;
-    const history:string[]=[];
-    const flight=new Flight(c,{
-      enter:s=>{history.push("enter "+s.id);flight.frameStation(getSystemStarbasePosition(),10.9);},
-      leave:s=>history.push("leave "+s.id),
-      prefetch:s=>history.push("warm "+s.id),
-    });
-    const dt=1/rate;
-    flight.update(dt,w,h);
-    const route=new Flyby(flight,star,tour);
-    const legs=new Set<Leg>();
-    let time=0,dock=false,planet=false,patrol=false,finished=false;
-    const layout=getSystemOrbitLayout(star.type);
-    const port={id:"starbase:port",position:getSystemStarbasePosition,radius:STARBASE_MODEL_DEFINITIONS.starFortress.targetSize*.5};
-    const ships=(["cruiser","corvette","destroyer","scienceShip"] as const).map((kind,i)=>({
-      id:"ship:"+i,position:()=>patrolPose(star.id,i,time).position,radius:SHIP_MODEL_DEFINITIONS[kind].systemTargetSize*.5,
-    }));
-    const worlds=star.system.planets.map((p,i)=>({
-      id:"planet:"+p.id,radius:getPlanetVisualDiameter(p)*.5,
-      position:()=>getPlanetSystemPosition(p,i,DEFAULT_ORBIT_EPOCH_MS+time*1000,layout),
-    }));
-    const world=worlds[0];
-    const axis=bodyAxis(bodySeed(hashString(star.system.planets[0].id)));
-    const heights:number[]=[];
-    for(let i=0;i<rate*(TOUR_SECONDS+1);i++){
-      if(motion)time+=dt;
-      if(!finished){
-        const leg=route.step(dt,flight.star?port:undefined,flight.star?world:undefined,flight.star?ships[0]:undefined);
-        if(leg)legs.add(leg);
-        else finished=true;
-      }
-      const previous=c.radius;
-      flight.update(dt,w,h);
-      assert.ok(Math.abs(Math.log(c.radius/previous))<2.61*dt,"sudden scale change");
-      if(flight.star){
-        assert.ok(Vec3.distance(c.eye,port.position())>port.radius);
-        assert.ok(c.eye.length()>solarRadius(star));
-        if(tour==="rings"&&i/rate>=17.5&&i/rate<=24.5){
-          assert.equal(flight.tracking,world.id);
-          assert.equal(flight.reframed,true);
-          const eye=c.eye.subtract(world.position());
-          assert.ok(Math.abs(eye.length()/world.radius-1.56)<.01,"outside the ice band");
-          heights.push(eye.dot(axis)/world.radius);
-          // Keep the entire photosphere between the side planes, even on a tall phone.
-          const depth=-c.eye.dot(c.forward);
-          const edge=depth*w*.5-Math.abs(c.eye.dot(c.right))*c.focal;
-          assert.ok(edge>solarRadius(star)*Math.hypot(w*.5,c.focal),"cropped red giant");
-        }
-        for(const target of [...ships,...worlds]){
-          assert.ok(Vec3.distance(c.eye,target.position())>target.radius,`clipped ${target.id} at ${i/rate}s on ${w}×${h}`);
-        }
-        if(flight.tracking===ships[0].id && Vec3.distance(c.target,ships[0].position())<.05)patrol=true;
-        if(flight.tracking===port.id && Vec3.distance(c.target,port.position())<.05)dock=true;
-        if(flight.tracking===world.id && Vec3.distance(c.target,world.position())<.05)planet=true;
-      }
-    }
-    assert.ok(finished&&planet,JSON.stringify({w,h,finished,dock,planet,patrol,history}));
-    assert.equal(flight.reframed,false);
-    if(tour==="rings"){
-      assert.equal(star.system.planets[0].type,PlanetType.Methane);
-      assert.deepEqual([...legs],["map","arrival","planet","rings","departure"]);
-      assert.ok(heights[0]>.02 && heights[heights.length-1]<-.02);
-      assert.ok(Math.min(...heights.map(Math.abs))<.001);
-    }else{
-      assert.ok(dock&&patrol);
-      assert.deepEqual([...legs],["map","arrival","docks","patrol","planet","departure"]);
-    }
-    assert.deepEqual(history,["warm "+star.id,"enter "+star.id,"leave "+star.id]);
-    assert.equal(flight.tracking,null);
-    assert.equal(flight.star,null);
-    assert.ok(c.target.length()<.001);
-    assert.ok(Math.abs(c.radius-flight.overviewRadius)<.001);
-  }
 });

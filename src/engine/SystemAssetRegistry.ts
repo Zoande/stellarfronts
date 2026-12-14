@@ -79,7 +79,7 @@ export class SystemAssetRegistry {
   private jobs?:ModelQueue;
 
   /** Only the continuous flight view opts into progressive detail. Editors,
-   * gallery captures and the exporter always get the exact level requested. */
+   * portrait renders and the exporter always get the exact level requested. */
   stream():void {
     if(this.jobs)return;
     const queue=this.jobs=new ModelQueue(result=>this.receive(result));

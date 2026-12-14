@@ -5,8 +5,8 @@ const save = process.argv.includes("--write");
 await renderBrowser(async ({page, portable}) => {
   if (save && portable) throw new Error("Generate the catalogue with WebGPU");
   const sections = await page.evaluate(async (gl) => {
-    const {catalogue} = await import("/src/observatory/catalogue.ts");
-    const {Exhibit} = await import("/src/observatory/Exhibit.ts");
+    const {catalogue} = await import("/scripts/graphics/catalogue.ts");
+    const {Exhibit} = await import("/scripts/graphics/Exhibit.ts");
     const {Frame, DEFAULT_PAINT} = await import("/src/engine/Frame.ts");
     const canvas = document.body.appendChild(document.createElement("canvas"));
     const frame = new Frame();
@@ -470,41 +470,18 @@ await renderBrowser(async ({page, portable}) => {
         throw new Error("Eclipse regression " + [lit, annular, total, recovered]);
       return [lit, annular, total, recovered].map(v=>Math.round(v));
     };
-    // The landing page uses two theatrical stills and a static alternative
-    // for the live convoy when a 3D context is unavailable.
-    window.homeArt = async (name) => {
-      const strip = document.createElement("canvas");
-      const login = name === "patrol";
-      const live = name === "convoy";
-      strip.width = login ? 1440 : live ? 1140 : 510;
-      strip.height = login ? 810 : live ? 456 : 326;
+    window.loginArt = async () => {
+      const strip = {width:1440, height:810};
       const view = new Frame();
       view.camera.update(strip.width, strip.height);
       view.settings.detail = 3;
-      view.begin(1/60, login ? 3 : 3.8);
-      let art;
-      if (login) {
-        const {Dawn} = await import("/src/engine/Dawn.ts");
-        art = new Dawn();
-      } else if (live) {
-        const {Convoy} = await import("/src/engine/Convoy.ts");
-        art = new Convoy();
-      } else {
-        art = new Exhibit();
-        art.cinematic = true;
-        if (name === "frontier") {
-          art.show(catalogue.nebulae.find(item => item.kind==="stellarNursery"));
-          art.zoom(-.25);
-        } else {
-          art.show(catalogue.stations.find(item => item.kind==="starFortress"));
-          art.rotate(-.324,.11);
-          art.zoom(-.16);
-        }
-      }
+      view.begin(1/60, 3);
+      const {Dawn} = await import("/src/engine/Dawn.ts");
+      const art = new Dawn();
       art.draw(view);
       renderer.render(view, strip.width, strip.height);
-      const data = canvas.toDataURL("image/webp",login ? .93 : .9).split(",")[1];
-      if (!data || data.length<5000) throw new Error("Blank home artwork for "+name);
+      const data = canvas.toDataURL("image/webp",.93).split(",")[1];
+      if (!data || data.length<5000) throw new Error("Blank login artwork");
       art.dispose();
       return data;
     };
@@ -513,9 +490,9 @@ await renderBrowser(async ({page, portable}) => {
   }, portable);
   for (const section of sections) {
     const {count, data} = await page.evaluate(name => window.captureSection(name), section);
-    if (save) {
-      mkdirSync("public/observatory", {recursive: true});
-      writeFileSync("public/observatory/" + section + ".webp", Buffer.from(data, "base64"));
+    if (save && section !== "nebulae") {
+      mkdirSync("public/portraits", {recursive: true});
+      writeFileSync("public/portraits/" + section + ".webp", Buffer.from(data, "base64"));
     }
     console.log(portable ? "WebGL 2" : "WebGPU", section, count, "rendered");
   }
@@ -528,11 +505,8 @@ await renderBrowser(async ({page, portable}) => {
   console.log("Spiral disk",await page.evaluate(() => window.checkDisk()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
   if (save) {
-    for (const id of ["patrol","convoy","frontier","fortress"]) {
-      const data = await page.evaluate(name => window.homeArt(name), id);
-      writeFileSync("public/observatory/" + id + ".webp", Buffer.from(data, "base64"));
-      console.log("Landing page",id,"rendered");
-    }
+    const data = await page.evaluate(() => window.loginArt());
+    writeFileSync("public/portraits/patrol.webp", Buffer.from(data, "base64"));
   }
   await page.evaluate(() => window.disposeScene());
 });

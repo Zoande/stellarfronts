@@ -1,7 +1,7 @@
-import { PlanetType, StarType } from "../data/StarMap";
-import type { Frame } from "../engine/Frame";
-import { clamp, hashString, mix, ORIGIN, Vec3 } from "../engine/math";
-import { bodyAxis, bodySeed } from "../engine/StellarAtmosphere";
+import { PlanetType, StarType } from "../../src/data/StarMap";
+import type { Frame } from "../../src/engine/Frame";
+import { clamp, hashString, mix, ORIGIN, Vec3 } from "../../src/engine/math";
+import { bodyAxis, bodySeed } from "../../src/engine/StellarAtmosphere";
 
 /** Fraction of one planet radius, with fine control near the ring plane. */
 export function ringHeight(altitude: number): number {
