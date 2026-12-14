@@ -1661,7 +1661,6 @@ export function resolveFleetRetreatDestination(
 }
 
 export function startFleetRetreat(ctx: RuntimeContext, fleet: GameFleet): void {
-  if (fleet.battleSnapshot) fleet.battleSnapshot.retreated = true;
   const crippledShips = fleet.shipIds
     .map((shipId) => ctx.state.ships.find((ship) => ship.id === shipId))
     .filter((ship): ship is GameShip => !!ship && ship.subsystemState?.engineDisabled === true && ship.subsystemState.emergencyMobility !== true);
@@ -1671,6 +1670,7 @@ export function startFleetRetreat(ctx: RuntimeContext, fleet: GameFleet): void {
     const detachment: GameFleet = {
       ...fleet,
       id: detachmentId,
+      pendingStarbaseBuildCost: null,
       shipIds: [...crippledIds],
       route: [fleet.currentStarId],
       routeIndex: 0,
@@ -1700,7 +1700,8 @@ export function startFleetRetreat(ctx: RuntimeContext, fleet: GameFleet): void {
     return ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
   })) {
     fleet.retreatState = null;
-    fleet.combatStatus = "engaging";
+    fleet.currentTacticalOrder = null;
+    fleet.combatStatus = fleet.currentTargetId ? "engaging" : "idle";
     return;
   }
   const targetStarId = fleet.retreatState?.mode === "system" ? fleet.retreatState.targetStarId : null;
@@ -1708,10 +1709,16 @@ export function startFleetRetreat(ctx: RuntimeContext, fleet: GameFleet): void {
     ? (targetStarId === fleet.currentStarId ? [fleet.currentStarId] : findRoute(ctx, fleet, targetStarId))
     : computeRetreatRoute(ctx, fleet);
   if (!route || route.length <= 1) {
+    // Already at the destination, or no legal way out. A standing
+    // "retreat" order would attempt the same journey every combat tick.
     resetFleetTacticalMovement(ctx, fleet);
     fleet.retreatState = null;
+    fleet.currentTacticalOrder = null;
+    fleet.combatStatus = fleet.currentTargetId ? "engaging" : "idle";
+    if (fleet.orderType === "retreat") fleet.orderType = null;
     return;
   }
+  if (fleet.battleSnapshot) fleet.battleSnapshot.retreated = true;
   fleet.route = route;
   fleet.routeIndex = 0;
   fleet.targetStarId = route[route.length - 1];
@@ -1864,7 +1871,10 @@ export function updateFleetCombatMovement(
   }
   const retreatPreset = fleet.combatSettings.retreatPreset;
   const threshold = retreatPreset === "fightOn" ? 0 : retreatPreset === "balanced" ? 0.3 : retreatPreset === "preserveFleet" ? 0.5 : retreatPreset === "avoidLosses" ? 0.75 : (FLEET_RETREAT_THRESHOLDS[fleet.combatSettings.retreatPolicy] ?? 0);
-  if (threshold > 0 && getFleetHealthRatio(fleet, shipsById) <= threshold) {
+  // Low health alone (for example during repairs or a shortage) is not
+  // a reason to interrupt travel after a fleet has reached safety.
+  if (threshold > 0 && (target || ctx.state.combatProjectiles.some((p) =>
+    p.targetActorId === fleet.id && p.status === "inFlight")) && getFleetHealthRatio(fleet, shipsById) <= threshold) {
     return retreatFleetByDoctrine(ctx, fleet);
   }
   const order = fleet.currentTacticalOrder;

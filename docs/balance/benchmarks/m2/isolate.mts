@@ -7,7 +7,7 @@ const g=createHeadlessGame({checkpoint:r.checkpoint,stepMs:86400000,enableActive
  onAiAction:({factionId,action,outcome})=>{if(action.type!=='marketTrade') console.log('order',factionId,action.type,outcome.ok)}});
 const state=g.diagnosticState(),start=g.now()-epoch,stop=start+86400000;
 console.log(ex, r.digest===g.digest(),g.digest());
-const cursorLimit=(n) => n < 9000*24000;
+const cursorLimit=(n) => n < (ex.seed === 11 ? 22770 : 9000)*24000;
 while(g.now()-epoch<stop && cursorLimit(g.now()-epoch)) {
  const cursor=g.now()-epoch,{ms,reason}=nextStep(state,ex.profile,cursor,stop,r.stats.seats.map(s=>s.activity));
  console.log('step',cursor/24000,ms/24000,reason,'wars',state.diplomacy.wars.length,'fleets',state.fleets.length,'targets',state.fleets.filter(f=>f.currentTargetId||f.battleSnapshot).length);

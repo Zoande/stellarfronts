@@ -45,3 +45,36 @@ test("old interrupted saves settle in one update and refund at most one reservat
   assert.equal(fleet.routeIndex, 0);
   assert.equal(ctx.hasDirtyState, true);
 });
+
+test("a retreat to the current friendly base ends instead of retrying after repairs", () => {
+  const ctx = setup();
+  const fleet = ctx.state.fleets[0];
+  const base = ctx.state.starbases.find((b) => b.ownerId === fleet.ownerId)!;
+  fleet.currentStarId = base.starId;
+  fleet.currentTacticalOrder = { type: "retreat" };
+  fleet.retreatState = null;
+  fleet.combatStatus = "retreating";
+  let skipped = 0;
+  processContinuousFleetCombat(ctx, 48, 2, { onIdleSkip: (hours) => skipped += hours });
+  assert.equal(fleet.currentTacticalOrder, null);
+  assert.equal(fleet.retreatState, null);
+  assert.equal(fleet.combatStatus, "idle");
+  assert.ok(skipped > 40);
+});
+
+test("low durability away from combat does not cancel a repair journey", () => {
+  const ctx = setup();
+  const fleet = ctx.state.fleets[0];
+  for (const ship of ctx.state.ships.filter((s) => s.fleetId === fleet.id)) {
+    ship.shield = 0;
+    ship.armor = 0;
+    ship.hull = 1;
+  }
+  fleet.combatSettings.retreatPreset = "preserveFleet";
+  startPositionOrder(ctx, fleet, fleet.currentStarId, "move", { x: 41, y: 4.8, z: 12 });
+  const plan = fleet.movementPlan;
+  assert.ok(plan);
+  processContinuousFleetCombat(ctx, 0.1, 0.1 / 24);
+  assert.equal(fleet.movementPlan, plan);
+  assert.equal(fleet.retreatState, null);
+});
