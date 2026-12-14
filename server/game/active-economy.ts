@@ -1,8 +1,9 @@
+import { projectChange } from "./ai-forecast";
 import { aiActionCost, aiResourceReserve } from "./passive";
 import { getAiCandidates } from "./ai-candidates";
 import { hasTradeLiquidity, tradeBudget } from "./active-trade";
-import { calculatePlanetEconomy, createPlanetBuildingState, DISTRICT_COSTS, DISTRICT_BUILD_DAYS, getEffectivePlanetDistrictLimits, getQueuedDistrictCount, getPlanetBuildingKind, getPlanetBuildingLevel, isBuildingCompatible, RESOURCE_KINDS } from "../../src/data/Economy";
-import type { PlanetState, ResourceKind } from "../../src/data/Economy";
+import { DISTRICT_COSTS, DISTRICT_BUILD_DAYS, getEffectivePlanetDistrictLimits, getQueuedDistrictCount, getPlanetBuildingKind, RESOURCE_KINDS } from "../../src/data/Economy";
+import type { ResourceKind } from "../../src/data/Economy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { PlannerObservation } from "./ai-observation";
 import type { AiCandidates } from "./ai-candidates";
@@ -19,56 +20,12 @@ export const jobLockKey = (action: JobLock) => JSON.stringify([action.planetId, 
 /** Job locks retain the currently staffed species allocations, exactly as the
  * player command does. They cannot directly fill an empty job. */
 export function workforceForecast(observation: PlannerObservation, action: JobLock, next?: GameAction) {
-  const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
-  if (!entry) return;
-  const planet = structuredClone(entry.planetState), before = calculatePlanetEconomy(planet);
-  planet.jobLocks = planet.jobLocks.filter((lock) => lock.job !== action.job);
-  if (action.locked) {
-    const allocations = entry.planetState.economy.popGroups.filter((group) => group.job === action.job && group.population > 0)
-      .map(({ speciesId, population }) => ({ speciesId, population }));
-    if (!allocations.length) return;
-    planet.jobLocks.push({ job: action.job, allocations });
-  }
-  if (next?.type === "setPlanetBuildingEnabled") {
-    const slots = next.area === "urbanSubDistrict" ? planet.urbanSubDistricts[next.subDistrictIndex ?? -1]?.buildings : planet.buildings[next.area];
-    const slot = slots?.[next.slotIndex], kind = getPlanetBuildingKind(slot);
-    if (!slots || !kind) return;
-    slots[next.slotIndex] = createPlanetBuildingState(kind, getPlanetBuildingLevel(slot), next.enabled);
-  }
-  else if (next && !applyDevelopment(planet, next)) return;
-  const after = calculatePlanetEconomy(planet);
-  return Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, after.net[resource] - before.net[resource]])) as Record<ResourceKind, number>;
-}
-
-function applyDevelopment(planet: PlanetState, action: GameAction): boolean {
-  if (action.type === "buildDistrict") planet.builtDistricts[action.districtKind]++;
-  else if (action.type === "setUrbanSubDistrict") {
-    const sub = planet.urbanSubDistricts[action.subDistrictIndex];
-    if (!sub) return false;
-    sub.kind = action.subDistrictKind;
-    sub.buildings = sub.buildings.map((slot) => {
-      const kind = getPlanetBuildingKind(slot);
-      return kind && isBuildingCompatible(kind, "urbanSubDistrict", sub.kind) ? slot : null;
-    });
-  }
-  else if (action.type === "buildPlanetBuilding" || action.type === "upgradePlanetBuilding") {
-    const slots = action.area === "urbanSubDistrict" ? planet.urbanSubDistricts[action.subDistrictIndex ?? -1]?.buildings : planet.buildings[action.area];
-    if (!slots) return false;
-    const old = slots[action.slotIndex], kind = action.type === "buildPlanetBuilding" ? action.buildingKind : getPlanetBuildingKind(old);
-    if (!kind) return false;
-    slots[action.slotIndex] = createPlanetBuildingState(kind, action.type === "buildPlanetBuilding" ? 1 : getPlanetBuildingLevel(old) + 1);
-  } else return false;
-  return true;
+  return projectChange(observation, action, next);
 }
 
 export function developmentForecast(observation: PlannerObservation, action: GameAction) {
   if (action.type !== "buildDistrict" && action.type !== "buildPlanetBuilding" && action.type !== "upgradePlanetBuilding" && action.type !== "setUrbanSubDistrict") return;
-  const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
-  if (!entry) return;
-  const planet = structuredClone(entry.planetState), before = calculatePlanetEconomy(planet);
-  if (!applyDevelopment(planet, action)) return;
-  const after = calculatePlanetEconomy(planet);
-  return Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, after.net[resource] - before.net[resource]])) as Record<ResourceKind, number>;
+  return projectChange(observation, action);
 }
 
 /** Preserve essential staff before construction adds higher-priority job slots.
@@ -97,19 +54,13 @@ export function improvesProduction(observation: PlannerObservation, action: Game
     || economy.stockpiles[input] >= -(economy.monthlyDelta[input] + change[input]) * 6);
 }
 
-/** Marginal forecast from our own visible planet and public rules, not rival state.
- * Government/species modifiers can change the estimate; reserves provide a margin. */
 function toggleForecast(observation: PlannerObservation, action: Toggle) {
-  const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
-  if (!entry) return;
-  const planet = structuredClone(entry.planetState);
-  const before = calculatePlanetEconomy(planet);
+  const planet = observation.planets.planets.find((item) => item.planetState.id === action.planetId)?.planetState;
+  if (!planet) return;
   const slots = action.area === "urbanSubDistrict" ? planet.urbanSubDistricts[action.subDistrictIndex ?? -1]?.buildings : planet.buildings[action.area];
-  const slot = slots?.[action.slotIndex], kind = getPlanetBuildingKind(slot);
-  if (!slots || !kind) return;
-  slots[action.slotIndex] = createPlanetBuildingState(kind, getPlanetBuildingLevel(slot), action.enabled);
-  const after = calculatePlanetEconomy(planet);
-  return { kind, change: Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, after.net[resource] - before.net[resource]])) as Record<ResourceKind, number> };
+  const kind = getPlanetBuildingKind(slots?.[action.slotIndex]);
+  const change = projectChange(observation, action);
+  return kind && change ? { kind, change } : undefined;
 }
 
 /** Preserve strategic output, fund lasting supply, and shed optional demand when
@@ -168,7 +119,7 @@ export function economicRecoveryAction(observation: PlannerObservation, episode:
       && economy.stockpiles[resource] < Math.max(25, -economy.monthlyDelta[resource]) && change[resource] > 1)
     && change.food >= 0 && change.energy >= 0 && change.minerals >= 0
     && change.energy + change.minerals * (observation.market.resources.find((quote) => quote.resourceId === "minerals")?.buyPrice ?? 0)
-      > 2 * Math.max(0, -change.goods) * (observation.market.resources.find((quote) => quote.resourceId === "goods")?.buyPrice ?? Infinity);
+      > 1.5 * Math.max(0, -change.goods) * (observation.market.resources.find((quote) => quote.resourceId === "goods")?.buyPrice ?? Infinity);
   const helpsShortage = (change: Record<ResourceKind, number>) => change[urgent] > 1
     || change[urgent] >= -1 && needy.some((resource) => change[resource] > 1);
   // Empty industrial sub-districts still reserve jobs and reduce housing.

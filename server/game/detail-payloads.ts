@@ -529,15 +529,8 @@ export function createEligiblePeaceTransferSystems(
   return rows.sort((a, b) => a.starName.localeCompare(b.starName));
 }
 
-export function createSocietyDetailPayload(ctx: RuntimeContext, perspective: GalaxyPerspective): SocietyDetailPayload {
-  const playerFactionId = perspective.mode === "faction" ? perspective.factionId : null;
-  const laws = playerFactionId === null
-    ? { civilRights: "civicRegistry", speciesPolicy: "managedResidency", migrationPolicy: "managedMigration" }
-    : {
-      civilRights: getSpeciesLawSelections(ctx.state, playerFactionId).civilRights ?? "civicRegistry",
-      speciesPolicy: getSpeciesLawSelections(ctx.state, playerFactionId).speciesPolicy ?? "managedResidency",
-      migrationPolicy: getSpeciesLawSelections(ctx.state, playerFactionId).migrationPolicy ?? "managedMigration",
-    };
+/** The controller and Society panel must see the same population and rights. */
+export function visibleSpeciesAndRights(ctx: RuntimeContext, playerFactionId: number | null): Pick<SocietyDetailPayload, "species" | "rights"> {
   const speciesIds = playerFactionId === null
     ? ctx.state.species.map((species) => species.id)
     : getEmpireSpeciesIds(ctx.state, playerFactionId);
@@ -552,6 +545,20 @@ export function createSocietyDetailPayload(ctx: RuntimeContext, perspective: Gal
         getSpeciesRightsForFaction(ctx.state, playerFactionId, entry.id),
       ])),
     };
+  return { species, rights };
+}
+
+export function createSocietyDetailPayload(ctx: RuntimeContext, perspective: GalaxyPerspective): SocietyDetailPayload {
+  const playerFactionId = perspective.mode === "faction" ? perspective.factionId : null;
+  const laws = playerFactionId === null
+    ? { civilRights: "civicRegistry", speciesPolicy: "managedResidency", migrationPolicy: "managedMigration" }
+    : {
+      civilRights: getSpeciesLawSelections(ctx.state, playerFactionId).civilRights ?? "civicRegistry",
+      speciesPolicy: getSpeciesLawSelections(ctx.state, playerFactionId).speciesPolicy ?? "managedResidency",
+      migrationPolicy: getSpeciesLawSelections(ctx.state, playerFactionId).migrationPolicy ?? "managedMigration",
+    };
+  const { species, rights } = visibleSpeciesAndRights(ctx, playerFactionId);
+  const speciesIdSet = new Set(species.map((entry) => entry.id));
   const faction = playerFactionId === null
     ? null
     : {

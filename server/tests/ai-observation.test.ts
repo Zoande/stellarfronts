@@ -66,8 +66,9 @@ test("every planning value comes from the human view, including stale contacts",
         snapshot: { clock, factionEconomies, starOwnership, knownStarIds, hyperlanes, habitedPlanetSystemIds,
           technologies, armies, groundBattles, intelligence: { entities: intelligence.entities } },
         planets: { planets: full.planets.planets }, fleets: { fleets, ships, shipDesigns, combatReports, starbases },
-        market: { marketFee: full.market.marketFee, resources: full.market.resources.map(({ resourceId, buyPrice, sellPrice, ownedAmount }) =>
-          ({ resourceId, buyPrice, sellPrice, ownedAmount })) },
+        society: { species: full.society.species, rights: full.society.rights },
+        market: { marketFee: full.market.marketFee, resources: full.market.resources.map(({ resourceId, buyPrice, sellPrice, ownedAmount, monthlyProduction, monthlyUpkeep, tradeBalance }) =>
+          ({ resourceId, buyPrice, sellPrice, ownedAmount, monthlyProduction, monthlyUpkeep, tradeBalance })) },
         diplomacy: full.diplomacy,
       });
       assert.ok(Object.isFrozen(view.snapshot.factionEconomies[0].stockpiles));

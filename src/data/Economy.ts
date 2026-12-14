@@ -1818,7 +1818,7 @@ export function getFeatureModifiers(features: PlanetFeatureKind[] | undefined): 
   return modifiers;
 }
 
-function getActiveModifiers(
+export function getActiveModifiers(
   state: Pick<PlanetState, "features" | "modifiers"> & Partial<Pick<PlanetState, "buildings">>,
   externalModifiers: PlanetModifier[] = [],
 ): PlanetModifier[] {

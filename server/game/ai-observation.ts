@@ -1,7 +1,7 @@
 import type { GameSnapshot, FleetManagerDetailPayload, PlanetManagerDetailPayload, MarketDetailPayload, SocietyDetailPayload, DiplomacyDetailPayload } from "../../src/game/GameProtocol";
 import type { RuntimeContext } from "./types";
 import { createSnapshot, createVisibleClock, createVisibleFactionEconomies, createVisibleGroundForces, createHabitedPlanetSystemIds, toOwnershipEntries } from "./snapshot";
-import { createDetailPayload, createDiplomacyDetailPayload, createPlanetManagerEntries, getVisibleFullFleets, getVisibleFullShips, getVisibleFullStarbases } from "./detail-payloads";
+import { visibleSpeciesAndRights, createDetailPayload, createDiplomacyDetailPayload, createPlanetManagerEntries, getVisibleFullFleets, getVisibleFullShips, getVisibleFullStarbases } from "./detail-payloads";
 import { getFleetLeaderEffects, getGovernmentFleetEffects } from "./state-queries";
 import { MARKET_FEE_RATE, MARKET_RESOURCE_KINDS } from "../../src/data/Market";
 import type { IntelEntityKind, IntelEntityView } from "../../src/data/Intelligence";
@@ -68,9 +68,10 @@ export interface PlannerObservation extends Pick<AiObservation, "factionId" | "d
   readonly snapshot: Pick<GameSnapshot, "clock" | "factionEconomies" | "starOwnership" | "knownStarIds"
     | "hyperlanes" | "habitedPlanetSystemIds" | "technologies" | "armies" | "groundBattles">
     & { intelligence: Pick<GameSnapshot["intelligence"], "entities"> };
+  readonly society: Pick<SocietyDetailPayload, "species" | "rights">;
   readonly market: {
     marketFee: number;
-    resources: Array<Pick<MarketDetailPayload["resources"][number], "resourceId" | "buyPrice" | "sellPrice" | "ownedAmount">>;
+    resources: Array<Pick<MarketDetailPayload["resources"][number], "resourceId" | "buyPrice" | "sellPrice" | "ownedAmount" | "monthlyProduction" | "monthlyUpkeep" | "tradeBalance">>;
   };
 }
 
@@ -123,11 +124,13 @@ export function createPlannerObservation(ctx: RuntimeContext, factionId: number)
         shipDesigns: state.shipDesigns.filter((design) => design.ownerId === factionId),
         combatReports: state.combatReports.filter((report) => report.ownerId === factionId),
       },
+      society: visibleSpeciesAndRights(ctx, factionId),
       market: {
         marketFee: MARKET_FEE_RATE,
         resources: MARKET_RESOURCE_KINDS.map((resourceId) => {
-          const { buyPrice, sellPrice, ownedAmount } = quoteFor(resourceId, factionId);
-          return { resourceId, buyPrice, sellPrice, ownedAmount };
+          const { buyPrice, sellPrice, ownedAmount, pricing } = quoteFor(resourceId, factionId);
+          const { monthlyProduction, monthlyUpkeep, tradeBalance } = pricing;
+          return { resourceId, buyPrice, sellPrice, ownedAmount, monthlyProduction, monthlyUpkeep, tradeBalance };
         }),
       },
       diplomacy: createDiplomacyDetailPayload(ctx, perspective),
