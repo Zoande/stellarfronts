@@ -204,8 +204,13 @@ function getCompatibleVacancyClasses(
     .filter((jobClass) => target.vacancies[jobClass] > 0 && canRightsWorkJob(targetRights, jobClass));
 }
 
-function buildEdges(ctx: RuntimeContext, cohorts: MigrationCohort[], targets: MigrationProfile[]): MigrationEdge[] {
-  const distanceCache = new Map<string, Map<number, number>>();
+function buildEdges(
+  ctx: RuntimeContext,
+  cohorts: MigrationCohort[],
+  targets: MigrationProfile[],
+  distanceCache: Map<string, Map<number, number>>,
+  habitabilities: Map<MigrationProfile, Map<SpeciesId, number>>,
+): MigrationEdge[] {
   const edges: MigrationEdge[] = [];
   for (const cohort of cohorts) {
     if (cohort.remaining <= 0) continue;
@@ -222,19 +227,24 @@ function buildEdges(ctx: RuntimeContext, cohorts: MigrationCohort[], targets: Mi
     }
     for (const target of targets) {
       if (target.index === cohort.source.index || target.intakeRemaining <= 0) continue;
-      if (!isRelationEligible(ctx, cohort, target)) continue;
       const improvement = target.attractiveness - cohort.source.attractiveness;
       if (cohort.job !== "unemployed" && improvement < getThreshold(cohort)) continue;
-      const habitability = getEffectiveSpeciesHabitability(
-        target.planet,
-        cohort.speciesId,
-        getPlanetSpeciesContext(ctx.state, target.planet),
-      );
-      if (habitability < 20) continue;
       const distanceWeight = getMigrationDistanceMultiplier(distances, target.planet.starId);
-      if (distanceWeight <= 0) continue;
+      if (distanceWeight <= 0 || !isRelationEligible(ctx, cohort, target)) continue;
       const classes = getCompatibleVacancyClasses(ctx, cohort, target);
       if (classes.length === 0) continue;
+      let bySpecies = habitabilities.get(target);
+      if (!bySpecies) habitabilities.set(target, bySpecies = new Map());
+      let habitability = bySpecies.get(cohort.speciesId);
+      if (habitability === undefined) {
+        habitability = getEffectiveSpeciesHabitability(
+          target.planet,
+          cohort.speciesId,
+          getPlanetSpeciesContext(ctx.state, target.planet),
+        );
+        bySpecies.set(cohort.speciesId, habitability);
+      }
+      if (habitability < 20) continue;
       const vacancyClass = classes.sort((a, b) => (
         target.vacancies[b] - target.vacancies[a] || a.localeCompare(b)
       ))[0];
@@ -292,10 +302,13 @@ export function processMonthlyMigration(ctx: RuntimeContext, monthIndex: number)
     }
   };
 
+  // Cohorts compete for changing vacancies on a fixed map this month.
+  const distances = new Map<string, Map<number, number>>();
+  const habitabilities = new Map<MigrationProfile, Map<SpeciesId, number>>();
   for (let priority = 0; priority <= 3; priority += 1) {
     const tierCohorts = cohorts.filter((cohort) => cohort.priority === priority);
     for (let pass = 0; pass < 8; pass += 1) {
-      const edges = buildEdges(ctx, tierCohorts, profiles);
+      const edges = buildEdges(ctx, tierCohorts, profiles, distances, habitabilities);
       if (edges.length === 0) break;
       const proposals: Array<{ id: string; edge: MigrationEdge; amount: number }> = [];
       for (const cohort of tierCohorts) {

@@ -1396,8 +1396,12 @@ export function clampBuildingLevel(level: unknown): number {
   return Math.max(1, Math.min(BUILDING_MAX_LEVEL, numeric));
 }
 
+const BUILDING_MAX_LEVELS = Object.fromEntries(
+  BUILDING_KINDS.map((kind) => [kind, Math.max(...Object.keys(BUILDING_LEVEL_DEFINITIONS[kind]).map(Number))]),
+) as Record<BuildingKind, number>;
+
 export function getBuildingMaxLevel(building: BuildingKind): number {
-  return Math.max(...Object.keys(BUILDING_LEVEL_DEFINITIONS[building]).map(Number));
+  return BUILDING_MAX_LEVELS[building];
 }
 
 function clampLevelForBuilding(building: BuildingKind, level: unknown): number {
@@ -2598,6 +2602,16 @@ export function calculatePlanetEconomy(
   }
   capacity.unemployed = unemployedPopulation;
 
+  // Every job and stability pass sees the same species and local modifiers.
+  const habitabilities = new Map<SpeciesId, number>();
+  const habitabilityFor = (speciesId: SpeciesId): number => {
+    let value = habitabilities.get(speciesId);
+    if (value === undefined) {
+      value = getEffectiveSpeciesHabitability(state, speciesId, speciesContext);
+      habitabilities.set(speciesId, value);
+    }
+    return value;
+  };
   const housingNeedPopulation = getSpeciesHousingNeedPopulation(speciesPopulations, speciesContext);
   const housingRatio = housingNeedPopulation > 0 ? housing / housingNeedPopulation : 1;
   const sharedHousingHappiness = getHousingHappinessModifier(housingRatio);
@@ -2606,7 +2620,7 @@ export function calculatePlanetEconomy(
     let assignmentCrimeReduction = 0;
     for (const assignment of sourceAssignments) {
       if (assignment.job === "unemployed") continue;
-      const habitability = getEffectiveSpeciesHabitability(state, assignment.speciesId, speciesContext);
+      const habitability = habitabilityFor(assignment.speciesId);
       const productionMultiplier = getHabitabilityProductionMultiplier(habitability);
       assignmentAmenities += getJobAmenityEffect(
         assignment.job,
@@ -2638,7 +2652,7 @@ export function calculatePlanetEconomy(
     let weightedHighHappinessStability = 0;
 
     for (const assignment of sourceAssignments) {
-      const habitability = getEffectiveSpeciesHabitability(state, assignment.speciesId, speciesContext);
+      const habitability = habitabilityFor(assignment.speciesId);
       const speciesEffects = getContextEffects(speciesContext, assignment.speciesId);
       const happiness = clamp(Math.round(applyModifiers(
         50
@@ -2766,7 +2780,7 @@ export function calculatePlanetEconomy(
   }
 
   for (const species of speciesPopulations) {
-    const habitability = getEffectiveSpeciesHabitability(state, species.speciesId, speciesContext);
+    const habitability = habitabilityFor(species.speciesId);
     addResource(upkeep, "food", applyModifiers(
       (species.population / PEOPLE_PER_MONTHLY_UNIT)
         * POP_FOOD_UPKEEP_PER_UNIT

@@ -85,6 +85,37 @@ function getArmyUpkeepMultiplier(state: GameState, armyId: string): number {
 // Faction resource flow + monthly deltas
 // ---------------------------------------------------------------------------
 
+// Keep the cache local to one read of the ledger. A design, a leader or a
+// government can change between orders in the very same simulation step.
+// Add in ship order to preserve rounding in the resource balances.
+function applyShipUpkeep(state: GameState, factionId: number, totals: ResourceCounts, consumption: boolean): void {
+  const designs = new Map<string, ResourceCounts>();
+  const multipliers = new Map<string, number>();
+  for (const ship of state.ships) {
+    if (ship.ownerId !== factionId || ship.hull <= 0 || ship.shipKind === "armyShip") continue;
+    const key = `${ship.shipKind}:${ship.designId ?? ""}`;
+    let upkeep = designs.get(key);
+    if (!upkeep) {
+      const design = resolveShipDesign(state.shipDesigns, factionId, ship.shipKind, ship.designId, state.clock.year);
+      upkeep = calculateShipDesignStats(design).upkeep;
+      designs.set(key, upkeep);
+    }
+    let factor = multipliers.get(ship.fleetId);
+    if (factor === undefined) {
+      const fleet = state.fleets.find((candidate) => candidate.id === ship.fleetId);
+      factor = fleet
+        ? getFleetLeaderEffects(state, fleet.id).upkeepMultiplier
+          * getGovernmentFleetEffects(state, fleet.ownerId).upkeepMultiplier
+        : getGovernmentFleetEffects(state, factionId).upkeepMultiplier;
+      multipliers.set(ship.fleetId, factor);
+    }
+    for (const resource of RESOURCE_KINDS) {
+      const cost = upkeep[resource] * factor;
+      totals[resource] += consumption ? Math.max(0, cost) : -cost;
+    }
+  }
+}
+
 export function calculateFactionResourceFlow(nextState: GameState, factionId: number): FactionResourceFlow {
   const production = createEmptyResourceCounts();
   const consumption = createEmptyResourceCounts();
@@ -106,20 +137,7 @@ export function calculateFactionResourceFlow(nextState: GameState, factionId: nu
     }
   }
 
-  for (const ship of nextState.ships) {
-    if (ship.ownerId !== factionId || ship.hull <= 0) continue;
-    if (ship.shipKind === "armyShip") continue;
-    const design = resolveShipDesign(nextState.shipDesigns, ship.ownerId, ship.shipKind, ship.designId, nextState.clock.year);
-    const fleet = nextState.fleets.find((candidate) => candidate.id === ship.fleetId) ?? null;
-    const upkeepMultiplier = fleet
-      ? getFleetLeaderEffects(nextState, fleet.id).upkeepMultiplier
-        * getGovernmentFleetEffects(nextState, fleet.ownerId).upkeepMultiplier
-      : getGovernmentFleetEffects(nextState, ship.ownerId).upkeepMultiplier;
-    const upkeep = scaleResourceCounts(calculateShipDesignStats(design).upkeep, upkeepMultiplier);
-    for (const resource of RESOURCE_KINDS) {
-      consumption[resource] += Math.max(0, upkeep[resource]);
-    }
-  }
+  applyShipUpkeep(nextState, factionId, consumption, true);
   for (const army of nextState.armies ?? []) {
     if (army.ownerId !== factionId || army.typeId === "garrison") continue;
     const upkeep = scaleResourceCounts(ARMY_TYPE_DEFINITIONS[army.typeId].upkeep, getArmyUpkeepMultiplier(nextState, army.id));
@@ -140,17 +158,7 @@ export function calculateFactionMonthlyDelta(nextState: GameState, factionId: nu
     if (starbase.ownerId !== factionId || starbase.status !== "online") continue;
     delta = addResourceCounts(delta, starbase.economy.net);
   }
-  for (const ship of nextState.ships) {
-    if (ship.ownerId !== factionId || ship.hull <= 0) continue;
-    if (ship.shipKind === "armyShip") continue;
-    const design = resolveShipDesign(nextState.shipDesigns, ship.ownerId, ship.shipKind, ship.designId, nextState.clock.year);
-    const fleet = nextState.fleets.find((candidate) => candidate.id === ship.fleetId) ?? null;
-    const upkeepMultiplier = fleet
-      ? getFleetLeaderEffects(nextState, fleet.id).upkeepMultiplier
-        * getGovernmentFleetEffects(nextState, fleet.ownerId).upkeepMultiplier
-      : getGovernmentFleetEffects(nextState, ship.ownerId).upkeepMultiplier;
-    delta = addResourceCounts(delta, scaleResourceCounts(calculateShipDesignStats(design).upkeep, -upkeepMultiplier));
-  }
+  applyShipUpkeep(nextState, factionId, delta, false);
   for (const army of nextState.armies ?? []) {
     if (army.ownerId !== factionId || army.typeId === "garrison") continue;
     delta = addResourceCounts(delta, scaleResourceCounts(ARMY_TYPE_DEFINITIONS[army.typeId].upkeep, -getArmyUpkeepMultiplier(nextState, army.id)));
