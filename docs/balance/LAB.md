@@ -68,3 +68,7 @@ The replay uses the current source, starting from the last durable state of the 
 ### Reading population flows
 
 From the migration instrumentation onward, each seat and sample includes cumulative people who moved internally, arrived across a border, or departed across a border. `fromCrowded` overlaps internal and departing moves and counts people leaving a world above support at the start of the month. These are moves, so an individual can count more than once. Totals include each monthly settlement even in the sweep profile. Compare the sum of all arrivals with the sum of all departures as a conservation check. Worlds also record support and populations by species. Missing fields on historical runs mean unmeasured.
+
+### Starting opportunities
+
+Run `npm run balance:openings -- --out docs/balance/openings/<name> --start 100 --maps 24 --stars 80 --countries 6`. This evaluates the initial state before any orders, outside controller observations. The compressed data includes monthly production net of costs, stocks, support, terrain, traits, neighbors and the best unsettled site in the home system or within two jumps (excluding rival-owned systems). A site needs 50 effective habitability for the nearby count. Access, competition, hazards and surveying can still prevent settlement. The morning risk counts seats that would exhaust any stock with unchanged flows in less than nine real hours, or 45 game months. Use campaign tests to measure actual depletion.
