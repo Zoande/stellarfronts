@@ -125,7 +125,15 @@ export class Flight {
     const system=clamp(aspect,1,2.25);
     if(this.galaxyFit===galaxy && this.systemFit===system)return;
     const mapRadius=(r:number)=>refit(r,LEAVE_RADIUS*1.6,GALAXY_OVERVIEW*this.galaxyFit,GALAXY_OVERVIEW*galaxy);
-    const localRadius=(r:number)=>refit(r,38,SYSTEM_OVERVIEW*this.systemFit,SYSTEM_OVERVIEW*system,LAYER_END);
+    const localRadius=(r:number)=>{
+      // Framed subjects use the short edge of the viewport, including when
+      // turning a phone after focus. Preserve the limit at the hull surface.
+      if(this.subject){
+        const full=Math.min(this.threshold*2,SYSTEM_OVERVIEW);
+        if(r<=full*this.systemFit)return refit(r,this.threshold,full*this.systemFit,full*system);
+      }
+      return refit(r,this.subject?0:38,SYSTEM_OVERVIEW*this.systemFit,SYSTEM_OVERVIEW*system,LAYER_END);
+    };
     this.returnRadius=mapRadius(this.returnRadius);
     this.camera.radius=localRadius(mapRadius(this.camera.radius));
     this.desiredRadius=localRadius(mapRadius(this.desiredRadius));

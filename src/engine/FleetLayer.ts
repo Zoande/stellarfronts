@@ -242,7 +242,8 @@ export class FleetLayer {
       const pose=v.pose=this.assets.shipPose(source,Pose.at(item.position).yaw(v.heading).roll(v.roll),v.diameter*formation);
       this.assets.drawShip(f,source,pose,{
         paint:v.paint,damage,phase:v.phase,thrust:v.thrust,boosted:v.fleet.darkMatterBoostActive,
-        highlight:active?.258:0,bearing:v.bearing,
+        // Fade the tactical wash before it masks the livery or damage.
+        highlight:active?.258*(1-smooth(12,66,px)):0,bearing:v.bearing,
       });
       this.shadow(f,item,px);
       if(px>1.92&&source.hull.ports.length)this.trail(f,v,pose,source);
@@ -271,7 +272,7 @@ export class FleetLayer {
     const style=stationActivity(b,this.details.get(b.id),id=>this.designs.get(id));
     const model=this.assets.flightStation(b.level,px,f.settings.detail,style,f.captureScale);
     style.paint=this.paint(b.ownerId);
-    style.highlight=!cinematic&&highlight===o.key?.18:0;
+    style.highlight=!cinematic&&highlight===o.key?.18*(1-smooth(24,92,px)):0;
     this.assets.drawStation(f,model,Pose.at(o.position,o.radius*formation/model.radius),style);
     this.shadow(f,o,px);
   }

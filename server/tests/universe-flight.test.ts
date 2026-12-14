@@ -378,6 +378,29 @@ test("turning the screen fits both wide views and restores the original zoom",()
   assert.ok(Math.abs(camera.radius-initial)<.001);
 });
 
+test("turning the screen preserves a tracked ship's framing and close inspection limit",()=>{
+  const {controller,camera,advance}=setup();
+  const ship={id:"ship:1",position:()=>new Vec3(13.71,4.8,7),radius:.41};
+  controller.visit(a);
+  controller.track(ship,3.86*ship.radius);
+  advance();
+  const extent=()=>camera.extent(ship.position(),ship.radius)/Math.min(camera.width,camera.height);
+  const fraction=extent();
+  const portrait=()=>{ for(let i=0;i<120;i++)controller.update(1/60,390,844); };
+  portrait();
+  assert.ok(Math.abs(extent()-fraction)<.001);
+  assert.equal(controller.tracking,ship.id);
+  advance();
+  assert.ok(Math.abs(extent()-fraction)<.001);
+  controller.zoom(-4,640,360);
+  advance();
+  const nearest=camera.radius;
+  portrait();
+  assert.ok(Math.abs(camera.radius-nearest)<.001);
+  advance();
+  assert.ok(Math.abs(camera.radius-nearest)<.001);
+});
+
 test("a fast wheel burst cannot fall into a star or latch onto passing objects",()=>{
   const {controller,camera,advance,events}=setup();
   const point=camera.project(controller.galaxyPoint(a.x,a.z))!;

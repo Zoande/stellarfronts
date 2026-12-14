@@ -265,6 +265,15 @@ test("solar visuals, camera subjects and orbiting fleets use the same positions"
   layer.draw(frame, 1, new Set(), undefined, false);
   assert.ok(frame.shadowFocus);
   assert.ok(frame.instances.length > 4);
+  frame.begin(1 / 60, 2);
+  layer.draw(frame, 1, new Set([fleet.id]), ship.key, false);
+  assert.ok(frame.instances.length > 4);
+  assert.ok(frame.instances.every(i => !i.highlight), "the selection tint should fade for close inspection");
+  frame.begin(1 / 60, 3);
+  frame.camera.radius = 55;
+  frame.camera.update(720, 480);
+  layer.draw(frame, 1, new Set([fleet.id]), undefined, false);
+  assert.ok(frame.instances.some(i => i.highlight > 0), "the tactical view should highlight the ship");
   const actual = layer.emitter(fleet.id, ship.id, "beam", 2)!;
   assert.ok(actual.subtract(ship.position).length() > .001);
   assert.ok(actual.subtract(ship.position).length() < ship.radius);
