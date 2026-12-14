@@ -65,7 +65,47 @@ export async function checkMatchHud(page) {
     });
     assert.deepEqual(faults,[],`Command HUD at ${width}×${height}`);
   }
+  await page.setViewportSize({width:390,height:844});
+  const edge=await page.evaluate(async()=>{
+    const {Camera}=await import("/src/engine/Camera.ts");
+    const {SpatialIndex}=await import("/src/engine/SpatialIndex.ts");
+    const {SystemLabelOverlay}=await import("/src/scenes/system/SystemLabelOverlay.ts");
+    const {GalaxyLabels}=await import("/src/scenes/GalaxyLabels.ts");
+    const camera=new Camera();
+    camera.radius=80;
+    camera.update(innerWidth,innerHeight);
+    const point={x:(28-innerWidth/2)*camera.radius/camera.focal,y:0,z:0};
+    const planet=new SpatialIndex().put("planet","home",point,1.3);
+    const local=new SystemLabelOverlay();
+    const canvas=document.createElement("canvas");
+    document.querySelector(".game-container").appendChild(canvas);
+    const map=new GalaxyLabels(canvas);
+    const check=async()=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const rail=document.getElementById("spaceHudSidebar").getBoundingClientRect();
+      local.draw(camera,[{object:planet,text:"Rinia-α Homeworld",priority:10}],1);
+      const rect=document.querySelector(".systemLabelNode").getBoundingClientRect();
+      const hit=local.hit(rect.x+rect.width/2,rect.y+rect.height/2);
+      map.draw({camera,galaxyPoint:()=>point,galaxyRadius:1200},{
+        stars:[{id:3,name:"Rinia-α"}],stations:new Set([3]),inhabited:new Set(),
+        fleets:[],known:null,hover:-1,relation:()=>"own",
+      });
+      let target;
+      for(let y=innerHeight/2-35;y<innerHeight/2+35&&!target;y+=4){
+        for(let x=0;x<130&&!target;x+=4)target=map.hit(x,y);
+      }
+      return rect.left>rail.right&&hit?.object===planet&&target?.starId===3&&target.x-target.w/2>rail.right;
+    };
+    const first=await check();
+    document.getElementById("spaceHudSidebar").style.width="56px";
+    const resized=await check();
+    local.dispose();
+    map.dispose();
+    canvas.remove();
+    return {first,resized};
+  });
+  assert.deepEqual(edge,{first:true,resized:true},"A map or system label was behind the command rail");
   await page.evaluate(()=>window.disposeHud());
   await page.setViewportSize(size);
-  console.log("All six resource totals, rates and session controls fit at",sizes.length,"viewport sizes");
+  console.log("Resource totals, rates and session controls fit at",sizes.length,"sizes. Edge labels clear the sidebar.");
 }

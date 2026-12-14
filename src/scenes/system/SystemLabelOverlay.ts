@@ -1,3 +1,4 @@
+import { HudBounds, type LabelBox as Rect } from "../shared/HudBounds";
 import type { Camera } from "../../engine/Camera";
 import type { VisualObject } from "../../engine/SpatialIndex";
 import { clamp } from "../../engine/math";
@@ -15,7 +16,6 @@ export interface SystemLabelOverlayItem {
   onClick?:(event:MouseEvent)=>void;
 }
 
-interface Rect {x:number;y:number;w:number;h:number}
 interface Label {
   element:HTMLButtonElement;
   art:HTMLElement;
@@ -38,6 +38,7 @@ export class SystemLabelOverlay {
   private svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
   private nodes=new Map<string,Label>();
   private placed:Label[]=[];
+  private hud=new HudBounds();
   private measure=document.createElement("canvas").getContext("2d")!;
 
   constructor(parent:HTMLElement=document.getElementById("spaceHudRoot")??document.body){
@@ -106,7 +107,7 @@ export class SystemLabelOverlay {
       this.nodes.delete(key);
     }
     const margin=7;
-    const occupied:Rect[]=[];
+    const occupied:Rect[]=[...this.hud.boxes];
     const candidates=items.sort((a,b)=>b.priority-a.priority).map(item=>{
       const obj=item.object;
       const p=c.project(obj.position);
@@ -133,8 +134,7 @@ export class SystemLabelOverlay {
         for(const [x,y] of slots){
           // Slide the top and bottom positions in from a viewport edge.
           // Keep the leader line anchored to the object after the slide.
-          const left=margin+w*.5;
-          const cx=x===0?clamp(p.x,Math.ceil(left),Math.floor(c.width-left)):p.x+x;
+          const cx=x===0?this.hud.inset(p.x,p.y+y,w,h,c.width,margin):p.x+x;
           const rect={x:Math.round(cx),y:Math.round(p.y+y),w,h};
           if(rect.x-w*.5<margin || rect.x+w*.5>c.width-margin || rect.y-h*.5<margin || rect.y+h*.5>c.height-margin)continue;
           if(occupied.some(other=>overlaps(rect,other)))continue;
@@ -165,6 +165,7 @@ export class SystemLabelOverlay {
 
   hide():void { this.root.hidden=true; }
   dispose():void {
+    this.hud.dispose();
     this.root.remove();
     this.nodes.clear();
     this.placed.length=0;

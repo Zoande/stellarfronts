@@ -1,3 +1,4 @@
+import { HudBounds, type LabelBox as Box } from "./shared/HudBounds";
 import type { StarData } from "../data/StarMap";
 import { NEBULA_DEFINITIONS, type NebulaRegion } from "../data/Nebula";
 import type { Flight } from "../engine/Flight";
@@ -26,7 +27,6 @@ interface LabelState {
   fleets:GalaxyShipIcon[];
   relation:(id:number)=>EmpireSystemRelation;
 }
-type Box={x:number;y:number;w:number;h:number};
 type Target=Box & {starId?:number; icon?:GalaxyIconClickType; fleetIds?:string[]};
 const ink="#030d18";
 const palette:Record<EmpireSystemRelation,string>={
@@ -44,6 +44,7 @@ export class GalaxyLabels {
   private ctx=this.surface.getContext("2d")!;
   private targets:Target[]=[];
   private boxes:Box[]=[];
+  private hud=new HudBounds();
   private width=0;
   private height=0;
 
@@ -68,6 +69,10 @@ export class GalaxyLabels {
     return !this.boxes.some(a=>Math.abs(b.x-a.x)<(b.w+a.w)*.5+2&&Math.abs(b.y-a.y)<(b.h+a.h)*.5+2);
   }
 
+  private covered(b:Box):boolean {
+    return this.hud.boxes.some(a=>Math.abs(b.x-a.x)*2<b.w+a.w && Math.abs(b.y-a.y)*2<b.h+a.h);
+  }
+
   private backdrop(box:Box,accent:string):void {
     const {x,y,w,h}=box;
     const g=this.ctx;
@@ -87,11 +92,17 @@ export class GalaxyLabels {
     const w=count>1?33:22;
     const yOffset=icon.moving?0:19;
     const box:Target={x:p.x,y:p.y-yOffset,w,h:20,icon:"ship",starId:icon.starId,fleetIds:icon.fleetIds};
-    if(!this.free(box)&&!icon.moving){
+    let free=this.free(box);
+    if(!free&&!icon.moving){
       for(const [dx,dy] of [[22,-14],[-22,-14],[24,3],[-24,3]]){
         const moved={...box,x:p.x+dx,y:p.y+dy};
-        if(this.free(moved)){Object.assign(box,moved);break;}
+        if(this.free(moved)){Object.assign(box,moved);free=true;break;}
       }
+    }
+    if(!free){
+      const x=this.hud.inset(box.x,box.y,w,box.h,this.width,4);
+      if(Math.abs(x-box.x)<36+w*.5&&this.free({...box,x}))box.x=x;
+      else if(this.covered(box))return;
     }
     const g=this.ctx;
     const accent=color(icon.color);
@@ -176,6 +187,7 @@ export class GalaxyLabels {
     const near=smooth(627,294,flight.galaxyRadius);
     const medium=smooth(913,481,flight.galaxyRadius);
     if(opacity<.01)return;
+    this.boxes.push(...this.hud.boxes);
     const items=[];
     for(const star of s.stars){
       const id=star.id;
@@ -216,9 +228,9 @@ export class GalaxyLabels {
         // A compact marker keeps starbases and colonies actionable at the
         // widest zoom even if their full nameplate does not fit.
         box.w=symbols*19+3;
-        box.x=p.x;
         box.y=p.y+19;
-        if(!this.free(box)&&!focus&&flight.galaxyRadius>480)continue;
+        box.x=this.hud.inset(p.x,box.y,box.w,height,this.width,4);
+        if(Math.abs(box.x-p.x)>36+box.w*.5 || this.covered(box) || (!this.free(box)&&!focus&&flight.galaxyRadius>480))continue;
       }
       this.boxes.push(box);
       g.globalAlpha=opacity*(focus||symbols?1:near);
@@ -256,6 +268,7 @@ export class GalaxyLabels {
   }
 
   dispose():void {
+    this.hud.dispose();
     this.surface.remove();
     this.targets.length=this.boxes.length=0;
   }
