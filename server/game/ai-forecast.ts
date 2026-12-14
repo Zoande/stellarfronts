@@ -1,3 +1,4 @@
+import { remainingGrowth } from "../../src/data/Population";
 import {
   applyPopulationDeltaToSpecies, calculatePlanetEconomy, createPlanetBuildingState, getActiveModifiers,
   getPlanetBuildingKind, getPlanetBuildingLevel, isBuildingCompatible, isPlanetBuildingEnabled, RESOURCE_KINDS,
@@ -81,7 +82,7 @@ export function planetForecast(view: PlannerObservation, entry: PlanetEntry, mon
   const species: PlanetEconomySpeciesContext = { species: view.society.species, rightsBySpeciesId: view.society.rights?.rightsBySpeciesId };
   if (queued) completeQueue(planet);
   if (months > 0) {
-    const growth = Math.max(0, Math.round(planet.economy.populationGrowth.netPerWeek * months * 30 / 7));
+    const growth = remainingGrowth(planet.economy.populationGrowth.capacity, planet.population, planet.economy.populationGrowth.netPerWeek * months * 30 / 7);
     planet.speciesPopulations = applyPopulationDeltaToSpecies(planet.speciesPopulations, growth, species);
     planet.population += growth;
   }

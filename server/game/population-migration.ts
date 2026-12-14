@@ -133,7 +133,7 @@ function createProfiles(ctx: RuntimeContext): MigrationProfile[] {
         planet,
         ownerId,
         attractiveness: planet.economy.migration.attractiveness,
-        intakeRemaining: planet.economy.migration.monthlyIntakeCapacity,
+        intakeRemaining: Math.min(planet.economy.migration.monthlyIntakeCapacity, Math.max(0, planet.economy.populationGrowth.capacity - planet.population)),
         vacancies: calculateVacancies(planet),
       };
     })

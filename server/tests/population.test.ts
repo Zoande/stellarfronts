@@ -4,7 +4,7 @@ import {
   BASE_POPULATION_GROWTH_RATE_PER_WEEK,
   calculateFamineProjection,
   calculateFoodSupplyGrowthMultiplier,
-  calculateBlendedPlanetCapacity,
+  developedPopulationSupport,
   calculateMigrationAttractiveness,
   calculateMigrationIntakeCapacity,
   calculatePopulationCapacityMultiplier,
@@ -15,6 +15,9 @@ import type { PopGroup } from "../../src/data/Economy";
 import {
   createPlanetStateFromSeed,
   applyPopulationGrowth,
+  applyPopulationGrowthFraction,
+  calculatePlanetCapacity,
+  createPlanetBuildingState,
   recalculatePlanetStateEconomy,
   sumSpeciesPopulation,
 } from "../../src/data/Economy";
@@ -35,10 +38,10 @@ test("weekly natural growth has the neutral 0.025% base and can never be negativ
 test("population pressure curve matches all authored anchors", () => {
   assert.equal(calculatePopulationCapacityMultiplier(0), 1.3);
   assert.equal(calculatePopulationCapacityMultiplier(0.5), 1.3);
-  assert.equal(calculatePopulationCapacityMultiplier(1), 1);
-  assert.ok(Math.abs(calculatePopulationCapacityMultiplier(1.5) - 0.2) < 1e-12);
-  assert.ok(Math.abs(calculatePopulationCapacityMultiplier(2) - 0.05) < 1e-12);
-  assert.equal(calculatePopulationCapacityMultiplier(3), 0.05);
+  assert.equal(calculatePopulationCapacityMultiplier(0.75), 1);
+  assert.equal(calculatePopulationCapacityMultiplier(0.9), 0.7);
+  assert.ok(calculatePopulationCapacityMultiplier(0.99) > 0);
+  for (const pressure of [1, 1.5, 2, 3]) assert.equal(calculatePopulationCapacityMultiplier(pressure), 0);
 });
 
 test("food shortages taper births before famine and resupply restores growth without changing species totals", () => {
@@ -53,6 +56,7 @@ test("food shortages taper births before famine and resupply restores growth wit
     isHabited: true, habitability: 80, builtDistricts: { city: 0, generator: 0, mining: 0, agriculture: 0 }, districtLimits: limits });
   // A specialist planet may import all its food: local deficit is not famine.
   planet.builtDistricts.agriculture = 0;
+  planet.builtDistricts.mining += 2; // Hold total jobs constant to isolate the food supply effect.
   const fed = applyPopulationGrowth(planet, limits, 1, [], { species: [], foodShortageProgress: 0 });
   const hungry = applyPopulationGrowth(planet, limits, 1, [], { species: [], foodShortageProgress: 17 });
   const famine = applyPopulationGrowth(planet, limits, 1, [], { species: [], foodShortageProgress: 50 });
@@ -66,12 +70,11 @@ test("food shortages taper births before famine and resupply restores growth wit
   for (const result of [fed, hungry, famine, resupplied]) assert.equal(sumSpeciesPopulation(result.speciesPopulations), result.population);
 });
 
-test("capacity blend is 35/35/30 and falls as current vacancies fill", () => {
-  assert.equal(calculateBlendedPlanetCapacity(100, 200, 300), 195);
-  assert.equal(
-    calculateBlendedPlanetCapacity(100, 200, 100),
-    calculateBlendedPlanetCapacity(100, 200, 300) - 60,
-  );
+test("developed capacity allows a limited labor reserve and accounts for housing use", () => {
+  const support = developedPopulationSupport(10e9, 12e9);
+  assert.equal(support.housingLimit, 10.5e9);
+  assert.equal(support.employmentLimit, 12.73e9);
+  assert.ok(developedPopulationSupport(10e9, 12e9, 0.9).housingLimit > support.housingLimit);
 });
 
 test("quality of life equally weights housing, amenities, stability, and safety", () => {
@@ -393,4 +396,49 @@ test("foreign migration requires an unsuspended pact; open borders alone are ins
     suspended.state.planetStates.find((planet) => planet.id === "target")!.populationMigration.inbound,
     0,
   );
+});
+
+test("developed job levels raise a labor-limited planet's capacity while unbuilt slots do nothing", () => {
+  const limits = { city: 16, generator: 6, mining: 6, agriculture: 8 };
+  const planet = migrationContext().state.planetStates.find((p) => p.id === "target")!;
+  planet.builtDistricts.city = 10;
+  planet.buildings.agriculture[0] = createPlanetBuildingState("foodProcessingPlant", 1);
+  const baseline = calculatePlanetCapacity(planet, limits);
+  assert.equal(calculatePlanetCapacity(planet, { ...limits, agriculture: 20, city: 45 }), baseline);
+  planet.buildings.agriculture[0] = createPlanetBuildingState("foodProcessingPlant", 3);
+  const upgraded = calculatePlanetCapacity(planet, limits);
+  assert.ok(upgraded > baseline);
+  planet.buildings.agriculture[0] = createPlanetBuildingState("foodProcessingPlant", 3, false);
+  assert.ok(calculatePlanetCapacity(planet, limits) < baseline);
+  planet.builtDistricts.city = 1;
+  const cramped = calculatePlanetCapacity(planet, limits);
+  planet.buildings.agriculture[0] = createPlanetBuildingState("foodProcessingPlant", 3);
+  assert.equal(calculatePlanetCapacity(planet, limits), cramped);
+});
+
+test("large growth steps respect the limit and lost infrastructure never removes residents", () => {
+  const planet = migrationContext().state.planetStates.find((p) => p.id === "target")!;
+  const grown = applyPopulationGrowthFraction(planet, undefined, 1_000_000);
+  assert.equal(grown.population, grown.economy.populationGrowth.capacity);
+  assert.equal(sumSpeciesPopulation(grown.speciesPopulations), grown.population);
+  assert.equal(grown.economy.populationGrowth.netPerWeek, 0);
+  assert.equal(grown.economy.migration.monthlyIntakeCapacity, 0);
+  grown.builtDistricts.city -= 1;
+  const over = applyPopulationGrowth(grown, undefined, 200);
+  assert.ok(over.population > over.economy.populationGrowth.capacity);
+  assert.equal(over.population, grown.population);
+  assert.equal(over.economy.populationGrowth.netPerWeek, 0);
+  over.builtDistricts.city += 2;
+  over.builtDistricts.generator++;
+  assert.ok(applyPopulationGrowth(over).population > grown.population);
+});
+
+test("migration respects the remaining capacity of a nearly full destination", () => {
+  const ctx = migrationContext();
+  const target = ctx.state.planetStates.find((p) => p.id === "target")!;
+  target.economy.populationGrowth.capacity = target.population + 173;
+  processMonthlyMigration(ctx, 42);
+  const moved = ctx.state.planetStates.find((p) => p.id === "target")!;
+  assert.equal(moved.populationMigration.inbound, 173);
+  assert.equal(moved.population, target.economy.populationGrowth.capacity);
 });

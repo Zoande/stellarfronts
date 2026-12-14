@@ -19,7 +19,8 @@ import {
   MIN_HABITED_POPULATION,
   calculateFoodSupplyGrowthMultiplier,
   calculateFamineProjection,
-  calculateBlendedPlanetCapacity,
+  developedPopulationSupport,
+  remainingGrowth,
   calculateMigrationAttractiveness,
   calculateMigrationIntakeCapacity,
   calculatePopulationCapacityMultiplier,
@@ -2817,15 +2818,16 @@ export function calculatePlanetEconomy(
     activeModifiers,
   };
 
+  const populationGrowth = calculatePopulationGrowth(
+    state,
+    summaryWithoutDemographics,
+    districtLimits,
+    externalModifiers,
+    speciesContext,
+  );
   return {
     ...summaryWithoutDemographics,
-    populationGrowth: calculatePopulationGrowth(
-      state,
-      summaryWithoutDemographics,
-      districtLimits,
-      externalModifiers,
-      speciesContext,
-    ),
+    populationGrowth,
     populationDecline: calculateFamineProjection({
       population: state.population,
       groups: popGroups,
@@ -2833,7 +2835,7 @@ export function calculatePlanetEconomy(
       foodUpkeep: upkeep.food,
       shortageProgress: speciesContext?.foodShortageProgress ?? 0,
     }),
-    migration: calculatePlanetMigrationSummary(state, summaryWithoutDemographics),
+    migration: calculatePlanetMigrationSummary(state, summaryWithoutDemographics, populationGrowth.capacity),
   };
 }
 
@@ -2858,93 +2860,40 @@ export function calculateVacantProductiveJobs(economy: Pick<PlanetEconomySummary
   );
 }
 
-function getPotentialBuildingJobs(
-  area: BuildingSlotArea,
-  limits: DistrictCounts,
-  subDistrictKind?: UrbanSubDistrictKind,
-): number {
-  let best = 0;
-  for (const definition of Object.values(BUILDING_DEFINITIONS)) {
-    if (definition.kind === "planetaryCapital") continue;
-    const compatible = definition.compatibility.some((rule) => (
-      rule.area === area
-      && (
-        area !== "urbanSubDistrict"
-        || !rule.subDistrictKinds
-        || (subDistrictKind !== undefined && rule.subDistrictKinds.includes(subDistrictKind))
-      )
-    ));
-    if (!compatible) continue;
-    const jobs = (definition.jobs ?? []).reduce((total, effect) => {
-      if (effect.job === "criminal" || effect.job === "unemployed") return total;
-      return total + effect.amount * (effect.perDistrict ? limits[effect.perDistrict] : 1);
-    }, 0);
-    best = Math.max(best, jobs);
-  }
-  return best;
+type DevelopedEconomy = Pick<PlanetEconomySummary, "jobCapacity" | "housing">;
+
+function populationSupport(
+  state: PlanetState,
+  economy: DevelopedEconomy,
+  speciesContext?: PlanetEconomySpeciesContext,
+) {
+  const people = normalizeSpeciesPopulations(state.speciesPopulations, state.population, state.isHabited);
+  const averageHousingUse = state.population > 0 ? getSpeciesHousingNeedPopulation(people, speciesContext) / state.population : 1;
+  const eligible = new Set((["lower", "middle", "upper"] as const).filter((jobClass) =>
+    people.some((group) => group.population > 0 && canSpeciesWorkJob(group.speciesId, jobClass, speciesContext))));
+  const jobs = PRODUCTIVE_JOB_KINDS.reduce((total, job) => total +
+    (eligible.has(JOB_CLASS_BY_KIND[job]) ? economy.jobCapacity[job] : 0), 0);
+  return developedPopulationSupport(economy.housing, jobs, averageHousingUse);
 }
 
-function calculatePotentialProductiveJobs(state: PlanetState, limits: DistrictCounts): number {
-  let total = limits.agriculture * 1_000_000_000
-    + limits.mining * 1_000_000_000
-    + limits.generator * 1_000_000_000
-    + limits.city * 100_000_000;
-
-  const citySlots = Math.max(1, state.buildings.city.length);
-  total += 900_000_000;
-  total += Math.max(0, citySlots - 1) * getPotentialBuildingJobs("city", limits);
-  for (const area of ["generator", "mining", "agriculture"] as DistrictKind[]) {
-    total += state.buildings[area].length * getPotentialBuildingJobs(area, limits);
-  }
-
-  const subDistrictSlots = state.urbanSubDistricts[0]?.buildings.length ?? 3;
-  for (let index = 0; index < state.urbanSubDistricts.length; index += 1) {
-    let best = 0;
-    for (const kind of URBAN_SUB_DISTRICT_KINDS) {
-      let baseJobs = 0;
-      if (kind === "residential") baseJobs = limits.city * 100_000_000;
-      if (kind === "researchCampus") baseJobs = limits.city * 500_000_000;
-      if (kind === "mixedIndustry" || kind === "civilianIndustry" || kind === "heavyIndustry") {
-        baseJobs = limits.city * 500_000_000;
-      }
-      best = Math.max(
-        best,
-        baseJobs + subDistrictSlots * getPotentialBuildingJobs("urbanSubDistrict", limits, kind),
-      );
-    }
-    total += best;
-  }
-  return Math.max(0, total);
+function supportedCapacity(support: ReturnType<typeof populationSupport>, modifiers: PlanetModifier[]) {
+  const limiting = Math.min(support.housingLimit, support.employmentLimit);
+  return Math.max(MIN_HABITED_POPULATION, Math.floor(applyModifiers(limiting, modifiers, "planetCapacity")));
 }
 
-function calculatePotentialHousing(state: PlanetState, limits: DistrictCounts): number {
-  const citySlots = Math.max(1, state.buildings.city.length);
-  const cityHousing = limits.city * 1_600_000_000
-    + Math.max(0, citySlots - 1) * (BUILDING_DEFINITIONS.housingComplex.housing ?? 0);
-  const subDistrictSlots = state.urbanSubDistricts[0]?.buildings.length ?? 3;
-  const residentialHousing = limits.city * 1_100_000_000
-    + subDistrictSlots * (BUILDING_DEFINITIONS.housingComplex.housing ?? 0);
-  return Math.max(0, cityHousing + state.urbanSubDistricts.length * residentialHousing);
-}
-
+/** Vacant, unbuilt districts give no capacity. Keep the optional limits in
+ * the public signature for callers that also pass them to economy queries. */
 export function calculatePlanetCapacity(
   state: PlanetState,
   districtLimits?: DistrictCounts,
   externalModifiers: PlanetModifier[] = [],
-  currentEconomy?: Pick<PlanetEconomySummary, "jobCapacity" | "popGroups">,
+  currentEconomy?: DevelopedEconomy,
+  speciesContext?: PlanetEconomySpeciesContext,
 ): number {
   if (!state.isHabited) return 0;
-  const limits = districtLimits ?? state.builtDistricts;
-  const potentialJobs = calculatePotentialProductiveJobs(state, limits);
-  const potentialHousing = calculatePotentialHousing(state, limits);
-  const economy = currentEconomy ?? state.economy;
-  const vacantJobs = economy ? calculateVacantProductiveJobs(economy) : 0;
-  const modifiedCapacity = applyModifiers(
-    calculateBlendedPlanetCapacity(potentialJobs, potentialHousing, vacantJobs),
-    getActiveModifiers(state, externalModifiers),
-    "planetCapacity",
-  );
-  return Math.max(MIN_HABITED_POPULATION, Math.floor(modifiedCapacity));
+  if (!currentEconomy) return calculatePlanetEconomy(state, districtLimits, externalModifiers, speciesContext).populationGrowth.capacity;
+  const support = populationSupport(state, currentEconomy, speciesContext);
+  return supportedCapacity(support, getActiveModifiers(state, externalModifiers));
 }
 
 export function calculatePopulationGrowth(
@@ -2956,7 +2905,8 @@ export function calculatePopulationGrowth(
 ): PlanetPopulationGrowth {
   if (!state.isHabited || state.population <= 0) return createEmptyPopulationGrowth();
 
-  const capacity = calculatePlanetCapacity(state, districtLimits, externalModifiers, economy);
+  const support = populationSupport(state, economy, speciesContext);
+  const capacity = supportedCapacity(support, economy.activeModifiers);
   const capacityPressure = capacity > 0 ? state.population / capacity : 1;
   const speciesPopulations = normalizeSpeciesPopulations(state.speciesPopulations, state.population, state.isHabited);
   const housingNeedPopulation = getSpeciesHousingNeedPopulation(speciesPopulations, speciesContext);
@@ -2990,7 +2940,7 @@ export function calculatePopulationGrowth(
     modifierMultiplier,
     speciesMultiplier,
   );
-  const netPerWeek = Math.max(0, Math.round(state.population * ratePerWeek));
+  const netPerWeek = remainingGrowth(capacity, state.population, state.population * ratePerWeek);
   const projectedPopulations = applyPopulationDeltaToSpecies(speciesPopulations, netPerWeek, speciesContext);
   const projectedBySpecies = new Map(projectedPopulations.map((entry) => [entry.speciesId, entry.population]));
   const currentBySpecies = new Map(speciesPopulations.map((entry) => [entry.speciesId, entry.population]));
@@ -3002,6 +2952,7 @@ export function calculatePopulationGrowth(
 
   return {
     capacity,
+    support,
     capacityPressure,
     ratePerWeek,
     netPerWeek,
@@ -3013,6 +2964,7 @@ export function calculatePopulationGrowth(
 function calculatePlanetMigrationSummary(
   state: PlanetState,
   economy: PlanetEconomyDemographicInputs,
+  capacity: number,
 ): PlanetMigrationSummary {
   if (!state.isHabited) return createEmptyMigrationSummary();
   const amenityNeed = getAmenityNeed(state.population);
@@ -3043,7 +2995,7 @@ function calculatePlanetMigrationSummary(
   return {
     attractiveness,
     factors: calculated.factors,
-    monthlyIntakeCapacity,
+    monthlyIntakeCapacity: Math.min(monthlyIntakeCapacity, Math.max(0, capacity - state.population)),
     lastMonthIntakeCapacity: ledger.intakeCapacity,
     lastMonthIndex: ledger.monthIndex,
     lastMonthInbound: ledger.inbound,
@@ -3115,6 +3067,7 @@ export function applyPopulationGrowth(
 
   for (let i = 0; i < weeks; i++) {
     const growth = next.economy.populationGrowth.netPerWeek;
+    if (!growth) break;
     const speciesPopulations = applyPopulationDeltaToSpecies(next.speciesPopulations, growth, speciesContext);
     next = recalculatePlanetStateEconomy({
       ...next,
@@ -3136,7 +3089,8 @@ export function applyPopulationGrowthFraction(
   const next = recalculatePlanetStateEconomy(state, districtLimits, externalModifiers, speciesContext);
   if (!next.isHabited || weekFraction <= 0) return next;
 
-  const growth = Math.round(next.economy.populationGrowth.netPerWeek * weekFraction);
+  const growth = remainingGrowth(next.economy.populationGrowth.capacity, next.population, next.economy.populationGrowth.netPerWeek * weekFraction);
+  if (!growth) return next;
   const speciesPopulations = applyPopulationDeltaToSpecies(next.speciesPopulations, growth, speciesContext);
   return recalculatePlanetStateEconomy({
     ...next,
