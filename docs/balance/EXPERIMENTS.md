@@ -63,3 +63,24 @@ The component benchmark reads the M0 final checkpoint. Run `npm run balance:benc
 - The [standard map opening](runs/m3-standard-open/) recorded 43 rejected movement orders and five unaffordable purchases. The [continuous control](runs/m3-continuous/) rejected 75 purchases in one real day on seed 41. The [new forecast and quantity pricing](runs/m4-quotes-continuous/) had 378 accepted and zero rejected orders. Tests compare predicted production and purchase costs with ordinary player commands.
 - [Matched monthly runs](reports/m4-economic/report.md) over 14 real days on two four-seat maps, regular visits. Fixing forecast inputs and prices alone left median shortage exposure near 71%. Adding development plans, queues, workers, growth and funding brought it down to 27.05%, from 70.72% originally. Median mobile warships rose from one to seven. Seven of eight empires colonized. Three still ended with famine. The [plan run](runs/m4-plans-14/) had zero rejected orders, 916 accepted and no war.
 - Inspecting seed 53 seat 0 at day 14 showed a 74.48B homeworld with 45.62B unemployed and a published capacity of 48.88B. The previous growth curve stayed positive even at twice the nominal capacity. Population and labor supply affect all ship budgets, so test developed capacity before tuning strategic decisions. The new economic planner is a starting point for the next comparisons.
+
+## M6 developed capacity and colony pacing
+
+[Monthly 14-day comparison](reports/m6-frontier/report.md) on seeds 41 and 53. Adding a local growth limit tied to supported jobs and housing brought the median time in shortage down from 27.05% to zero. A separate [30-day peace comparison](reports/m6-peace/report.md) on two other four-country maps used the faster sweep schedule. All eight empires still had a colony in both versions. Median time in shortage fell from 72.66% to zero and time in famine fell from 37.67% to zero.
+
+A completed colony ship stayed in the reinforcement ledger after successful settlement. Clearing the consumed ship let one country in the [unrestricted settlement run](runs/m6-settlement/) reach 13 planets by day 10. Several were very small. The [paced settlement run](runs/m6-frontier/) uses known habitability, affordability and the number of people already in work to decide how many young worlds to support concurrently. These checks guide the AI. Players can choose a different pace.
+
+- Eight countries in two galaxies reached their first new colony at a median of 1.14 days. They held 2–8 worlds each by day 14 with 37.97 billion people at the median. No sampled shortages, famine or rejected orders. No combat either. Only about a third of systems were claimed.
+- Seven of eight countries completed all 47 technologies by day 14, including the six starting technologies. Mobile warship count reached a median of 45.5. This leaves little progression and says nothing about the ships' effectiveness. Test the strategic controller and tune research and using unlocks together.
+
+### Mature galaxy replays
+
+Use `npm run balance:replay -- --input docs/balance/runs/m6-support-peace/seed-73 --game-days 3600 --out <new-directory>` to replay the fleet case. For the other case use `m6-settlement/seed-41` for 1,800 game days. The replay starts from a saved simulation. For each column all three revisions have identical starting, order and ending digests in `replay.json`. The two cases use different schedules and durations. Each cell links the CPU sample, orders and final state. Node 24, one timed run per cell, both fixtures run concurrently. Short-run times include JIT costs.
+
+| Revision | 364 ships on day 30, sweep | 33 worlds on day 10, monthly |
+| --- | ---: | ---: |
+| ab89c2f | [9.28 s](benchmarks/late-fleet/) | [15.84 s](benchmarks/late-settled/) |
+| fe89baf | [3.84 s](benchmarks/late-fleet-v2/) | [7.98 s](benchmarks/late-settled-v2/) |
+| 3c6e12c | [3.45 s](benchmarks/late-fleet-v3/) | [5.90 s](benchmarks/late-settled-v3/) |
+
+The second row reuses costs, habitability and routes within a calculation. The third combines adjacent weekly loops while retaining the weekly growth calculation in monthly and ordinary play. It avoids recalculating other planets when one recruits crew or makes partial progress on a technology. A fresh unlock still updates the economy. Verify campaigns on more than these two fixtures.
