@@ -1,3 +1,4 @@
+import { researchPriority } from "./active-policy";
 import { chooseSettlement, settlementChoices, frontierScore } from "./active-expansion";
 import { countPlanetShipyards, DISTRICT_COSTS, RESOURCE_KINDS, PLANET_DEFENSE_BUILDING_DEFINITIONS, getBuildingCost, getBuildingUpgradeCost, getPlanetBuildingKind, getPlanetBuildingLevel, getEffectivePlanetDistrictLimits, getQueuedDistrictCount } from "../../src/data/Economy";
 import { ARMY_TYPE_DEFINITIONS } from "../../src/data/Armies";
@@ -249,7 +250,7 @@ export function decidePassive(observation: PlannerObservation, episode: PassiveE
   }
   const famineFunding = manageDevelopment && fundFamineConstruction(observation, candidates);
   if (famineFunding) decisions = [...decisions.filter(({ action }) => !["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type)), { action: famineFunding }];
-  const research = researchAction(observation, candidates);
+  const research = active ? researchPriority(observation, episode as ActiveEpisode) : researchAction(observation, candidates);
   if (research) decisions.push({ action: research });
   const hasEconomyAction = decisions.some(({ action }) => ["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type));
   if (manageDevelopment && !hasEconomyAction && year + 1e-9 >= episode.nextDevelopmentYear) {

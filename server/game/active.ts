@@ -1,3 +1,4 @@
+import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
 import { rememberWarBorders, peaceAssessment } from "./active-diplomacy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
@@ -23,6 +24,7 @@ const MILITARY = new Set(["corvette", "destroyer", "cruiser", "battleship", "def
 
 export function createActiveEpisode(observation: PlannerObservation, accountId: number | null, lastActivityAt: number, realNow: number): ActiveEpisode {
   return { ...createPassiveEpisode(observation, accountId, lastActivityAt, realNow),
+    strategy: accountId === null ? seatStrategy(observation.factionId) : "balanced",
     nextWarYear: observation.snapshot.clock.year, nextDiplomacyYear: observation.snapshot.clock.year,
     nextArmyYear: observation.snapshot.clock.year, exploredStarIds: [] };
 }
@@ -254,6 +256,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
 
 export function recordActiveAcceptance(episode: ActiveEpisode, action: GameAction, year: number): void {
   recordPassiveAcceptance(episode, action, year);
+  if (action.type === "setActiveTechnology") episode.chosenTechId = action.techId;
   recordDevelopment(episode, action, year, true);
   if ((action.type === "buildStarbaseShip" || action.type === "buildPlanetShip") && MILITARY.has(action.shipKind)) episode.militaryOrdersSinceOutpost = (episode.militaryOrdersSinceOutpost ?? 0) + 1;
   if (action.type === "buildStarbase") episode.militaryOrdersSinceOutpost = 0;

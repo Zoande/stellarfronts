@@ -77,6 +77,8 @@ export interface EconomicPlan {
 }
 
 export interface ActiveEpisode extends PassiveEpisode {
+  strategy?: import("./active-policy").Strategy;
+  chosenTechId?: string;
   economicPlan?: EconomicPlan;
   nextReviewYear?: number;
   nextZoningYear?: Record<string, number>;
