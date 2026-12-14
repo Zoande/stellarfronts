@@ -29,7 +29,7 @@ export interface RunRequest {
   directory: string;
   resume?: boolean;
 }
-const EPOCH_MS = 1_700_000_000_000;
+export const EPOCH_MS = 1_700_000_000_000;
 const FORMAT = 1;
 
 export function atomicWrite(file: string, value: string | Buffer) {

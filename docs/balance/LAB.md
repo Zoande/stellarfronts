@@ -52,3 +52,13 @@ npm run balance:report -- --out .cache/report .cache/balance/control .cache/bala
 The report accepts one or more complete batch directories. It rejects missing seeds or mismatched summaries. It writes Markdown and gzip-compressed JSON containing distributions, time to reach milestones and per-activity breakdowns. The first directory is the reference. For each additional directory it pairs common seeds with the same star coordinates, lanes and home systems. Pairing is by seat, including countries with no colonies left. Any differences in settings or code can influence a contrast. Times among successful countries must be read with the number reaching each milestone. The first differing order compares decision day, issuing seat, command and acceptance, ignoring arbitrary message formatting.
 
 Add `--html` to the report command for an offline `explorer.html`. Use the selector to switch between seeds and versions. Select a country in the ledger or on the map. The chart and time slider select an observed instant, including the latest 12 order attempts for that seat. Open an order to inspect the submitted command. The timeline shows real days, with game days underneath. The complete trajectory data remains in the run directory.
+
+## Timing late-game work
+
+Use an existing synthetic seed as a fixed starting position for a short performance replay.
+
+```sh
+npm run balance:replay -- --input docs/balance/runs/m6-support-peace/seed-73 --game-days 3600 --out .cache/day31
+```
+
+The replay uses the current source, starting from the last durable state of the input. It never writes to the original batch. Use only a trusted local V8 checkpoint from this lab and a compatible game schema. This intentionally allows a change of source, unlike resume. Keep the fixture, day count, schedule, Node version and hardware fixed. Compare initial, final and order digests in `replay.json` before using timings as evidence of an equivalent optimization. The timer excludes load, startup and final serialization. A replay is a diagnostic continuation, unsuitable for measuring unlock times from a fresh start.
