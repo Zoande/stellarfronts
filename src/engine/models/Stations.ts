@@ -300,30 +300,68 @@ function plan(level:StarbaseLevel){
   };
 }
 
-/** A coarse spindle, decks and piers for a cold, immediate jump. All four
- * silhouettes share their real berth spacing, ring diameter and height. */
+/** The first visible frame uses the same silhouette and livery as the full
+ * station. Open bands and inset panels keep this below a thousand triangles. */
 export function stationProfile(level:StarbaseLevel):Station {
   const {index,count,gap,radius,hubScale,ring,angle}=plan(level);
   const k=new Kit(level+"-distant",0);
   const g=k.g;
+
+  // A thin strip along the side of a deck costs just two triangles per segment.
+  function lights(deck:Geometry,r:number,steps:number,from=0,to=TAU):void {
+    const point=(step:number,y:number)=>{
+      const a=from+(to-from)*step/steps;
+      return v(r*Math.sin(a),y,r*Math.cos(a));
+    };
+    for(let i=0;i<steps;i++){
+      const left=i+.094,right=i+.906;
+      deck.face([point(left,0),point(right,0),point(right,.069),point(left,.069)],i%3===2?channel:windowLight,v(0,0,0));
+    }
+  }
+
   const hub=g.scale(hubScale);
-  hub.cylinder(0,-2.16,0,.061,5.56,steel,5,.877);
-  hub.cylinder(0,1.86,0,.784,3.98,ceramic,5,.073);
-  hub.cylinder(0,0,0,1.76,1.51,ceramic,6,1.72);
-  hub.cylinder(0,.69,0,1.68,.37,paint,6,1.34);
+  hub.cylinder(0,-2.16,0,.053,6.21,steel,4,.916);
+  hub.cylinder(0,1.94,0,.79,4.35,ceramic,5,.05);
+  hub.cylinder(0,0,0,1.54,1.26,hull,6,1.62);
+  hub.cylinder(0,.71,0,1.64,.45,porcelain,6,1.08);
+  hub.cylinder(0,-.61,0,1.28,.37,coolGray,6,1.67);
+  hub.cylinder(0,1.34,0,.751,.52,paint,6,.487);
+  hub.box(0,4.14,0,.087,.226,.087,beacon);
+  // A cool running light opposite the red crown preserves orientation
+  // even when the camera is just below the disk.
+  const tip=(i:number)=>v(.061*Math.cos(i*TAU/3),-5.247,.061*Math.sin(i*TAU/3));
+  for(let i=0;i<3;i++)hub.face([tip(i),tip(i+1),v(0,-5.336,0)],drive,v(0,-5.26,0));
+  lights(hub.at(0,.115,0),1.613,6);
+
   const h=index===3?.669:0;
-  if(index===1)g.ring(ring,.94,.52,ceramic,13,gap,TAU-gap,steel);
-  if(index>=2)g.at(0,h,0).ring(ring,.973,.61,ceramic,count*3,0,TAU,steel);
-  if(index===3)g.at(0,-.966,0).ring(ring-.123,.98,.59,coolGray,27,0,TAU,hull);
+  if(index>0){
+    const steps=index===1?13:count*3;
+    const start=index===1?gap:0;
+    const deck=g.at(0,h,0);
+    deck.ring(ring,.94,.52,ceramic,steps,start,TAU-start,steel);
+    lights(deck,ring+.478,steps,start,TAU-start);
+  }
+  if(index===3){
+    const lower=g.at(0,-.966,0);
+    lower.ring(ring-.123,.98,.59,coolGray,18,0,TAU,hull);
+    lights(lower,ring+.377,18);
+  }
   for(let i=0;i<count;i++){
     const arm=g.yaw(angle(i));
     const deep=index===3&&i%3===0;
     if(index===0||index===2||deep||index===1&&(i===0||i===3)){
       arm.box(0,h,ring*.5,deep?1.41:.64,.54,ring,steel);
     }
-    arm.box(0,h,ring,1.74,1.47,1.63,ceramic);
-    if(index===3)arm.box(0,-.83,ring,1.27,1.35,1.41,coolGray);
-    if(deep)arm.box(0,.34,ring+1.79,1.48,1.51,2.77,steel);
+    const end=arm.at(0,h,ring);
+    end.plate([[-.87,-.8],[.87,-.8],[.87,.42],[.61,.86],[-.61,.86],[-.87,.42]],-.75,.7,ceramic,0,coolGray);
+    end.face([v(-.43,.715,-.8),v(.43,.715,-.8),v(.26,.715,.86),v(-.26,.715,.86)],paint,v(0,0,0));
+    if(index===3)arm.box(0,-.705,ring,1.33,1.81,1.41,steel);
+    const dock=deep?arm.at(0,.34,ring+3.18):end.at(0,0,.872);
+    if(deep){
+      dock.plate([[-.69,0],[.69,0],[.87,-2.5],[-.87,-2.5]],-.75,.75,ceramic,0,steel);
+    }
+    dock.face([v(-.5,-.35,.014),v(.5,-.35,.014),v(.5,.31,.014),v(-.5,.31,.014)],hull);
+    dock.face([v(-.45,.206,.026),v(.45,.206,.026),v(.45,.302,.026),v(-.45,.302,.026)],drive);
   }
   return {...k.finish(),level,detail:0,berths:[],hangars:[],projectors:[],radius};
 }

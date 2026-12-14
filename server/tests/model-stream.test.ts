@@ -4,6 +4,7 @@ import { STARBASE_LEVEL_ORDER } from "../../src/data/Starbase";
 import { createDefaultShipDesign } from "../../src/data/ShipDesigns";
 import { Frame } from "../../src/engine/Frame";
 import { Pose } from "../../src/engine/math";
+import { VERTEX_STRIDE } from "../../src/engine/models/Geometry";
 import { shipHardpoints } from "../../src/engine/models/Loadout";
 import { ModelQueue } from "../../src/engine/models/ModelQueue";
 import { buildModel, meshBuffers, restoreRig, type ModelRequest, type ModelResult } from "../../src/engine/models/ModelWork";
@@ -126,9 +127,10 @@ test("saving a close-up before the worker replies resolves the actual fittings a
   });
 });
 
-test("cold approach uses the tier's profile and recovers if the worker goes away",()=>{
+test("cold approach uses the tier's profile and recovers if the worker goes away",t=>{
   withWorker(()=>{
     const registry=new SystemAssetRegistry();
+    t.after(()=>registry.dispose());
     registry.stream();
     const frame=new Frame();
     const style={buildings:["shipyard","solarArray"] as const};
@@ -136,6 +138,14 @@ test("cold approach uses the tier's profile and recovers if the worker goes away
       const coarse=registry.flightStation(level,120,2,style);
       assert.equal(coarse.detail,0);
       assert.ok(coarse.body.indices.length/3<1000);
+      assert.ok(coarse.body.radius<=coarse.radius,level+" profile escapes its tracking sphere");
+      let illuminated=false,painted=false;
+      const vertices=coarse.body.vertices;
+      for(let i=0;i<vertices.length;i+=VERTEX_STRIDE){
+        illuminated ||= vertices[i+10]>0;
+        painted ||= vertices[i+11]>0;
+      }
+      assert.ok(illuminated && painted,level+" needs lighting and faction paint before the first transfer");
       registry.drawStation(frame,coarse,new Pose(),style);
       return coarse;
     });
@@ -157,6 +167,5 @@ test("cold approach uses the tier's profile and recovers if the worker goes away
       assert.notEqual(real.body,p.body);
     }
     assert.equal(registry.flightShip("cruiser",120,2).detail,2);
-    registry.dispose();
   });
 });
