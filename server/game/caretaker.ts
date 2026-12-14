@@ -1,3 +1,4 @@
+import { affordableImport } from "./active-trade";
 import { countPlanetShipyards, DISTRICT_COSTS, RESOURCE_KINDS } from "../../src/data/Economy";
 import { countStarbaseShipyards, OUTPOST_CONSTRUCTION_COST } from "../../src/data/Starbase";
 import { getStarbaseShipConstructionCostMultiplier } from "../../src/data/Starbase";
@@ -85,8 +86,8 @@ function economyAction(observation: PlannerObservation, candidates: ReturnType<t
         const constructionNeed = resource === "food" ? DISTRICT_COSTS.agriculture.food : 0;
         const wanted = Math.max(constructionNeed + 25, Math.ceil(-economy.monthlyDelta[resource] * 2), 50);
         const energyReserve = Math.max(500, -economy.monthlyDelta.energy * 2);
-        const budget = Math.floor(Math.max(0, economy.stockpiles.energy - energyReserve) * 0.4 / Math.max(1, quote.buyPrice * 1.3));
-        const amount = Math.min(500, budget, Math.ceil(wanted - economy.stockpiles[resource]));
+        const budget = Math.max(0, economy.stockpiles.energy - energyReserve) * 0.4;
+        const amount = affordableImport(observation, quote.resourceId, budget, Math.min(500, Math.ceil(wanted - economy.stockpiles[resource])));
         if (amount > 0) return { ...buy, amount };
       }
     }

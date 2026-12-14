@@ -8,7 +8,7 @@ import type { ActiveEpisode } from "./types";
 import { aiActionCost, aiResourceReserve, decidePassive } from "./passive";
 import { developmentForecast, jobLockKey, workforceForecast } from "./active-economy";
 import { hasPeaceExpansionGoal } from "./active-strategy";
-import { tradeBudget } from "./active-trade";
+import { marketCost, tradeBudget } from "./active-trade";
 
 const FLOORS: ResourceCounts = { food: 300, minerals: 700, energy: 1000, goods: 300, alloys: 500, research: 0 };
 const COMMODITIES = ["food", "minerals", "goods", "alloys"] as const;
@@ -133,7 +133,7 @@ export function fundActiveProject(observation: PlannerObservation, project: Game
   const missing = COMMODITIES.filter((resource) => economy.stockpiles[resource] + 1e-6 < targets[resource]);
   if (!missing.length && economy.stockpiles.energy >= targets.energy) return;
   const quotes = new Map(observation.market.resources.map((quote) => [quote.resourceId, quote]));
-  const purchaseCost = missing.reduce((sum, resource) => sum + (targets[resource] - economy.stockpiles[resource]) * (quotes.get(resource)?.buyPrice ?? Infinity) * 1.3, 0);
+  const purchaseCost = missing.reduce((sum, resource) => sum + marketCost(observation, resource, Math.ceil(targets[resource] - economy.stockpiles[resource])), 0);
   if (missing.length && economy.stockpiles.energy >= targets.energy + purchaseCost) {
     const resource = missing[0];
     return { type: "marketTrade", resourceId: resource, tradeType: "buy", amount: Math.ceil(targets[resource] - economy.stockpiles[resource]) };

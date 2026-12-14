@@ -1,7 +1,7 @@
 import { projectChange } from "./ai-forecast";
 import { aiActionCost, aiResourceReserve } from "./passive";
 import { getAiCandidates } from "./ai-candidates";
-import { hasTradeLiquidity, tradeBudget } from "./active-trade";
+import { affordableImport, hasTradeLiquidity, marketCost, tradeBudget } from "./active-trade";
 import { DISTRICT_COSTS, DISTRICT_BUILD_DAYS, getEffectivePlanetDistrictLimits, getQueuedDistrictCount, getPlanetBuildingKind, RESOURCE_KINDS } from "../../src/data/Economy";
 import type { ResourceKind } from "../../src/data/Economy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
@@ -215,23 +215,22 @@ export function economicRecoveryAction(observation: PlannerObservation, episode:
   // A full construction buffer can take months to finance. Keep people fed
   // while saving, using meaningful weekly batches rather than one-unit trades.
   if (economy.monthlyDelta.food < 0 && economy.stockpiles.food < Math.max(25, -economy.monthlyDelta.food / 3)) {
-    const foodQuote = observation.market.resources.find((entry) => entry.resourceId === "food");
     const batch = Math.ceil(Math.max(25, -economy.monthlyDelta.food * 7 / 30));
-    const budget = foodQuote ? Math.floor(Math.max(0, economy.stockpiles.energy - Math.max(100, -economy.monthlyDelta.energy)) / (foodQuote.buyPrice * 1.3)) : 0;
-    if (budget >= batch) return { type: "marketTrade", resourceId: "food", tradeType: "buy", amount: Math.min(budget, Math.max(batch, Math.ceil(-economy.monthlyDelta.food + 100 - economy.stockpiles.food))) };
+    const amount = affordableImport(observation, "food", economy.stockpiles.energy - Math.max(100, -economy.monthlyDelta.energy),
+      Math.max(batch, Math.ceil(-economy.monthlyDelta.food + 100 - economy.stockpiles.food)));
+    if (amount >= batch) return { type: "marketTrade", resourceId: "food", tradeType: "buy", amount };
   }
   if (funding !== "energy" && funding !== "research" && quote && economy.stockpiles[funding] < wanted) {
     const amount = Math.ceil(wanted - economy.stockpiles[funding]);
     const reserve = Math.max(500, -economy.monthlyDelta.energy * 6) + (cost?.energy ?? 0);
-    if (economy.stockpiles.energy >= reserve + amount * quote.buyPrice * 1.3) return { type: "marketTrade", resourceId: funding, tradeType: "buy", amount };
+    if (economy.stockpiles.energy >= reserve + marketCost(observation, funding, amount)) return { type: "marketTrade", resourceId: funding, tradeType: "buy", amount };
     const action = sell(); if (action) return action;
   }
   if (funding === "energy") { const action = sell(); if (action) return action; }
   if (urgent !== "energy") {
-    const inputQuote = observation.market.resources.find((entry) => entry.resourceId === urgent);
     const batch = Math.ceil(Math.max(25, -economy.monthlyDelta[urgent] * 7 / 30));
-    const budget = inputQuote ? Math.floor(Math.max(0, economy.stockpiles.energy - Math.max(500, -economy.monthlyDelta.energy * 6)) / (inputQuote.buyPrice * 1.3)) : 0;
-    const amount = Math.min(budget, Math.ceil(FLOORS[urgent] + Math.max(0, -economy.monthlyDelta[urgent]) * 2 - economy.stockpiles[urgent]));
+    const amount = affordableImport(observation, urgent, economy.stockpiles.energy - Math.max(500, -economy.monthlyDelta.energy * 6),
+      Math.ceil(FLOORS[urgent] + Math.max(0, -economy.monthlyDelta[urgent]) * 2 - economy.stockpiles[urgent]));
     if (amount >= batch) return { type: "marketTrade", resourceId: urgent, tradeType: "buy", amount };
   }
   return tradeBacked || exportBacked ? undefined : pause();

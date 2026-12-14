@@ -12,7 +12,7 @@ import { createCaretakerEpisode, decideCaretaker } from "./caretaker";
 import type { CaretakerDecision } from "./caretaker";
 import type { ActiveEpisode, PassiveEpisode } from "./types";
 import { hasPeaceExpansionGoal } from "./active-strategy";
-import { hasTradeLiquidity } from "./active-trade";
+import { hasTradeLiquidity, marketCost } from "./active-trade";
 import { economicRecoveryAction, improvesProduction, protectDevelopmentWorkforce, recordEconomicAcceptance } from "./active-economy";
 
 export const PASSIVE_AFK_MS = 5 * 24 * 60 * 60 * 1000;
@@ -117,7 +117,7 @@ function fundFamineConstruction(observation: PlannerObservation, candidates: Ret
   // Reserve the district's food plus time for the next decision. A general
   // stockpile target must not trap the controller buying tiny rations forever.
   const amount = Math.ceil(cost.food + Math.max(25, -economy.monthlyDelta.food / 30 + 5) - economy.stockpiles.food);
-  if (economy.stockpiles.energy < cost.energy + amount * quote.buyPrice * 1.3 + 150) return;
+  if (economy.stockpiles.energy < cost.energy + marketCost(observation, "food", amount) + 150) return;
   return { type: "marketTrade", resourceId: "food", tradeType: "buy", amount };
 }
 

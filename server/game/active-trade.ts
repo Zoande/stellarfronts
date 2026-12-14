@@ -1,5 +1,27 @@
+import { calculateBulkMarketQuote, calculateMarketPricingState, type MarketResourceKind } from "../../src/data/Market";
 import { RESOURCE_KINDS, type ResourceCounts } from "../../src/data/Economy";
 import type { PlannerObservation } from "./ai-observation";
+
+/** Match the book and transaction fee shown in the player market. The cost
+ * of a block includes its effect on demand, even in a one-member market. */
+export function marketCost(view: PlannerObservation, resource: MarketResourceKind, amount: number, side: "buy" | "sell" = "buy") {
+  const quote = view.market.resources.find((q) => q.resourceId === resource);
+  if (!quote || amount < 0 || !Number.isFinite(amount) || amount > 1_000_000) return side === "buy" ? Infinity : 0;
+  const pricing = calculateMarketPricingState(resource, quote.monthlyProduction, quote.monthlyUpkeep, quote.tradeBalance);
+  return calculateBulkMarketQuote(pricing, side, amount).totalEnergy;
+}
+
+export function affordableImport(view: PlannerObservation, resource: MarketResourceKind, budget: number, wanted: number): number {
+  if (!(budget > 0) || !(wanted >= 1)) return 0;
+  let low = 0, high = Math.min(1_000_000, Math.floor(wanted));
+  if (marketCost(view, resource, high) <= budget) return high;
+  while (low + 1 < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (marketCost(view, resource, mid) <= budget) low = mid;
+    else high = mid;
+  }
+  return low;
+}
 
 /** Conservative steady-state cashflow at the country's own visible quotes.
  * Export only recurring surplus, discount receipts, stress import prices, and
