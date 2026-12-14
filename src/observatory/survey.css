@@ -74,6 +74,8 @@
   border: 1px solid #6be4d464;
 }
 .obs-flight .obs-start-tour svg { color: var(--aqua); fill: currentColor; }
+.obs-flight .obs-ring-tour { background: #192f4be0; border-color: #9dcaff70; }
+.obs-flight .obs-ring-tour svg, .obs-ring-tour span { color: #b7d9ff; }
 .obs-flight .obs-end-tour {
   border-radius: 22px;
   padding: 0 16px;

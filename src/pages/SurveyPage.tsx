@@ -22,8 +22,9 @@ export default function SurveyPage() {
     const survey=new Survey(canvas.current!,marker.current!,setWhere,setLeg);
     scene.current=survey;
     void survey.start().then(()=>{
-      if(scene.current===survey && new URLSearchParams(location.search).get("tour")==="1"
-        && !matchMedia("(prefers-reduced-motion: reduce)").matches)survey.startTour();
+      if(scene.current!==survey || matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+      const tour=new URLSearchParams(location.search).get("tour");
+      if(tour==="1" || tour==="rings")survey.startTour(tour==="1"?"patrol":"rings");
     });
     return ()=>{
       scene.current=null;
@@ -46,8 +47,9 @@ export default function SurveyPage() {
     if(system)flight?.visit(system);
     else flight?.overview();
   };
-  const caption=leg==="map"?"StellarFronts":leg==="arrival"?scene.current?.galaxy.stops[0].name:
-    leg==="docks"?stops[1]?.name:leg==="patrol"?stops[2]?.name:leg==="planet"?system?.system.planets[0]?.name:"Galaxy map";
+  const caption=leg==="map"?"StellarFronts":leg==="arrival"?scene.current?.destinationStar?.name:
+    leg==="docks"?stops[1]?.name:leg==="patrol"?stops[2]?.name:
+    leg==="planet"||leg==="rings"?system?.system.planets[0]?.name:"Galaxy map";
   const saveButton=<Tool icon="photo" title="Save image" disabled={saving} onClick={capture} />;
 
   return <main className="obs obs-flight" aria-label="StellarFronts free flight">
@@ -78,13 +80,13 @@ export default function SurveyPage() {
       {leg?<button type="button" className="obs-end-tour" onClick={()=>scene.current?.endTour()}>
         <Icon name="close" />End tour
       </button>:<Tool icon="show" title="Show controls (C)" onClick={()=>scene.current?.universe.setCinematic(false)} />}
-      <Tool className="obs-tool obs-center" icon="reset" title="Center subject (0)"
-        onClick={()=>scene.current?.universe.flight.centerLens()} />
+      {!leg&&<Tool className="obs-tool obs-center" icon="reset" title="Center subject (0)"
+        onClick={()=>scene.current?.universe.flight.centerLens()} />}
       {saveButton}
     </div>
     {leg && <div className="obs-chapter" key={leg} role="status">
       <small>{leg==="map"?"Guided flight":leg==="arrival"?"System approach":
-        leg==="docks"?"Orbital docks":leg==="patrol"?"Fleet patrol":leg==="planet"?"Low orbit":"Return flight"}</small>
+        leg==="docks"?"Orbital docks":leg==="patrol"?"Fleet patrol":leg==="planet"?"Low orbit":leg==="rings"?"Ring crossing":"Return flight"}</small>
       {caption}
     </div>}
     <section className="obs-guide">
@@ -95,6 +97,10 @@ export default function SurveyPage() {
         {!system&&stops.length>0&&<button type="button" className="obs-start-tour" aria-label="Start guided tour"
           onClick={()=>scene.current?.startTour()}>
           <Icon name="play" /><div><span>{TOUR_SECONDS} seconds</span>Take a tour</div>
+        </button>}
+        {!system&&stops.length>0&&<button type="button" className="obs-start-tour obs-ring-tour" aria-label="Start ring flight"
+          onClick={()=>scene.current?.startTour("rings")}>
+          <Icon name="play" /><div><span>{TOUR_SECONDS} seconds</span>Cross the rings</div>
         </button>}
         {stops.map(stop=><button type="button" key={stop.key} onClick={()=>scene.current?.go(stop)}>
           <span>{stop.type}</span>{stop.name}

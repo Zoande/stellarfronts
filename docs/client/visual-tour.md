@@ -86,6 +86,15 @@ in a match moves with its ship as the formation turns.
 
 ## Cross the rings
 
+[![Nawis-β rising over an orbital fortress, seen through the ice along the limb of its first planet](showcase/nawis.webp)](http://localhost:5173/observatory?tab=flight&tour=rings)
+
+[Fly from the spiral arms to Nawis-β I](http://localhost:5173/observatory?tab=flight&tour=rings).
+Watch the aurora slip out of view as the ring bands resolve into individual
+pieces of ice. Drag during the crossing to take over and frame the giant star.
+Choose **Cross the rings** on the map to start the route again.
+
+### Explore the ice
+
 [Watch the crossing over Nereid](showcase/ring-flight.mp4) · 8 seconds · 720p · 3.3 MiB
 
 In this WebGPU capture, the camera descends through a gap in Nereid’s ice.

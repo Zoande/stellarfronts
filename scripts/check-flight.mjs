@@ -178,7 +178,26 @@ await renderBrowser(async ({page, url, portable}) => {
   await zoom(440,260,388,6);
   await view("galaxy");
   assert.ok(await held.evaluate(c=>c===document.querySelector("canvas")));
-  console.log(name,"guided tour and manual takeover passed");
+  await button("Start ring flight").click();
+  await page.locator(".obs-chapter").filter({hasText:"Nawis-β"}).waitFor();
+  await view("system");
+  assert.equal(await canvas.getAttribute("data-system"),"323");
+  await page.locator(".obs-chapter").filter({hasText:"Ring crossing"}).waitFor();
+  await page.waitForSelector("canvas[data-reframed]");
+  await page.mouse.move(450,265);
+  await page.mouse.down({button:"right"});
+  await page.mouse.move(481,265,{steps:3});
+  await page.mouse.up({button:"right"});
+  await button("End tour").waitFor({state:"detached"});
+  await center.waitFor();
+  assert.equal(await canvas.getAttribute("data-cinematic"),"true");
+  assert.equal(await canvas.getAttribute("data-tracking"),"true");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("canvas[data-cinematic=false]:not([data-reframed])");
+  await zoom(440,260,388,6);
+  await view("galaxy");
+  assert.ok(await held.evaluate(c=>c===document.querySelector("canvas")));
+  console.log(name,"guided patrol, ring crossing and manual takeover passed");
 
   await page.setViewportSize({width:390,height:844});
   await button("Reset view").click();

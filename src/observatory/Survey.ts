@@ -18,7 +18,7 @@ import { Universe } from "../engine/Universe";
 import { GAME_DAYS_PER_YEAR, GAME_START_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import { getCanvasPoint } from "../scenes/shared/pointerMath";
 import { Passage, surveyExits } from "./Passage";
-import { Flyby, type Leg } from "./Flyby";
+import { Flyby, type Leg, type Tour } from "./Flyby";
 import { paints } from "./catalogue";
 
 /** A separate, deterministic miniature match. No authentication, server
@@ -39,7 +39,8 @@ export function surveyGalaxy():GalacticMap {
 }
 
 // A few stops on the tour. Every other star also has a flyable system.
-export const LANDMARKS=[124,64,82,323];
+export const RING_SYSTEM=323;
+export const LANDMARKS=[124,64,82,RING_SYSTEM];
 export interface Stop { key:string; name:string; type:string; }
 export interface Location {
   system?:StarData;
@@ -194,6 +195,7 @@ export class Survey {
   private flyby?:Flyby;
   private leg:Leg|null=null;
   private interrupt?:AbortController;
+  get destinationStar():StarData|undefined { return this.flyby?.star; }
   get guided():boolean { return !!this.flyby; }
   readonly galaxy:Location={stops:LANDMARKS.map(id=>{
     const star=this.map.stars[id];
@@ -224,34 +226,41 @@ export class Survey {
     });
   }
 
-  startTour():void {
+  startTour(route:Tour="patrol"):void {
     if(this.guided||this.universe.view.isDisposed||this.universe.flight.star)return;
     const {canvas,flight}=this.universe;
     this.pointed=undefined;
     this.orbitEpoch=this.universe.view.frame.time;
-    this.flyby=new Flyby(flight,this.map.stars[LANDMARKS[0]]);
+    const id=route==="rings"?RING_SYSTEM:LANDMARKS[0];
+    this.flyby=new Flyby(flight,this.map.stars[id],route);
     this.leg="map";
     this.onLeg?.(this.leg);
     this.universe.setCinematic(true);
     this.interrupt=new AbortController();
     const options={signal:this.interrupt.signal,capture:true};
-    const cancel=()=>this.endTour();
+    // A gesture at the horizon takes over the same offset lens and keeps
+    // cinematic controls available. Exiting explicitly still restores the HUD.
+    const cancel=()=>this.endTour(flight.reframed);
     canvas.addEventListener("pointerdown",cancel,options);
     canvas.addEventListener("wheel",cancel,options);
     window.addEventListener("keydown",event=>{
       if(event.metaKey||event.ctrlKey||event.altKey)return;
-      if(event.code==="Escape"||event.code==="KeyC")event.preventDefault();
-      else if(!["KeyF","Home","KeyW","KeyS","KeyA","KeyD","KeyQ","KeyE","Minus","Equal"].includes(event.code))return;
+      if(event.code==="Escape"||event.code==="KeyC"){
+        event.preventDefault();
+        this.endTour();
+        return;
+      }
+      if(!["Digit0","Numpad0","KeyF","Home","KeyW","KeyS","KeyA","KeyD","KeyQ","KeyE","Minus","Equal"].includes(event.code))return;
       cancel();
     },options);
   }
 
-  endTour():void {
+  endTour(keepFrame=false):void {
     if(!this.flyby)return;
     this.interrupt?.abort();
     this.flyby.stop();
     this.flyby=undefined;
-    this.universe.setCinematic(false);
+    if(!keepFrame)this.universe.setCinematic(false);
     this.leg=null;
     this.onLeg?.(this.leg);
   }

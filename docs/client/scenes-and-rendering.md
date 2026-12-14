@@ -61,6 +61,13 @@ long transfers and bends around obstructions. Wheel and pan gestures can interru
 move. A surface check also keeps manual movements outside celestial bodies without
 changing the requested orbit angles or zoom.
 
+The optional [patrol](http://localhost:5173/observatory?tab=flight&tour=1)
+and [ring crossing](http://localhost:5173/observatory?tab=flight&tour=rings) in free flight use
+[`Flyby`](../../src/observatory/Flyby.ts) to steer the same camera. Both last 38 seconds.
+A gesture takes control at the current position. During the crossing it also keeps the
+offset view, so a drag can reframe the horizon. Choose **End tour** or press **Esc**
+to restore the interface. Reduced-motion preferences disable automatic starts.
+
 ## Drawing a frame
 
 [`Viewport`](../../src/engine/Viewport.ts) owns the canvas, scheduling, recovery and render
@@ -83,6 +90,8 @@ bodies, meshes, lights, strokes and effects.
   [orbit functions](../../src/data/SystemCoordinates.ts). Stellar activity, terrain, rings and
   atmospheres are drawn by [WGSL shaders](../../src/engine/shaders/) and
   [`StellarAtmosphere`](../../src/engine/StellarAtmosphere.ts). Surface seeds are stable.
+  WebGPU restricts surface shading to the projected disk and the glow to a narrow
+  strip around its edge. Exact ray intersections determine the visible outline.
   Population and habitation control settlement lights. The planet manager and object
   panels reuse [small crops](../../src/data/CelestialAtlas.ts) of the rendered Observatory
   strips and request only the appropriate panorama for a known object.
@@ -176,7 +185,7 @@ server with no game, authentication service or save.
 | --- | --- |
 | `npm run graphics:test` | Draw every catalogue entry, check nonempty pixels, compare eclipses and galaxy layers, and verify the removal of settlement lights and gas |
 | `npm run graphics:panels` | Check planet intelligence, designer previews and station upgrades in the match UI |
-| `npm run graphics:flight` | Check streamed model rigs, inspect and capture assets, use wheel and pinch inputs, interrupt the guided tour, and check for unwanted service traffic |
+| `npm run graphics:flight` | Check streamed model rigs, inspect and capture assets, use wheel and pinch inputs, interrupt both guided routes, and check for unwanted service traffic |
 | `npm run graphics:recovery` | Force device or context loss, restore two concurrent views and compare their frames |
 | `npm run graphics:production` | After `npm run build`, serve `dist/` and test the home page, module worker, flight and sign-in with graphics disabled |
 | `npm run graphics:thumbnails` | Regenerate the WebGPU catalogue strips and home artwork under `public/observatory/` |
