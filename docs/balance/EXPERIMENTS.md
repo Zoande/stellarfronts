@@ -35,3 +35,4 @@ See [benchmarks and recovery instructions](benchmarks/m1/). All durations includ
 | 4fb836b | Shared spatial indexes | 44.0 | byte identical |
 | 340b62e | Dormant worlds and market flow reuse | 40.1 | byte identical |
 | 227cec9 | Reuse unchanged intelligence disclosures | 26.1 | byte identical |
+| 150b264 | Typed player-visible planner subset | 22.4 | byte identical |
