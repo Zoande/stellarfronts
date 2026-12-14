@@ -1,0 +1,1 @@
+A five-second CPU profile of the running [matched control](../../runs/m5-navy-retest/), seed 23, while advancing from day 8 to 9. The 3,276 sampled ticks put 74% in continuous combat, with 47% in updating fleet tactical profiles (inclusive). These are fractions of a slow interval on a shared machine. Use campaign timings for end-to-end comparisons.
