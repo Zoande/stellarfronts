@@ -479,7 +479,6 @@ fn aurora(b: Body, offset: vec3f, d: f32, ray: vec3f, light: vec3f, px: f32) -> 
   let px = max(.5,frequencyScale(b));
   let edge = 1.-smoothstep(1.-.56/px,1.+.56/px,d);
   let atmo = (d-1.)*58.;
-  var distance = depth;
   var result = vec4f(0);
   if (edge>.001) {
     let normal = normalize(offset-ray*sqrt(max(0.,1.-sq(d))));
@@ -496,31 +495,7 @@ fn aurora(b: Body, offset: vec3f, d: f32, ray: vec3f, light: vec3f, px: f32) -> 
     let curtains = aurora(b,offset,d,ray,light,px);
     result += vec4f(curtains,(1.-result.w)*min(.191,length(curtains)));
   }
-  let oblique = dot(ray,b.axis.xyz);
-  if (b.tint.w>1.24 && abs(oblique)>.0001) {
-    let t = dot(pos,b.axis.xyz)/oblique;
-    let hit = t*ray-pos;
-    let r = length(hit);
-    if (t>0. && r>=1.24 && r<=b.tint.w && (edge<.5 || t<depth)) {
-      let f = (r-1.24)/(b.tint.w-1.24);
-      let footprint = t*2.*g.up.w/g.screen.y*length(vec2f(1.,dot(hit,ray)/(r*oblique)))/(b.tint.w-1.24);
-      let density = ringDensity(f,b.data.y,footprint);
-      let opacity = 1.-exp(-density*min(3.15,.85/abs(oblique)));
-      let penumbra = max(.029,.086*length(hit));
-      let gap = length(cross(hit,light));
-      let shade = select(1.,.022+.978*smoothstep(1.-penumbra,1.+penumbra,gap),dot(hit,light)<0.);
-      let ice = i32(b.data.x)==METHANE;
-      let low = select(vec3f(.142,.092,.057),vec3f(.041,.107,.166),ice);
-      let bright = select(vec3f(.958,.812,.613),vec3f(.715,.883,.993),ice);
-      let hue = mix(low,bright,density);
-      let saturation = .41+.71*sqrt(abs(dot(b.axis.xyz,light)));
-      let eclipse = planetaryShadow(b.center.xyz+hit*b.center.w,b.center.xyz);
-      let ring = hue*shade*mix(g.sunlight.xyz,vec3f(1.),.38)*saturation*(.023+.977*eclipse);
-      result = mix(result,vec4f(ring,1.),opacity);
-      if(opacity>.1){ distance=t; }
-    }
-  }
   if (result.w < .0001) { discard; }
   if (result.w<.14) { return SpherePixel(result*b.data.w,0.); }
-  return fadeBody(result,distance,ray,b);
+  return fadeBody(result,depth,ray,b);
 }

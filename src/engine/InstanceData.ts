@@ -62,10 +62,13 @@ export function packUniforms(a:Float32Array,f:Frame,width:number,height:number):
     }
 }
 
-export function packBodies(f:Frame,values:Float32Array,order:boolean[]):void {
+/** The ring pass reuses the visible planet stream in the same far-to-near
+ * order. A culled body must never contribute an index to a later frame. */
+export function packBodies(f:Frame,values:Float32Array,order:boolean[],rings?:number[]):void {
     const c=f.camera;
     const distance = (b: Body) => Vec3.distance(c.eye,b.center);
     order.length=0;
+    if(rings)rings.length=0;
     for (const b of f.bodies.sort((a,b)=>distance(b)-distance(a))) {
       const [id,tint] = ATMOSPHERES[b.type as PlanetType] ?? [STAR_IDS[b.type as StarType],f.sunColor];
       const isStar = id<0;
@@ -90,6 +93,7 @@ export function packBodies(f:Frame,values:Float32Array,order:boolean[]):void {
       const offset=order.length*20;
       values.set([...p.tuple(),b.radius,id,seed,b.cities,b.alpha,...tint,b.ring,...axis.tuple(),seed*2.35,
         (left+right)*.5,(top+bottom)*.5,(right-left)*.5,(top-bottom)*.5],offset);
+      if(!isStar && b.ring>1.24)rings?.push(order.length);
       order.push(isStar);
     }
 }

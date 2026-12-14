@@ -147,6 +147,60 @@ await renderBrowser(async ({page, portable}) => {
       return [front,middle,behind].map(n=>n.toFixed(2));
     };
 
+    // A solid probe stays clear in front of a ring and partly visible behind
+    // it. Inside the layer, the equator remains visible on both sides.
+    window.checkRings = async () => {
+      const {Geometry,alloy} = await import("/src/engine/models/Geometry.ts");
+      const {bodySeed,bodyAxis} = await import("/src/engine/StellarAtmosphere.ts");
+      const {hashString} = await import("/src/engine/math.ts");
+      const f=new Frame(), c=f.camera, w=192, h=112;
+      const profile=new Geometry();
+      profile.box(0,0,0,.32,.32,.32,alloy([1,.008,.003],.08,1.8));
+      const beacon=profile.finish("Translucency probe");
+      const id="survey-Methane", n=bodyAxis(bodySeed(hashString(id)));
+      const radial=n.cross(new Vec3(1,0,0)).normalized();
+      const p=radial.scale(1.59), tangent=radial.cross(n);
+      const strip=document.createElement("canvas");
+      strip.width=w;
+      strip.height=h;
+      const ctx=strip.getContext("2d",{willReadFrequently:true});
+      const sample=async (ring,probe,height)=>{
+        f.begin(.016,3);
+        f.settings.bloom=false;
+        f.studio=true;
+        f.sun=n.add(radial).scale(18);
+        const inside=height!==undefined, facing=inside?tangent:n;
+        c.radius=.84;
+        c.target=inside?p.add(n.scale(height)).subtract(facing.scale(c.radius)):p;
+        c.alpha=Math.atan2(facing.z,facing.x);
+        c.beta=Math.acos(facing.y);
+        c.update(w,h);
+        f.planet(new Vec3(),1,"Methane",id,0,1,ring?1.938:0);
+        if(probe)f.model(beacon,Pose.at(p.add(n.scale(probe))));
+        renderer.render(f,w,h);
+        const shot=new Image();
+        shot.src=canvas.toDataURL();
+        await shot.decode();
+        ctx.drawImage(shot,0,0);
+        return (inside?ctx.getImageData(0,0,w,h):ctx.getImageData(w/2-4,h/2-4,8,8)).data;
+      };
+      const difference=(a,b)=>{
+        let total=0;
+        for(let i=0;i<a.length;i+=4)for(let k=0;k<3;k++)total+=Math.abs(a[i+k]-b[i+k]);
+        return total/(a.length*.75);
+      };
+      const front=difference(await sample(true,.33),await sample(false,.33));
+      const through=await sample(true,-.33);
+      const shade=difference(through,await sample(false,-.33));
+      const transmitted=difference(through,await sample(true,0));
+      const middle=await sample(true,0,0);
+      const edge=difference(middle,await sample(false,0,0));
+      const crossing=difference(await sample(true,0,.000025),await sample(true,0,-.000025));
+      if(front>.35 || shade<3 || transmitted<5 || edge<1 || crossing>4)
+        throw new Error("Ring depth or continuity regression "+[front,shade,transmitted,edge,crossing]);
+      return [front,shade,transmitted,edge,crossing].map(n=>n.toFixed(2));
+    };
+
     // Sample the projected gate alone. A foreground hull occludes it and
     // reduced motion freezes both the layers and the ion paths.
     window.checkAperture = async () => {
@@ -431,6 +485,7 @@ await renderBrowser(async ({page, portable}) => {
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
   console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
   console.log("Occluded, near surface and full shield",await page.evaluate(() => window.checkShield()));
+  console.log("Ring foreground, attenuation, transmission, edge-on light and crossing delta",await page.evaluate(() => window.checkRings()));
   console.log("Gate, arrival, animation, reduced motion and occlusion",await page.evaluate(() => window.checkAperture()));
   console.log("Spiral disk",await page.evaluate(() => window.checkDisk()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));

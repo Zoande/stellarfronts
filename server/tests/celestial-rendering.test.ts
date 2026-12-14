@@ -61,6 +61,26 @@ test("stellar and planetary render IDs and axes are stable independent of catalo
   assert.equal(codes.size,Object.values(StarType).length+Object.values(PlanetType).length);
 });
 
+test("ring passes share packed body order and forget faded or removed planets",()=>{
+  const f=camera(8);
+  const ahead=(d:number)=>f.camera.eye.add(f.camera.forward.scale(d));
+  f.planet(ahead(5),1,PlanetType.Gaseous,"closer",0,1,1.8);
+  f.planet(ahead(13),1,PlanetType.Methane,"outer",0,1,2.1);
+  f.planet(ahead(11),1,PlanetType.Gaseous,"faded",0,0,1.93);
+  f.planet(ahead(4),1,PlanetType.Methane,"bare",0,1,0);
+  f.star(ahead(10),1,StarType.G,97);
+  const buffer=new Float32Array(20*5);
+  const order:boolean[]=[],rings:number[]=[];
+  packBodies(f,buffer,order,rings);
+  assert.deepEqual(order,[false,true,false,false]);
+  assert.deepEqual(rings,[0,2]);
+  assert.equal(buffer[rings[0]*20+11],Math.fround(2.1));
+  assert.equal(buffer[rings[1]*20+11],Math.fround(1.8));
+  f.begin(.016,4);
+  packBodies(f,buffer,order,rings);
+  assert.deepEqual(rings,[]);
+});
+
 test("city light intensity respects settlement visibility and scales with population",()=>{
   assert.equal(cityCoverage(1e10,false),0);
   assert.ok(cityCoverage(0,true)>0);

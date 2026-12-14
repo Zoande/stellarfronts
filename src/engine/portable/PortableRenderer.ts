@@ -10,7 +10,7 @@ import type { Renderer } from "../WebRenderer";
 import * as source from "./shaders";
 
 type GL=WebGL2RenderingContext;
-type Pipeline="sky"|"cloud"|"body"|"line"|"mesh"|"sprite"|"shield"|"aperture";
+type Pipeline="sky"|"cloud"|"body"|"ring"|"line"|"mesh"|"sprite"|"shield"|"aperture";
 interface Mesh {
   vertices: WebGLBuffer;
   indices: WebGLBuffer;
@@ -79,6 +79,7 @@ export class PortableRenderer implements Renderer {
   private meshes=new Map<Model,Mesh>();
   private instances=new Map<Model,ModelInstance[]>();
   private order:boolean[]=[];
+  private rings:number[]=[];
   private tick=0;
   private fence:WebGLSync|null=null;
 
@@ -111,7 +112,7 @@ export class PortableRenderer implements Renderer {
 
   private init():void {
     const gl=this.gl;
-    for(const name of ["sky","cloud","body","line","mesh","sprite","shield","aperture"] as const){
+    for(const name of ["sky","cloud","body","ring","line","mesh","sprite","shield","aperture"] as const){
       this.programs.set(name,program(gl,name));
     }
     this.uniform=gl.createBuffer()!;
@@ -120,7 +121,7 @@ export class PortableRenderer implements Renderer {
     gl.bindBuffer(gl.ARRAY_BUFFER,this.quad);
     gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
     this.streams={aperture:new Stream(gl,APERTURE_FLOATS),shield:new Stream(gl,FIELD_FLOATS),sprite:new Stream(gl,12),line:new Stream(gl,12),cloud:new Stream(gl,16),
-      body:new Stream(gl,20),mesh:new Stream(gl,20)};
+      body:new Stream(gl,20),ring:new Stream(gl,20),mesh:new Stream(gl,20)};
     this.noise=gl.createTexture()!;
     gl.bindTexture(gl.TEXTURE_3D,this.noise);
     const random=randomStream(831843);
@@ -219,7 +220,8 @@ export class PortableRenderer implements Renderer {
     gl.bindBuffer(gl.UNIFORM_BUFFER,this.uniform);
     gl.bufferData(gl.UNIFORM_BUFFER,this.constants,gl.STREAM_DRAW);
     const s=this.streams;
-    packBodies(frame,s.body.reserve(frame.bodies.length),this.order);
+    const bodies=s.body.reserve(frame.bodies.length);
+    packBodies(frame,bodies,this.order,this.rings);
     packEffects(frame,s.sprite.reserve(frame.sprites.length),s.line.reserve(frame.lines.length),s.cloud.reserve(frame.clouds.length));
     const field=frame.galaxy?.territory;
     if(field && (field!==this.lastField||this.version!==field.version)){
@@ -234,6 +236,11 @@ export class PortableRenderer implements Renderer {
     this.quads("body",this.order.length);
     this.quads("line",frame.lines.length);
     this.surfaces(frame);
+    if(this.rings.length){
+      const layers=s.ring.reserve(this.rings.length);
+      this.rings.forEach((index,i)=>layers.set(bodies.subarray(index*20,index*20+20),i*20));
+      this.quads("ring",this.rings.length);
+    }
     packApertures(frame,s.aperture.reserve(frame.apertures.length));
     this.quads("aperture",frame.apertures.length);
     packShields(frame,s.shield.reserve(frame.shields.length));

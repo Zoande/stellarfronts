@@ -289,6 +289,16 @@ void main(){
   gl_Position=vec4(i4.xy+corner()*i4.zw,-1,1);
 }
 `;
+const ringDensity=`float rings(float r,float footprint){
+  float w=min(.081,footprint);
+  float bands=fbm(vec3(r*22.,data.y,.13*r))*(1.-smoothstep(.017,.168,footprint));
+  float fine=n(vec3(r*195.,data.y,0))*(1.-smoothstep(.0012,.012,footprint));
+  float gap=(1.-smoothstep(.012,.025+w,abs(r-.68)))*(.033/(.033+w));
+  float crack=(1.-smoothstep(.002,.008+w,abs(r-.43)))*(.012/(.012+w));
+  float density=sat(.469+.223*smoothstep(.17,.37,r)+.43*bands+.174*fine);
+  return density*smoothstep(-w,.061+w,r)*(1.-smoothstep(.88-w,1.+w,r))*(1.-gap-.82*crack);
+}
+`;
 export const bodyFragment=sky+`
 flat in vec4 sphere,data,tint,axis;
 out vec4 outColor;
@@ -299,15 +309,7 @@ vec3 local(vec3 nrm,float angle){
   float s=sin(angle),c=cos(angle);
   return vec3(c*f.x-s*f.y,dot(nrm,axis.xyz),s*f.x+c*f.y);
 }
-float rings(float r,float footprint){
-  float w=min(.081,footprint);
-  float bands=fbm(vec3(r*22.,data.y,.13*r))*(1.-smoothstep(.017,.168,footprint));
-  float fine=n(vec3(r*195.,data.y,0))*(1.-smoothstep(.0012,.012,footprint));
-  float gap=(1.-smoothstep(.012,.025+w,abs(r-.68)))*(.033/(.033+w));
-  float crack=(1.-smoothstep(.002,.008+w,abs(r-.43)))*(.012/(.012+w));
-  float density=sat(.469+.223*smoothstep(.17,.37,r)+.43*bands+.174*fine);
-  return density*smoothstep(-w,.061+w,r)*(1.-smoothstep(.88-w,1.+w,r))*(1.-gap-.82*crack);
-}
+`+ringDensity+`
 void main(){
   vec3 dir=ray(gl_FragCoord.xy);
   vec3 center=sphere.xyz/sphere.w;
@@ -482,7 +484,7 @@ void main(){
     }
     if(tint.w>1.24){
       float span=tint.w-1.24;
-      float angle=dot(axis.xyz,L),oblique=dot(dir,axis.xyz);
+      float angle=dot(axis.xyz,L);
       if(mask>0. && abs(angle)>.0001){
         float t=-dot(norm,axis.xyz)/angle;
         if(t>0.){
@@ -491,28 +493,72 @@ void main(){
           rgb*=exp(-density*min(3.43,1.14/abs(angle)));
         }
       }
-      if(abs(oblique)>.0001){
-        float disc=dot(center,axis.xyz)/oblique;
-        vec3 q=dir*disc-center;
-        float r=length(q);
-        if(disc>0. && (disc<hit||impact>=1.) && r>1.24 && r<tint.w){
-          float footprint=disc*2.*up.w/screen.y*length(vec2(1.,dot(q,dir)/(r*oblique)))/span;
-          float density=rings((r-1.24)/span,footprint);
-          float a=1.-exp(-density*min(3.15,.85/abs(oblique)));
-          float shade=dot(q,L)<0.?.022+.978*smoothstep(1.-.086*r,1.+.086*r,length(cross(q,L))):1.;
-          if(orbit.z>.5)shade*=.023+.977*orbitalLight(sphere.xyz+q*sphere.w,norm,sphere.xyz,true).w;
-          vec3 low=kind==9?vec3(.041,.107,.166):vec3(.142,.092,.057);
-          vec3 high=kind==9?vec3(.715,.883,.993):vec3(.958,.812,.613);
-          rgb=mix(rgb,mix(low,high,density)*shade*(.41+.71*sqrt(abs(angle))),a);
-          alpha+=a*(1.-alpha);
-          if(a>.1)depth=disc;
-        }
-      }
     }
   }
   if(mask>.5 && depth==0.)depth=hit;
   gl_FragDepth=depth>0.?sat(forward.w/(depth*sphere.w*dot(dir,forward.xyz))):0.;
   outColor=vec4(film(rgb)*data.w,alpha*data.w);
+}
+`;
+
+// As on WebGPU, draw both halves of a finite ring volume only after the
+// opaque models. This backend works in film-mapped, premultiplied colours.
+export const ringVertex=bodyVertex;
+export const ringFragment=`
+flat in vec4 sphere,data,tint,axis;
+out vec4 outColor;
+`+ringDensity+`
+vec4 chord(vec3 dir,vec3 center,float lo,float hi,float halfWidth){
+  float t=.5*(lo+hi);
+  vec3 q=dir*t-center;
+  float r=length(q);
+  float slope=dot(axis.xyz,dir);
+  float rise=slope*(hi-lo)/halfWidth;
+  float h=dot(axis.xyz,q)/halfWidth;
+  float column=.75*(hi-lo)/halfWidth*sat(1.-h*h-rise*rise/12.);
+  float radial=dot(q,dir)/max(.001,r);
+  float pixel=t*2.*up.w/screen.y*length(vec2(1.,radial/max(.001,abs(slope))));
+  float span=tint.w-1.24;
+  float footprint=max(.00001,max(pixel,(hi-lo)*abs(radial)*.051)/span);
+  float density=rings((r-1.24)/span,footprint);
+  float unresolved=mix(.029,1.,smoothstep(.018,.445,t));
+  float a=1.-exp(-density*min(3.15,.85*column)*unresolved);
+  vec3 L=normalize(sun.xyz-sphere.xyz);
+  float shade=dot(q,L)<0.?.022+.978*smoothstep(1.-.086*r,1.+.086*r,length(cross(q,L))):1.;
+  if(orbit.z>.5)shade*=.023+.977*orbitalLight(sphere.xyz+q*sphere.w,axis.xyz,sphere.xyz,true).w;
+  vec3 low=int(data.x)==9?vec3(.041,.107,.166):vec3(.142,.092,.057);
+  vec3 high=int(data.x)==9?vec3(.715,.883,.993):vec3(.958,.812,.613);
+  vec3 rgb=mix(low,high,density)*shade*(.41+.71*sqrt(abs(dot(axis.xyz,L))));
+  return vec4(film(rgb),1.)*a;
+}
+void main(){
+  vec3 dir=ray(gl_FragCoord.xy),center=sphere.xyz/sphere.w;
+  float d=dot(dir,center);
+  vec3 miss=center-dir*d;
+  float impact2=dot(miss,miss);
+  float outer2=sq(tint.w)-impact2;
+  if(outer2<=0.)discard;
+  float width=clamp(1.16*d*up.w/screen.y,.0053,.036);
+  float slope=dot(dir,axis.xyz);
+  float inv=1./(slope>=0.?max(.0000001,slope):min(-.0000001,slope));
+  float plane=dot(center,axis.xyz)*inv;
+  float spread=width*abs(inv);
+  float lo=max(max(0.,d-sqrt(outer2)),plane-spread);
+  float hi=min(d+sqrt(outer2),plane+spread);
+  if(hi<=lo)discard;
+  float hole=sqrt(max(0.,sq(1.24)-impact2));
+  float end=min(hi,d-hole);
+  vec4 result=vec4(0);
+  float depth=(lo+end)*.5;
+  if(end>lo)result=chord(dir,center,lo,end,width);
+  float back=max(lo,d+hole);
+  if(hi>back && (impact2>=1. || d<0.)){
+    if(result.a<.001)depth=(back+hi)*.5;
+    result+=chord(dir,center,back,hi,width)*(1.-result.a);
+  }
+  if(result.a<.0001)discard;
+  gl_FragDepth=sat(forward.w/max(.000001,depth*sphere.w*dot(dir,forward.xyz)));
+  outColor=result*data.w;
 }
 `;
 
