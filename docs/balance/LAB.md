@@ -42,3 +42,11 @@ All modes use the game engine. The last three omit redundant UI tooltip copies w
 - `summary.json` includes the final state metrics, cumulative shortages, first occurrences, runtime, intervals, controller counts and digests. `results.json` indexes the batch. A failed worker is reported and the batch exits with failure after the remaining runs. Depleted days count intervals ending at zero stock with negative income. This can over- or underestimate exposure by an interval.
 - `progress.json` and `checkpoint.v8.gz` are updated on the first natural step at or after each checkpoint boundary (default every 3,600 game days). Sampling defaults to every 360 game days plus each real-day boundary. Use `--sample-game-days` and `--checkpoint-game-days` for different recording frequencies. Neither changes the simulation steps.
 - Restart with the same command plus `--resume`. Use the same Node version, exact source and experiment settings. Only the worker count may differ. Completed seeds are skipped. A journal tail written after the last committed checkpoint is truncated during recovery. The recovery image includes the counters and deterministic RNG. Use only your own trusted local checkpoint. This is a batch format, unsuitable for server import.
+
+## Analysis
+
+```sh
+npm run balance:report -- --out .cache/report .cache/balance/control .cache/balance/candidate
+```
+
+The report accepts one or more complete batch directories. It rejects missing seeds or mismatched summaries. It writes Markdown and gzip-compressed JSON containing distributions, time to reach milestones and per-activity breakdowns. The first directory is the reference. For each additional directory it pairs common seeds with the same star coordinates, lanes and home systems. Pairing is by seat, including countries with no colonies left. Any differences in settings or code can influence a contrast. Times among successful countries must be read with the number reaching each milestone. The first differing order compares decision day, issuing seat, command and acceptance, ignoring arbitrary message formatting.

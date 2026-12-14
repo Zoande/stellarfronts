@@ -52,3 +52,7 @@ The component benchmark reads the M0 final checkpoint. Run `npm run balance:benc
 - A simulated interruption and partial final write in `server/tests/balance-experiment.test.ts` reproduced the complete uncompressed trajectory and final state. The same test checks that changing sample and checkpoint frequency leaves the simulation unchanged. All 502 server tests at the end of M1 passed.
 
 [First wartime performance diagnosis](benchmarks/m2/). [Interrupted controls](runs/m2-baseline-14/) preserve their checkpoints. The tactical transit fix changes gameplay when combat takes over navigation. It applies to the actual game as well as simulations.
+
+## M3 initial controls
+
+[First 60-day control and two finer 14-day controls](reports/m3-initial/report.md) with [full distributions and differences](reports/m3-initial/metrics.json.gz). These use four regular check-ins per real day. The 60-day control finished in 201 seconds with 1,910 accepted orders and no rejected attempts. All four ended with a single ship. Famine affected every country. For seed 41 on both schedules, the median number of completed technologies was 21.5 by day 14. In the two monthly runs the median country spent 70.7% of the first 14 days in shortage and 36.8% with at least one world in famine. These are baseline failures to address.
