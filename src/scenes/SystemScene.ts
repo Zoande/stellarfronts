@@ -44,7 +44,7 @@ import type { FactionTechnologyView } from "../data/Technology";
 import { GAME_DAYS_PER_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import { CelestialObjectPanel } from "../ui/CelestialObjectPanel";
 import { SelectionPanel } from "../ui/SelectionPanel";
-import type { FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
+import type { FleetPanelState, FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
 import { StarbasePanel } from "../ui/StarbasePanel";
 import { computeFleetPower, computeStarbasePower } from "../game/combatPower";
 import type { FleetDoctrine, FleetEngagementRule, FleetRetreatPreset } from "../game/CombatTypes";
@@ -89,6 +89,7 @@ export interface SystemSceneOptions {
   factionEconomy?: FactionEconomyState | null;
   clockYear?: number;
   selectedFleetIds?: Iterable<string>;
+  fleetPanelState?: FleetPanelState;
   onSelectedFleetIdsChange?: (fleetIds: string[]) => void;
   onRequestFleetActionInGalaxy?: (fleetId: string, action: ShipAction) => void;
   onPlanetCommand?: (command: ClientCommand) => void;
@@ -187,7 +188,7 @@ export class SystemScene {
       onShipAction: (action, selection) => this.handleSelectedFleetAction(action, selection),
       onFleetPolicyChange: (control, value, selection) => this.setFleetPolicy(control, value, selection),
       onRepairFleet: (constructionFleetId, targetFleetId) => this.options.onFleetCommand?.({ type: "repairFleet", constructionFleetId, targetFleetId }),
-    });
+    }, options.fleetPanelState);
     this.labelOverlay = new SystemLabelOverlay();
     this.renderSelectedFleetPanels();
     this.starbasePanel = new StarbasePanel();
@@ -1732,7 +1733,7 @@ export class SystemScene {
     this.hover(null);
     this.contextMenu.dispose();
     this.objectPanel.dispose();
-    this.selectionPanel.clear();
+    this.selectionPanel.detach();
     this.starbasePanel.dispose();
     this.labelOverlay.dispose();
   }

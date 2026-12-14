@@ -270,10 +270,11 @@ await renderBrowser(async ({page, portable}) => {
   await page.evaluate(async () => {
     const {SelectionPanel} = await import("/src/ui/SelectionPanel.ts");
     const {STARBASE_SHIP_KINDS} = await import("/src/data/Starbase.ts");
+    const state = {};
     const ui = new SelectionPanel(undefined, {onFollowShip:id => {
       window.followedShip = id;
       return true;
-    }});
+    }},state);
     const fleet = {
       type:"fleet",id:"solo",name:"Starwatch Fleet",readoutId:"CF-006",hp:1071,maxHp:1071,canCommand:true,
       actions:["move","build","merge","retreat"],class:"9 ships",status:"Operational",ownerName:"Starwatch",
@@ -288,6 +289,11 @@ await renderBrowser(async ({page, portable}) => {
     window.refreshFleets = status => ui.syncFleets([{...fleet,status}],null);
     window.sensorContact = () => ui.syncFleets([{...fleet,id:"redacted",hp:0,maxHp:0,canCommand:false,
       shipCount:1,ships:[{...fleet.ships[0],shipKind:"corvette",maxHull:0}]}],null);
+    const galaxy = new SelectionPanel(undefined,{},state);
+    window.changeLayer = local => {
+      (local ? galaxy : ui).detach();
+      (local ? ui : galaxy).syncFleets([fleet],null);
+    };
     window.closeFleets = () => ui.clear();
   });
   const list = page.locator(".fleetSelectionShipList");
@@ -312,7 +318,19 @@ await renderBrowser(async ({page, portable}) => {
     assert.equal(await list.evaluate(el=>el.scrollTop),scroll);
     await page.evaluate(()=>{window.followedShip = undefined;});
   }
+  await follow.first().click();
+  await page.evaluate(()=>window.changeLayer(false));
+  assert.equal(await detail.count(),1,"A followed fleet reopened over the galaxy");
+  assert.equal(await list.count(),0);
+  await page.evaluate(()=>window.changeLayer(true));
+  assert.equal(await detail.count(),1,"Roster reopened on system re-entry");
+  await detail.click();
+  await page.evaluate(()=>window.changeLayer(false));
+  assert.equal(await list.count(),1,"An expanded roster should stay expanded");
+  await page.evaluate(()=>window.changeLayer(true));
+  await click("[data-collapse-fleet]");
   await page.evaluate(()=>window.sensorContact());
+  assert.equal(await detail.count(),0,"A different fleet inherited a collapsed roster");
   assert.equal(await follow.count(),0);
   assert.match(await page.locator(".fleetContact").innerText(),/Unclassified/);
   assert.doesNotMatch(await page.locator(".fleetContact").innerText(),/Corvette|Operational|0%/i);

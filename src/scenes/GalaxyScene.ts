@@ -13,7 +13,7 @@ import type { LeaderState } from "../data/Leaders";
 import { NEBULA_DEFINITIONS, connectNebulaeWithHyperlanes, findNebulaForStar } from "../data/Nebula";
 import type { NebulaRegion } from "../data/Nebula";
 import { SelectionPanel } from "../ui/SelectionPanel";
-import type { FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
+import type { FleetPanelState, FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
 import { CelestialObjectPanel } from "../ui/CelestialObjectPanel";
 import { StarbasePanel } from "../ui/StarbasePanel";
 import { GalaxySystemTooltip } from "../ui/GalaxySystemTooltip";
@@ -73,6 +73,7 @@ export interface GalaxySceneOptions {
   technology?: FactionTechnologyView | null;
   habitedPlanetSystemIds?: Iterable<number>;
   selectedFleetIds?: Iterable<string>;
+  fleetPanelState?: FleetPanelState;
   onGameplayFrame?: (deltaTime: number) => void;
   onShipCommand?: (action: ShipAction, targetStarId: number, shipId?: string) => void;
   onFleetCommand?: (command: ClientCommand) => void;
@@ -328,7 +329,7 @@ export class GalaxyScene {
       onShipAction: (action, selection) => this.beginShipAction(action, selection),
       onFleetPolicyChange: (control, value, selection) => this.setFleetPolicy(control, value, selection),
       onRepairFleet: (constructionFleetId, targetFleetId) => this.options.onFleetCommand?.({ type: "repairFleet", constructionFleetId, targetFleetId }),
-    });
+    }, options.fleetPanelState);
     this.renderSelectedFleetPanels();
     this.objectPanel = new CelestialObjectPanel();
     this.starbasePanel = new StarbasePanel();
@@ -353,7 +354,7 @@ export class GalaxyScene {
     this.closeActionMenu();
     if (!active) {
       this.clearShipAction();
-      this.selectionPanel.clear();
+      this.selectionPanel.detach();
       this.starbasePanel.close();
       this.objectPanel.close();
       this.selectedFleetIds.clear();

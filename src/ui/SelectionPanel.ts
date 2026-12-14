@@ -79,6 +79,12 @@ export interface SelectionData {
   leader?: LeaderState | null;
 }
 
+/** Presentation shared only by the two views of a single match. Never
+ * carry ship data, commands or permission-dependent menus between views. */
+export interface FleetPanelState {
+  collapsedFor?: ReadonlySet<string>;
+}
+
 export interface SelectionPanelCallbacks {
   onFollowShip?: (id: string) => boolean;
   onShipAction?: (action: ShipAction, selection?: SelectionData) => void;
@@ -94,13 +100,16 @@ export class SelectionPanel {
   private canvasElement: HTMLCanvasElement | null = null;
   private activeShipAction: ShipAction | null = null;
   private activePolicyPicker: { selectionKey: string; control: FleetPolicyControl } | null = null;
-  private collapsed = false;
   private refreshKey?: string;
   private readonly manifestScroll = new Map<string, number>();
   private clockYear = 2100;
   private callbacks: SelectionPanelCallbacks;
 
-  constructor(canvasElement?: HTMLCanvasElement, callbacks: SelectionPanelCallbacks = {}) {
+  constructor(
+    canvasElement?: HTMLCanvasElement,
+    callbacks: SelectionPanelCallbacks = {},
+    private readonly state: FleetPanelState = {},
+  ) {
     this.root = document.getElementById("spaceHudRoot") as HTMLDivElement;
     if (!this.root) {
       this.root = document.createElement("div");
@@ -1169,7 +1178,10 @@ export class SelectionPanel {
     this.refreshKey = key;
     const next = new Map(data.map(item => [this.getSelectionKey(item), item]));
     if (this.activePolicyPicker && !next.has(this.activePolicyPicker.selectionKey)) this.activePolicyPicker = null;
-    if (![...next.keys()].some(key => this.selections.has(key))) this.collapsed = false;
+    const previous = this.state.collapsedFor;
+    if (previous) {
+      this.state.collapsedFor = [...next.keys()].some(key => previous.has(key)) ? new Set(next.keys()) : undefined;
+    }
     this.activeShipAction = action;
     this.selections = next;
     this.render();
@@ -1178,7 +1190,7 @@ export class SelectionPanel {
   public select(data: SelectionData, shiftKey: boolean): void {
     this.refreshKey = undefined;
     this.activePolicyPicker = null;
-    this.collapsed = false;
+    this.state.collapsedFor = undefined;
     if (!shiftKey) {
       this.selections.clear();
     }
@@ -1198,8 +1210,13 @@ export class SelectionPanel {
   }
 
   public clear(): void {
+    this.state.collapsedFor = undefined;
+    this.detach();
+  }
+
+  /** Release this layer while the selection travels to the next layer. */
+  public detach(): void {
     this.refreshKey = undefined;
-    this.collapsed = false;
     this.selections.clear();
     this.activeShipAction = null;
     this.activePolicyPicker = null;
@@ -1258,7 +1275,7 @@ export class SelectionPanel {
     });
     container.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
 
-    if (this.collapsed) {
+    if (this.state.collapsedFor) {
       const first = this.selections.values().next().value!;
       const show = document.createElement("button");
       show.className = "fleetSelectionExpand";
@@ -1267,7 +1284,7 @@ export class SelectionPanel {
       show.title = "Show fleet details";
       show.setAttribute("aria-expanded", "false");
       show.onclick = () => {
-        this.collapsed = false;
+        this.state.collapsedFor = undefined;
         this.render();
         this.containerElement?.querySelector<HTMLButtonElement>("[data-collapse-fleet]")?.focus({ preventScroll: true });
       };
@@ -1285,7 +1302,7 @@ export class SelectionPanel {
   }
 
   private collapse(): void {
-    this.collapsed = true;
+    this.state.collapsedFor = new Set(this.selections.keys());
     this.activePolicyPicker = null;
     this.render();
     this.canvasElement?.focus({ preventScroll: true });

@@ -10,6 +10,7 @@ import { buildHyperlaneAdjacency } from "@/data/Hyperlanes";
 import { findNebulaForStar } from "@/data/Nebula";
 import { ViewControls, type LayerState } from "@/ui/ViewControls";
 import { HudOverlay } from "@/ui/HudOverlay";
+import type { FleetPanelState } from "@/ui/SelectionPanel";
 import type { HudConnectedSystem, HudResourcePlanetSummary, HudSidebarItemKey } from "@/ui/HudOverlay";
 import { EventModal } from "@/ui/EventModal";
 import { SituationModal } from "@/ui/SituationModal";
@@ -177,6 +178,7 @@ export async function startGameUi(
   const releasePlanetDetails = new Map<string, () => void>();
   const pendingPlanetDetailInitials = new Map<string, Promise<PlanetDetailPayload>>();
   let selectedFleetIds = new Set<string>();
+  const fleetPanelState: FleetPanelState = {};
 
   cleanup.add(() => {
     if (darkMatterRefreshTimer !== null) window.clearInterval(darkMatterRefreshTimer);
@@ -1089,6 +1091,7 @@ export async function startGameUi(
         playerFactionId: snapshot.perspective.mode === "faction" ? snapshot.perspective.factionId : 0,
         clockYear: getRenderClockYear(),
         selectedFleetIds,
+        fleetPanelState,
         empirePlanetStates: snapshot.planetStates,
         leaders: snapshot.leaders,
         species: snapshot.species,
@@ -1291,6 +1294,7 @@ export async function startGameUi(
       visibleStarIds: snapshot.visibleStarIds,
       knownStarIds: snapshot.knownStarIds,
       selectedFleetIds,
+      fleetPanelState,
       planetStates: snapshot.planetStates,
       technology: getCurrentFactionTechnology(),
       habitedPlanetSystemIds: snapshot.habitedPlanetSystemIds,
