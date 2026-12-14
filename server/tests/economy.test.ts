@@ -28,7 +28,7 @@ import {
   recalculatePlanetStateEconomy,
   STARTING_HABITED_POPULATION,
 } from "../../src/data/Economy";
-import type { DistrictCounts, PlanetBuildingSlot, PlanetEconomySpeciesContext } from "../../src/data/Economy";
+import type { DistrictCounts, PlanetBuildingSlot, PlanetEconomySpeciesContext, PlanetState } from "../../src/data/Economy";
 import type { SpeciesState } from "../../src/data/Species";
 import {
   dailyToRealMinute,
@@ -320,7 +320,7 @@ test("existing habited population below starter value persists during normalizat
   assert.deepEqual(planet.speciesPopulations, [{ speciesId: "human", population: 8_500_000_000 }]);
 });
 
-test("home planet feature raises effective human habitability", () => {
+test("home planet feature raises native habitability, including legacy human homeworlds", () => {
   const planet = createPlanetStateFromSeed({
     id: "test-planet",
     starId: 1,
@@ -333,7 +333,7 @@ test("home planet feature raises effective human habitability", () => {
   });
 
   assert.equal(getEffectiveSpeciesHabitability(planet), 100);
-  assert.equal(PLANET_FEATURE_DEFINITIONS.homePlanet.modifiers[0].target, "habitability:human");
+  assert.equal(PLANET_FEATURE_DEFINITIONS.homePlanet.modifiers[0].target, "habitability:native");
 });
 
 test("habitability multipliers cover hostile, normal, and ideal worlds", () => {
@@ -625,4 +625,14 @@ test("work eligibility filters job assignment by species rights", () => {
     laborOnly.economy.unemployedPopulation + (laborOnly.economy.popGroups.find((group) => group.job === "criminal")?.population ?? 0),
     300_000_000,
   );
+});
+
+test("terrain applies to all species while the cradle bonus stays with its founders", () => {
+  const planet: PlanetState = { ...createHabitedPlanet(), features: ["homePlanet", "hostileBiosphere"],
+    homeSpeciesId: "native-id", habitability: 80 };
+  assert.equal(getEffectiveSpeciesHabitability(planet, "native-id"), 88);
+  assert.equal(getEffectiveSpeciesHabitability(planet, "newcomer"), 68);
+  assert.equal(getEffectiveSpeciesHabitability(planet, "human"), 68);
+  planet.ownerId = 999;
+  assert.equal(getEffectiveSpeciesHabitability(planet, "native-id"), 88);
 });

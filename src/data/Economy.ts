@@ -352,6 +352,8 @@ export interface PlanetEconomySpeciesContext {
 }
 
 export interface PlanetState {
+  /** Cradle identity survives conquest. Derived from the original home system on load. */
+  homeSpeciesId?: SpeciesId;
   id: string;
   starId: number;
   planetIndex: number;
@@ -1815,23 +1817,27 @@ export function sumSpeciesPopulation(populations: SpeciesPopulation[]): number {
   return populations.reduce((sum, entry) => sum + entry.population, 0);
 }
 
-export function getFeatureModifiers(features: PlanetFeatureKind[] | undefined): PlanetModifier[] {
+export function getFeatureModifiers(features: PlanetFeatureKind[] | undefined, homeSpeciesId: SpeciesId = HUMAN_SPECIES_ID): PlanetModifier[] {
   const modifiers: PlanetModifier[] = [];
   for (const feature of normalizePlanetFeatures(features)) {
-    modifiers.push(...PLANET_FEATURE_DEFINITIONS[feature].modifiers.map((modifier) => cloneModifier(modifier)));
+    for (const raw of PLANET_FEATURE_DEFINITIONS[feature].modifiers) {
+      const modifier = cloneModifier(raw);
+      if (modifier.target === "habitability:native") modifier.target = `habitability:${homeSpeciesId}`;
+      modifiers.push(modifier);
+    }
   }
   return modifiers;
 }
 
 export function getActiveModifiers(
-  state: Pick<PlanetState, "features" | "modifiers"> & Partial<Pick<PlanetState, "buildings">>,
+  state: Pick<PlanetState, "features" | "modifiers" | "homeSpeciesId"> & Partial<Pick<PlanetState, "buildings">>,
   externalModifiers: PlanetModifier[] = [],
 ): PlanetModifier[] {
   const capital = state.buildings?.city.find((building) => getPlanetBuildingKind(building) === CAPITAL_BUILDING_KIND);
   return [
     ...normalizeModifiers(state.modifiers).map((modifier) => cloneModifier(modifier)),
     ...normalizeModifiers(externalModifiers).map((modifier) => cloneModifier(modifier)),
-    ...getFeatureModifiers(state.features),
+    ...getFeatureModifiers(state.features, state.homeSpeciesId),
     ...(capital && isPlanetBuildingEnabled(capital)
       ? getBuildingLevelModifiers(CAPITAL_BUILDING_KIND, getPlanetBuildingLevel(capital))
       : []),
@@ -1907,12 +1913,14 @@ function interpolate(value: number, inputMin: number, inputMax: number, outputMi
 }
 
 export function getEffectiveSpeciesHabitability(
-  state: Pick<PlanetState, "habitability" | "features" | "modifiers">,
+  state: Pick<PlanetState, "habitability" | "features" | "modifiers" | "homeSpeciesId">,
   speciesId: SpeciesId = HUMAN_SPECIES_ID,
   context?: PlanetEconomySpeciesContext,
 ): number {
   const base = clamp(state.habitability ?? 0, 0, 100);
-  const modified = applyModifiers(base, getActiveModifiers(state), `habitability:${speciesId}`)
+  const effects = getActiveModifiers(state);
+  const local = applyModifiers(base, effects, "habitability:all");
+  const modified = applyModifiers(local, effects, `habitability:${speciesId}`)
     + getContextEffects(context, speciesId).habitabilityAdd;
   return clamp(Math.round(modified), 0, 100);
 }
@@ -2144,6 +2152,7 @@ export function createPlanetStateFromSeed(
   const population = sumSpeciesPopulation(speciesPopulations);
   const state: PlanetState = {
     id: seed.id,
+    ...(existing?.homeSpeciesId && features.includes("homePlanet") ? { homeSpeciesId: existing.homeSpeciesId } : {}),
     starId: seed.starId,
     planetIndex: seed.planetIndex,
     ownerId: existing?.ownerId ?? seed.ownerId ?? null,

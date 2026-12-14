@@ -684,7 +684,16 @@ export function normalizeSpeciesRightsForFactions(nextState: GameState, rawRight
 export function assignFoundingSpeciesToOwnedPops(nextState: GameState): boolean {
   let changed = false;
   const factionById = new Map(nextState.factions.map((faction) => [faction.id, faction]));
+  const nativeSpecies = new Map(nextState.factions.map((faction) =>
+    [faction.homeStarId, faction.foundingSpeciesId ?? getFactionFoundingSpeciesId(faction.id)]));
   nextState.planetStates = nextState.planetStates.map((planetState) => {
+    if (planetState.features.includes("homePlanet")) {
+      const homeSpeciesId = nativeSpecies.get(planetState.starId);
+      if (homeSpeciesId && homeSpeciesId !== planetState.homeSpeciesId) {
+        planetState = { ...planetState, homeSpeciesId };
+        changed = true;
+      }
+    }
     if (!planetState.isHabited) return planetState;
     const ownerId = planetState.ownerId ?? -1;
     const faction = factionById.get(ownerId);

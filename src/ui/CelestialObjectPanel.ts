@@ -2002,7 +2002,7 @@ export class CelestialObjectPanel {
   private renderSummaryGrid(data: CelestialObjectPanelData): string {
     const details = data.objectDetails;
     const habitabilityValue = data.planetState
-      ? getEffectiveSpeciesHabitability(data.planetState)
+      ? this.residentHabitability(data.planetState)
       : details.habitability;
     const habitability = habitabilityValue === null ? "?%" : `${habitabilityValue}%`;
     return `
@@ -3517,8 +3517,15 @@ export class CelestialObjectPanel {
     }
   }
 
+  private residentHabitability(planet: PlanetState): number {
+    const groups = planet.economy?.popGroups ?? [];
+    const count = groups.reduce((sum, group) => sum + group.population, 0);
+    if (!count) return getEffectiveSpeciesHabitability(planet, planet.homeSpeciesId);
+    return Math.round(groups.reduce((sum, group) => sum + group.population * group.habitability, 0) / count);
+  }
+
   private renderHabitabilityTooltip(planetState: PlanetState): string {
-    const effective = getEffectiveSpeciesHabitability(planetState);
+    const effective = this.residentHabitability(planetState);
     const base = planetState.habitability ?? 0;
     const modifierDelta = effective - base;
     const rows = [
@@ -3530,7 +3537,7 @@ export class CelestialObjectPanel {
     ];
     return `
       <div class="coTooltipTitle">Habitability</div>
-      <p>Species habitability affects happiness, job production, and resource upkeep.</p>
+      <p>Habitability affects happiness, job output and upkeep. Settled worlds show the average across residents.</p>
       <div class="coTooltipGrid">${rows.join("")}</div>
       ${this.renderModifierSection(planetState, (target) => target.startsWith("habitability:"))}
     `;
@@ -4249,7 +4256,7 @@ export class CelestialObjectPanel {
   }
 
   private renderBuildingProductionLines(definition: BuildingDefinition, planetState: PlanetState, level = 1): string[] {
-    const habitability = getEffectiveSpeciesHabitability(planetState);
+    const habitability = this.residentHabitability(planetState);
     const outputMultiplier = getHabitabilityProductionMultiplier(habitability) * Math.max(0, 1 + (planetState.economy.stability - 50) * 0.005);
     const upkeepMultiplier = getHabitabilityUpkeepMultiplier(habitability);
     const lines: string[] = [];
@@ -5234,6 +5241,8 @@ export class CelestialObjectPanel {
   }
 
   private describeModifier(target: PlanetModifierTarget, value: number): string {
+    if (target === "habitability:all") return `${value >= 0 ? "+" : ""}${value}% Habitability for all species`;
+    if (target === "habitability:native") return `${value >= 0 ? "+" : ""}${value}% Founding species habitability`;
     if (target === "habitability:human") return `${value >= 0 ? "+" : ""}${value}% Human Habitability`;
     if (target.startsWith("districtLimit:")) return `${value >= 0 ? "+" : ""}${value} ${target.slice("districtLimit:".length)} district limit`;
     const label = target.replace(/:/g, " ");
