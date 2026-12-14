@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { explorer } from "../balance/explorer";
 import { spread, readBatch, cohort, pairedContrast } from "../balance/analysis";
 import { runExperiment, type Experiment } from "../balance/experiment";
 
@@ -35,6 +36,11 @@ test("analysis rejects missing seeds, pairs identical starts and retains non-com
   assert.equal(contrast.timeSeries.at(-1)?.delta.shortagePct.max, 0);
   b[0].samples.at(-1)!.factions[0].systems += 1;
   assert.equal(pairedContrast(a, b)!.timeSeries.at(-1)?.delta.systems.max, 1);
+  b[0].map.factions[0].name = "</script><img src=x>$&";
+  const page = explorer(b);
+  assert.ok(!page.includes("</script><img"));
+  const payload = JSON.parse(page.match(/id="payload">([^<]+)<\/script>/)![1]);
+  assert.equal(payload[0].map.factions[0].name, b[0].map.factions[0].name);
   b[0].mapHash = "changed";
   assert.equal(pairedContrast(a, b), null);
   writeFileSync(batch, JSON.stringify({ ...manifest, experiments: [experiment, { ...experiment, seed: 5 }] }));
