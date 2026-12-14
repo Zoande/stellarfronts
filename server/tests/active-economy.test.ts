@@ -61,6 +61,16 @@ test("cashless upstream recovery can pause downstream goods demand but retains w
   const { observation, planet, episode } = bankruptFixture(), p = planet.planetState;
   p.buildings.city[4] = createPlanetBuildingState("civilianFabricators");
   p.economy = calculatePlanetEconomy(p);
+  // Make both price regimes explicit. A thriving native home has lower
+  // mineral upkeep than the old test galaxy, so its opening quote no
+  // longer guarantees that closing a factory will be economical.
+  const minerals = observation.market.resources.find((quote) => quote.resourceId === "minerals")!;
+  const goods = observation.market.resources.find((quote) => quote.resourceId === "goods")!;
+  minerals.buyPrice = 0.6;
+  goods.buyPrice = 6;
+  assert.notEqual(activeRecoveryAction(observation, episode, getAiCandidates(observation))?.type, "setPlanetBuildingEnabled");
+  minerals.buyPrice = 3;
+  goods.buyPrice = 2;
   const action = activeRecoveryAction(observation, episode, getAiCandidates(observation));
   assert.equal(action?.type, "setPlanetBuildingEnabled");
   if (action?.type !== "setPlanetBuildingEnabled") return;
