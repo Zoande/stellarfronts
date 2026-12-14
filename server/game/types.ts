@@ -92,6 +92,8 @@ export interface ActiveEpisode extends PassiveEpisode {
   militaryOrdersSinceOutpost?: number;
   blockedScoutTargets?: Record<string, number>;
   scoutRetryYearByStar?: Record<string, number>;
+  scoutFailuresByStar?: Record<string, number>;
+  outpostRetryYearByStar?: Record<string, number>;
   warBaselineSystems?: Record<string, number[]>;
   nextInvestmentYear?: number;
   nextArmyYear?: number;

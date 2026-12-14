@@ -198,7 +198,7 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
     : active && !ownShips.some((ship) => ship.shipKind === "scienceShip") && !pending.some((ship) => ship.shipKind === "scienceShip") ? "scienceShip" : null;
   // One peacetime military order between outposts still grows the navy, then
   // protects savings from an endless sequence of individually affordable ships.
-  if (active && !supportKind && hasPeaceExpansionGoal(observation) && ((episode as ActiveEpisode).militaryOrdersSinceOutpost ?? 0) >= 1) return;
+  if (active && !supportKind && hasPeaceExpansionGoal(observation, (episode as ActiveEpisode).outpostRetryYearByStar) && ((episode as ActiveEpisode).militaryOrdersSinceOutpost ?? 0) >= 1) return;
   const recurring = { energy: 0, alloys: 0 };
   const military = { energy: 0, alloys: 0 };
   for (const entry of observation.planets.planets.filter((entry) => entry.planetState.ownerId === observation.factionId && entry.planetState.isHabited)) {
@@ -276,6 +276,7 @@ export function decidePassive(observation: PlannerObservation, episode: PassiveE
     const owners = new Map(observation.snapshot.starOwnership);
     const busy = new Set(decisions.flatMap(({ action }) => action.type === "repairFleet" ? [action.constructionFleetId] : action.type === "moveFleet" ? [action.fleetId] : []));
     const frontier = candidates.expansion.filter((action): action is Extract<GameAction, { type: "buildStarbase" }> => action.type === "buildStarbase" && !!action.fleetId && !busy.has(action.fleetId)
+      && (!active || ((episode as ActiveEpisode).outpostRetryYearByStar?.[action.targetStarId] ?? 0) <= year)
       && !episode.repairOrders?.[action.fleetId] && affordableWithReserve(observation, action, active)
       && observation.snapshot.hyperlanes.some(([a, b]) => a === action.targetStarId && owners.get(b) === observation.factionId || b === action.targetStarId && owners.get(a) === observation.factionId)
       && !observation.fleets.fleets.some((fleet) => fleet.ownerId === observation.factionId && fleet.orderType === "build" && fleet.targetStarId === action.targetStarId));
@@ -287,7 +288,7 @@ export function decidePassive(observation: PlannerObservation, episode: PassiveE
     const colony = chooseSettlement(observation, candidates.colonization, busy);
     if (colony) return [...decisions, { action: colony }];
   }
-  if (active && hasPeaceExpansionGoal(observation) && year + 1e-9 >= episode.nextOutpostYear) {
+  if (active && hasPeaceExpansionGoal(observation, (episode as ActiveEpisode).outpostRetryYearByStar) && year + 1e-9 >= episode.nextOutpostYear) {
     const outpost = chooseOutpost();
     if (outpost) return [...decisions, { action: outpost }];
   }

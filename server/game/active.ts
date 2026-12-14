@@ -261,6 +261,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
 
 export function recordActiveAcceptance(episode: ActiveEpisode, action: GameAction, year: number): void {
   recordPassiveAcceptance(episode, action, year);
+  if (action.type === "moveFleet" && episode.scoutFailuresByStar) delete episode.scoutFailuresByStar[action.targetStarId];
   if (action.type === "setActiveTechnology") episode.chosenTechId = action.techId;
   recordDevelopment(episode, action, year, true);
   if ((action.type === "buildStarbaseShip" || action.type === "buildPlanetShip") && MILITARY.has(action.shipKind)) episode.militaryOrdersSinceOutpost = (episode.militaryOrdersSinceOutpost ?? 0) + 1;
@@ -288,7 +289,14 @@ export function recordActiveRejection(episode: ActiveEpisode, action: GameAction
     (episode.blockedScoutTargets ??= {})[`${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
     // A player's next regular visit can be several game years away. Keep
     // longer scouting memory without delaying urgent relief or retreats.
-    (episode.scoutRetryYearByStar ??= {})[action.targetStarId] = year + 10;
+    const previous = episode.scoutFailuresByStar?.[action.targetStarId] ?? 0;
+    (episode.scoutFailuresByStar ??= {})[action.targetStarId] = Math.min(previous + 1, 4);
+    (episode.scoutRetryYearByStar ??= {})[action.targetStarId] = year + 10 * (2 ** Math.min(previous, 3));
+  }
+  if (action.type === "buildStarbase" && (message.includes("already has a starbase") || message.includes("route"))) {
+    // A rival may have settled behind the fog since our last survey. The
+    // rejection tells us to stop reserving money, never who got there first.
+    (episode.outpostRetryYearByStar ??= {})[action.targetStarId] = year + (message.includes("route") ? 10 : 100);
   }
   if (action.type === "retreatFleetTo" && message.includes("route")) (episode.blockedScoutTargets ??= {})[`retreat:${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
 }

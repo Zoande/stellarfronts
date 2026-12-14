@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHeadlessGame } from "../game/headless-game";
-import { createActiveEpisode, recordActiveAcceptance } from "../game/active";
+import { createActiveEpisode, recordActiveAcceptance, recordActiveRejection } from "../game/active";
 import { decidePassive } from "../game/passive";
 import { getAiCandidates } from "../game/ai-candidates";
 import { hasPeaceExpansionGoal, hasVisibleMilitaryThreat } from "../game/active-strategy";
@@ -84,4 +84,20 @@ test("a stronger currently visible border force overrides expansion savings", ()
   assert.equal(hasVisibleMilitaryThreat(observation), true);
   assert.equal(hasPeaceExpansionGoal(observation), false);
   assert.ok(decidePassive(observation, episode, true).some(({ action }) => military(action)));
+});
+
+test("failed claims no longer consume the next visit or keep the navy saving for an occupied site", () => {
+  const { observation, episode } = fixture();
+  const candidates = getAiCandidates(observation);
+  const claims = candidates.expansion.filter((action) => action.type === "buildStarbase");
+  assert.ok(claims.length);
+  const before = structuredClone(observation);
+  for (const action of claims) recordActiveRejection(episode, action, observation.snapshot.clock.year, "System already has a starbase.");
+  assert.deepEqual(observation, before);
+  const saved = structuredClone(episode);
+  observation.snapshot.clock.year += 5;
+  assert.ok(!decidePassive(observation, saved, true).some((d) => d.action.type === "buildStarbase"));
+  assert.equal(hasPeaceExpansionGoal(observation, saved.outpostRetryYearByStar), false);
+  observation.snapshot.clock.year += 100;
+  assert.equal(hasPeaceExpansionGoal(observation, saved.outpostRetryYearByStar), true);
 });

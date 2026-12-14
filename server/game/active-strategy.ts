@@ -19,12 +19,13 @@ export function hasVisibleMilitaryThreat(observation: PlannerObservation): boole
     && power(fleet.ownerId, fleet.shipIds) > Math.max(100, ownPower * 1.25));
 }
 
-export function hasPeaceExpansionGoal(observation: PlannerObservation): boolean {
+export function hasPeaceExpansionGoal(observation: PlannerObservation, retryYears?: Record<string, number>): boolean {
   if (observation.diplomacy.countries.some((country) => country.atWar) || hasVisibleMilitaryThreat(observation)) return false;
   if (!observation.fleets.ships.some((ship) => ship.ownerId === observation.factionId && ship.shipKind === "constructionShip" && ship.hull > 0)) return false;
   const owners = new Map(observation.snapshot.starOwnership), known = new Set(observation.snapshot.knownStarIds);
   const goals = new Set(observation.snapshot.hyperlanes.flatMap(([a, b]) => owners.get(a) === observation.factionId && known.has(b) && (owners.get(b) ?? -1) < 0 ? [b]
     : owners.get(b) === observation.factionId && known.has(a) && (owners.get(a) ?? -1) < 0 ? [a] : []));
+  for (const id of goals) if ((retryYears?.[id] ?? 0) > observation.snapshot.clock.year) goals.delete(id);
   if (!goals.size) return false;
   const adjacency = new Map<number, number[]>();
   for (const [a, b] of observation.snapshot.hyperlanes) { adjacency.set(a, [...adjacency.get(a) ?? [], b]); adjacency.set(b, [...adjacency.get(b) ?? [], a]); }
