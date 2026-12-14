@@ -52,3 +52,23 @@ test("active combat keeps its ordinary substeps and identical authoritative outc
   assert.equal(stateDigest(fast.context.state), stateDigest(slow.context.state));
   assert.equal(skippedHours, 0);
 });
+
+test("a missing fleet is handled by travel and does not keep combat substeps alive", () => {
+  const saved = createHeadlessGame({ worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
+  const fast = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: structuredClone(saved.state) });
+  const slow = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: structuredClone(saved.state) });
+  for (const core of [fast, slow]) {
+    const { state } = core.context;
+    const fleet = state.fleets[0];
+    fleet.phase = "missingInAction";
+    fleet.retreatState = { mode: "lostInTransit", status: "mia", targetStarId: fleet.currentStarId,
+      startedAtYear: state.clock.year, miaUntilYear: state.clock.year + 0.25 };
+    state.clock.year += 24 / GAME_HOURS_PER_YEAR;
+  }
+  let skipped = 0;
+  const fastEffects = processContinuousFleetCombat(fast.context, 24, 1, { onIdleSkip: (hours) => skipped += hours });
+  const slowEffects = processContinuousFleetCombat(slow.context, 24, 1, { disableIdleSkip: true });
+  assert.deepEqual(fastEffects, slowEffects);
+  assert.equal(stateDigest(fast.context.state), stateDigest(slow.context.state));
+  assert.ok(skipped > 20);
+});

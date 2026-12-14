@@ -1425,10 +1425,11 @@ export function isFleetAvailableForContinuousCombat(fleet: GameFleet, shipsById:
 export function buildContinuousCombatActors(
   ctx: RuntimeContext,
   shipsById: Map<string, GameShip>,
+  profilesReady = false,
 ): ContinuousCombatActor[] {
   const actors: ContinuousCombatActor[] = [];
   for (const fleet of ctx.state.fleets as GameFleet[]) {
-    updateFleetTacticalProfile(ctx, fleet, shipsById);
+    if (!profilesReady) updateFleetTacticalProfile(ctx, fleet, shipsById);
     if (!isFleetAvailableForContinuousCombat(fleet, shipsById)) continue;
     actors.push({
       kind: "fleet",
@@ -2388,6 +2389,16 @@ export function processCombatProjectiles(
   return { shipsChanged, starbasesChanged, contactsChanged, factionEconomiesChanged };
 }
 
+function actorsBySystem(actors: ContinuousCombatActor[]) {
+  const systems = new Map<number, ContinuousCombatActor[]>();
+  for (const actor of actors) {
+    const group = systems.get(actor.starId);
+    if (group) group.push(actor);
+    else systems.set(actor.starId, [actor]);
+  }
+  return systems;
+}
+
 function processContinuousFleetCombatStep(
   ctx: RuntimeContext,
   elapsedGameHours: number,
@@ -2411,9 +2422,11 @@ function processContinuousFleetCombatStep(
   for (const fleet of ctx.state.fleets as GameFleet[]) {
     if (updateFleetTacticalProfile(ctx, fleet, shipsById)) fleetsChanged = true;
   }
-  let actors = buildContinuousCombatActors(ctx, shipsById);
+  const priorFleetCount = ctx.state.fleets.length;
+  let actors = buildContinuousCombatActors(ctx, shipsById, true);
+  let systems = actorsBySystem(actors);
   for (const actor of actors.filter((candidate): candidate is Extract<ContinuousCombatActor, { kind: "fleet" }> => candidate.kind === "fleet")) {
-    const target = selectFleetCombatTarget(ctx, actor, actors, shipsById);
+    const target = selectFleetCombatTarget(ctx, actor, systems.get(actor.starId)!, shipsById);
     actor.fleet.currentTargetId = target?.id ?? null;
     actor.fleet.currentTargetKind = target?.kind ?? null;
     if (target) {
@@ -2424,10 +2437,12 @@ function processContinuousFleetCombatStep(
     if (updateFleetCombatMovement(ctx, actor, target, elapsedGameDays, shipsById)) fleetsChanged = true;
   }
   if (applyFleetSoftSeparation(ctx, shipsById)) fleetsChanged = true;
-  actors = buildContinuousCombatActors(ctx, shipsById);
+  // Movement preserves profiles except when retreat splits off a stranded fleet.
+  actors = buildContinuousCombatActors(ctx, shipsById, ctx.state.fleets.length === priorFleetCount);
+  systems = actorsBySystem(actors);
   const targetByFleetId = new Map<string, ContinuousCombatActor | null>();
   for (const actor of actors.filter((candidate): candidate is Extract<ContinuousCombatActor, { kind: "fleet" }> => candidate.kind === "fleet")) {
-    targetByFleetId.set(actor.id, selectFleetCombatTarget(ctx, actor, actors, shipsById));
+    targetByFleetId.set(actor.id, selectFleetCombatTarget(ctx, actor, systems.get(actor.starId)!, shipsById));
   }
   for (const actor of actors) {
     if (actor.kind === "fleet") {
@@ -2449,7 +2464,7 @@ function processContinuousFleetCombatStep(
       continue;
     }
     if (actor.ownerId !== actor.starbase.ownerId || actor.starbase.hull <= 0) continue;
-    const target = selectStarbaseCombatTarget(ctx, actor, actors, shipsById);
+    const target = selectStarbaseCombatTarget(ctx, actor, systems.get(actor.starId)!, shipsById);
     if (!target) continue;
     const result = fireStarbaseWeaponsAtTarget(ctx, actor, target, shipsById);
     shipsChanged ||= result.shipsChanged;
@@ -2571,8 +2586,10 @@ function processContinuousFleetCombatSteps(
     // run through the ordinary pipeline after this phase.
     if (!options.disableIdleSkip && !Object.values(result).some(Boolean)
       && ctx.state.combatProjectiles.length === 0
-      && ctx.state.fleets.every((fleet) => !fleet.currentTargetId && !fleet.battleSnapshot && !fleet.retreatState
-        && !fleet.currentTacticalOrder && fleet.orderType !== "attack")
+      // Travel resolves MIA returns outside this loop. Pending reports on
+      // unavailable fleets must still close at the normal game hour.
+      && ctx.state.fleets.every((fleet) => !fleet.battleSnapshot && (fleet.phase === "missingInAction"
+        || (!fleet.currentTargetId && !fleet.retreatState && !fleet.currentTacticalOrder && fleet.orderType !== "attack")))
       && ctx.state.ships.every((ship) => Object.values(ship.weaponCooldowns ?? {}).every((value) => value <= 0))
       && ctx.state.starbases.every((base) => Object.values(base.weaponCooldowns ?? {}).every((value) => value <= 0))) {
       options.onIdleSkip?.(remaining);
