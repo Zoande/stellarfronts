@@ -13,6 +13,7 @@ import {
   SHIP_HULL_DEFINITIONS,
 } from "../data/ShipDesigns";
 import {
+  effectiveLabResearch,
   TECHNOLOGY_BY_ID,
   TECHNOLOGY_DEFINITIONS,
 } from "../data/Technology";
@@ -270,9 +271,9 @@ export class TechnologyPanel {
         <button class="techClose" type="button" data-tech-close aria-label="Close technology panel">X</button>
       </div>
       <div class="techSummary">
-        ${this.renderSummaryCard("Research", `${view.researchPerHour.toFixed(2)}/h`, "Labs and baseline output")}
-        ${this.renderSummaryCard("Focused", `${view.activeResearchPerHour.toFixed(2)}/h`, activeTech?.name ?? "No active focus")}
-        ${this.renderSummaryCard("Passive", `${view.passiveResearchPerHour.toFixed(2)}/h`, "Empire identity spread")}
+        ${this.renderSummaryCard("Research", `${view.researchPerHour.toFixed(3)}/h`, "After research bonuses")}
+        ${this.renderSummaryCard("Focused", `${view.activeResearchPerHour.toFixed(3)}/h`, activeTech?.name ?? "No active focus")}
+        ${this.renderSummaryCard("Passive", `${view.passiveResearchPerHour.toFixed(3)}/h`, "Empire identity spread")}
         ${this.renderSummaryCard("Completed", `${completedCount}/${view.technologies.length}`, "Known technologies")}
       </div>
       <section class="techBody">
@@ -472,9 +473,10 @@ export class TechnologyPanel {
           ` : ""}
           <section class="techDetailSection">
             <div class="techSectionTitle">Research Pools</div>
+            ${view.monthlyLabOutput !== undefined ? `<p class="techSoft">Labs produce ${view.monthlyLabOutput.toFixed(1)} per month. Overlapping work yields ${effectiveLabResearch(view.monthlyLabOutput).toFixed(1)} research before base output and government bonuses. More labs always help, with diminishing returns.</p>` : ""}
             <div class="techPoolGrid">
-              <span>Focused <strong>${view.activeResearchPerHour.toFixed(2)}/h</strong></span>
-              <span>Passive <strong>${view.passiveResearchPerHour.toFixed(2)}/h</strong></span>
+              <span>Focused <strong>${view.activeResearchPerHour.toFixed(3)}/h</strong></span>
+              <span>Passive <strong>${view.passiveResearchPerHour.toFixed(3)}/h</strong></span>
             </div>
           </section>
         </div>
@@ -515,12 +517,12 @@ export class TechnologyPanel {
               </div>
               <div class="techInsightCard">
                 <span>Research Output</span>
-                <strong>${view.researchPerHour.toFixed(2)}/h</strong>
-                <small>${this.escapeHtml(`Active ${view.activeResearchPerHour.toFixed(2)}/h`)}</small>
+                <strong>${view.researchPerHour.toFixed(3)}/h</strong>
+                <small>${this.escapeHtml(`Active ${view.activeResearchPerHour.toFixed(3)}/h`)}</small>
               </div>
               <div class="techInsightCard">
                 <span>Passive Stream</span>
-                <strong>${view.passiveResearchPerHour.toFixed(2)}/h</strong>
+                <strong>${view.passiveResearchPerHour.toFixed(3)}/h</strong>
                 <small>${this.escapeHtml("Baseline affinity spread")}</small>
               </div>
             </div>

@@ -1,3 +1,4 @@
+import { GAME_HOURS_PER_MONTH } from "../game/GameTime";
 import type { BuildingKind, JobKind, PlanetDefenseBuildingKind, ResourceKind } from "./Economy";
 import type { PlanetFeatureKind } from "./PlanetFeatures";
 import type { StarbaseBuildingKind, StarbaseShipKind } from "./Starbase";
@@ -130,6 +131,8 @@ export interface FactionTechnologyView {
   factionId: number;
   activeTechId?: TechId;
   completedTechIds: TechId[];
+  /** Raw economy production, before returns and government effects. */
+  monthlyLabOutput?: number;
   researchPerHour: number;
   activeResearchPerHour: number;
   passiveResearchPerHour: number;
@@ -142,6 +145,20 @@ export const DEFAULT_PASSIVE_RESEARCH_CAP_FRACTION = 0.8;
 export const MIN_TECH_RESEARCH_MULTIPLIER = 1;
 export const MAX_TECH_RESEARCH_MULTIPLIER = 2;
 export const BASELINE_RESEARCH_PER_HOUR = 0.01;
+export const RESEARCH_SCALE_PER_MONTH = 7;
+
+/** Overlapping work reduces the marginal contribution of a second lab.
+ * Every positive increase still helps. Apply empire-wide speed bonuses
+ * afterwards, then allocate to active and passive projects as usual. */
+export function effectiveLabResearch(monthlyProduction: number): number {
+  const output = Number.isFinite(monthlyProduction) ? Math.max(0, monthlyProduction) : 0;
+  return RESEARCH_SCALE_PER_MONTH * Math.log1p(output / RESEARCH_SCALE_PER_MONTH);
+}
+
+export function researchRatePerHour(monthlyProduction: number, governmentMultiplier: number): number {
+  return (BASELINE_RESEARCH_PER_HOUR + effectiveLabResearch(monthlyProduction) / GAME_HOURS_PER_MONTH)
+    * governmentMultiplier;
+}
 
 const passive = (baseWeight = 0.1): TechnologyPassiveResearchRules => ({
   baseWeight,

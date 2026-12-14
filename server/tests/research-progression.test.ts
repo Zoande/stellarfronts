@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   DEFAULT_COMPLETED_TECH_IDS, TECHNOLOGY_BY_ID, TECHNOLOGY_DEFINITIONS, getPassiveProgressCap,
+  researchRatePerHour, effectiveLabResearch, BASELINE_RESEARCH_PER_HOUR,
 } from "../../src/data/Technology";
 import { createGameCore } from "../game-runtime";
 import { createHeadlessGame, createMemoryAuth } from "../game/headless-game";
@@ -97,4 +98,17 @@ test("researching the entire catalog respects passive caps and needs no manual r
   }
   assert.equal(new Set(tech.completedTechIds).size, n);
   assert.equal(tech.activeTechId, undefined);
+});
+
+
+test("labs always improve discovery with diminishing returns and bonuses on the final yield", () => {
+  for (const raw of [0, -100, NaN]) assert.equal(researchRatePerHour(raw, 1), BASELINE_RESEARCH_PER_HOUR);
+  const increments = Array.from({ length: 100 }, (_, i) => effectiveLabResearch(10 * (i + 1)) - effectiveLabResearch(10 * i));
+  assert.ok(increments.every((v, i) => v > 0 && (i === 0 || increments[i - 1] > v)));
+  assert.equal(researchRatePerHour(53, 1.25), 1.25 * researchRatePerHour(53, 1));
+  assert.ok(researchRatePerHour(200, 1) > researchRatePerHour(35, 1));
+  const game = createHeadlessGame({ worldSeed: 11, initialWorld });
+  const panel = game.observe(0).snapshot.technologies.find((row) => row.factionId === 0)!;
+  assert.equal(panel.monthlyLabOutput, game.diagnosticState().factionEconomies[0].monthlyDelta.research);
+  assert.ok(Math.abs(panel.researchPerHour - panel.activeResearchPerHour - panel.passiveResearchPerHour) < 1e-10);
 });

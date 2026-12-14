@@ -1,7 +1,7 @@
 import { getPlanetBuildingKind, PEOPLE_PER_MONTHLY_UNIT } from "../../src/data/Economy";
 import { computeFleetPower } from "../../src/game/combatPower";
 import {
-  BASELINE_RESEARCH_PER_HOUR,
+  researchRatePerHour,
   createEmptyTechProgress,
   evaluateTechnologyResearch,
   getFirstRequiredTechName,
@@ -25,7 +25,6 @@ import type {
 } from "../../src/data/Technology";
 import type { ShipDesign } from "../../src/data/ShipDesigns";
 import type { GalaxyPerspective } from "../../src/data/Factions";
-import { GAME_HOURS_PER_MONTH } from "../../src/game/GameTime";
 import {
   getGovernmentResearchAllocation,
   getGovernmentResearchSpeedMultiplier,
@@ -235,8 +234,7 @@ function applyPassiveResearchPool(
 
 export function getFactionResearchPerHour(ctx: RuntimeContext, factionId: number): number {
   const economy = getFactionEconomy(ctx.state, factionId);
-  const base = BASELINE_RESEARCH_PER_HOUR + Math.max(0, (economy?.monthlyDelta.research ?? 0) / GAME_HOURS_PER_MONTH);
-  return base * getGovernmentResearchSpeedMultiplier(ctx.state, factionId);
+  return researchRatePerHour(economy?.monthlyDelta.research ?? 0, getGovernmentResearchSpeedMultiplier(ctx.state, factionId));
 }
 
 export function applyTechnologyResearchForFaction(ctx: RuntimeContext, factionId: number, elapsedHours: number, researchPerHour: number): boolean {
@@ -267,6 +265,7 @@ export function createFactionTechnologyView(ctx: RuntimeContext, factionId: numb
     activeTechId: techState.activeTechId,
     completedTechIds: [...techState.completedTechIds],
     researchPerHour,
+    monthlyLabOutput: context.researchIncome,
     activeResearchPerHour: researchPerHour * allocation.activeFraction,
     passiveResearchPerHour: researchPerHour * allocation.passiveFraction,
     technologies: TECHNOLOGY_DEFINITIONS.map((tech) => {
