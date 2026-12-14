@@ -51,18 +51,23 @@ fn grainTime() -> f32 { return select(g.screen.z,0.,g.effects.z>.5); }
   if (depth<=.005 || t>=.435) { return out; }
 
   let grainSize = (.00018+.00071*size*size+.0047*large*large)*(.63+.57*grainNoise(seed+6u));
-  let close = smoothstep(.003+grainSize*7.,.018+grainSize*16.,t);
-  let radius = grainSize*mix(.24,1.,close);
+  let close = smoothstep(.002+grainSize*5.,.012+grainSize*15.,t);
+  let fog = smoothstep(.112,.426,t);
+  // Distant fragments merge into the dust. Shed projected area before
+  // fading their silhouettes, so bright clouds cannot shine through rock.
+  let mass = band*close*(1.-fog);
+  let radius = grainSize*pow(mass,.774);
   let pixel = depth*2.*g.up.w/g.screen.y;
   let px = radius/pixel;
-  let fog = smoothstep(.076,.426,t);
   let side = smoothstep(-.012,.012,dot(eye,axis))*2.-1.;
   let farSide = smoothstep(-.008,.008,-height*side);
-  let opacity = band*close*(1.-fog)*min(1.,px*px*2.8)*b.data.w*(1.-farSide*fog*.82);
+  let clear = smoothstep(.0,.36,mass)*(1.-farSide*fog*.28);
+  let distant = mass*(1.-farSide*fog*.82);
+  let opacity = mix(distant,clear,smoothstep(1.34,6.8,px))*min(1.,px*px*2.8)*b.data.w;
   if (opacity<.012) { return out; }
 
   let uv = quad(i%6u);
-  let extent = max(.86*pixel,radius*1.14*t/depth);
+  let extent = max(.86*pixel,radius*1.28*t/depth);
   var clip = project(p*b.center.w);
   let corners = uv*extent*b.center.w/vec2f(g.right.w,g.up.w);
   clip = vec4f(clip.xy+corners,clip.zw);
@@ -92,8 +97,8 @@ fn cleave(incoming: Facet, origin: vec3f, ray: vec3f, normal: vec3f, reach: f32)
 // frame. Small stones use the planes alone, below a pixel a filtered grain.
 fn weathering(q: vec3f, k: vec3f, seed: f32, rough: f32) -> f32 {
   let a = q*2.65+seed;
-  let ridges = .182*field(a)+.082*field(a*2.53)+.037*field(a*5.49);
-  return length(q*k)-.89+ridges*rough;
+  let ridges = .213*field(a)+.108*field(twist*a*2.35)+.042*field(a*5.49);
+  return length(q*k)-.777+ridges*rough;
 }
 @fragment fn debrisFragment(input: Grain) -> SpherePixel {
   let b = bodies[input.index];
@@ -109,6 +114,7 @@ fn weathering(q: vec3f, k: vec3f, seed: f32, rough: f32) -> f32 {
   var coverage = input.shape.y;
   var normal = -ray;
   var pattern = 1.;
+  var thin = 0.;
   let time = grainTime();
   if (px<1.12) {
     coverage *= 1.-smoothstep(.31,1.,length(input.uv));
@@ -124,24 +130,26 @@ fn weathering(q: vec3f, k: vec3f, seed: f32, rough: f32) -> f32 {
     let o = ((ray*depth-center)/size)*basis;
     let d = ray*basis;
     var hit = Facet(vec3f(0.),-1.6,1.6);
-    hit = cleave(hit,o,d,vec3f(1,0,0),.78+.17*mineral);
-    hit = cleave(hit,o,d,vec3f(0,1,0),.41+.34*seed);
-    hit = cleave(hit,o,d,vec3f(0,0,1),.49+.32*mineral);
-    hit = cleave(hit,o,d,normalize(vec3f(.8,.72,1.)),.72);
-    hit = cleave(hit,o,d,normalize(vec3f(-.8,1.,.84)),.61+.21*seed);
-    hit = cleave(hit,o,d,normalize(vec3f(1.,.73,-.84)),.68);
-    hit = cleave(hit,o,d,normalize(vec3f(1.,-.92,.74)),.78-.18*mineral);
+    // Each of the fracture planes has its own pitch. The seeded frame
+    // stays fixed as the body turns and as fine relief comes into focus.
+    hit = cleave(hit,o,d,normalize(vec3f(1.,.42*v.y,.37*v.z)),.81+.17*mineral);
+    hit = cleave(hit,o,d,normalize(vec3f(-.38*v.x,1.,.44*v.y)),.38+.39*seed);
+    hit = cleave(hit,o,d,normalize(vec3f(.36*v.x,-.4*v.z,1.)),.48+.38*mineral);
+    hit = cleave(hit,o,d,normalize(vec3f(.8,.72,1.)+.38*v),.72);
+    hit = cleave(hit,o,d,normalize(vec3f(-.8,1.,.84)-.23*v),.61+.21*seed);
+    hit = cleave(hit,o,d,normalize(vec3f(1.,.73,-.84)+.32*v),.68);
+    hit = cleave(hit,o,d,normalize(vec3f(1.,-.92,.74)-.34*v),.78-.18*mineral);
     if (hit.entry>=hit.exit) { discard; }
     var at = hit.entry;
     var p = o+d*at;
-    var face = hit.normal+.38*p;
+    var face = hit.normal+.57*p;
     if (px>2.6) {
       let stone = seed*37.;
       let rough = smoothstep(2.6,6.,px);
-      let k = vec3f(.92,1.08+seed*.29,1.13-mineral*.18);
+      let k = vec3f(.903+.072*v.z,1.05+seed*.23,1.118+.137*v.x);
       var dist = 0.;
       let limit = .44*(1.-rough);
-      for(var j=0; j<9; j++) {
+      for(var j=0; j<11; j++) {
         p = o+d*at;
         dist = weathering(p,k,stone,rough)-limit;
         if (dist<.008) { break; }
@@ -156,14 +164,23 @@ fn weathering(q: vec3f, k: vec3f, seed: f32, rough: f32) -> f32 {
         face = normalize(gradient)+p*.47;
       }
       let seams = noise3(p*3.1+stone);
+      thin = (1.-smoothstep(.0,1.34,hit.exit-at))*(.5+.7*seams.x)*rough;
       face += (seams.xyz-.5)*.69;
       pattern = .73+.34*seams.w+.56*field(p*7.7+stone);
       if (px>8.) {
         let grain = noise3(p*22.+stone);
+        if (px>17.) {
+          // A crystalline surface catches the light along broken edges.
+          let chips = noise3(p*48.+stone);
+          let focus = smoothstep(17.,46.,px);
+          face += (chips.yzw-.5)*.51*focus;
+          let vein = 1.-smoothstep(.0,.083,abs(grain.x+seams.y-.74));
+          pattern += ((chips.x-.5)*.64+.22*vein)*focus;
+        }
         face += (grain.yzw-.5)*.57;
         pattern += (grain.x-.5)*.72;
-        let occlusion = weathering(p+(light*basis)*.133,k,stone,rough);
-        pattern *= .41+.59*smoothstep(-.03,.066,occlusion);
+        let occlusion = weathering(p+(light*basis)*.147,k,stone,rough);
+        pattern *= .53+.47*smoothstep(-.03,.066,occlusion);
       }
     }
     depth += at*size;
@@ -185,6 +202,7 @@ fn weathering(q: vec3f, k: vec3f, seed: f32, rough: f32) -> f32 {
   let base = hue*(sky*bounce+.037)*max(.18,pattern)+fill*.54*rim;
   let scatter = mix(diffuse,.254+glint*1.92,1.-smoothstep(1.,2.,px));
   let sun = hue*max(.16,pattern)*(.043+.96*scatter)+vec3f(specular*(.13+mineral*.93));
-  let rgb = base+sun*mix(g.sunlight.xyz,vec3f(1.),.43)*eclipse;
+  let transmit = select(vec3f(0.),vec3f(.054,.235,.415),ice)*thin*(.18+.41*rim+.46*sat(dot(light,ray)));
+  let rgb = base+(transmit+sun*mix(g.sunlight.xyz,vec3f(1.),.43))*eclipse;
   return SpherePixel(vec4f(rgb,1.)*coverage,sphereDepth(depth*b.center.w,ray));
 }
