@@ -48,6 +48,7 @@ import {
 import { scaleResourceCounts } from "./pure-helpers";
 import {
   getFactionEconomy,
+  getFactionTechnology,
   getFleetShieldMultiplier,
   getFactionFleetShortageEffects,
   getPlanetDistrictLimitsFromState,
@@ -184,10 +185,10 @@ export function recruitPlanetCrew(ctx: RuntimeContext, factionId: number, elapse
   return recruitedTotal;
 }
 
-export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { economyChanged: boolean; technologiesChanged: boolean } {
-  const previousPlanetSignatures = new Map(
+export function processEconomyHours(ctx: RuntimeContext, targetHour: number, trackDetails = true): { economyChanged: boolean; technologiesChanged: boolean } {
+  const previousPlanetSignatures = trackDetails ? new Map(
     ctx.state.planetStates.filter((planet) => !isDormantPlanet(planet)).map((planetState) => [planetState.id, getPlanetDetailSignature(planetState)]),
-  );
+  ) : null;
   let expiredModifiers = false;
   ctx.state.planetStates = ctx.state.planetStates.map((planetState) => {
     if (!planetState.modifiers?.length) return planetState;
@@ -199,6 +200,8 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { 
   ctx.refreshFactionEconomyDeltas();
   let economyChanged = expiredModifiers;
   let technologiesChanged = false;
+  let unlocked = false;
+  let populationChanged = false;
   for (const economy of ctx.state.factionEconomies) {
     const processedHour = economy.lastProcessedHour ?? targetHour;
     const elapsedHours = Math.max(0, targetHour - processedHour);
@@ -208,11 +211,21 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { 
     const recruitedCrew = recruitPlanetCrew(ctx, economy.factionId, elapsedMonths);
     if (recruitedCrew > 0) {
       economy.crewStockpile += recruitedCrew;
-      ctx.recalculatePlanetEconomies();
-      ctx.refreshFactionEconomyDeltas();
+      // Recruitment already recalculated every affected colony. A previous
+      // country's new unlock can still affect prices for a later trade partner.
+      populationChanged = true;
+      if (unlocked) ctx.recalculatePlanetEconomies();
+      if (unlocked || ctx.state.market.autoTrades.length) {
+        ctx.refreshFactionEconomyDeltas();
+      } else {
+        economy.monthlyDelta = calculateFactionMonthlyDelta(ctx.state, economy.factionId);
+      }
     }
+    const tech = getFactionTechnology(ctx.state, economy.factionId);
+    const completed = tech?.completedTechIds.length;
     const researchPerHour = getFactionResearchPerHour(ctx, economy.factionId);
     technologiesChanged = applyTechnologyResearchForFaction(ctx, economy.factionId, elapsedHours, researchPerHour) || technologiesChanged;
+    unlocked ||= tech?.completedTechIds.length !== completed;
     const resourceGain = scaleResourceCounts(
       calculateFactionMonthlyDelta(ctx.state, economy.factionId),
       elapsedHours / GAME_HOURS_PER_MONTH,
@@ -232,11 +245,13 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { 
     economy.lastProcessedMonth = targetMonth;
     economyChanged = true;
   }
-  if (technologiesChanged) {
+  if (unlocked) {
     ctx.recalculatePlanetEconomies();
     ctx.refreshFactionEconomyDeltas();
+  } else if (populationChanged) {
+    applyPlanetStatesToStars(ctx.state.stars, ctx.state.planetStates);
   }
-  const planetDetailsChanged = queueChangedPlanetDetailRefreshes(ctx, previousPlanetSignatures);
+  const planetDetailsChanged = previousPlanetSignatures && queueChangedPlanetDetailRefreshes(ctx, previousPlanetSignatures);
   if (economyChanged || technologiesChanged) {
     ctx.hasDirtyState = true;
   }

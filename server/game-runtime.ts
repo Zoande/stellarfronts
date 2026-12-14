@@ -2780,7 +2780,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
   }
 
   const nextEconomyHour = gameYearToHourIndex(ctx.state.clock.year);
-  const economyResult = processEconomyHours(ctx, nextEconomyHour);
+  const economyResult = processEconomyHours(ctx, nextEconomyHour, !coarseLab);
   if (economyResult.economyChanged) {
     changed.add("factionEconomies");
   }

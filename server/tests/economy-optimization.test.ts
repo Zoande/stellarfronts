@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { MARKET_RESOURCE_KINDS } from "../../src/data/Market";
 import { createGameCore } from "../game-runtime";
 import { createHeadlessGame, createMemoryAuth, stateDigest } from "../game/headless-game";
-import { calculatePlayerMarketQuote, isDormantPlanet, marketQuoteBatch, recalculatePlanetEconomies } from "../game/economy-market";
+import { GAME_HOURS_PER_DAY, GAME_HOURS_PER_MONTH, GAME_HOURS_PER_WEEK } from "../../src/game/GameTime";
+import { processPopulationPeriods } from "../game/population";
+import { calculateFactionMonthlyDelta, calculateFactionResourceFlow, calculatePlayerMarketQuote, isDormantPlanet, marketQuoteBatch, recalculatePlanetEconomies } from "../game/economy-market";
 import { processEconomyHours } from "../game/economy-tick";
 
 test("settlement, modifier expiry and empty worlds agree with a full economy recalculation", () => {
@@ -47,4 +49,38 @@ test("batched prices match isolated calculations across trade partners and new s
   const fresh = marketQuoteBatch(state)("food", 1);
   assert.ok(Math.abs(fresh.pricing.monthlyProduction - old - 100) < 1e-6);
   assert.deepEqual(fresh, calculatePlayerMarketQuote("food", 1, state));
+});
+
+test("grouping adjacent weeks still applies all growth, capacity and migration changes", () => {
+  const saved = createHeadlessGame({ worldSeed: 51, initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
+  const context = () => createGameCore(saved.game, createMemoryAuth(), { initialState: structuredClone(saved.state) }).context;
+  const grouped = context();
+  const daily = context();
+  const start = saved.state.clock.year * 12 * GAME_HOURS_PER_MONTH;
+  for (let day = 1; day <= 217; day++) {
+    const hour = start + day * GAME_HOURS_PER_DAY;
+    const week = Math.floor(hour / GAME_HOURS_PER_WEEK);
+    const month = Math.floor(hour / GAME_HOURS_PER_MONTH);
+    processPopulationPeriods(daily, week, month);
+    if (day % 90 === 0 || day === 217) {
+      processPopulationPeriods(grouped, week, month);
+      assert.equal(stateDigest(grouped.state), stateDigest(daily.state));
+    }
+  }
+});
+
+test("repeated ship costs are local to an order and count each surviving hull once", () => {
+  const state = createHeadlessGame({ initialWorld: { starCount: 8, factionCount: 2 } }).exportCheckpoint().state;
+  const ship = state.ships.find((s) => s.ownerId === 0 && s.shipKind === "corvette")!;
+  const before = calculateFactionMonthlyDelta(state, 0);
+  const original = calculateFactionResourceFlow(state, 0);
+  const copy = { ...ship, id: "another" };
+  state.ships.push(copy);
+  const after = calculateFactionMonthlyDelta(state, 0);
+  const doubled = calculateFactionResourceFlow(state, 0);
+  assert.ok(after.energy < before.energy);
+  assert.ok(Math.abs((before.energy - after.energy) - (doubled.consumption.energy - original.consumption.energy)) < 1e-8);
+  copy.hull = 0;
+  assert.deepEqual(calculateFactionMonthlyDelta(state, 0), before);
+  assert.deepEqual(calculateFactionResourceFlow(state, 0), original);
 });

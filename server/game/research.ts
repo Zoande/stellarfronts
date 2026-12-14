@@ -242,6 +242,8 @@ export function getFactionResearchPerHour(ctx: RuntimeContext, factionId: number
 export function applyTechnologyResearchForFaction(ctx: RuntimeContext, factionId: number, elapsedHours: number, researchPerHour: number): boolean {
   const techState = getFactionTechnology(ctx.state, factionId);
   if (!techState || elapsedHours <= 0) return false;
+  if (!techState.activeTechId && techState.completedTechIds.length >= TECHNOLOGY_DEFINITIONS.length
+    && TECHNOLOGY_DEFINITIONS.every((tech) => isTechnologyCompleted(techState, tech.id))) return false;
   const context = buildResearchContext(ctx, factionId);
   let changed = ensureActiveTechnology(techState);
   const researchPool = Math.max(0, researchPerHour) * elapsedHours;

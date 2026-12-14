@@ -15,26 +15,32 @@ export function processPopulationPeriods(
   if (week >= targetWeek && month >= targetMonth) return false;
 
   let changed = false;
+  let migrationPending = false;
   while (week < targetWeek || month < targetMonth) {
     const nextWeekHour = week < targetWeek ? (week + 1) * GAME_HOURS_PER_WEEK : Number.POSITIVE_INFINITY;
     const nextMonthHour = month < targetMonth ? (month + 1) * GAME_HOURS_PER_MONTH : Number.POSITIVE_INFINITY;
 
     if (nextWeekHour <= nextMonthHour) {
-      const count = groupWeeks ? Math.min(targetWeek, Math.floor(nextMonthHour / GAME_HOURS_PER_WEEK)) - week : 1;
-      changed = processWeeklyPopulationGrowth(ctx, count) || changed;
+      // No other simulation phase runs between adjacent growth weeks.
+      // Keep every weekly job change unless the sweep profile was requested.
+      const count = Math.min(targetWeek, Math.floor(nextMonthHour / GAME_HOURS_PER_WEEK)) - week;
+      changed = processWeeklyPopulationGrowth(ctx, count, groupWeeks) || changed;
+      migrationPending = false;
       week += count;
       ctx.state.clock.lastProcessedPopulationWeek = week;
     }
     if (nextMonthHour <= nextWeekHour) {
-      changed = processMonthlyFamine(ctx) || changed;
-      if (changed) ctx.recalculatePlanetEconomies();
+      const famine = processMonthlyFamine(ctx);
+      if (famine || migrationPending) ctx.recalculatePlanetEconomies();
+      changed ||= famine;
       month += 1;
       changed = processMonthlyMigration(ctx, month) || changed;
+      migrationPending = true;
       ctx.state.clock.lastProcessedPopulationMonth = month;
     }
   }
 
-  ctx.recalculatePlanetEconomies();
+  if (migrationPending) ctx.recalculatePlanetEconomies();
   ctx.refreshFactionEconomyDeltas();
   ctx.hasDirtyState = true;
   return changed;
