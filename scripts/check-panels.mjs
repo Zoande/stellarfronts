@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { checkMatchHud } from "./check-match-hud.mjs";
 import { renderBrowser } from "./render-browser.mjs";
 
 await renderBrowser(async ({page, portable}) => {
   const renderer = portable ? "WebGL 2" : "WebGPU";
   page.setDefaultTimeout(90_000);
+  await checkMatchHud(page);
   const oldTextures = [];
   page.on("request", r => {
     if (r.url().includes("/textures/planets/")) oldTextures.push(r.url());

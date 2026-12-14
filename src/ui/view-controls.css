@@ -309,11 +309,41 @@ body:not(:has(canvas[data-reframed])) .sfRestore [data-action="center"] { displa
 }
 #spaceHudRoot .spaceHudResourceItem { background: transparent; border-color: #74a8b73b; }
 
-@media (max-width: 1220px) {
-  #spaceHudRoot #spaceHudResources { transform: none; min-height: 42px; }
-  #spaceHudRoot #spaceHudClock { transform: none; }
-  #spaceHudRoot #spaceHudDarkMatter { top: 42px; }
-  #spaceHudRoot .spaceHudFactionFlag { top: 0; }
+/* Keep every balance visible without stealing horizontal gestures from the map. */
+@media (max-width: 1440px) {
+  #spaceHudRoot { --resource-height: 48px; }
+  #spaceHudRoot #spaceHudResources {
+    transform: none;
+    display: grid;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    width: calc(100% - 176px);
+    max-width: none;
+    height: var(--resource-height);
+    padding-left: 46px;
+  }
+  #spaceHudRoot .spaceHudResourceItem { min-width: 0; gap: 4px; padding: 3px 4px; grid-template-columns: 20px minmax(0,1fr); }
+  #spaceHudRoot .spaceHudResourceIcon { width: 20px; height: 20px; }
+  #spaceHudRoot .spaceHudFactionFlag, #spaceHudRoot .spaceHudFactionFlag svg { height: 38px; width: 38px; }
+  #spaceHudRoot .spaceHudFactionFlag { top: 4px; left: 4px; }
+  #spaceHudRoot #spaceHudClock { transform: none; width: 176px; min-width: 0; height: var(--resource-height); padding: 6px 9px; }
+  #spaceHudRoot .spaceHudClockGrid { column-gap: 4px; }
+  #spaceHudRoot .spaceHudClockValue, #spaceHudRoot .spaceHudClockTime { white-space: nowrap; letter-spacing: .02em; }
+  #spaceHudRoot #spaceHudDarkMatter { top: var(--resource-height); }
+}
+@media (min-width: 1221px) and (max-width: 1440px) {
+  #spaceHudRoot #spaceHudResources { padding-left: 52px; }
+  #spaceHudRoot .spaceHudFactionFlag, #spaceHudRoot .spaceHudFactionFlag svg { height: 44px; width: 44px; }
+  #spaceHudRoot .spaceHudResourceItem { grid-template-columns: 24px minmax(0,1fr); gap: 7px; padding: 4px 7px; }
+  #spaceHudRoot .spaceHudResourceIcon { width: 24px; height: 24px; }
+  #spaceHudRoot .spaceHudResourceLabel { font-size: 9px; }
+  #spaceHudRoot .spaceHudResourceValue { font-size: 13px; }
+  #spaceHudRoot .spaceHudResourceDelta { font-size: 10px; }
+}
+@media (max-width: 1120px) {
+  .game-container .game-username { max-width: min(148px, calc(50% - 250px)); }
+  #spaceHudRoot .spaceHudResourceText { grid-template-columns: minmax(0,1fr); gap: 1px; line-height: 1.15; }
+  #spaceHudRoot .spaceHudResourceLabel { grid-column: 1; font-size: 8px; letter-spacing: .065em; }
+  #spaceHudRoot .spaceHudResourceValue { font-size: 12px; }
 }
 @media (max-height: 640px) {
   #spaceHudRoot #spaceHudSidebar {
@@ -327,36 +357,49 @@ body:not(:has(canvas[data-reframed])) .sfRestore [data-action="center"] { displa
   #spaceHudRoot .spaceHudSidebarBtn { height: 33px; width: 33px; }
 }
 @media (max-width: 980px) {
-  #spaceHudRoot #spaceHudResources {
-    transform: none;
-    width: calc(100% - 194px);
-    max-width: none;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    padding-left: 46px;
-    scrollbar-width: thin;
-  }
-  #spaceHudRoot .spaceHudFactionFlag, #spaceHudRoot .spaceHudFactionFlag svg { height: 38px; width: 38px; }
-  #spaceHudRoot .spaceHudResourceItem { min-width: 110px; }
-  #spaceHudRoot #spaceHudClock { width: 194px; min-width: 0; }
   #spaceHudBottom { max-width: calc(100vw - 190px); }
   #spaceHudTitle { font-size: 11px; }
-  #spaceHudRoot #spaceHudDarkMatter { top: 43px; }
 }
 @media (max-width: 760px) {
   .game-container .game-username { display: none; }
-  .game-container .game-logout-rail { top: 50px; right: 8px; }
-  #spaceHudRoot #spaceHudClock { width: 164px; padding: 4px 8px; height: 42px; overflow: hidden; }
-  #spaceHudRoot .spaceHudClockGrid { column-gap: 4px; }
-  #spaceHudRoot .spaceHudClockValue, #spaceHudRoot .spaceHudClockTime { font-size: 10px; white-space: nowrap; letter-spacing: .02em; }
-  #spaceHudRoot #spaceHudResources { width: calc(100% - 164px); }
-  #spaceHudRoot #spaceHudNotifications { top: 78px; }
-  #spaceHudRoot #spaceHudDarkMatter { top: 43px; left: 0; transform: none; max-width: 57vw; }
-  #spaceHudRoot .spaceHudDarkMatterLabel { display: none; }
-  #spaceHudRoot #spaceHudSidebar { top: 88px; bottom: 86px; overflow-y: auto; justify-content: flex-start; scrollbar-width: none; }
+  .game-container .game-logout-rail { top: 80px; right: 8px; }
+  #spaceHudRoot:has(#spaceHudResources:empty) { --resource-height: 0px; }
+  #spaceHudRoot #spaceHudResources { width: 100%; padding-left: 0; }
+  #spaceHudRoot .spaceHudFactionFlag, #spaceHudRoot .spaceHudFactionFlag svg { height: 25px; width: 25px; }
+  #spaceHudRoot .spaceHudFactionFlag { top: var(--resource-height); z-index: 7; }
+  #spaceHudRoot #spaceHudClock {
+    top: var(--resource-height);
+    width: 148px;
+    min-height: 0;
+    height: 27px;
+    padding: 7px;
+  }
+  #spaceHudRoot .spaceHudClockLabel { display: none; }
+  #spaceHudRoot .spaceHudClockValue, #spaceHudRoot .spaceHudClockTime { grid-row: 1; font-size: 10px; }
+  #spaceHudRoot #spaceHudDarkMatter {
+    transform: none;
+    left: 0;
+    right: 148px;
+    min-width: 0;
+    gap: clamp(4px,1.3vw,8px);
+    height: 27px;
+    padding: 3px 5px 4px 34px;
+    border-radius: 0;
+  }
+  #spaceHudRoot #spaceHudNotifications { top: calc(var(--resource-height) + 32px); left: 52px; max-width: calc(100vw - 150px); }
+  #spaceHudRoot #spaceHudSidebar { top: calc(var(--resource-height) + 32px); bottom: 86px; overflow-y: auto; justify-content: flex-start; scrollbar-width: none; }
   #spaceHudBottom { left: 10px; transform: none; max-width: calc(100vw - 113px); bottom: 9px; gap: 6px; justify-content: start; }
   #spaceHudConnected { max-width: calc(100vw - 112px); }
   #spaceHudTitle { max-width: calc(100vw - 191px); padding: 4px 8px; letter-spacing: .08em; }
   #spaceHudRoot[data-layer="galaxy"] #spaceHudTitle { max-width: calc(100vw - 112px); }
   #spaceHudRoot[data-layer="galaxy"] #spaceHudTitle::after { content: "Pinch to explore a star"; }
+}
+@media (max-width: 560px) {
+  #spaceHudRoot { --resource-height: 68px; }
+  #spaceHudRoot .spaceHudResourceItem { grid-template-columns: minmax(0,1fr); text-align: center; gap: 2px; padding-inline: 1px; }
+  #spaceHudRoot .spaceHudResourceLabel { font-size: clamp(8px,2.25vw,10px); }
+  #spaceHudRoot .spaceHudResourceDelta { font-size: clamp(9px,2.56vw,10.5px); letter-spacing: -.035em; }
+  #spaceHudRoot .spaceHudResourceIcon { justify-self: center; }
+  #spaceHudRoot .spaceHudDarkMatterLabel { display: none; }
+  .game-container .game-logout-rail { top: 100px; }
 }

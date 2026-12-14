@@ -656,27 +656,6 @@ const HUD_STYLE = `
 }
 
 @media (max-width: 760px) {
-  #spaceHudResources {
-    max-width: calc(100vw - 24px);
-    flex-wrap: wrap;
-  }
-
-  .spaceHudResourceItem {
-    min-width: 94px;
-  }
-
-  /* Resources wrap to multiple rows on narrow screens; drop the account
-     resource tab and notification strip below them. */
-  #spaceHudDarkMatter {
-    top: 100px;
-  }
-
-  #spaceHudNotifications {
-    top: 132px;
-    left: 64px;
-    max-width: calc(100vw - 76px);
-  }
-
   #spaceHudSidebar {
     top: 112px;
     bottom: 132px;
