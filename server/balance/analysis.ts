@@ -126,6 +126,10 @@ export function cohort(runs: RecordedRun[]) {
     const galaxies = runs.map((r) => sampleAt(r, day));
     const seats = galaxies.flatMap((s) => s.factions);
     const samples = seats.map((s) => metrics(s, day));
+    const byStrategy = [...new Set(seats.map((s) => s.strategy).filter(Boolean))].map((strategy) => {
+      const group = samples.filter((_, i) => seats[i].strategy === strategy);
+      return { strategy, seats: group.length, stats: distribution(group) };
+    });
     const byActivity = [...new Set(seats.map((s) => s.activity))].map((activity) => {
       const group = samples.filter((_, i) => seats[i].activity === activity);
       return { activity, seats: group.length, stats: distribution(group) };
@@ -139,7 +143,7 @@ export function cohort(runs: RecordedRun[]) {
       activeWars: galaxies.reduce((n, s) => n + s.wars.length, 0),
       warsStarted: runs.reduce((n, r) => n + r.warStarts.filter((d) => d <= day).length, 0),
       claimedPct: spread(galaxies.map((s) => percent(s.owners.filter((id) => id >= 0).length, s.owners.length))),
-      stats: distribution(samples), byActivity: byActivity.length > 1 ? byActivity : [],
+      stats: distribution(samples), byStrategy, byActivity: byActivity.length > 1 ? byActivity : [],
     };
   });
   const seats = runs.flatMap((run) => run.summary.seats);

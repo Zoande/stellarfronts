@@ -1,3 +1,4 @@
+import { seatStrategy, type StrategyChoice, type Strategy } from "../game/active-policy";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { serialize, deserialize } from "node:v8";
@@ -16,6 +17,8 @@ export interface Experiment {
   stars: number;
   countries: number;
   activity: Activity;
+  strategy?: StrategyChoice;
+  strategyRotation?: number;
   rotation: number;
   profile: Profile;
   wars: boolean;
@@ -38,13 +41,13 @@ export function atomicWrite(file: string, value: string | Buffer) {
 }
 export function json(value: unknown) { return JSON.stringify(value, null, 2) + "\n"; }
 
-function initializeStats(activities: SeatActivity[]) {
+function initializeStats(activities: SeatActivity[], strategies: Strategy[]) {
   return {
     steps: 0, accepted: 0, rejected: 0, systemsChanged: 0, previousOwners: [] as number[],
     previousWarState: "", priorReportIds: [] as string[],
     intervals: {} as Record<string, { steps: number; days: number; ms: number }>,
     seats: activities.map((activity, id) => ({
-      id, activity, decisions: 0, visits: 0, accepted: 0, rejected: 0,
+      id, activity, strategy: strategies[id], decisions: 0, visits: 0, accepted: 0, rejected: 0,
       orders: {} as Record<string, number>, rejections: {} as Record<string, number>,
       unlocked: {} as Record<string, number>, depletedDays: {} as Record<string, number>,
       famineDays: 0, shortageDays: 0, firstOutpost: null as number | null,
@@ -64,7 +67,7 @@ export function sampleState(state: Readonly<GameState>, stats: Stats, day: numbe
       const seat = stats.seats[entry.id];
       const technology = state.factionTechnologies.find((t) => t.factionId === entry.id)!;
       return {
-        ...entry, activity: seat.activity, visits: seat.visits, decisions: seat.decisions,
+        ...entry, activity: seat.activity, strategy: seat.strategy, visits: seat.visits, decisions: seat.decisions,
         accepted: seat.accepted, rejected: seat.rejected, famineDays: seat.famineDays,
         depletedDays: seat.depletedDays, shortageDays: seat.shortageDays,
         tech: technology.activeTechId ?? null, unlocked: technology.completedTechIds,
@@ -137,7 +140,8 @@ export function runExperiment(request: RunRequest, onCheckpoint?: (day: number) 
   if (!restored) initial.state.aiSettings = { allowWarDeclarations: ex.wars };
   const activities = initial.state.factions.map((f) => seatActivity(ex.activity, f.id, ex.rotation));
   const distinct = [...new Set(activities)];
-  const stats = restored?.stats ?? initializeStats(activities);
+  const strategies = activities.map((_, id) => seatStrategy(id, ex.strategy, ex.strategyRotation));
+  const stats = restored?.stats ?? initializeStats(activities, strategies);
   const endMs = ex.gameDays * REAL_MS_PER_GAME_DAY;
   let nextSample = restored?.nextSample ?? ex.sampleGameDays;
   let nextCheckpoint = restored?.nextCheckpoint ?? ex.checkpointGameDays;
@@ -147,7 +151,7 @@ export function runExperiment(request: RunRequest, onCheckpoint?: (day: number) 
   const game = createHeadlessGame({
     checkpoint: initial, stepMs: REAL_DAY_MS, enableActiveAi: true, activeFactionIds: stats.seats.map(({ id }) => id),
     laboratory: {
-      profile: ex.profile, resume: !!restored,
+      profile: ex.profile, resume: !!restored, strategies,
       orderLimit: (id, nowMs) => {
         const window = decisionAt(activities[id], nowMs - EPOCH_MS);
         if (!window) return 0;

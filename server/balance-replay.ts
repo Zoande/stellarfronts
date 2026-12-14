@@ -1,3 +1,4 @@
+import { seatStrategy } from "./game/active-policy";
 /** Replay a short interval on a populated synthetic fixture for profiling and
  * equivalence checks. Never resume the source batch, even on the same revision. */
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -32,7 +33,9 @@ const distinct = [...new Set(activities)];
 const orders: unknown[] = [];
 const game = createHeadlessGame({
   checkpoint, stepMs: REAL_DAY_MS, enableActiveAi: true,
-  laboratory: { profile: ex.profile, resume: true, orderLimit: (id, nowMs) =>
+  laboratory: { profile: ex.profile, resume: true,
+    strategies: activities.map((_, id) => seatStrategy(id, ex.strategy, ex.strategyRotation)),
+    orderLimit: (id, nowMs) =>
     decisionAt(activities[id], nowMs - EPOCH_MS)?.commands ?? 0 },
   onAiAction: ({ factionId, action, outcome }) => orders.push([game.now(), factionId, action, outcome.ok]),
 });

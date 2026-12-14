@@ -1,3 +1,4 @@
+import { STRATEGIES } from "./game/active-policy";
 import { fork } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -24,6 +25,7 @@ function parse() {
     out: { type: "string" }, seeds: { type: "string", default: "42" }, workers: { type: "string", default: "1" },
     stars: { type: "string", default: "80" }, countries: { type: "string", default: "6" },
     profile: { type: "string", default: "sweep" }, activity: { type: "string", default: "regular" },
+    strategy: { type: "string", default: "mixed" }, "strategy-rotation": { type: "string", default: "0" },
     wars: { type: "string", default: "true" }, rotation: { type: "string", default: "0" },
     "real-days": { type: "string" }, "game-days": { type: "string" },
     "sample-game-days": { type: "string", default: "360" }, "checkpoint-game-days": { type: "string", default: "3600" },
@@ -32,6 +34,7 @@ function parse() {
   if (values.help) {
     console.log("npm run balance:run -- --out DIR --real-days 14 --seeds 11,12 --workers 2 [--game-days N instead of --real-days N]");
     console.log("Profiles", PROFILES.join(", "), " | Activities", ACTIVITIES.join(", "));
+    console.log("--strategy mixed or", STRATEGIES.join(", "), " | --strategy-rotation 0");
     console.log("Other options --stars 80 --countries 6 --wars true --rotation 0 --sample-game-days 360 --checkpoint-game-days 3600 --resume");
     process.exit(0);
   }
@@ -46,6 +49,8 @@ function parse() {
   const experiments: Experiment[] = seeds.map((seed) => ({
     seed, stars, countries: integer("--countries", values.countries, 2, stars), gameDays,
     profile: member(PROFILES, values.profile), activity: member(ACTIVITIES, values.activity),
+    strategy: member(["mixed", ...STRATEGIES] as const, values.strategy),
+    strategyRotation: integer("--strategy-rotation", values["strategy-rotation"], 0),
     wars: member(["true", "false"], values.wars) === "true", rotation: integer("--rotation", values.rotation, 0),
     sampleGameDays: integer("--sample-game-days", values["sample-game-days"]),
     checkpointGameDays: integer("--checkpoint-game-days", values["checkpoint-game-days"]),

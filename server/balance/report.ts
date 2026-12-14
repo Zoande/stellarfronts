@@ -23,7 +23,7 @@ export function markdown(report: Analysis) {
     const { settings: s, seeds, totals, timeSeries } = group;
     const final = timeSeries.at(-1)!;
     lines.push("## " + safe(group.label), "",
-      `Revision \`${group.source.slice(0, 10)}\` · ${s.profile} · ${s.activity} · rotation ${s.rotation} · wars ${s.wars ? "on" : "off"} · ${s.stars} requested systems · ${s.countries} countries per galaxy. Seeds ${seeds.join(", ")}.`, "",
+      `Revision \`${group.source.slice(0, 10)}\` · ${s.profile} · ${s.activity} · rotation ${s.rotation} · strategy ${s.strategy ?? "original"} (rotation ${s.strategyRotation ?? 0}) · wars ${s.wars ? "on" : "off"} · ${s.stars} requested systems · ${s.countries} countries per galaxy. Seeds ${seeds.join(", ")}.`, "",
       "| Day | Systems | Colonies | Population (B) | Tech | Warships | Shortage | Famine | Wars |",
       "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
     for (const row of timeSeries) {
@@ -43,6 +43,15 @@ export function markdown(report: Analysis) {
         lines.push(`| ${a.activity} | ${a.seats} | ${number(m.systems.median)} | ${number(m.tech.median)} | ${number(m.navy.median)} | ${pct(m.shortagePct.median)} | ${pct(m.faminePct.median)} |`);
       }
       lines.push("", "Rotate the same seeds before attributing these differences to activity alone.", "");
+    }
+    if (final.byStrategy.length > 1) {
+      lines.push("| Strategy | Countries | Systems | Colonies | Tech | Warships | Shortage |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |");
+      for (const a of final.byStrategy) {
+        const m = a.stats;
+        lines.push(`| ${a.strategy} | ${a.seats} | ${number(m.systems.median)} | ${number(m.colonies.median)} | ${number(m.tech.median)} | ${number(m.navy.median)} | ${pct(m.shortagePct.median)} |`);
+      }
+      lines.push("", "Rotate strategies independently of visits before attributing results to a particular strategy.", "");
     }
     const rejections = Object.entries(group.rejected).sort((a, b) => b[1] - a[1]).slice(0, 5);
     if (rejections.length) lines.push("Most frequent rejections", "", ...rejections.map(([why, n]) => `- ${n} × ${safe(why)}`), "");

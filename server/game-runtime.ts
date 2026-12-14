@@ -3668,6 +3668,8 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
       : mode === "passive"
       ? passiveEpisodes[factionId] = createPassiveEpisode(observation, membership ? accountId : null, lastActivityAt, realNow)
       : episodes[factionId] = createCaretakerEpisode(observation, accountId, lastActivityAt, realNow));
+    const strategy = options.laboratory?.strategies?.[factionId];
+    if (mode === "active" && !previous && strategy) activeEpisodes[factionId].strategy = strategy;
     if (!previous && handoff && handoff.accountId === accountId) {
       episode.queuedShips = handoff.queuedShips; episode.reinforcements = handoff.reinforcements; episode.repairOrders = handoff.repairOrders;
       if ("nextDevelopmentYear" in episode && "nextDevelopmentYear" in handoff) {

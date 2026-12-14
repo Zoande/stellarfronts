@@ -60,6 +60,7 @@ export interface GameCheckpoint {
 }
 /** Optional batch-only execution policy. The network server never sets it. */
 export interface LaboratoryPolicy {
+  strategies?: readonly import("./active-policy").Strategy[];
   profile: import("../balance/schedule").Profile;
   /** Receives only a country ID and the synthetic time, never the state. */
   orderLimit: (factionId: number, nowMs: number) => number;
