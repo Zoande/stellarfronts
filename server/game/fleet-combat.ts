@@ -2172,11 +2172,20 @@ function incrementFleetBattleMetric(ctx: RuntimeContext, fleetId: string | null 
   snapshot[metric] = (snapshot[metric] ?? 0) + amount;
 }
 
+// A readiness timestamp is a cooldown, never a bank of unused turns.
+// Preserve fractional timing within this substep. Ships that re-enter contact
+// after a gap start at the moment of contact, just like fresh reinforcements.
+function firstLaunchYear(ready: number | undefined, now: number, stepHours: number): number {
+  return ready !== undefined && Number.isFinite(ready) && ready >= now - stepHours / GAME_HOURS_PER_YEAR
+    ? ready : now;
+}
+
 export function fireFleetWeaponsAtTarget(
   ctx: RuntimeContext,
   actor: Extract<ContinuousCombatActor, { kind: "fleet" }>,
   target: ContinuousCombatActor,
   shipsById: Map<string, GameShip>,
+  stepHours = 0,
 ): { shipsChanged: boolean; starbasesChanged: boolean; contactsChanged: boolean; factionEconomiesChanged: boolean } {
   const shipsChanged = false;
   const starbasesChanged = false;
@@ -2208,7 +2217,7 @@ export function fireFleetWeaponsAtTarget(
         ship.weaponReadyAtYears[cooldownKey] = Math.max(ship.weaponReadyAtYears[cooldownKey] ?? 0, ctx.state.clock.year);
         continue;
       }
-      let launchYear = ship.weaponReadyAtYears[cooldownKey] ?? ctx.state.clock.year;
+      let launchYear = firstLaunchYear(ship.weaponReadyAtYears[cooldownKey], ctx.state.clock.year, stepHours);
       const cooldownYears = getWeaponCooldownHours(mount) * command.cooldownMultiplier / GAME_HOURS_PER_YEAR;
       while (launchYear <= ctx.state.clock.year + 1e-10) {
         for (let barrel = 0; barrel < Math.max(1, Math.round(mount.barrels)); barrel += 1) {
@@ -2248,6 +2257,7 @@ export function fireStarbaseWeaponsAtTarget(
   actor: Extract<ContinuousCombatActor, { kind: "starbase" }>,
   target: ContinuousCombatActor,
   shipsById: Map<string, GameShip>,
+  stepHours = 0,
 ): { shipsChanged: boolean; contactsChanged: boolean } {
   const shipsChanged = false;
   let contactsChanged = false;
@@ -2262,7 +2272,7 @@ export function fireStarbaseWeaponsAtTarget(
       actor.starbase.weaponReadyAtYears[cooldownKey] = Math.max(actor.starbase.weaponReadyAtYears[cooldownKey] ?? 0, ctx.state.clock.year);
       continue;
     }
-    let launchYear = actor.starbase.weaponReadyAtYears[cooldownKey] ?? ctx.state.clock.year;
+    let launchYear = firstLaunchYear(actor.starbase.weaponReadyAtYears[cooldownKey], ctx.state.clock.year, stepHours);
     const cooldownYears = getWeaponCooldownHours(mount) / GAME_HOURS_PER_YEAR;
     while (launchYear <= ctx.state.clock.year + 1e-10) {
       for (let barrel = 0; barrel < Math.max(1, Math.round(mount.barrels)); barrel += 1) {
@@ -2291,12 +2301,16 @@ export function processCombatProjectiles(
     .filter((projectile) => projectile.status === "inFlight" && projectile.impactYear <= ctx.state.clock.year + 1e-10)
     .sort((a, b) => a.impactYear - b.impactYear || a.id.localeCompare(b.id));
 
+  // Index only when a counter actually needs a lookup. Keep live object
+  // references because a hit can invalidate a later event in this same pass.
+  let byId: Map<string, ServerCombatProjectile> | undefined;
   for (const projectile of due) {
     if (projectile.status !== "inFlight") continue;
     contactsChanged = true;
     if (projectile.targetProjectileId) {
-      const targetProjectile = ctx.state.combatProjectiles.find((candidate) => candidate.id === projectile.targetProjectileId && candidate.status === "inFlight");
-      if (targetProjectile && projectile.lockedHit) {
+      byId ??= new Map(ctx.state.combatProjectiles.map((entry) => [entry.id, entry]));
+      const targetProjectile = byId.get(projectile.targetProjectileId);
+      if (targetProjectile?.status === "inFlight" && projectile.lockedHit) {
         targetProjectile.hp = Math.max(0, targetProjectile.hp - projectile.damage);
         if (targetProjectile.hp <= 0) {
           targetProjectile.status = "intercepted";
@@ -2483,7 +2497,7 @@ function processContinuousFleetCombatStep(
       actor.fleet.currentTargetId = target?.id ?? null;
       actor.fleet.currentTargetKind = target?.kind ?? null;
       if (!target || (!inbound && !actorIsInFleetWeaponRange(actor, target))) continue;
-      const result = fireFleetWeaponsAtTarget(ctx, actor, target, shipsById);
+      const result = fireFleetWeaponsAtTarget(ctx, actor, target, shipsById, elapsedGameHours);
       shipsChanged ||= result.shipsChanged;
       starbasesChanged ||= result.starbasesChanged;
       factionEconomiesChanged ||= result.factionEconomiesChanged;
@@ -2497,7 +2511,7 @@ function processContinuousFleetCombatStep(
     if (actor.ownerId !== actor.starbase.ownerId || actor.starbase.hull <= 0) continue;
     const target = selectStarbaseCombatTarget(ctx, actor, systems.get(actor.starId)!, shipsById);
     if (!target) continue;
-    const result = fireStarbaseWeaponsAtTarget(ctx, actor, target, shipsById);
+    const result = fireStarbaseWeaponsAtTarget(ctx, actor, target, shipsById, elapsedGameHours);
     shipsChanged ||= result.shipsChanged;
     combatContactsChanged ||= result.contactsChanged;
   }

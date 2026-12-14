@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createGameCore } from "../game-runtime";
 import { createHeadlessGame, createMemoryAuth, stateDigest } from "../game/headless-game";
-import { processContinuousFleetCombat, applyFleetSoftSeparation } from "../game/fleet-combat";
+import { buildContinuousCombatActors, fireFleetWeaponsAtTarget, fireStarbaseWeaponsAtTarget, processContinuousFleetCombat, applyFleetSoftSeparation } from "../game/fleet-combat";
 import { GAME_HOURS_PER_YEAR } from "../../src/game/GameTime";
 import { prepareScenario } from "../game/simulation-scenarios";
 
@@ -71,4 +71,36 @@ test("a missing fleet is handled by travel and does not keep combat substeps ali
   assert.deepEqual(fastEffects, slowEffects);
   assert.equal(stateDigest(fast.context.state), stateDigest(slow.context.state));
   assert.ok(skipped > 20);
+});
+
+test("returning after years without contact grants exactly the same turn as a freshly ready fleet", () => {
+  const saved = prepareScenario("combat-repair", { worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 } });
+  const run = (age: number) => {
+    const ctx = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: structuredClone(saved.state) }).context;
+    const now = ctx.state.clock.year;
+    const ships = new Map(ctx.state.ships.map((ship) => [ship.id, ship]));
+    const actors = buildContinuousCombatActors(ctx, ships);
+    const fleet = actors.find((actor) => actor.ownerId === 0 && actor.kind === "fleet" && actor.maxWeaponRange > 0);
+    const target = actors.find((actor) => actor.ownerId === 1 && actor.kind === "fleet" && actor.maxWeaponRange > 0);
+    const base = actors.find((actor) => actor.ownerId === 0 && actor.kind === "starbase");
+    assert.ok(fleet?.kind === "fleet" && base?.kind === "starbase" && target?.kind === "fleet");
+    for (const actor of [fleet, base]) {
+      target.position = { ...actor.position, x: actor.position.x + actor.radius + target.radius + 25 };
+      const fire = () => actor.kind === "fleet" ? fireFleetWeaponsAtTarget(ctx, actor, target, ships)
+        : fireStarbaseWeaponsAtTarget(ctx, actor, target, ships);
+      // First call discovers the exact mount keys for this design.
+      assert.ok(fire().contactsChanged);
+      const systems = actor.kind === "fleet" ? actor.fleet.shipIds.map((id) => ships.get(id)!) : [actor.starbase];
+      for (const unit of systems) for (const key of Object.keys(unit.weaponReadyAtYears ?? {})) {
+        unit.weaponReadyAtYears![key] = now - age;
+      }
+      const before = ctx.state.combatProjectiles.length;
+      assert.ok(fire().contactsChanged);
+      assert.ok(ctx.state.combatProjectiles.length > before);
+      assert.ok(ctx.state.combatProjectiles.every((p) => p.launchYear >= now));
+      assert.ok(!fire().contactsChanged);
+    }
+    return stateDigest(ctx.state);
+  };
+  assert.equal(run(0), run(30));
 });
