@@ -121,12 +121,25 @@ function interpolate(value: number, fromMin: number, fromMax: number, toMin: num
   return toMin + (toMax - toMin) * fraction;
 }
 
+// Support is the point at which a world can no longer absorb new arrivals.
+// Births continue above it. At 105% population grows at ~7% of the base rate,
+// at 110% at <1%. A large catch-up step must respect the same outer bound.
+export const MAX_NATURAL_OVERFLOW = 0.15;
+
 export function calculatePopulationCapacityMultiplier(capacityPressure: number): number {
   const pressure = Math.max(0, Number(capacityPressure) || 0);
   if (pressure <= 0.5) return 1.3;
   if (pressure <= 0.75) return interpolate(pressure, 0.5, 0.75, 1.3, 1);
   if (pressure <= 0.9) return interpolate(pressure, 0.75, 0.9, 1, 0.7);
-  return interpolate(pressure, 0.9, 1, 0.7, 0);
+  if (pressure < 1) return interpolate(pressure, 0.9, 1, 0.7, 0.25);
+  if (pressure >= 1 + MAX_NATURAL_OVERFLOW) return 0;
+  return 0.25 * (1 - (pressure - 1) / MAX_NATURAL_OVERFLOW) ** 3;
+}
+
+/** Crowding makes a less attractive destination worthwhile even for a
+ * worker with a job. A 5% overshoot offsets 10 points of attraction. */
+export function migrationPressure(population: number, capacity: number): number {
+  return clamp((population - capacity) / Math.max(1, capacity) * 200, 0, 30);
 }
 
 /** Modest spare capacity lets a new settlement grow beyond its founders
@@ -139,7 +152,8 @@ export function developedPopulationSupport(housing: number, jobs: number, housin
 }
 
 export function remainingGrowth(capacity: number, population: number, expected: number): number {
-  return Math.min(Math.max(0, Math.floor(capacity - population)), Math.max(0, Math.round(expected)));
+  const headroom = capacity + Math.floor(capacity * MAX_NATURAL_OVERFLOW) - population;
+  return Math.min(Math.max(0, Math.floor(headroom)), Math.max(0, Math.round(expected)));
 }
 
 export function calculateWeeklyNaturalGrowthRate(

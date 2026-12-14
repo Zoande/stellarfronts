@@ -4,7 +4,7 @@ import {
   sumSpeciesPopulation,
 } from "../../src/data/Economy";
 import type { JobClass, JobKind, PlanetState, PopGroup, SpeciesPopulation } from "../../src/data/Economy";
-import { MIN_HABITED_POPULATION } from "../../src/data/Population";
+import { MIN_HABITED_POPULATION, migrationPressure } from "../../src/data/Population";
 import { canRightsWorkJob } from "../../src/data/Species";
 import type { SpeciesId } from "../../src/data/Species";
 import {
@@ -40,6 +40,7 @@ interface MigrationProfile {
   planet: PlanetState;
   ownerId: number;
   attractiveness: number;
+  pressure: number;
   intakeRemaining: number;
   vacancies: Record<JobClass, number>;
 }
@@ -133,6 +134,7 @@ function createProfiles(ctx: RuntimeContext): MigrationProfile[] {
         planet,
         ownerId,
         attractiveness: planet.economy.migration.attractiveness,
+        pressure: migrationPressure(planet.population, planet.economy.populationGrowth.capacity),
         intakeRemaining: Math.min(planet.economy.migration.monthlyIntakeCapacity, Math.max(0, planet.economy.populationGrowth.capacity - planet.population)),
         vacancies: calculateVacancies(planet),
       };
@@ -227,7 +229,7 @@ function buildEdges(
     }
     for (const target of targets) {
       if (target.index === cohort.source.index || target.intakeRemaining <= 0) continue;
-      const improvement = target.attractiveness - cohort.source.attractiveness;
+      const improvement = target.attractiveness - cohort.source.attractiveness + cohort.source.pressure;
       if (cohort.job !== "unemployed" && improvement < getThreshold(cohort)) continue;
       const distanceWeight = getMigrationDistanceMultiplier(distances, target.planet.starId);
       if (distanceWeight <= 0 || !isRelationEligible(ctx, cohort, target)) continue;
@@ -249,7 +251,7 @@ function buildEdges(
         target.vacancies[b] - target.vacancies[a] || a.localeCompare(b)
       ))[0];
       const attractionWeight = cohort.job === "unemployed"
-        ? Math.max(1, target.attractiveness)
+        ? Math.max(1, target.attractiveness) * (1 + cohort.source.pressure / 10)
         : Math.max(1, improvement - getThreshold(cohort) + 1);
       edges.push({
         cohort,
@@ -351,8 +353,12 @@ export function processMonthlyMigration(ctx: RuntimeContext, monthIndex: number)
             budget,
           );
           for (const allocation of accepted) {
-            addFlow(allocation.item.edge.cohort, target, vacancyClass, allocation.amount);
-            movedThisPass += allocation.amount;
+            // Several species from the same planet may share the last
+            // source allowance. Recheck it after each simultaneous award.
+            const cohort = allocation.item.edge.cohort;
+            const flow = Math.min(allocation.amount, sourceRemaining.get(cohort.source.index) ?? 0);
+            addFlow(cohort, target, vacancyClass, flow);
+            movedThisPass += flow;
           }
         }
       }

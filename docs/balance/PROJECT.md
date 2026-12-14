@@ -6,7 +6,7 @@ Develop a long-running, open-ended galaxy through reproducible experiments with 
 
 - A regular player can maintain a thriving empire with three or four check-ins per real day. Model competitive play with about eight check-ins and longer planning sessions. Include overnight absence and measure the remaining benefit of constant attention.
 - Early defensive platforms offer strong value for cost. As industry and technology mature, mobile fleets overtake them. Measure actual outcomes, economic cost and the time needed to replace losses.
-- Planetary capacity responds to jobs, housing, supply and local conditions. Better buildings can sustain more people. Test migration, recovery and saturation over centuries.
+- Planetary capacity responds to jobs, housing, supply and local conditions. Better buildings can sustain more people. Growth can exceed capacity and crowding encourages migration within an empire and across borders where rights and treaties permit. Test migration, recovery and saturation over centuries.
 - Make most major gameplay unlocks usable by day 30. A shorter tree is preferable to padding out the remaining weeks.
 - Reward expansion and good planning. Test several viable strategies. A sufficiently large successful empire should be able to handle exceptional challenges independently.
 - Keep ordinary controllers on restricted observations, ordinary commands, normal costs and bounded decisions. Preserve human handoff and server war settings. The galaxy has no formal victory condition.

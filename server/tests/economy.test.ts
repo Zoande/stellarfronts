@@ -258,7 +258,7 @@ test("population growth increases managed planets under capacity", () => {
   assert.ok(next.population > planet.population);
 });
 
-test("a loss of housing stops growth without deleting current residents", () => {
+test("a loss of housing slows growth without deleting current residents", () => {
   const planet = createHabitedPlanet();
   const baseline = recalculatePlanetStateEconomy(planet, DEFAULT_LIMITS);
   const cramped = recalculatePlanetStateEconomy({
@@ -269,8 +269,9 @@ test("a loss of housing stops growth without deleting current residents", () => 
     },
   }, DEFAULT_LIMITS);
 
-  assert.equal(cramped.economy.populationGrowth.netPerWeek, 0);
-  assert.equal(applyPopulationGrowth(cramped, DEFAULT_LIMITS, 52).population, planet.population);
+  assert.ok(cramped.economy.populationGrowth.capacityPressure > 1);
+  assert.ok(cramped.economy.populationGrowth.netPerWeek > 0);
+  assert.ok(applyPopulationGrowth(cramped, DEFAULT_LIMITS, 52).population > planet.population);
   assert.ok(cramped.economy.populationGrowth.netPerWeek < baseline.economy.populationGrowth.netPerWeek);
 });
 

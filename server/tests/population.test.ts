@@ -5,6 +5,7 @@ import {
   calculateFamineProjection,
   calculateFoodSupplyGrowthMultiplier,
   developedPopulationSupport,
+  MAX_NATURAL_OVERFLOW,
   calculateMigrationAttractiveness,
   calculateMigrationIntakeCapacity,
   calculatePopulationCapacityMultiplier,
@@ -41,7 +42,10 @@ test("population pressure curve matches all authored anchors", () => {
   assert.equal(calculatePopulationCapacityMultiplier(0.75), 1);
   assert.equal(calculatePopulationCapacityMultiplier(0.9), 0.7);
   assert.ok(calculatePopulationCapacityMultiplier(0.99) > 0);
-  for (const pressure of [1, 1.5, 2, 3]) assert.equal(calculatePopulationCapacityMultiplier(pressure), 0);
+  assert.equal(calculatePopulationCapacityMultiplier(1), 0.25);
+  assert.ok(calculatePopulationCapacityMultiplier(1.05) > calculatePopulationCapacityMultiplier(1.10));
+  assert.ok(calculatePopulationCapacityMultiplier(1.10) > 0);
+  for (const pressure of [1 + MAX_NATURAL_OVERFLOW, 1.5, 2, 3]) assert.equal(calculatePopulationCapacityMultiplier(pressure), 0);
 });
 
 test("food shortages taper births before famine and resupply restores growth without changing species totals", () => {
@@ -419,7 +423,8 @@ test("developed job levels raise a labor-limited planet's capacity while unbuilt
 test("large growth steps respect the limit and lost infrastructure never removes residents", () => {
   const planet = migrationContext().state.planetStates.find((p) => p.id === "target")!;
   const grown = applyPopulationGrowthFraction(planet, undefined, 1_000_000);
-  assert.equal(grown.population, grown.economy.populationGrowth.capacity);
+  const capacity = grown.economy.populationGrowth.capacity;
+  assert.equal(grown.population, capacity + Math.floor(capacity * MAX_NATURAL_OVERFLOW));
   assert.equal(sumSpeciesPopulation(grown.speciesPopulations), grown.population);
   assert.equal(grown.economy.populationGrowth.netPerWeek, 0);
   assert.equal(grown.economy.migration.monthlyIntakeCapacity, 0);
@@ -441,4 +446,56 @@ test("migration respects the remaining capacity of a nearly full destination", (
   const moved = ctx.state.planetStates.find((p) => p.id === "target")!;
   assert.equal(moved.populationMigration.inbound, 173);
   assert.equal(moved.population, target.economy.populationGrowth.capacity);
+});
+
+test("ordinary births cross the support line, with low growth and no new intake above it", () => {
+  const planet = migrationContext().state.planetStates.find((p) => p.id === "target")!;
+  const capacity = planet.economy.populationGrowth.capacity;
+  const population = capacity - 1;
+  const start = recalculatePlanetStateEconomy({
+    ...planet, population, speciesPopulations: [{ speciesId: "human", population }],
+  });
+  const result = applyPopulationGrowth(start, undefined, 60);
+  assert.ok(result.population > capacity);
+  assert.ok(result.population < 1.01 * capacity);
+  assert.equal(result.economy.migration.monthlyIntakeCapacity, 0);
+  assert.ok(result.economy.populationGrowth.netPerWeek > 0);
+  assert.ok(result.economy.populationGrowth.netPerWeek < start.economy.populationGrowth.netPerWeek);
+  assert.equal(sumSpeciesPopulation(result.speciesPopulations), result.population);
+});
+
+test("crowding encourages housed workers to move locally and under a pact, preserving migration law", () => {
+  function run(pressure: number, border: "own" | "pact" | "closed" | "war" | "restricted") {
+    const ctx = border === "own" ? migrationContext() : foreignMigrationContext(border !== "closed", border === "war");
+    const [source, target] = ctx.state.planetStates;
+    if (border === "restricted") ctx.state.speciesRights[1].rightsBySpeciesId.human.migration = "internalOnly";
+    source.economy.populationGrowth.capacity = Math.floor(source.population / pressure);
+    source.economy.popGroups = [{ ...source.economy.popGroups[0], population: source.population, job: "farmer", class: "lower" }];
+    source.economy.migration.attractiveness = 70;
+    target.economy.migration.attractiveness = 70;
+    const before = source.population + target.population;
+    processMonthlyMigration(ctx, 1);
+    const [from, to] = ctx.state.planetStates;
+    assert.equal(from.population + to.population, before);
+    assert.equal(from.populationMigration.outbound, to.populationMigration.inbound);
+    return to.populationMigration.inbound;
+  }
+  for (const border of ["own", "pact"] as const) {
+    assert.equal(run(1, border), 0);
+    assert.ok(run(1.06, border) > 0);
+  }
+  for (const border of ["closed", "war", "restricted"] as const) assert.equal(run(1.2, border), 0);
+});
+
+test("simultaneous outbound awards for several species cannot empty the last settlement", () => {
+  const ctx = migrationContext();
+  const [source] = ctx.state.planetStates;
+  source.population = 1_000_100;
+  source.speciesPopulations = ["human", "alien"].map((speciesId) => ({ speciesId, population: source.population / 2 }));
+  source.economy.popGroups = source.speciesPopulations.map((group) => ({
+    ...source.economy.popGroups[0], ...group, job: "unemployed", class: "lower",
+  }));
+  processMonthlyMigration(ctx, 1);
+  assert.equal(ctx.state.planetStates[0].population, 1_000_000);
+  assert.equal(ctx.state.planetStates[1].populationMigration.inbound, 100);
 });

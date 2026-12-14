@@ -1,3 +1,4 @@
+import { MAX_NATURAL_OVERFLOW } from "../data/Population";
 import { celestialArt } from "./CelestialArt";
 import type { CelestialObjectDetails, DistrictCounts, DistrictKind, PlanetType } from "../data/StarMap";
 import {
@@ -3711,8 +3712,8 @@ export class CelestialObjectPanel {
     if ((factors.foodSupplyMultiplier ?? 1) === 0) return "Restore the empire’s food supply to resume growth.";
     const expand = support.housingLimit < support.employmentLimit
       ? "Build housing or add a city district" : "Create jobs by building districts or upgrading workplaces";
-    if (planet.population > capacity) return `Residents stay when capacity falls. ${expand} to resume growth.`;
-    if (planet.population === capacity) return `At capacity. ${expand} to resume growth.`;
+    if (planet.population > capacity) return `${this.formatPeople(planet.population - capacity)} above capacity. Residents seek open jobs on other worlds, including treaty partners where rights permit. ${expand} to relieve crowding.`;
+    if (planet.population === capacity) return `At capacity. Births continue while immigration pauses. ${expand} to support more residents.`;
     return `${expand} to support more residents.`;
   }
 
@@ -3721,7 +3722,7 @@ export class CelestialObjectPanel {
     const minuteGrowth = weeklyToRealMinute(growth.netPerWeek);
     return `
       <div class="coTooltipTitle">Population Growth</div>
-      <p>Growth slows near capacity and stops at the limit. ${this.populationAdvice(planetState)}</p>
+      <p>Births slow as the planet fills and taper off at ${Math.round(100 * (1 + MAX_NATURAL_OVERFLOW))}% of capacity. ${this.populationAdvice(planetState)}</p>
       <div class="coTooltipGrid">
         ${this.renderTooltipGridItem("Residents", this.formatPeople(planetState.population))}
         ${this.renderTooltipGridItem("Capacity", this.formatPeople(growth.capacity))}
