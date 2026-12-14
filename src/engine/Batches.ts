@@ -250,9 +250,23 @@ export class Batches {
     }
     draw(this.stroke,this.pipes.strokes,f.lines.length);
     this.drawModels(pass,shadow);
-    // The disk attenuates ships and moons behind it without punching an
-    // opaque hole in the scene depth used by all the other effects.
-    for(const i of this.rings)draw(this.body,this.pipes.rings,1,i);
+    // Composite the transparent layers in the same far-to-near order
+    // as the surfaces. Batch adjacent atmospheres between ringed planets.
+    for(let i=0,ring=0;i<this.order.length;){
+      if(this.order[i]){ i++; continue; } // Star
+      if(i===this.rings[ring]){
+        draw(this.body,this.pipes.farRings,1,i);
+        draw(this.body,this.pipes.atmospheres,1,i);
+        draw(this.body,this.pipes.rings,1,i);
+        ring++;
+        i++;
+      }else{
+        let end=i+1;
+        while(end<this.order.length && !this.order[end] && end!==this.rings[ring])end++;
+        draw(this.body,this.pipes.atmospheres,end-i,i);
+        i=end;
+      }
+    }
     if(this.debris.length){
       // A 45-degree sector, 128 radial lanes × 64 cells per detail layer.
       const grains=128*64*f.settings.detail;

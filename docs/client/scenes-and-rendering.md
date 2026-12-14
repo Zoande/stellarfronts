@@ -91,8 +91,9 @@ bodies, meshes, lights, strokes and effects.
   of the star remains visible to a surface, ring or hull. Nearby ships also receive
   light reflected from the day side of a planet. WebGL 2 approximates disk overlap.
 - [Rings](../../src/engine/shaders/ring.wgsl) have a finite thickness. Each ray can
-  pass through two arcs of dust. The renderer integrates their density after the
-  opaque surfaces, keeping ships visible through gaps. On WebGPU at Medium or higher,
+  pass through two arcs of dust. WebGPU draws the far arc, the atmospheric
+  glow, then the near arc over the solid scene. Each layer checks for a
+  closer ship or surface. On WebGPU at Medium or higher,
   [individual fragments](../../src/engine/shaders/debris.wgsl) resolve near the camera.
   Each ring draws only the nearest eighth of each orbit. Larger pieces get rotating
   facets and chipped surfaces. Reduced motion freezes the dust and debris.

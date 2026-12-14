@@ -100,7 +100,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     fragment:{ module, entryPoint:fs, targets:[{ format:target, blend:alpha ? blend : undefined }] },
     depthStencil,
   });
-  const [background,galaxy,paintDisk,diskMip,paintHorizon,clouds,volume,integrateVolume,stars,planets,rings,debrisLayer,mesh,shadow,strokes,sprites,shields,apertures,bright,down,up,final] = await Promise.all([
+  const [background,galaxy,paintDisk,diskMip,paintHorizon,clouds,volume,integrateVolume,stars,planets,atmospheres,farRings,rings,debrisLayer,mesh,shadow,strokes,sprites,shields,apertures,bright,down,up,final] = await Promise.all([
     pipeline(base,cosmos,"skyVertex","skyFragment",transparent),
     pipeline(blur,cosmos,"skyVertex","galaxyFragment",transparent),
     pipeline(base,cosmos,"diskVertex","paintDisk",undefined,false,"rgba8unorm"),
@@ -111,6 +111,8 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     pipeline(cloudsAndDust,cosmos,"skyVertex","integrateVolume",transparent,true),
     pipeline(stream,solar,"bodyVertex","starFragment",opaque,true),
     pipeline(stream,worlds,"bodyVertex","planetFragment",opaque,true),
+    pipeline(stream,worlds,"bodyVertex","atmosphereFragment",transparent,true),
+    pipeline(stream,worlds,"bodyVertex","farRingFragment",transparent,true),
     pipeline(stream,worlds,"bodyVertex","ringFragment",transparent,true),
     pipeline(stream,worlds,"debrisVertex","debrisFragment",opaque,true),
     pipeline(lit,surfaces,"modelVertex","modelFragment",opaque),
@@ -131,7 +133,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   const linear: GPUSamplerDescriptor = { magFilter:"linear", minFilter:"linear" };
   return {
     global, storage, shadows, filter, output,
-    background, galaxy, paintDisk, diskMip, paintHorizon, clouds, volume, integrateVolume, stars, planets, rings, debris:debrisLayer, mesh, shadow, strokes, sprites, shields, apertures, bright, down, up, final,
+    background, galaxy, paintDisk, diskMip, paintHorizon, clouds, volume, integrateVolume, stars, planets, atmospheres, farRings, rings, debris:debrisLayer, mesh, shadow, strokes, sprites, shields, apertures, bright, down, up, final,
     device, format, noise:makeNoise(device),
     clamp:device.createSampler(linear),
     trilinear:device.createSampler({...linear,mipmapFilter:"linear"}),

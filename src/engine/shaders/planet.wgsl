@@ -466,7 +466,9 @@ fn aurora(b: Body, offset: vec3f, d: f32, ray: vec3f, light: vec3f, px: f32) -> 
   return glow*(.295+.576*sq(d))*night*activity*(1.-minHeight);
 }
 
-@fragment fn planetFragment(input: BodyOut) -> SpherePixel {
+// The cloud tops and rock stop a ray. Beyond the limb, haze can tint
+// a more distant object but must never become part of the depth buffer.
+fn planetPixel(input: BodyOut, exterior: bool) -> SpherePixel {
   let b = bodies[input.index];
   let ray = screenRay(input.pos.xy);
   let pos = b.center.xyz/b.center.w;
@@ -474,6 +476,7 @@ fn aurora(b: Body, offset: vec3f, d: f32, ray: vec3f, light: vec3f, px: f32) -> 
   if (centerDist<0.) { discard; }
   let offset = ray*centerDist-pos;
   let d = length(offset);
+  if ((d>=1.)!=exterior) { discard; }
   let depth = centerDist-sqrt(max(0.,1.-sq(d)));
   let light = normalize(g.sun.xyz-b.center.xyz);
   let px = max(.5,frequencyScale(b));
@@ -496,6 +499,13 @@ fn aurora(b: Body, offset: vec3f, d: f32, ray: vec3f, light: vec3f, px: f32) -> 
     result += vec4f(curtains,(1.-result.w)*min(.191,length(curtains)));
   }
   if (result.w < .0001) { discard; }
-  if (result.w<.14) { return SpherePixel(result*b.data.w,0.); }
   return fadeBody(result,depth,ray,b);
+}
+
+@fragment fn planetFragment(input: BodyOut) -> SpherePixel {
+  return planetPixel(input,false);
+}
+
+@fragment fn atmosphereFragment(input: BodyOut) -> SpherePixel {
+  return planetPixel(input,true);
 }

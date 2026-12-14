@@ -54,7 +54,7 @@ fn ringChord(b: Body, ray: vec3f, pos: vec3f, lo: f32, hi: f32, halfWidth: f32) 
   return vec4f(rgb,1.)*opacity;
 }
 
-@fragment fn ringFragment(input: BodyOut) -> SpherePixel {
+fn ringSide(input: BodyOut, far: bool) -> SpherePixel {
   let b = bodies[input.index];
   let ray = screenRay(input.pos.xy);
   let pos = b.center.xyz/b.center.w;
@@ -75,18 +75,21 @@ fn ringChord(b: Body, ray: vec3f, pos: vec3f, lo: f32, hi: f32, halfWidth: f32) 
   let hi = min(d+sqrt(outer2),plane+spread);
   if (hi<=lo) { discard; }
 
-  // The hole can split a line of sight into two visible chords. The
-  // second one is hidden when it would be behind the planet itself.
+  // Depth-test the two chords separately. A ship or the atmosphere
+  // between them can hide the far arc without hiding the near one.
   let hole = sqrt(max(0.,sq(ringInner)-impact2));
-  let end = min(hi,d-hole);
-  var result = vec4f(0.);
-  var depth = (lo+end)*.5;
-  if (end>lo) { result = ringChord(b,ray,pos,lo,end,halfWidth); }
-  let back = max(lo,d+hole);
-  if (hi>back && (impact2>=1. || d<0.)) {
-    if (result.w<.001) { depth = (back+hi)*.5; }
-    result += ringChord(b,ray,pos,back,hi,halfWidth)*(1.-result.w);
-  }
+  let start = select(lo,max(lo,d+hole),far);
+  let end = select(min(hi,d-hole),hi,far);
+  if (start>=end || (far && impact2<1. && d>0.)) { discard; }
+  let result = ringChord(b,ray,pos,start,end,halfWidth);
   if (result.w<.0001) { discard; }
-  return fadeBody(result,depth,ray,b);
+  return fadeBody(result,(start+end)*.5,ray,b);
+}
+
+@fragment fn farRingFragment(input: BodyOut) -> SpherePixel {
+  return ringSide(input,true);
+}
+
+@fragment fn ringFragment(input: BodyOut) -> SpherePixel {
+  return ringSide(input,false);
 }

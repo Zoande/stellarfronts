@@ -205,7 +205,38 @@ await renderBrowser(async ({page, portable}) => {
       const resolved=difference(middle,await sample(true,0,0,3,true,0));
       if(!gl && (spin<.25 || still>.02 || resolved<.25))
         throw new Error("Ring motion or detail regression "+[spin,still,resolved]);
-      return [front,shade,transmitted,edge,crossing,spin,still,resolved].map(n=>n.toFixed(2));
+      // Aim through the limb at the far arc. Odd dimensions put the
+      // center pixel exactly on a sight line of known impact parameter.
+      strip.width=w+1;
+      strip.height=h+1;
+      const limb=async (impact,planet,probe=0,ring=false)=>{
+        f.begin(.016,3);
+        f.settings.detail=2;
+        f.studio=true;
+        f.sun=n.add(radial).scale(18);
+        const dir=radial.scale(Math.sqrt(1-(impact/1.59)**2)).add(n.scale(impact/1.59));
+        c.target=p;
+        c.radius=.9+Math.sqrt(1.59**2-impact**2);
+        c.alpha=Math.atan2(-dir.z,-dir.x);
+        c.beta=Math.acos(-dir.y);
+        c.update(strip.width,strip.height);
+        if(planet)f.planet(new Vec3(),1,"Methane",id,0,1,ring?1.938:0);
+        if(probe)f.model(beacon,Pose.at(c.eye.add(dir.scale(probe))));
+        renderer.render(f,strip.width,strip.height);
+        const shot=new Image();
+        shot.src=canvas.toDataURL();
+        await shot.decode();
+        ctx.drawImage(shot,0,0);
+        return ctx.getImageData(w/2,h/2,1,1).data;
+      };
+      const hazy=await limb(1.008,true);
+      const near=difference(await limb(1.008,true,.32),await limb(1.008,false,.32));
+      const behind=difference(hazy,await limb(1.008,true,1.9));
+      const farRing=difference(hazy,await limb(1.008,true,0,true));
+      const blocked=difference(await limb(.97,true),await limb(.97,true,1.9));
+      if(near>2 || behind<8 || farRing<4 || blocked>2)
+        throw new Error("Opaque surface or transparent limb regression "+[near,behind,farRing,blocked]);
+      return [front,shade,transmitted,edge,crossing,spin,still,resolved,near,behind,farRing,blocked].map(n=>n.toFixed(2));
     };
 
     // Sample the projected gate alone. A foreground hull occludes it and
@@ -492,7 +523,7 @@ await renderBrowser(async ({page, portable}) => {
   console.log("Settlement lighting changed", windows, "pixels and cleared when data was withdrawn");
   console.log("Direct light, annular, total and restored", await page.evaluate(() => window.checkEclipse()));
   console.log("Occluded, near surface and full shield",await page.evaluate(() => window.checkShield()));
-  console.log("Ring foreground, attenuation, transmission, edge, crossing, motion, still and detail",await page.evaluate(() => window.checkRings()));
+  console.log("Rings (front, shade, through, edge, crossing, moving, still, detail) and atmosphere (front, behind, far arc, blocked)",await page.evaluate(() => window.checkRings()));
   console.log("Gate, arrival, animation, reduced motion and occlusion",await page.evaluate(() => window.checkAperture()));
   console.log("Spiral disk",await page.evaluate(() => window.checkDisk()));
   if(!portable)console.log("Volume composition",await page.evaluate(() => window.checkVolume()));
