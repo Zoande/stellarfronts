@@ -1191,10 +1191,14 @@ export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: nu
         ctx.setFleetPhase(fleet, "buildingStarbase");
         fleet.systemPosition = systemCenterPosition();
       } else {
+        // A completed order can settle into an orbit as well as idle.
+        // Neither consumes the remainder of an offline time step.
         completeFleetOrder(ctx, fleet);
+        break;
       }
     } else if (fleet.phase === "buildingStarbase") {
       completeFleetOrder(ctx, fleet);
+      break;
     }
   }
   return arrivedSystem;
