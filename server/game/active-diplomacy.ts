@@ -1,3 +1,6 @@
+import type { DiplomacyProposal } from "../../src/data/Diplomacy";
+import type { GameAction } from "./actions";
+import { strategyOf } from "./active-policy";
 import type { PlannerObservation } from "./ai-observation";
 import type { ActiveEpisode } from "./types";
 import { countPlanetShipyards } from "../../src/data/Economy";
@@ -48,10 +51,26 @@ function promisingInvasion(observation: PlannerObservation, rival: number): bool
 export function rememberWarBorders(observation: PlannerObservation, episode: ActiveEpisode) {
   const own = observation.snapshot.starOwnership.filter(([, owner]) => owner === observation.factionId).map(([starId]) => starId);
   const baselines = episode.warBaselineSystems ??= {};
+  const year = observation.snapshot.clock.year;
+  const previous = episode.observedWars ?? {};
+  const current: Record<string, number> = {};
   for (const war of observation.diplomacy.wars.filter((entry) => !entry.endedAtYear && [entry.attackerFactionId, entry.defenderFactionId].includes(observation.factionId))) {
     const rival = war.attackerFactionId === observation.factionId ? war.defenderFactionId : war.attackerFactionId;
-    baselines[war.id] ??= baselines[`pending:${rival}`] ?? own;
+    current[war.id] = rival;
+    const before = war.preWarOwnership.filter(([, owner]) => owner === observation.factionId).map(([id]) => id);
+    baselines[war.id] ??= baselines[`pending:${rival}`] ?? (before.length ? before : own);
     delete baselines[`pending:${rival}`];
+  }
+  for (const [id, rival] of Object.entries(previous)) {
+    if (current[id] !== undefined) continue;
+    // The diplomacy panel only lists ongoing wars. Losing an entry means
+    // peace was reached, including by accepting an offer between check-ins.
+    delete baselines[id];
+    (episode.truceUntilYear ??= {})[rival] = year + 20;
+  }
+  episode.observedWars = current;
+  for (const [id, until] of Object.entries(episode.truceUntilYear ?? {})) {
+    if (until <= year) delete episode.truceUntilYear![id];
   }
 }
 
@@ -73,4 +92,54 @@ export function peaceAssessment(observation: PlannerObservation, episode: Active
     acceptStatusQuo: !!war && !deferForInvasion && !strandedColony && (gains >= losses || exhausted),
     acceptWhitePeace: !!war && !deferForInvasion && (gains <= losses || exhausted),
     proposeStatusQuo: !!war && !deferForInvasion && !strandedColony && (gains > 0 && gains >= losses || exhausted) };
+}
+
+function marketCapacity(view: PlannerObservation, episode: ActiveEpisode) {
+  const links = view.diplomacy.countries.filter((country) => !country.isSelf && country.activeTreatyCount > 0).length;
+  return (strategyOf(episode) === "diplomacy" ? 2 : 1) - links;
+}
+
+function migrationOpportunity(view: PlannerObservation) {
+  const own = view.planets.planets.filter(({ planetState: p }) => p.isHabited && p.ownerId === view.factionId);
+  if (!own.length || own.some(({ planetState: p }) => p.economy.populationDecline.active)) return false;
+  return own.some(({ planetState: p }) => p.economy.unemployedPopulation > 250_000_000 ||
+    p.economy.populationGrowth.capacity - p.population > 1e9 && p.economy.migration.monthlyIntakeCapacity > 0);
+}
+
+/** Market access is reciprocal. Reject duplicate, long, replacement or
+ * wartime commitments. Never initiate new agreements for an absent player. */
+export function acceptsTreaty(view: PlannerObservation, episode: ActiveEpisode, proposal: DiplomacyProposal): boolean {
+  const partner = view.diplomacy.countries.find((country) => country.faction.id === proposal.fromFactionId);
+  if (!partner || partner.atWar || partner.activeTreatyCount || proposal.replacesTreatyId ||
+    proposal.kind !== "treaty" || proposal.durationYears > 20 || !proposal.articleIds.length ||
+    episode.source === "afk" || marketCapacity(view, episode) <= 0) return false;
+  if (proposal.articleIds.includes("migrationPact") && !migrationOpportunity(view)) return false;
+  return proposal.articleIds.includes("tradePrivilege") &&
+    (strategyOf(episode) !== "security" || !hasVisibleMilitaryThreat(view));
+}
+
+export function commercialOffer(view: PlannerObservation, episode: ActiveEpisode): GameAction | undefined {
+  const { snapshot, factionId, diplomacy } = view;
+  const strategy = strategyOf(episode);
+  if (episode.source === "afk" || strategy === "security" || marketCapacity(view, episode) <= 0 ||
+    snapshot.clock.year < episode.nextDiplomacyYear || diplomacy.countries.some((country) => country.atWar) ||
+    diplomacy.proposals.some((proposal) => proposal.status === "pending" && proposal.kind === "treaty")) return;
+  const economy = snapshot.factionEconomies.find((row) => row.factionId === factionId);
+  if (!economy || !view.planets.planets.some(({ planetState: p }) => p.isHabited && p.ownerId === factionId)) return;
+  const importNeed = (["food", "minerals", "goods", "alloys"] as const)
+    .some((key) => economy.monthlyDelta[key] < -1 && economy.stockpiles[key] < -economy.monthlyDelta[key] * 60);
+  const migration = migrationOpportunity(view) && (strategy === "frontier" || strategy === "diplomacy");
+  if (strategy !== "diplomacy" && !importNeed && !migration) return;
+  // Public identity alone gives no indication of a trading connection.
+  const ownership = new Map(snapshot.starOwnership);
+  const neighbors = new Set(snapshot.hyperlanes.map(([a, b]) =>
+    ownership.get(a) === factionId ? ownership.get(b) : ownership.get(b) === factionId ? ownership.get(a) : undefined));
+  const options = diplomacy.countries.filter((country) => !country.isSelf && !country.activeTreatyCount &&
+    !country.pendingProposalCount && (episode.offerAfterYear?.[country.faction.id] ?? 0) <= snapshot.clock.year &&
+    snapshot.starOwnership.some(([, owner]) => owner === country.faction.id));
+  const closest = options.sort((a, b) => Number(neighbors.has(b.faction.id)) - Number(neighbors.has(a.faction.id))
+    || a.faction.id - b.faction.id)[0];
+  if (!closest) return;
+  return { type: "proposeTreaty", targetFactionId: closest.faction.id, durationYears: 10,
+    articleIds: migration && neighbors.has(closest.faction.id) ? ["tradePrivilege", "migrationPact"] : ["tradePrivilege"] };
 }

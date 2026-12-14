@@ -84,6 +84,9 @@ export interface ActiveEpisode extends PassiveEpisode {
   nextZoningYear?: Record<string, number>;
   nextWarYear: number;
   nextDiplomacyYear: number;
+  offerAfterYear?: Record<string, number>;
+  observedWars?: Record<string, number>;
+  truceUntilYear?: Record<string, number>;
   /** Prevent scouts from endlessly alternating between equally useful systems. */
   exploredStarIds: number[];
   militaryOrdersSinceOutpost?: number;

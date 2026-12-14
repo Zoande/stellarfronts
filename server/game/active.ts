@@ -1,7 +1,7 @@
 import { scoutRoute } from "./active-scouting";
 import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
-import { rememberWarBorders, peaceAssessment } from "./active-diplomacy";
+import { rememberWarBorders, peaceAssessment, acceptsTreaty, commercialOffer } from "./active-diplomacy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { ServerFleet } from "../../src/game/GameProtocol";
 import { getPlanetBuildingKind, getUnlockedPlanetDefenseSlots } from "../../src/data/Economy";
@@ -132,7 +132,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     const accept = incoming.kind === "peace" ? allowPeace && !!incoming.peaceTerms
       && (incoming.peaceTerms.mode === "statusQuo" ? assessment.acceptStatusQuo : assessment.acceptWhitePeace)
       && !incoming.peaceTerms.transfers.length && !incoming.peaceTerms.enforcedArticleIds.length
-      : !wars.some((country) => country.faction.id === incoming.fromFactionId) && !incoming.replacesTreatyId;
+      : acceptsTreaty(observation, episode, incoming);
     decisions.push({ action: { type: "respondDiplomacyProposal", proposalId: incoming.id, response: accept ? "accept" : "decline" } });
   } else if (allowPeace && year >= episode.nextDiplomacyYear) {
     const longWar = diplomacy.wars.find((war) => !war.endedAtYear && (war.attackerFactionId === factionId || war.defenderFactionId === factionId)
@@ -211,7 +211,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     if (recruitment && (!expense || navalExpense)) decisions = [...decisions.filter((decision) => decision !== expense), { action: recruitment }];
   }
 
-  if (!recovery && allowWarDeclarations && !wars.length && solvent && main && !occupied.has(main.id) && year >= episode.nextWarYear) {
+  if (!incoming && !recovery && allowWarDeclarations && !wars.length && solvent && main && !occupied.has(main.id) && year >= episode.nextWarYear) {
     const ground = groundAssessment(observation, true);
     const groundReady = (starId: number) => {
       const planets = ground.targets.filter((target) => target.starId === starId);
@@ -227,6 +227,8 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     };
     const target = opportunities.find((opportunity) => (opportunity.reason === "border-outpost"
         || opportunity.reason === "requires-invasion" && groundReady(opportunity.starId))
+      && (episode.truceUntilYear?.[opportunity.targetFactionId] ?? 0) <= year
+      && !diplomacy.proposals.some((proposal) => proposal.status === "pending" && proposal.toFactionId === opportunity.targetFactionId)
       && strength(observation, main) >= opportunity.requiredPower
       && snapshot.hyperlanes.some(([a, b]) => {
         const staging = a === opportunity.starId ? b : b === opportunity.starId ? a : -1;
@@ -238,6 +240,11 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
       decisions.push({ action: { type: "declareWar", targetFactionId: target.targetFactionId } });
       occupied.add(main.id);
     }
+  }
+
+  if (!incoming && !decisions.some(({ action }) => action.type === "declareWar")) {
+    const offer = commercialOffer(observation, episode);
+    if (offer) decisions.push({ action: offer });
   }
 
   for (const [id, until] of Object.entries(episode.scoutRetryYearByStar ?? {})) if (until <= year) delete episode.scoutRetryYearByStar![id];
@@ -265,7 +272,11 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
   if (action.type === "queueArmyRecruitment") episode.nextArmyYear = year + 14 / GAME_DAYS_PER_YEAR;
   if (["buildStarbaseShip", "buildPlanetShip"].includes(action.type)) episode.nextShipYear = year + 7 / GAME_DAYS_PER_YEAR;
   if (action.type === "declareWar" || action.type === "proposePeace" || action.type === "respondDiplomacyProposal") episode.nextWarYear = year + 5;
-  if (action.type === "proposePeace" || action.type === "respondDiplomacyProposal") episode.nextDiplomacyYear = year + 0.25;
+  if (action.type === "proposeTreaty") {
+    (episode.offerAfterYear ??= {})[action.targetFactionId] = year + 50;
+    episode.nextDiplomacyYear = year + 2;
+  }
+  if (action.type === "proposePeace" || action.type === "respondDiplomacyProposal") episode.nextDiplomacyYear = year + 2;
 }
 
 /** A failed route is ordinary player-visible feedback, not a reveal of hidden
