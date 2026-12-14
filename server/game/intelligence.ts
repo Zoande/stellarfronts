@@ -40,6 +40,8 @@ interface TruthField {
 }
 
 interface TruthEntity {
+  /** Root names before any sensor expands structured values. */
+  rootIds?: string[];
   structuredRoots?: Array<[string, TruthField]>;
   fieldIndex?: Map<IntelBundleId, string[]>;
   id: string;
@@ -59,7 +61,14 @@ interface SourceSetCache {
   singletons: Map<string, Set<string>>;
   extensions: WeakMap<Set<string>, Map<string, Set<string>>>;
 }
+interface Disclosure {
+  bundles: ReadonlySet<IntelBundleId>;
+  sourceId: string;
+  explicitFields: readonly IntelFieldId[];
+}
 interface FactionEvaluation {
+  disclosures?: Map<string, Disclosure[]>;
+  reused?: Set<string>;
   sourceSetCache?: SourceSetCache;
   factionId: number;
   truth: Map<string, TruthEntity>;
@@ -493,7 +502,7 @@ function grantField(evaluation: FactionEvaluation, entityKey: string, fieldId: s
   }
 }
 
-function grantEntityBundles(
+function expandGrant(
   evaluation: FactionEvaluation,
   entity: TruthEntity,
   bundles: ReadonlySet<IntelBundleId>,
@@ -517,8 +526,85 @@ function grantEntityBundles(
   }
 }
 
-function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources = true): FactionEvaluation {
+// Compare against the detached, last-seen values. References to live planets,
+// fleets and leader rosters are unsafe because the game mutates them in place.
+// Preserve property order (including undefined-valued keys) for exact replay.
+function sameObservedValue(a: unknown, b: unknown): boolean {
+  if (Object.is(a, b)) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  if (Array.isArray(a)) {
+    if (!Array.isArray(b) || a.length !== b.length) return false;
+    for (let i = 0; i < a.length; i++) {
+      if ((i in a) !== (i in b) || !sameObservedValue(a[i], b[i])) return false;
+    }
+    return true;
+  }
+  if (Array.isArray(b)) return false;
+  const keys = Object.keys(a), other = Object.keys(b);
+  if (keys.length !== other.length) return false;
+  for (let i = 0; i < keys.length; i++) {
+    const key = keys[i];
+    if (key !== other[i] || !sameObservedValue((a as Record<string, unknown>)[key], (b as Record<string, unknown>)[key])) return false;
+  }
+  return true;
+}
+
+function grantEntityBundles(
+  evaluation: FactionEvaluation,
+  entity: TruthEntity,
+  bundles: ReadonlySet<IntelBundleId>,
+  sourceId: string,
+  explicitFields: readonly IntelFieldId[] = [],
+): void {
+  if (!evaluation.disclosures) return expandGrant(evaluation, entity, bundles, sourceId, explicitFields);
+  // Preserve the order of the first actual disclosure, even with overlapping
+  // sensor bands. A bundle without fields on this kind grants nothing.
+  const roots = entity.rootIds ??= Object.keys(entity.fields);
+  if (!roots.some((id) => bundles.has(entity.fields[id].bundle))
+    && !explicitFields.some((id) => entity.fields[id] || id.includes("."))) return;
+  const key = intelEntityKey(entity.kind, entity.id);
+  const grants = evaluation.disclosures.get(key) ?? [];
+  grants.push({ bundles, sourceId, explicitFields });
+  evaluation.disclosures.set(key, grants);
+}
+
+function sameGrants(a: Disclosure[], b: Disclosure[]): boolean {
+  return a.length === b.length && a.every((grant, i) => {
+    const other = b[i];
+    return grant.sourceId === other.sourceId && grant.bundles.size === other.bundles.size
+      && [...grant.bundles].every((id) => other.bundles.has(id))
+      && !grant.explicitFields.some((id) => id.includes("."))
+      && sameObservedValue(grant.explicitFields, other.explicitFields);
+  });
+}
+
+function resolveDisclosures(state: GameState, evaluation: FactionEvaluation): void {
+  if (!evaluation.disclosures) return;
+  const previous = evaluationCache.get(state)?.get(evaluation.factionId);
+  const store = getStore(state, evaluation.factionId);
+  for (const [key, grants] of evaluation.disclosures) {
+    const entity = evaluation.truth.get(key)!;
+    const previousGrants = previous?.disclosures?.get(key);
+    const previousFields = previous?.fieldSources.get(key);
+    const observed = store.entities[key]?.fields;
+    // Recompute coverage every time. Only skip expansion when both disclosure
+    // and all disclosed values match the preceding recording for this faction.
+    if (previousFields && previousGrants && observed && sameGrants(grants, previousGrants)
+      && sameObservedValue(entity.rootIds, previous?.truth.get(key)?.rootIds)
+      && entity.rootIds!.every((id) => !previousFields.has(id)
+        || sameObservedValue(entity.fields[id].value, observed[id]?.value))) {
+      evaluation.fieldSources.set(key, previousFields);
+      evaluation.reused!.add(key);
+      continue;
+    }
+    for (const grant of grants) expandGrant(evaluation, entity, grant.bundles, grant.sourceId, grant.explicitFields);
+  }
+}
+
+function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean): FactionEvaluation {
   const evaluation: FactionEvaluation = {
+    disclosures: incremental ? new Map() : undefined,
+    reused: incremental ? new Set() : undefined,
     sourceSetCache: shareSources ? { singletons: new Map(), extensions: new WeakMap() } : undefined,
     factionId,
     truth,
@@ -637,16 +723,17 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
   // physical scaffolding needed for grey silhouettes: count, orbit and size.
   for (const star of state.stars) {
     const starKey = intelEntityKey("star", star.id);
-    if (!evaluation.fieldSources.get(starKey)?.has("type")) continue;
+    const hasType = evaluation.disclosures
+      ? evaluation.disclosures.get(starKey)?.some((g) => g.bundles.has("stellar") || g.explicitFields.includes("type"))
+      : evaluation.fieldSources.get(starKey)?.has("type");
+    if (!hasType) continue;
     const sourceId = "system-silhouette-scaffold";
     for (const entity of truthByStar.get(star.id) ?? []) {
       if (entity.kind !== "planet") continue;
-      const key = intelEntityKey(entity.kind, entity.id);
-      for (const fieldId of ["existence", "starId", "planetIndex", "orbitRadius", "diameter"]) {
-        if (entity.fields[fieldId]) grantField(evaluation, key, fieldId, sourceId);
-      }
+      grantEntityBundles(evaluation, entity, new Set(), sourceId, ["existence", "starId", "planetIndex", "orbitRadius", "diameter"]);
     }
   }
+  resolveDisclosures(state, evaluation);
   return evaluation;
 }
 
@@ -742,14 +829,15 @@ function seedStartingIntelligence(state: GameState, truth: Map<string, TruthEnti
   state.startingIntelligenceSeeded = true;
 }
 
-export function refreshIntelligence(state: GameState, preserveObservations = false, options: { disableSharedSources?: boolean } = {}): void {
+export function refreshIntelligence(state: GameState, preserveObservations = false, options: { disableSharedSources?: boolean; disableIncremental?: boolean } = {}): void {
   const truth = buildTruth(state);
   seedStartingIntelligence(state, truth);
   const cache = new Map<number, FactionEvaluation>();
   const index = spatialIndex(state, truth);
   const copies = new WeakMap<object, unknown>();
   for (const faction of state.factions) {
-    const evaluation = createEvaluation(state, faction.id, truth, index, !options.disableSharedSources);
+    const evaluation = createEvaluation(state, faction.id, truth, index, !options.disableSharedSources,
+      !preserveObservations && !options.disableIncremental && !options.disableSharedSources);
     const store = getStore(state, faction.id);
     // Upgrade old authority-ledger observations that contained the full private
     // war ownership map, including its individually addressable array leaves.
@@ -760,7 +848,7 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
     // added tens of thousands of stale fields per country per year. Do not
     // prune foreign ledgers or historical sightings of ships/planets.
     const ledgerTruth = truth.get(ledgerKey);
-    if (!preserveObservations && ledger && evaluation.fieldSources.get(ledgerKey)?.has("leaders") && ledgerTruth) {
+    if (!preserveObservations && !evaluation.reused?.has(ledgerKey) && ledger && evaluation.fieldSources.get(ledgerKey)?.has("leaders") && ledgerTruth) {
       for (const fieldId of Object.keys(ledger.fields)) {
         if (fieldId.startsWith("leaders.") && !Object.hasOwn(ledgerTruth.fields, fieldId)) delete ledger.fields[fieldId];
       }
@@ -801,6 +889,11 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
     for (const [entityKey, fieldMap] of preserveObservations ? [] : evaluation.fieldSources) {
       const entity = truth.get(entityKey);
       if (!entity) continue;
+      if (evaluation.reused?.has(entityKey)) {
+        const fields = store.entities[entityKey].fields;
+        for (const fieldId of fieldMap.keys()) fields[fieldId].observedAtYear = state.clock.year;
+        continue;
+      }
       for (const [fieldId, sources] of fieldMap) {
         const field = entity.fields[fieldId];
         if (field) rememberObservation(store, entity, fieldId, field.value, state.clock.year, sources, copies);

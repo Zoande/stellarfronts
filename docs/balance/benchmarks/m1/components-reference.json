@@ -1,0 +1,114 @@
+{
+  "source": "f457afbc3b5f36961b2c90bdd6e3c4a43dd1e942",
+  "dirty": false,
+  "runtime": "v24.22.3",
+  "seed": 42,
+  "startDigest": "863c4423fbc835a2aedd61923494157c46f0f159610f1225d1cc7897c1c520cf",
+  "finalDigest": "18e84499ea2ed5252e0f7cb60c0920f6e2b7d559b02945c032891803deea9be0",
+  "input": "final.checkpoint.json",
+  "stars": 422,
+  "countries": 15,
+  "planets": 1006,
+  "settled": 15,
+  "fleets": 30,
+  "rows": [
+    {
+      "name": "intel projected",
+      "medianMs": 78.7145,
+      "samplesMs": [
+        69.218,
+        88.211,
+        111.602,
+        90.863,
+        53.194,
+        97.382,
+        53.709,
+        50.151
+      ]
+    },
+    {
+      "name": "intel remembered",
+      "medianMs": 82.5355,
+      "samplesMs": [
+        125.278,
+        132.384,
+        78.169,
+        83.36,
+        77.124,
+        83.083,
+        81.988,
+        77.911
+      ]
+    },
+    {
+      "name": "observe all",
+      "medianMs": 138.4345,
+      "samplesMs": [
+        137.598,
+        133.499,
+        128.277,
+        127.914,
+        155.528,
+        144.099,
+        154.68,
+        139.271
+      ]
+    },
+    {
+      "name": "plan all",
+      "medianMs": 31.525,
+      "samplesMs": [
+        36.454,
+        31.769,
+        36.642,
+        34.605,
+        28.592,
+        31.281,
+        27.646,
+        27.866
+      ]
+    },
+    {
+      "name": "economy refresh",
+      "medianMs": 7.653499999999999,
+      "samplesMs": [
+        11.151,
+        9.353,
+        8.164,
+        7.512,
+        6.413,
+        6.78,
+        7.795,
+        6.913
+      ]
+    },
+    {
+      "name": "combat day",
+      "medianMs": 44.791,
+      "samplesMs": [
+        62.917,
+        70.685,
+        51.157,
+        44.911,
+        44.671,
+        41.629,
+        42.1,
+        42.351
+      ]
+    },
+    {
+      "name": "economy day",
+      "medianMs": 15.38,
+      "samplesMs": [
+        19.572,
+        19.205,
+        16.181,
+        14.579,
+        14.393,
+        17.775,
+        13.023,
+        13.848
+      ]
+    }
+  ]
+}
