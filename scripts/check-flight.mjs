@@ -190,10 +190,22 @@ await renderBrowser(async ({page, url, portable}) => {
   await pinch(q.x,q.y,1);
   await view("system");
   assert.equal(await canvas.getAttribute("data-system"),q.id);
+  await button("Orbital docks Star Fortress").click();
+  await page.waitForSelector("canvas[data-tracking=true]");
+  for(const [i,x] of [112,164,203,255,318].entries()){
+    await client.send("Input.dispatchTouchEvent",{
+      type:i?"touchMove":"touchStart",touchPoints:[{x,y:280+i*24,id:0}],
+    });
+  }
+  await client.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+  await page.evaluate(async()=>{
+    for(let i=0;i<5;i++)await new Promise(r=>requestAnimationFrame(r));
+  });
+  assert.equal(await canvas.getAttribute("data-tracking"),"true","Single-finger orbit lost the fortress");
   await pinch(195,422,-1);
   await pinch(195,422,-1);
   await view("galaxy");
   assert.ok(await held.evaluate(c=>c===document.querySelector("canvas")));
   assert.deepEqual(requests,[],"The sample galaxy must be independent of account and game services");
-  console.log(name,"portrait pinch in and out passed. No auth or game traffic.");
+  console.log(name,"portrait pinch, touch orbit and return passed. No auth or game traffic.");
 });

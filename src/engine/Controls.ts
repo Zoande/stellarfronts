@@ -3,12 +3,14 @@ import { clamp } from "./math";
 
 interface Pointer {
   x:number; y:number; startX:number; startY:number;
-  button:number; gesture:boolean; touch:boolean;
+  button:number; touch:boolean;
+  gesture:"tap"|"drag"|"pinch";
 }
 interface Handlers {
   zoom:(amount:number,x:number,y:number)=>void;
   rotate:(azimuth:number,tilt:number)=>void;
   pan?:(horizontal:number,vertical:number)=>void;
+  tracking?:()=>boolean;
   hover?:(event:PointerEvent|null)=>void;
   click?:(event:PointerEvent)=>void;
   key?:(event:KeyboardEvent)=>void;
@@ -77,8 +79,8 @@ export class Controls {
     this.canvas.setPointerCapture(ev.pointerId);
     this.handlers.changed?.();
     const {canvasX:x,canvasY:y}=point;
-    this.pointers.set(ev.pointerId,{x,y,startX:x,startY:y,button:ev.button,touch:ev.pointerType==="touch",gesture:false});
-    if(this.pointers.size>1)for(const p of this.pointers.values())p.gesture=true;
+    this.pointers.set(ev.pointerId,{x,y,startX:x,startY:y,button:ev.button,touch:ev.pointerType==="touch",gesture:"tap"});
+    if(this.pointers.size>1)for(const p of this.pointers.values())p.gesture="pinch";
   };
 
   private move=(ev:PointerEvent):void=>{
@@ -93,8 +95,10 @@ export class Controls {
     }
     const dx=x-p.x,dy=y-p.y;
     const other=Array.from(this.pointers.values()).find(candidate=>candidate!==p);
-    p.gesture ||= Math.hypot(x-p.startX,y-p.startY)>(p.touch?9:4);
-    if(p.gesture){
+    if(p.gesture==="tap" && Math.hypot(x-p.startX,y-p.startY)>(p.touch?9:4))p.gesture="drag";
+    // Fingers rarely leave at exactly the same instant. Consume the tail
+    // of a pinch without starting a drag or losing the target.
+    if(other || p.gesture==="drag"){
       this.handlers.hover?.(null);
       this.handlers.changed?.();
       this.canvas.style.cursor="grabbing";
@@ -105,7 +109,7 @@ export class Controls {
         if(prev>4&&next>4)this.handlers.zoom(Math.log(prev/next),(x+other.x)/2,(y+other.y)/2);
         // A two-finger gesture has a single zoom pivot. Panning at the
         // same time would clear the chosen star on each touch event.
-      }else if(this.inspect || p.button===2 || ev.altKey){
+      }else if(this.inspect || p.button===2 || ev.altKey || p.touch && this.handlers.tracking?.()){
         this.handlers.rotate(-dx*.006,-dy*.005);
       }else{
         this.handlers.pan?.(-dx*.789/height,dy*.789/height);
@@ -117,7 +121,7 @@ export class Controls {
   private up=(ev:PointerEvent):void=>{
     const p=this.pointers.get(ev.pointerId);
     this.cancel(ev);
-    if(p&&!p.gesture && (ev.button===0||ev.button===2))this.handlers.click?.(ev);
+    if(p?.gesture==="tap" && (ev.button===0||ev.button===2))this.handlers.click?.(ev);
   };
 
   private cancel=(ev:PointerEvent):void=>{
@@ -144,7 +148,7 @@ export class Controls {
     let forward=pressed("KeyW")-pressed("KeyS");
     const rotate=pressed("KeyQ")-pressed("KeyE");
     const zoom=pressed("Minus")-pressed("Equal");
-    if(this.mouse && performance.now()-this.lastWheel>350){
+    if(this.mouse && !this.handlers.tracking?.() && performance.now()-this.lastWheel>350){
       const edge=11;
       const {x,y}=this.mouse;
       if(x<edge)right-=.414;

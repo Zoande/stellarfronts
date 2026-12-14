@@ -12,7 +12,8 @@ Run `npm ci` and `npm run dev` to use these pages without a game server.
 | Scroll or pinch in over a star | Approach it and enter its system when accessible |
 | Keep zooming over a planet, station or ship | Follow the object as it moves |
 | Zoom out | Release the close-up, then fly back to the map |
-| Drag, WASD, or Shift + wheel | Pan and release tracking |
+| Mouse drag, WASD, or Shift + wheel | Pan and release tracking |
+| Drag one finger | Orbit a tracked object or pan when free |
 | Right drag, Q or E | Orbit the target |
 | Double-click or F | Focus a body or selection |
 | Select a fleet in a system, then choose Follow on a ship portrait | Track that vessel within the formation. Use the fleet name to reopen the roster. |
@@ -93,6 +94,9 @@ bodies, meshes, lights, strokes and effects.
   [individual fragments](../../src/engine/shaders/debris.wgsl) resolve near the camera.
   Each ring draws only the nearest eighth of each orbit. Larger pieces get rotating
   facets and chipped surfaces. Reduced motion freezes the dust and debris.
+  In the gallery, [RingOrbit](../../src/observatory/RingOrbit.ts) uses the same
+  seeded axis to position the camera. The **Altitude** slider crosses the
+  equator at its midpoint and has finer control near the dust layer.
 - [`Hyperlane`](../../src/engine/Hyperlane.ts) places each aperture at the corresponding
   route endpoint. Its three layers turn independently. Only a supplied movement plan
   can light an exit in a match. Departures intensify in cyan, arrivals fade in amber,

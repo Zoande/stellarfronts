@@ -86,6 +86,7 @@ export class ViewControls {
             <dt>Wheel or pinch</dt><dd>Fly into or out of a star</dd>
             <dt>Drag or WASD</dt><dd>Move across the map</dd>
             <dt>Right drag</dt><dd>Orbit and tilt</dd>
+            <dt>Touch drag</dt><dd>Orbit a tracked object or pan the map</dd>
             <dt>Double-click or F</dt><dd>Track an object</dd>
             <dt>Home</dt><dd>Frame the solar system</dd>
             <dt>C</dt><dd>Toggle cinematic view</dd>

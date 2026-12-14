@@ -27,6 +27,11 @@
   pointer-events: none;
 }
 .obs-guide p { font-size: clamp(14px, 1.24vw, 21px); text-shadow: 0 2px 6px #03070f; }
+.obs-tracking-hint { display: none; }
+@media (any-pointer: coarse) {
+  .obs-flight [data-tracking=true] ~ .obs-guide .obs-zoom-hint { display: none; }
+  .obs-flight [data-tracking=true] ~ .obs-guide .obs-tracking-hint { display: block; }
+}
 .obs-guide > span { display: block; font-size: 13px; margin-top: 6px; color: #acc2d8; }
 .obs-stops {
   width: max-content;

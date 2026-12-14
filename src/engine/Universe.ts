@@ -74,6 +74,7 @@ export class Universe {
         this.flight.pan(dx,dy);
         this.abandon();
       },
+      tracking:()=>!!this.flight.tracking,
       rotate:(dx,dy)=>this.flight.rotate(dx,dy),
       hover:ev=>{
         this.hover=ev?{x:ev.clientX,y:ev.clientY}:undefined;

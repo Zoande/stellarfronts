@@ -86,7 +86,8 @@ export default function SurveyPage() {
       {caption}
     </div>}
     <section className="obs-guide">
-      <p>{system?"Zoom in to follow an object. Zoom out to return.":"Scroll or pinch over a star to fly into its system."}</p>
+      <p className="obs-tracking-hint">Drag to orbit. Pinch inward to pull back.</p>
+      <p className="obs-zoom-hint">{system?"Zoom in to follow an object. Zoom out to return.":"Scroll or pinch over a star to fly into its system."}</p>
       <span>Drag to pan · Right drag to orbit · C to hide controls</span>
       <nav className="obs-stops" aria-label={system?"Focus on an object":"Featured systems"} key={system?.id??"map"}>
         {!system&&stops.length>0&&<button type="button" className="obs-start-tour" aria-label="Start guided tour"
