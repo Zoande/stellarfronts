@@ -29,6 +29,7 @@ import {
   getEffectiveSpeciesHabitability,
   getEffectivePlanetDistrictLimits,
   getHabitabilityProductionMultiplier,
+  getHabitabilityHappinessModifier,
   getHabitabilityUpkeepMultiplier,
   getPlanetBuildingKind,
   getPlanetBuildingLevel,
@@ -3602,7 +3603,7 @@ export class CelestialObjectPanel {
     const support = this.getPlanetSupportMetrics(planetState);
     const totalPopulation = this.getPopGroupPopulation(planetState);
     const unemploymentRatio = totalPopulation > 0 ? planetState.economy.unemployedPopulation / totalPopulation : 0;
-    const habitability = this.getWeightedGroupValue(planetState, (group) => this.getHabitabilityHappinessModifier(group.habitability));
+    const habitability = this.getWeightedGroupValue(planetState, (group) => getHabitabilityHappinessModifier(group.habitability));
     const jobPenalty = this.getWeightedGroupValue(planetState, (group) => this.getJobHappinessPenalty(group.job));
     const housing = this.getHousingHappinessModifier(support.housingRatio);
     const amenities = this.getAmenitiesHappinessModifier(support.amenityRatio);
@@ -4126,11 +4127,6 @@ export class CelestialObjectPanel {
 
   private getEmploymentHappinessModifier(unemploymentRatio: number): number {
     return Math.max(-28, Math.min(5, 5 - unemploymentRatio * 40));
-  }
-
-  private getHabitabilityHappinessModifier(habitability: number): number {
-    if (habitability <= 80) return this.interpolate(habitability, 0, 80, -30, 0);
-    return this.interpolate(habitability, 80, 100, 0, 30);
   }
 
   private getStabilityHappinessModifier(stability: number): number {

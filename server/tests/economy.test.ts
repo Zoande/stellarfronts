@@ -19,6 +19,7 @@ import {
   getPlanetBuildingKind,
   getPlanetBuildingLevel,
   getHabitabilityProductionMultiplier,
+  getHabitabilityHappinessModifier,
   getHabitabilityUpkeepMultiplier,
   isBuildingCompatible,
   JOB_DEFINITIONS,
@@ -339,10 +340,13 @@ test("home planet feature raises native habitability, including legacy human hom
 test("habitability multipliers cover hostile, normal, and ideal worlds", () => {
   assert.equal(getHabitabilityProductionMultiplier(0), 0.5);
   assert.equal(getHabitabilityProductionMultiplier(80), 1);
-  assert.equal(getHabitabilityProductionMultiplier(100), 1.3);
+  assert.equal(getHabitabilityProductionMultiplier(100), 1.15);
   assert.equal(getHabitabilityUpkeepMultiplier(0), 1.5);
   assert.equal(getHabitabilityUpkeepMultiplier(80), 1);
-  assert.equal(getHabitabilityUpkeepMultiplier(100), 0.7);
+  assert.equal(getHabitabilityUpkeepMultiplier(100), 0.85);
+  assert.equal(getHabitabilityHappinessModifier(100), 15);
+  assert.equal(getHabitabilityHappinessModifier(80), 0);
+  assert.equal(getHabitabilityHappinessModifier(0), -30);
 });
 
 test("habitability, happiness, crime, and stability alter job throughput", () => {

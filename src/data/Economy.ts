@@ -1925,19 +1925,22 @@ export function getEffectiveSpeciesHabitability(
   return clamp(Math.round(modified), 0, 100);
 }
 
+// Excellent conditions benefit production, upkeep and morale at once.
+// Keep a meaningful premium over an ordinary 80% world without letting
+// the three bonuses compound into a self-funding opening.
 export function getHabitabilityProductionMultiplier(habitability: number): number {
   if (habitability <= 80) return interpolate(habitability, 0, 80, 0.5, 1);
-  return interpolate(habitability, 80, 100, 1, 1.3);
+  return interpolate(habitability, 80, 100, 1, 1.15);
 }
 
 export function getHabitabilityUpkeepMultiplier(habitability: number): number {
   if (habitability <= 80) return interpolate(habitability, 0, 80, 1.5, 1);
-  return interpolate(habitability, 80, 100, 1, 0.7);
+  return interpolate(habitability, 80, 100, 1, 0.85);
 }
 
-function getHabitabilityHappinessModifier(habitability: number): number {
+export function getHabitabilityHappinessModifier(habitability: number): number {
   if (habitability <= 80) return interpolate(habitability, 0, 80, -30, 0);
-  return interpolate(habitability, 80, 100, 0, 30);
+  return interpolate(habitability, 80, 100, 0, 15);
 }
 
 function normalizeConstructionQueueItem(
