@@ -1,0 +1,16 @@
+{
+  "runtimeMs": 276.46780799999993,
+  "workers": 1,
+  "results": [
+    {
+      "seed": 31,
+      "runtimeMs": 261.356467,
+      "steps": 3,
+      "actualStars": 10,
+      "accepted": 7,
+      "rejected": 0,
+      "digest": "8228106d9752513164c4764e165685d5042d432cf0e3c7fb460a4b955379478d"
+    }
+  ],
+  "failures": []
+}
