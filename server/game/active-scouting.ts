@@ -4,7 +4,7 @@ import type { GameAction } from "./actions";
 import type { ActiveEpisode } from "./types";
 import type { ServerFleet } from "../../src/game/GameProtocol";
 
-type Move = Extract<GameAction, { type: "moveFleet" }>;
+type Move = Extract<GameAction, { type: "moveFleet" | "moveShip" }>;
 
 /** Rank the observed frontier by the number of uncharted exits and distance.
  * A failed attempt can mean any intermediate hop was closed. Do not treat it
