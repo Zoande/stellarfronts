@@ -165,8 +165,14 @@ function applyActiveResearchPool(
       continue;
     }
     const progress = techState.progressByTechId[techId] ?? createEmptyTechProgress();
-    const evaluation = evaluateTechnologyResearch(tech, context);
+    // Older saves can have a fully funded project without the completion
+    // flag. Resolve it before computing a zero gain, retaining the whole pool.
     const remainingProgress = Math.max(0, tech.cost - progress.totalProgress);
+    if (remainingProgress <= 0.000001) {
+      changed = completeTechnology(techState, techId) || changed;
+      continue;
+    }
+    const evaluation = evaluateTechnologyResearch(tech, context);
     const poolToComplete = remainingProgress / Math.max(0.000001, evaluation.multiplier);
     const consumedPool = Math.min(pool, poolToComplete);
     const gainedProgress = consumedPool * evaluation.multiplier;
@@ -214,8 +220,14 @@ function applyPassiveResearchPool(
     if (gain <= 0) continue;
     entry.progress.passiveProgress += gain;
     entry.progress.totalProgress = Math.min(entry.tech.cost, entry.progress.totalProgress + gain);
-    entry.progress.completed = false;
     techState.progressByTechId[entry.tech.id] = entry.progress;
+    // Both pools belong to this update. Mixed funding can finish the active
+    // subject, but switching away cannot grant an inactive unlock.
+    const mixed = techState.activeTechId === entry.tech.id && entry.progress.activeProgress > 0;
+    if ((mixed || entry.tech.passiveResearchRules?.allowPassiveCompletion)
+      && entry.progress.totalProgress >= entry.tech.cost - 0.000001) {
+      completeTechnology(techState, entry.tech.id);
+    }
     changed = true;
   }
   return changed;

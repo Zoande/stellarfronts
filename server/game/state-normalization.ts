@@ -742,8 +742,15 @@ function addInferredTechIdsFromShipDesign(techIds: Set<TechId>, design: ShipDesi
 
 export function inferCompletedTechIdsFromExistingAssets(nextState: GameState, factionId: number): TechId[] {
   const techIds = new Set<TechId>();
+  // For a missing ledger only, recover evidence of deployed/ordered designs.
+  // Every faction has a template for every hull from its first day.
+  const used = new Set(nextState.ships.filter((s) => s.ownerId === factionId).map((s) => s.designId));
   for (const planetState of nextState.planetStates) {
     if (planetState.ownerId !== factionId) continue;
+    for (const order of planetState.defense.shipQueue) {
+      const id = order.targetDesignId ?? order.designId;
+      if (id) used.add(id);
+    }
     for (const building of Object.values(planetState.buildings).flat()) {
       const buildingKind = getPlanetBuildingKind(building);
       if (buildingKind) addInferredTechIdsFromBuilding(techIds, buildingKind, getPlanetBuildingLevel(building));
@@ -760,6 +767,10 @@ export function inferCompletedTechIdsFromExistingAssets(nextState: GameState, fa
   }
   for (const starbase of nextState.starbases) {
     if (starbase.ownerId !== factionId) continue;
+    for (const order of starbase.shipQueue) {
+      const id = order.targetDesignId ?? order.designId;
+      if (id) used.add(id);
+    }
     for (const buildingKind of starbase.buildingSlots) {
       if (buildingKind) addInferredTechIdsFromStarbaseBuilding(techIds, buildingKind);
     }
@@ -768,7 +779,7 @@ export function inferCompletedTechIdsFromExistingAssets(nextState: GameState, fa
     }
   }
   for (const design of nextState.shipDesigns) {
-    if (design.ownerId === factionId) addInferredTechIdsFromShipDesign(techIds, design);
+    if (design.ownerId === factionId && used.has(design.id)) addInferredTechIdsFromShipDesign(techIds, design);
   }
   return Array.from(techIds);
 }
@@ -777,7 +788,9 @@ export function normalizeFactionTechnologies(nextState: Omit<GameState, "faction
   const byFaction = new Map((nextState.factionTechnologies ?? []).map((techState) => [techState.factionId, techState]));
   return nextState.factions.map((faction) => {
     const raw = byFaction.get(faction.id);
-    const inferred = inferCompletedTechIdsFromExistingAssets(nextState as GameState, faction.id);
+    // A starting capital or captured infrastructure can exceed the owner's
+    // research. Never infer extra unlocks when a research record exists.
+    const inferred = raw ? [] : inferCompletedTechIdsFromExistingAssets(nextState as GameState, faction.id);
     return normalizeFactionTechState(faction.id, raw, inferred);
   });
 }

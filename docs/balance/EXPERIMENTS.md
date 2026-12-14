@@ -16,3 +16,9 @@ npm run ai:simulate -- calibrate --out ../calibration.json
 - Fresh production states had six technologies. A save round trip raised this to 13, including all three advanced hulls. A controlled near-completion fixture reached 1,200/1,200 field biochemistry points and stayed incomplete for 720 further hourly research updates.
 
 Each tar.gz contains the full synthetic lab output including checkpoints and viewer. Extract locally into a new directory with `tar -xzf opening.tar.gz`. SHA-256 files verify the compressed archives, raw profile and calibration. The short Markdown findings are also available without extraction.
+
+## M0 research regressions
+
+The five cases in `server/tests/research-progression.test.ts` failed before the fix and passed afterward. The initial template library implied six extra technologies. The upgraded starting capital accounted for a seventh. Records already written with these unlocks retain them because they are indistinguishable from earned progression. Fresh factions begin with the six default technologies in both environments.
+
+The mixed funding test positions a real research project half a passive share below the active completion threshold. The full catalog test uses a fixed synthetic rate of 10 per game hour to exercise auto-selection and caps. This verifies completion, not campaign pacing.
