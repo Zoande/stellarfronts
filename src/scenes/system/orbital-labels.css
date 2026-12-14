@@ -71,6 +71,29 @@
 .systemLabelNode.fleet::before { clip-path: polygon(50% 0, 100% 100%, 50% 77%, 0 100%); }
 .systemLabelNode.starbase::before { clip-path: polygon(50% 0, 96% 25%, 96% 75%, 50% 100%, 4% 75%, 4% 25%); }
 .systemLabelNode.hyperlane { opacity: .83; }
+.systemLabelArt { display: none; }
+.systemLabelNode.illustrated {
+  padding-left: 52px;
+  min-height: 34px;
+}
+.systemLabelNode.illustrated::before {
+  clip-path: none;
+  inset: 3px auto 3px 0;
+  width: 2px;
+  height: auto;
+  margin: 0;
+  border-radius: 0 2px 2px 0;
+  box-shadow: 0 0 7px color-mix(in srgb, var(--label-accent) 46%, transparent);
+}
+.systemLabelNode.illustrated .systemLabelArt {
+  display: block;
+  position: absolute;
+  left: 5px;
+  top: 4px;
+  width: 42px;
+  height: 24px;
+  border-radius: 2px;
+}
 .systemRenderStats {
   position: fixed;
   z-index: 20;

@@ -151,6 +151,15 @@ export class FleetLayer {
     }
   }
 
+  /** The tactical envelope leaves room for neighbours and is much larger
+   * than a lone hull. Keep fleet selection but frame its actual visible ship. */
+  inspectionTarget(object:VisualObject):VisualObject {
+    if(object.role!=="fleet")return object;
+    const group=this.actors.get(object.id);
+    if(group?.length!==1 || group[0].fleet.shipIds.length!==1)return object;
+    return this.index.get("ship",group[0].ship.id)??object;
+  }
+
   center(id:string):Vec3|undefined {
     return this.vehicles.get(id)?.position??this.contacts.get(id);
   }

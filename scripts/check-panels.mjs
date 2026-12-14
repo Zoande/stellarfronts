@@ -221,4 +221,49 @@ await renderBrowser(async ({page, portable}) => {
   assert.equal(await dock.count(),0);
   await page.evaluate(() => window.closeStation());
   console.log(renderer,"station comparison, installation preview, refresh and mobile shipyard passed");
+
+  const checks = await page.evaluate(async () => {
+    const {Camera} = await import("/src/engine/Camera.ts");
+    const {SpatialIndex} = await import("/src/engine/SpatialIndex.ts");
+    const {SystemLabelOverlay} = await import("/src/scenes/system/SystemLabelOverlay.ts");
+    const camera = new Camera();
+    const index = new SpatialIndex();
+    const overlay = new SystemLabelOverlay(document.body);
+    const origin = {x:0,y:0,z:0};
+    camera.radius = 80;
+    camera.update(innerWidth,innerHeight);
+    const fleet = index.put("fleet","solo",origin,1.35);
+    const station = index.put("starbase","base",origin,2.4);
+    let clicked = false;
+    const items = [
+      {object:fleet,text:"2 × Construction Ship",portrait:"constructionShip",detail:"C  ·  270  ·  Operational",priority:98,onClick:()=>clicked=true},
+      {object:station,text:"Star Fortress",portrait:"starFortress",detail:"11K",priority:93},
+    ];
+    const label = key => document.querySelector('.systemLabelNode[data-object="'+key+'"]');
+    const art = key => label(key).querySelector(".systemLabelArt").style.backgroundImage;
+    const check = () => items.every(({object}) => {
+      const el = label(object.key);
+      const {x,y,width,height} = el.getBoundingClientRect();
+      return !el.hidden && x>=0 && x+width<=innerWidth &&
+        [...el.querySelectorAll("strong,small")].every(t=>t.scrollWidth<=t.clientWidth) &&
+        overlay.hit(x+width/2,y+height/2)?.object===object;
+    });
+    overlay.draw(camera,items,1);
+    const placed = check();
+    const button = label(fleet.key);
+    button.focus();
+    button.click();
+    const sources = items.map(i=>art(i.object.key)).join(" ");
+    fleet.position.x = -(innerWidth/2-5)*camera.radius/camera.focal;
+    overlay.draw(camera,items,1);
+    const edge = check();
+    overlay.draw(camera,[{object:fleet,text:"Fleet contact",detail:"Unclassified",priority:98}],1);
+    const cleared = button===document.activeElement && !art(fleet.key) &&
+      !button.classList.contains("illustrated") && !label(station.key);
+    overlay.dispose();
+    return {placed,clicked,sources,edge,cleared};
+  });
+  assert.match(checks.sources,/ships\.webp.*stations\.webp/);
+  assert.ok(checks.placed && checks.clicked && checks.edge && checks.cleared,JSON.stringify(checks));
+  console.log(renderer,"fleet and station portraits, hit tests at screen edges and contact redaction passed");
 });

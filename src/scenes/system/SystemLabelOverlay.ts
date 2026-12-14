@@ -1,12 +1,15 @@
 import type { Camera } from "../../engine/Camera";
 import type { VisualObject } from "../../engine/SpatialIndex";
 import { clamp } from "../../engine/math";
+import type { StarbaseLevel, StarbaseShipKind } from "../../data/Starbase";
+import { modelArt } from "../../ui/ModelArt";
 import "./orbital-labels.css";
 
 export interface SystemLabelOverlayItem {
   object:VisualObject;
   text:string;
   detail?:string;
+  portrait?:StarbaseShipKind|StarbaseLevel;
   accent?:string;
   priority:number;
   onClick?:(event:MouseEvent)=>void;
@@ -15,6 +18,7 @@ export interface SystemLabelOverlayItem {
 interface Rect {x:number;y:number;w:number;h:number}
 interface Label {
   element:HTMLButtonElement;
+  art:HTMLElement;
   title:HTMLElement;
   detail:HTMLElement;
   line:SVGLineElement;
@@ -52,21 +56,30 @@ export class SystemLabelOverlay {
       element.className="systemLabelNode "+role;
       element.dataset.object=key;
       const title=document.createElement("strong"),detail=document.createElement("small");
-      element.append(title,detail);
+      const art=document.createElement("span");
+      art.className="systemLabelArt";
+      art.setAttribute("aria-hidden","true");
+      element.append(art,title,detail);
       const line=document.createElementNS(this.svg.namespaceURI!,"line") as SVGLineElement;
       this.svg.append(line);
       this.root.append(element);
-      label={element,title,detail,line,item,width:99};
+      label={element,art,title,detail,line,item,width:0};
       this.nodes.set(key,label);
     }
-    const {element,line,title,detail}=label;
-    if(title.textContent!==item.text || detail.textContent!==(item.detail??"")){
+    const {element,line,title,detail,art}=label;
+    const change=!label.width || label.item.portrait!==item.portrait;
+    if(change){
+      element.classList.toggle("illustrated",!!item.portrait);
+      art.style.cssText=item.portrait?modelArt(item.portrait):"";
+    }
+    if(change || title.textContent!==item.text || detail.textContent!==(item.detail??"")){
       title.textContent=item.text;
       detail.textContent=item.detail??"";
       this.measure.font="600 12px 'Trebuchet MS', sans-serif";
       const tw=this.measure.measureText(item.text).width;
       this.measure.font="10px 'Trebuchet MS', sans-serif";
-      label.width=clamp(Math.ceil(Math.max(tw,this.measure.measureText(item.detail??"").width))+38,62,174);
+      const content=Math.ceil(Math.max(tw,this.measure.measureText(item.detail??"").width));
+      label.width=clamp(content,24,136)+(item.portrait?63:38);
       element.style.width=label.width+"px";
     }
     if(!element.style.getPropertyValue("--label-accent") || label.item.accent!==item.accent){
@@ -105,14 +118,18 @@ export class SystemLabelOverlay {
       const n=this.node(item);
       const {element,line}=n;
       n.rect=undefined;
-      const w=n.width,h=item.detail?34:22;
+      const w=n.width,h=item.detail||item.portrait?34:22;
       const hot=item.object.key===hover;
       if(p && p.x>=0&&p.x<=c.width&&p.y>=0&&p.y<=c.height && radius<c.height*.284){
         const above=item.object.role==="fleet"||item.object.role==="starbase";
         const dx=radius+13+w*.5;
         const dy=(above?-1:1)*(radius+11+h*.5);
         for(const [x,y] of [[0,dy],[0,-dy],[dx,0],[-dx,0],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy],[0,dy*1.94]]){
-          const rect={x:Math.round(p.x+x),y:Math.round(p.y+y),w,h};
+          // Slide the top and bottom positions in from a viewport edge.
+          // Keep the leader line anchored to the object after the slide.
+          const left=margin+w*.5;
+          const cx=x===0?clamp(p.x,left,c.width-left):p.x+x;
+          const rect={x:Math.round(cx),y:Math.round(p.y+y),w,h};
           if(rect.x-w*.5<margin || rect.x+w*.5>c.width-margin || rect.y-h*.5<margin || rect.y+h*.5>c.height-margin)continue;
           if(occupied.some(other=>overlaps(rect,other)))continue;
           n.rect=rect;
@@ -120,13 +137,13 @@ export class SystemLabelOverlay {
           this.placed.push(n);
           element.style.transform="translate3d("+Math.round(rect.x-w*.5)+"px,"+Math.round(rect.y-h*.5)+"px,0)";
           element.classList.toggle("hot",hot);
-          const length=Math.hypot(x,y);
-          const k=Math.min((radius+3)/length,1);
-          const q=1-Math.min(w*.5/(Math.abs(x)||.001),h*.5/(Math.abs(y)||.001));
-          line.setAttribute("x1",String(p.x+k*x));
-          line.setAttribute("y1",String(p.y+k*y));
-          line.setAttribute("x2",String(p.x+q*x));
-          line.setAttribute("y2",String(p.y+q*y));
+          const vx=rect.x-p.x,vy=rect.y-p.y;
+          const k=Math.min((radius+3)/Math.hypot(vx,vy),1);
+          const q=1-Math.min(w*.5/(Math.abs(vx)||.001),h*.5/(Math.abs(vy)||.001));
+          line.setAttribute("x1",String(p.x+k*vx));
+          line.setAttribute("y1",String(p.y+k*vy));
+          line.setAttribute("x2",String(p.x+q*vx));
+          line.setAttribute("y2",String(p.y+q*vy));
           break;
         }
       }

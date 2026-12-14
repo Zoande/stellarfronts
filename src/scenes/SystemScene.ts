@@ -6,6 +6,7 @@ import {
   getSystemStarbasePosition, getSystemStarbaseOrbitPosition, normalizeSystemStarbasePosition, SYSTEM_FLEET_Y,
 } from "../data/SystemCoordinates";
 import { getCanvasPoint } from "./shared/pointerMath";
+import { fleetLabel, type FleetLabel } from "./system/FleetLabel";
 import { SystemLabelOverlay, type SystemLabelOverlayItem } from "./system/SystemLabelOverlay";
 import { SpatialIndex, type VisualObject } from "../engine/SpatialIndex";
 import { BattleEffects } from "../engine/BattleEffects";
@@ -134,7 +135,7 @@ export class SystemScene {
   private labelsVisible = true;
   private rangesVisible = true;
   private footprintsVisible = false;
-  private fleetPower = new Map<string,string>();
+  private fleetLabels = new Map<string, FleetLabel>();
 
   private get serverFleets() { return this.systemStore.getFleets(); }
   private get serverShips() { return this.systemStore.getShips(); }
@@ -266,21 +267,32 @@ export class SystemScene {
     if (role === "fleet") {
       const fleet = this.systemStore.getFleetById(id);
       if (!fleet) return null;
-      if (!this.fleetPower.has(id)) this.fleetPower.set(id, this.formatFleetPower(fleet));
       const faction = this.getFaction(fleet.ownerId);
+      let label = this.fleetLabels.get(id);
+      if (!label) {
+        const prefix = fleet.ownerId >= 0 ? this.formatFactionShipPrefix(faction, fleet.ownerId) : "";
+        label = fleetLabel(fleet, this.getShipsForFleet(id), prefix,
+          () => `${this.formatFleetPower(fleet)}  ·  ${this.formatFleetStatus(fleet)}`);
+        this.fleetLabels.set(id, label);
+      }
       return {
         object, priority: this.selectedFleetIds.has(id) ? 105 : fleet.ownerId === this.playerFactionId ? 98 : 82,
-        text: `${this.formatFactionShipPrefix(faction, fleet.ownerId)}  ·  ${this.fleetPower.get(id)}`,
-        detail: `${fleet.shipIds.length}  /  ${this.formatFleetStatus(fleet)}`,
+        ...label,
         accent: this.factionColorCss(faction, "#9cdcf8"), onClick,
       };
     }
     if (role === "starbase") {
       const base = this.systemStore.getStarbaseById(id);
       if (!base) return null;
+      const level = getClientIntelField("starbase", id, "level");
+      const building = base.status === "building" && (base.maxHull > 0 ||
+        getClientIntelField("starbase", id, "status").status === "current");
+      const known = base.maxHull > 0 || level.status !== "unknown" || base.ownerId === this.playerFactionId;
       return {
-        object, priority: 93, text: STARBASE_LEVEL_DEFINITIONS[base.level].label,
-        detail: base.status === "building" ? `Building ${Math.floor(base.buildProgress * 100)}%` : this.formatStarbasePower(base),
+        object, priority: 93, text: known ? STARBASE_LEVEL_DEFINITIONS[base.level].label : "Station",
+        portrait: known ? base.level : undefined,
+        detail: level.status === "stale" ? "Last seen" : building ? `Building ${Math.floor(base.buildProgress * 100)}%`
+          : base.maxHull > 0 ? this.formatStarbasePower(base) : "No telemetry",
         accent: this.factionColorCss(this.getFaction(base.ownerId), "#fcce8b"), onClick,
       };
     }
@@ -317,7 +329,7 @@ export class SystemScene {
 
   subject(x: number, y: number): Subject | null {
     const object = this.at(x, y);
-    return object ? this.index.subject(object) : null;
+    return object ? this.index.subject(this.fleets.inspectionTarget(object)) : null;
   }
 
   focus(): void {
@@ -325,7 +337,10 @@ export class SystemScene {
     const station = this.starbases[0];
     const obj = (selected && this.index.get("fleet", selected))
       || (station && this.index.get("starbase", station.id)) || this.index.get("star", this.star.id);
-    if (obj) this.universe.flight.track(this.index.subject(obj), obj.radius * 3.92);
+    if (obj) {
+      const subject = this.index.subject(this.fleets.inspectionTarget(obj));
+      this.universe.flight.track(subject, subject.radius * 3.92);
+    }
   }
 
   hover(ev: PointerEvent | null): void {
@@ -1612,7 +1627,7 @@ export class SystemScene {
     this.setClockYear(clockYear);
     this.fleets.refresh();
     this.starbasePanel.refreshMilitaryContext(this.serverFleets, this.serverShips, this.shipDesigns);
-    this.fleetPower.clear();
+    this.fleetLabels.clear();
     this.battle.sync(payload.recentCombatContacts, payload.combatProjectiles ?? [], clockYear);
     const selectionChanged = previousSelection !== Array.from(this.selectedFleetIds).join("\0");
     if (selectionChanged && this.selectedFleetIds.size) this.notifyFleetSelectionChanged();

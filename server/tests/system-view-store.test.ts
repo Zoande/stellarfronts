@@ -249,7 +249,11 @@ test("solar visuals, camera subjects and orbiting fleets use the same positions"
   const center = store.getFleetSystemPosition(fleet);
   layer.update(frame, [{ id: fleet.id, position: center, tacticalRadius: 2 }]);
   const ship = index.get("ship", "corvette-a")!;
-  const subject = index.subject(ship);
+  const badge = index.get("fleet", fleet.id)!;
+  assert.ok(badge.radius > ship.radius);
+  assert.equal(layer.inspectionTarget(badge), ship);
+  assert.equal(layer.inspectionTarget(ship), ship);
+  const subject = index.subject(layer.inspectionTarget(badge));
   const world = index.get("planet", planet.id)!;
   assert.ok(Math.abs(ship.position.x - world.position.x - 2) < .001);
   assert.ok(Math.abs(ship.position.z - world.position.z - 1) < .001);
@@ -264,6 +268,13 @@ test("solar visuals, camera subjects and orbiting fleets use the same positions"
   const actual = layer.emitter(fleet.id, ship.id, "beam", 2)!;
   assert.ok(actual.subtract(ship.position).length() > .001);
   assert.ok(actual.subtract(ship.position).length() < ship.radius);
+  index.clear();
+  const duo = createFleet(fleet.id, { shipIds: [ship.id, "corvette-b"] });
+  store.applyPayload(createPayload([duo]));
+  layer.refresh();
+  layer.update(frame, [{ id: fleet.id, position: center, tacticalRadius: 2 }]);
+  const formation = index.get("fleet", fleet.id)!;
+  assert.equal(layer.inspectionTarget(formation), formation);
   index.clear();
   store.applyPayload(createPayload([]));
   layer.refresh();
