@@ -26,6 +26,7 @@ planets, stars and nebulae. It works with the client alone.
 - [Take a tour](http://localhost:5173/observatory?tab=flight&tour=1) flies past the orbital city
   at Erath-α and down to a moving planet. Any camera gesture hands you control. With reduced
   motion enabled, use **Take a tour** to start.
+- [Fly through the rings](http://localhost:5173/observatory?tab=planets&item=Methane&view=Rings) of Nereid. Move **Altitude** through the middle and zoom between bands.
 - In a match, press **V** for graphics and map layers, **F** to focus and **C** for cinematic
   flight. **P** saves a clean screenshot. System access follows your faction’s intelligence.
 

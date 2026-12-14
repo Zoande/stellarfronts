@@ -84,6 +84,21 @@ in a match moves with its ship as the formation turns.
 | ![An enormous storm in blue latitudinal bands under ice rings](showcase/rings.webp) | ![Golden city networks and a green aurora along the polar night](showcase/nightside.webp) |
 | Follow the thin shadow of the rings across the cloud bands. | Turn toward the dark hemisphere to see the aurora above the cities. |
 
+## Cross the rings
+
+| [Sunrise over Halcyon](http://localhost:5173/observatory?tab=planets&item=Gaseous&view=Rings) | [Nereid’s ice](http://localhost:5173/observatory?tab=planets&item=Methane&view=Rings) |
+| --- | --- |
+| ![An amber sun above the dusty rings and bright limb of a gas giant](showcase/ring-sunrise.webp) | ![Faceted ice against the blue storm clouds of a methane world](showcase/ring-ice.webp) |
+
+Choose **Rings** on either giant. Move **Altitude** slowly from above to below and
+pause at **Level**. Drag to turn around the equator. Scroll or pinch to travel
+between bands. On WebGPU at Medium or higher, watch the inner fragments overtake
+the outer ones. On Low and WebGL 2 the dust bands remain visible.
+
+To find a ringed world in [free flight](http://localhost:5173/observatory?tab=flight),
+fly to **Nawis-β**. Focus on **Nawis-β I**, zoom in close and tilt with a right drag
+or one finger until the bands run edge-on across the clouds.
+
 ## Chase an eclipse
 
 [![A rocky satellite casting a soft-edged shadow across the sea and clouds of Aurelia](showcase/eclipse.webp)](http://localhost:5173/observatory?tab=planets&item=Grassland&view=Eclipse)
