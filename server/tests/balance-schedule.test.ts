@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { decisionAt, decisionWindow, seatActivity, GAME_DAYS_PER_REAL_DAY, nextStep } from "../balance/schedule";
-import { REAL_MS_PER_GAME_DAY } from "../../src/game/GameTime";
+import { GAME_DAYS_PER_YEAR, REAL_MS_PER_GAME_DAY } from "../../src/game/GameTime";
 import { createHeadlessGame } from "../game/headless-game";
 
 test("regular and competitive seats have bounded sessions, overnight gaps and reproducible contrasts", () => {
@@ -71,4 +71,27 @@ test("resuming a same-version synthetic batch preserves ordinary decisions and a
     continuation.step();
     assert.equal(game.digest(), continuation.digest());
   }
+});
+
+test("coarse war schedules separate the last tick of travel from the approach", () => {
+  const state = createHeadlessGame({ initialWorld: { starCount: 6, factionCount: 2 } }).diagnosticState();
+  const day = REAL_MS_PER_GAME_DAY, year = day * GAME_DAYS_PER_YEAR;
+  const start = state.clock.year;
+  const fleet = state.fleets[0];
+  const arrival = 12 * day;
+  const at = (ms: number) => start + ms / year;
+  fleet.movementPlan = { segments: [{ endYear: at(arrival) }] } as typeof fleet.movementPlan;
+  state.diplomacy.wars.push({ id: "w", startedAtYear: start, endedAtYear: null, preWarOwnership: [],
+    attackerFactionId: fleet.ownerId, defenderFactionId: 1 - fleet.ownerId });
+  for (const profile of ["monthly", "sweep"] as const) {
+    state.clock.year = start;
+    assert.deepEqual(nextStep(state, profile, 0, 60 * day, []), { ms: arrival - 100, reason: "approach" });
+    state.clock.year = at(arrival - 100);
+    assert.deepEqual(nextStep(state, profile, arrival - 100, 60 * day, []), { ms: 100, reason: "travel" });
+    state.clock.year = at(arrival);
+    assert.ok(nextStep(state, profile, arrival, 60 * day, []).ms > day);
+  }
+  state.clock.year = start;
+  state.diplomacy.wars[0].endedAtYear = start;
+  assert.deepEqual(nextStep(state, "monthly", 0, 60 * day, []), { ms: arrival, reason: "travel" });
 });

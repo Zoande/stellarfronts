@@ -77,7 +77,12 @@ export function nextStep(state: Readonly<GameState>, profile: Profile, elapsedMs
     if (!fleet.movementPlan || (!atWar.has(fleet.ownerId) && profile === "sweep")) continue;
     for (const segment of fleet.movementPlan.segments) {
       const deltaMs = (segment.endYear - state.clock.year) * GAME_DAYS_PER_YEAR * REAL_MS_PER_GAME_DAY;
-      if (deltaMs > 0.01) bound(Math.ceil(deltaMs / 100) * 100, "travel");
+      if (deltaMs <= 0.01) continue;
+      // Movement is resolved before combat. Never let a fleet that arrives
+      // at the end of a long interval fight for the entire approach.
+      const arrival = Math.ceil((deltaMs - 0.01) / 100) * 100;
+      if (atWar.has(fleet.ownerId) && arrival > 100) bound(arrival - 100, "approach");
+      else bound(arrival, "travel");
     }
   }
   // The actual combat routine still resolves individual simulation substeps.

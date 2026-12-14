@@ -33,6 +33,8 @@ A session starts at the stated hour with subsequent opportunities every 24 real 
 | monthly | Up to 30 game days between updates, divided at travel boundaries and visits. Weekly population and monthly migration and famine updates. |
 | sweep | Up to 90 game days, divided at visits and wartime travel boundaries. Groups weekly growth at the beginning rate through each monthly boundary. Preserves monthly migration and famine checks. |
 
+In both coarse profiles, the last 100 ms of a wartime arrival runs separately so the arriving fleet cannot fight through the entire approach. Base damage intel refreshes once per outer combat update, with immediate updates on capture. Use production ticks for authoritative timing and for tests that depend on incidental visibility.
+
 All modes use the game engine. The last three omit redundant UI tooltip copies while retaining complete disclosed roots and stale knowledge. Monthly and sweep omit the market graph history, refresh discovery when moving, in war, on command effects and before decisions, and can leave settled tactical orders for the next update. Combat still executes ordinary internal substeps. Existing ground fighting, projectiles, targets and battle snapshots bound the next outside update to a game day. **These faster profiles are approximations.** Timing affects market price impact, stockpile exhaustion, construction completion, surveys, combat entry, growth, event probabilities, auto-trades and leader random draws. Different choices can compound the differences. Validate sensitive findings on shorter, finer runs. Replicate on independent seeds. No profile implies equivalence over two months.
 
 ## Recovery and inspection

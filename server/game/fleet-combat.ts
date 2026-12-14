@@ -2448,6 +2448,7 @@ function processContinuousFleetCombatStep(
   ctx: RuntimeContext,
   elapsedGameHours: number,
   elapsedGameDays: number,
+  deferDamageIntel = false,
 ): {
   combatContactsChanged: boolean;
   shipsChanged: boolean;
@@ -2528,7 +2529,7 @@ function processContinuousFleetCombatStep(
     if (ctx.syncFleetMembership()) fleetsChanged = true;
     shipsChanged = true;
   }
-  if (starbasesChanged) {
+  if (starbasesChanged && (!deferDamageIntel || factionEconomiesChanged)) {
     ctx.refreshDiscovery();
     visibilityChanged = true;
   }
@@ -2625,7 +2626,7 @@ function processContinuousFleetCombatSteps(
     const stepHours = Math.min(0.1, remaining);
     cursorYear += stepHours / GAME_HOURS_PER_YEAR;
     ctx.state.clock.year = cursorYear;
-    const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24);
+    const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory);
     for (const key of Object.keys(aggregate) as Array<keyof typeof aggregate>) aggregate[key] ||= result[key];
     remaining -= stepHours;
     // With no mutations and no scheduled combat work, further substeps can
@@ -2644,6 +2645,12 @@ function processContinuousFleetCombatSteps(
     }
   }
   ctx.state.clock.year = endYear;
+  // No controller intervenes during a coarse laboratory step. Ownership
+  // changes refresh immediately above. Coalesce only intermediate damage.
+  if (options.laboratory && aggregate.starbasesChanged) {
+    ctx.refreshDiscovery();
+    aggregate.visibilityChanged = true;
+  }
   return aggregate;
 }
 
