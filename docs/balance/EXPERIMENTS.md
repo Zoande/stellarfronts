@@ -84,3 +84,21 @@ Use `npm run balance:replay -- --input docs/balance/runs/m6-support-peace/seed-7
 | 3c6e12c | [3.45 s](benchmarks/late-fleet-v3/) | [5.90 s](benchmarks/late-settled-v3/) |
 
 The second row reuses costs, habitability and routes within a calculation. The third combines adjacent weekly loops while retaining the weekly growth calculation in monthly and ordinary play. It avoids recalculating other planets when one recruits crew or makes partial progress on a technology. A fresh unlock still updates the economy. Verify campaigns on more than these two fixtures.
+
+## M5 priorities, scouting and conflict
+
+Six [research strategies](../../server/game/active-policy.ts) choose goals and trace prerequisites using normal research orders. Strategy rotation is independent of visits and geography. [Four-day trial](runs/m5-priorities/). A shortened route and memory of failed targets reduced rejected movement orders on the [large opening](runs/m6-frontier-standard/) from 88 to 3 in the [scouting trial](runs/m5-scout/). The new local nebula entrance rule applies equally to players and controllers. Hidden destinations remain unknown.
+
+On 48-star monthly seeds 41 and 53, the [exploration run](runs/m5-exploration/) encountered 472 rejected commands. After saving for upcoming drains, backing off unavailable outpost locations and handling commercial agreements, the [cooperation run](runs/m5-cooperation/) had 117. All eight avoided measured depletion. Both runs had zero wars, so this is an economic comparison. Seed 53 seat 1 could previously save indefinitely for a farm it could never buy. Compare the same late position [before](benchmarks/failure-53-control/) and [after](benchmarks/failure-53-buffered/) the recovery change.
+
+The [mixed schedule test](runs/m5-navy-mixed/) stalled during a battle on seed 11. Returning fleets had stored months of missed attacks. A newly eligible mount now fires within the current substep while respecting future readiness. **Do not use the earlier wars as balance evidence.** The [day 8 fixture](benchmarks/m5-contact-8/) passed [day 9](benchmarks/m5-contact-day9/). A [fresh paired rerun](runs/m5-navy-retest/) using the earlier AI with only that combat fix completed both fortnights and all 15 wars ended. Four of twelve countries had no inhabited worlds at the end. In the later coarse schedules, wartime movement stops one tick before arrival so fleets cannot fight throughout their approach. This changes outcomes and requires fresh controls.
+
+## M6 overflow and movement
+
+The [soft capacity run](runs/m6-pressure/) supersedes the earlier hard birth limit. At full support, natural growth has 25% of its base pressure multiplier, falling to about 7.4% at 105% and below 1% at 110%. Births cease at 115%. Existing residents survive lost support. Only under-capacity destinations with compatible work may accept migrants. Crowding prioritizes those seeking work and gives employed residents additional reason to move. Food supply, work locks, habitability, intake, rights, wars and treaties still apply.
+
+The [first autonomous pact](runs/m6-pact/) revealed two separate problems. Players could not grant rights to the partner's founding species until after the first arrival. Now, an active pact makes the founding species eligible for local rights in Society. Both sides must explicitly grant free movement. Four normal rights orders in seed 53 enabled 23.805 billion cross-border moves over 140 game years. This is a count of moves, including repeat journeys. The monthly census also exposed an older bug. Growth traits redistributed the entire population on every birth tick, replacing most of one species in less than a real day. Revision 0d03f7a divides only new births. Treat earlier mixed-species demographics as invalid.
+
+### Another performance check
+
+On a [peaceful day 10 checkpoint](benchmarks/m8-peace-input/) opposing fleet pushes exactly cancelled, keeping the combat loop busy. Comparing net displacement after all interactions reduced that replay from 108.51 to 11.24 seconds under shared load. Initial, order and final game hashes matched.
