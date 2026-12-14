@@ -1,0 +1,18 @@
+{
+  "runtimeMs": 408324.927601,
+  "workers": 2,
+  "results": [
+    {
+      "seed": 23,
+      "runtimeMs": 167797.538417,
+      "steps": 1559,
+      "actualStars": 80,
+      "accepted": 1530,
+      "rejected": 0,
+      "digest": "6ed5bb8cdc0f238c16fd79d627bad3f12acc83e133b145bbc3991b1c744f20df"
+    }
+  ],
+  "failures": [
+    "Seed 11: Error: Worker exit null\n    at ChildProcess.<anonymous> (/workspace/work/stellarfronts/server/balance-cli.ts:105:74)\n    at ChildProcess.wrapper (node:events:639:12)\n    at ChildProcess.emit (node:events:514:28)\n    at ChildProcess._handle.onexit (node:internal/child_process:324:12)"
+  ]
+}
