@@ -124,11 +124,17 @@ export class SystemLabelOverlay {
         const above=item.object.role==="fleet"||item.object.role==="starbase";
         const dx=radius+13+w*.5;
         const dy=(above?-1:1)*(radius+11+h*.5);
-        for(const [x,y] of [[0,dy],[0,-dy],[dx,0],[-dx,0],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy],[0,dy*1.94]]){
+        // Several ships can be staged at the same coordinates. At narrow
+        // widths let them stack above and below a nearby orbiting body.
+        const row=Math.sign(dy)*(h+8);
+        const slots=[[0,dy],[0,-dy],[dx,0],[-dx,0],[dx,dy],[-dx,dy],[dx,-dy],[-dx,-dy],
+          [0,dy+row],[0,-dy-row]];
+        if(above)slots.push([0,dy+2*row],[0,-dy-2*row]);
+        for(const [x,y] of slots){
           // Slide the top and bottom positions in from a viewport edge.
           // Keep the leader line anchored to the object after the slide.
           const left=margin+w*.5;
-          const cx=x===0?clamp(p.x,left,c.width-left):p.x+x;
+          const cx=x===0?clamp(p.x,Math.ceil(left),Math.floor(c.width-left)):p.x+x;
           const rect={x:Math.round(cx),y:Math.round(p.y+y),w,h};
           if(rect.x-w*.5<margin || rect.x+w*.5>c.width-margin || rect.y-h*.5<margin || rect.y+h*.5>c.height-margin)continue;
           if(occupied.some(other=>overlaps(rect,other)))continue;

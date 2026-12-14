@@ -12,6 +12,9 @@ import type { LeaderState } from "../data/Leaders";
 import { GAME_DAYS_PER_YEAR, gameYearToDateTime } from "../game/GameTime";
 import type { ShipAction } from "../game/GameplayTypes";
 import { requestOpenLeadersPanel } from "./leaderEvents";
+import { isStarbaseShipKind } from "../data/Starbase";
+import { getClientIntelField } from "../game/ClientIntelligence";
+import { modelArt } from "./ModelArt";
 
 export type SelectionType = "ship" | "fleet" | "starbase";
 export type FleetPolicyControl = "engagementRule" | "doctrine" | "retreatPreset";
@@ -77,6 +80,7 @@ export interface SelectionData {
 }
 
 export interface SelectionPanelCallbacks {
+  onFollowShip?: (id: string) => boolean;
   onShipAction?: (action: ShipAction, selection?: SelectionData) => void;
   onFleetPolicyChange?: (control: FleetPolicyControl, value: FleetPolicyValue, selection?: SelectionData) => void;
   onRepairFleet?: (constructionFleetId: string, targetFleetId: string) => void;
@@ -90,6 +94,9 @@ export class SelectionPanel {
   private canvasElement: HTMLCanvasElement | null = null;
   private activeShipAction: ShipAction | null = null;
   private activePolicyPicker: { selectionKey: string; control: FleetPolicyControl } | null = null;
+  private collapsed = false;
+  private refreshKey?: string;
+  private readonly manifestScroll = new Map<string, number>();
   private clockYear = 2100;
   private callbacks: SelectionPanelCallbacks;
 
@@ -113,15 +120,16 @@ export class SelectionPanel {
     style.textContent = `
 .spaceSelectionPanelContainer {
   position: fixed;
-  bottom: 16px;
+  bottom: 14px;
   left: 6px;
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
   gap: 12px;
   max-width: calc(100vw - 12px);
-  max-height: calc(100vh - 32px);
-  overflow: visible;
-  padding-right: 6px;
+  max-height: calc(100dvh - 108px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   pointer-events: auto;
   z-index: 49;
   user-select: none;
@@ -304,12 +312,15 @@ export class SelectionPanel {
   box-shadow: 0 0 16px var(--selection-color-soft);
 }
 
+.spaceSelectionPanel.fleet, .spaceSelectionPanel.fleet * { box-sizing: border-box; }
 .spaceSelectionPanel.fleet {
-  --fleet-panel-width: min(560px, calc(100vw - 18px));
+  --fleet-panel-width: min(610px, calc(100vw - 22px));
+  flex: none;
+  box-sizing: border-box;
+  font-family: "Trebuchet MS", system-ui, sans-serif;
   position: relative;
   width: var(--fleet-panel-width);
   min-width: 0;
-  height: 236px;
   padding: 0;
   border-radius: 4px;
   border-color: var(--selection-color);
@@ -425,10 +436,9 @@ export class SelectionPanel {
 
 .fleetSelectionBody {
   position: relative;
-  height: calc(100% - 43px);
   display: grid;
-  grid-template-columns: minmax(236px, 0.86fr) minmax(286px, 1.14fr);
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-columns: minmax(257px, 0.92fr) minmax(286px, 1.08fr);
+  grid-template-rows: auto auto;
   gap: 8px 10px;
   padding: 8px 12px 10px;
 }
@@ -452,14 +462,14 @@ export class SelectionPanel {
 
 .fleetSelectionIdentityGrid {
   display: grid;
-  grid-template-columns: 124px minmax(0, 1fr);
+  grid-template-columns: 108px minmax(0, 1fr);
   gap: 8px;
   align-items: start;
   min-width: 0;
 }
 
 .fleetSelectionLeaderCard {
-  width: 124px;
+  width: 108px;
   min-width: 0;
   height: 62px;
   display: flex;
@@ -485,7 +495,7 @@ export class SelectionPanel {
 
 .fleetSelectionLeaderCard strong {
   display: block;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.02em;
   text-transform: uppercase;
@@ -509,8 +519,8 @@ export class SelectionPanel {
 
 .fleetSelectionLeaderPortrait {
   flex: 0 0 auto;
-  width: 52px;
-  height: 62px;
+  width: 40px;
+  height: 58px;
   overflow: hidden;
   background: transparent;
   border: 0;
@@ -570,29 +580,29 @@ export class SelectionPanel {
 
 .fleetSelectionMetaRow {
   display: grid;
-  grid-template-columns: 52px minmax(0, 1fr);
-  gap: 6px;
+  grid-template-columns: 55px minmax(0, 1fr);
+  gap: 3px;
   align-items: baseline;
   min-width: 0;
 }
 
 .fleetSelectionMetaRow span:first-child {
   color: rgba(191, 205, 221, 0.66);
-  font-size: 7px;
-  font-weight: 800;
-  letter-spacing: 0.1em;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
 }
 
 .fleetSelectionMetaRow span:last-child {
   color: rgba(237, 247, 255, 0.92);
-  font-size: 8px;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  line-height: 1.15;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.24;
   text-align: left;
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .fleetSelectionMovement {
@@ -621,8 +631,8 @@ export class SelectionPanel {
 }
 
 .fleetSelectionMovementRow span {
-  color: rgba(191, 205, 221, 0.66);
-  font-size: 7px;
+  color: rgba(191, 205, 221, 0.82);
+  font-size: 8px;
   font-weight: 900;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -632,7 +642,7 @@ export class SelectionPanel {
 .fleetSelectionMovementRow strong {
   min-width: 0;
   color: rgba(237, 247, 255, 0.92);
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 800;
   letter-spacing: 0.02em;
   line-height: 1.16;
@@ -669,7 +679,7 @@ export class SelectionPanel {
 .fleetSelectionCommandStack {
   min-width: 0;
   display: grid;
-  grid-template-rows: 39px auto auto;
+  grid-template-rows: 39px auto;
   gap: 8px;
   align-content: start;
 }
@@ -718,12 +728,12 @@ export class SelectionPanel {
   border-radius: 3px;
   background: rgba(5, 28, 24, 0.88);
   color: #a9f4d4;
-  font: 800 8px "Orbitron", sans-serif;
+  font: 700 10px "Trebuchet MS", sans-serif;
 }
 
 .fleetSelectionRepairRow button { padding: 0 8px; cursor: pointer; }
 .fleetSelectionRepairRow button:disabled { opacity: 0.45; cursor: default; }
-.fleetSelectionRepairRow small { grid-column: 1 / -1; color: rgba(169, 244, 212, 0.7); font-size: 7px; }
+.fleetSelectionRepairRow small { grid-column: 1 / -1; color: #97d8c0; font-size: 9px; }
 
 .fleetSelectionPrimaryBtn.build {
   color: #8cf2c4;
@@ -843,14 +853,14 @@ export class SelectionPanel {
 
 .fleetSelectionHealthRow {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr);
+  grid-template-columns: 46px minmax(0, 1fr);
   gap: 6px;
   align-items: center;
 }
 
 .fleetSelectionHealthRow span:first-child {
-  color: rgba(207, 220, 236, 0.76);
-  font-size: 7px;
+  color: rgba(207, 220, 236, 0.86);
+  font-size: 9px;
   font-weight: 900;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -888,7 +898,7 @@ export class SelectionPanel {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
   color: rgba(202, 218, 236, 0.76);
-  font-size: 7px;
+  font-size: 9px;
   font-weight: 700;
   letter-spacing: 0.02em;
   white-space: nowrap;
@@ -913,11 +923,9 @@ export class SelectionPanel {
 }
 
 .fleetSelectionShipList {
-  min-height: 0;
+  max-height: 130px;
   overflow-y: auto;
-  border: 1px solid rgba(121, 148, 175, 0.28);
-  background: rgba(1, 8, 14, 0.48);
-  padding: 5px 6px 5px 5px;
+  overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: rgba(128, 159, 190, 0.72) rgba(0, 0, 0, 0.28);
 }
@@ -938,13 +946,13 @@ export class SelectionPanel {
 .fleetSelectionShipRow {
   min-width: 0;
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) 40px;
+  grid-template-columns: 60px minmax(0, 1fr) 37px;
   gap: 7px;
   align-items: center;
-  min-height: 48px;
+  min-height: 62px;
   padding: 5px;
-  border: 1px solid rgba(103, 255, 185, 0.18);
-  background: linear-gradient(90deg, rgba(16, 38, 31, 0.62), rgba(9, 15, 23, 0.72));
+  border: 1px solid #78c1d02e;
+  background: linear-gradient(90deg, #133044a0, #090f17b8);
 }
 
 .fleetSelectionShipRow + .fleetSelectionShipRow {
@@ -952,24 +960,67 @@ export class SelectionPanel {
 }
 
 .fleetSelectionShipThumb {
-  width: 34px;
-  height: 34px;
+  width: 58px;
+  height: 33px;
+  display: grid;
+  place-items: center;
+  color: var(--selection-color);
+}
+.fleetSelectionFollow {
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+  padding: 0 0 2px;
+  overflow: hidden;
+  border-radius: 3px;
+  border: 1px solid #5ccbc65c;
+  background: #0c262d;
+  font: 700 9px/12px "Trebuchet MS", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .07em;
+  color: #97e9dc;
+  cursor: pointer;
+}
+.fleetSelectionExpand {
   display: flex;
   align-items: center;
-  justify-content: center;
-  color: var(--selection-color);
-  filter: drop-shadow(0 0 8px currentColor);
+  justify-content: space-between;
+  min-height: 40px;
+  max-width: min(300px, calc(100vw - 18px));
+  gap: 14px;
+  padding: 8px 14px;
+  border: 1px solid #71c3bf66;
+  border-radius: 4px;
+  background: #041524ec;
+  color: #95f2dd;
+  font: 600 12px/1.35 "Trebuchet MS", sans-serif;
+  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-
-.fleetSelectionShipThumb svg {
-  width: 31px;
-  height: 31px;
-  fill: currentColor;
+.fleetSelectionExpand::after {
+  content: "";
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid;
+  border-left: 2px solid;
+  transform: translateY(2px) rotate(45deg);
+}
+.fleetSelectionFollow:is(:hover,:focus-visible),
+.fleetSelectionExpand:is(:hover,:focus-visible) {
+  border-color: #92f1e2;
+  background: #164746;
+  color: #eefcfb;
+}
+.spaceSelectionPanel.fleet button:focus-visible {
+  outline: 2px solid #a1e9ff;
+  outline-offset: -2px;
 }
 
 .fleetSelectionShipInfo {
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -983,7 +1034,7 @@ export class SelectionPanel {
 .fleetSelectionShipName {
   min-width: 0;
   color: rgba(235, 246, 255, 0.95);
-  font-size: 8px;
+  font-size: 11px;
   font-weight: 900;
   letter-spacing: 0.05em;
   white-space: nowrap;
@@ -991,26 +1042,19 @@ export class SelectionPanel {
   text-overflow: ellipsis;
 }
 
-.fleetSelectionDesignTag {
-  flex: 0 0 auto;
-  max-width: 82px;
-  padding: 1px 4px;
-  border: 1px solid rgba(242, 82, 210, 0.42);
-  color: #ff9df1;
-  font-size: 6px;
-  font-weight: 900;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
 .fleetSelectionShipClass {
-  color: rgba(197, 211, 229, 0.68);
-  font-size: 8px;
-  font-weight: 700;
+  color: #afd0dc;
+  font-size: 10px;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
 }
+.spaceSelectionPanel.fleetContact {
+  width: min(310px, calc(100vw - 22px));
+  padding: 12px;
+}
+.fleetContact .fleetSelectionShipList:not(:empty) { margin-top: 10px; }
 
 .fleetSelectionShipChips {
   display: flex;
@@ -1024,8 +1068,10 @@ export class SelectionPanel {
   padding: 1px 3px;
   border: 1px solid rgba(134, 164, 194, 0.2);
   background: rgba(0, 0, 0, 0.24);
-  color: rgba(210, 226, 244, 0.78);
-  font-size: 6px;
+  color: rgba(210, 226, 244, 0.90);
+  font-size: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-weight: 800;
   letter-spacing: 0.03em;
   white-space: nowrap;
@@ -1069,27 +1115,70 @@ export class SelectionPanel {
   text-align: center;
 }
 
-@media (max-width: 520px) {
-  .spaceSelectionPanel.fleet {
-    height: auto;
+@media (min-width: 1100px) {
+  #spaceHudRoot:has(.spaceSelectionPanelContainer .fleet) #spaceHudBottom {
+    left: max(50%, min(964px, 50% + 214px));
+    max-width: calc(100vw - 828px);
   }
-
+  #spaceHudRoot:has(.spaceSelectionPanelContainer .fleet) #spaceHudConnected {
+    max-width: min(680px, calc(100vw - 828px));
+  }
+  #spaceHudRoot:has(.spaceSelectionPanelContainer .fleet) #spaceHudTitle {
+    max-width: min(450px, calc(100vw - 914px));
+  }
+}
+@media (max-width: 1099px) {
+  .spaceSelectionPanelContainer {
+    bottom: 92px;
+    max-height: calc(100dvh - 182px);
+  }
+}
+@media (max-width: 599px) {
   .fleetSelectionBody {
-    height: auto;
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto;
+    gap: 9px;
+    padding: 8px;
   }
-
-  .fleetSelectionCommandStack {
-    grid-row: auto;
+  .fleetSelectionTopStrip {
+    padding: 6px 8px;
+    gap: 5px;
   }
+  .fleetSelectionToolBtn { width: 36px; height: 31px; }
+  .fleetSelectionToolBtn.retreatText { width: 63px; }
+  .fleetSelectionToolBtn[data-collapse-fleet] { margin-left: auto; }
+  .fleetSelectionPolicyMenu { left: 0; transform: none; }
+}
+@media (max-width: 388px) {
+  .fleetSelectionTopMeta { display: none; }
 }
 
     `;
     document.head.appendChild(style);
   }
 
+  /** Reconcile a network refresh in one pass so it cannot reopen a
+   * minimized manifest, reset its scroll or dismiss a policy picker. */
+  public syncFleets(data: SelectionData[], action: ShipAction | null): void {
+    if (!data.length) return this.clear();
+    // Preserve DOM focus and active pointer gestures on identical snapshots.
+    // Contacts also depend on separately delivered intelligence fields.
+    const key = data.every(item => item.canCommand || item.maxHull || item.maxHp)
+      ? JSON.stringify(data) : undefined;
+    if (key && key === this.refreshKey && this.activeShipAction === action && this.containerElement?.isConnected) return;
+    this.refreshKey = key;
+    const next = new Map(data.map(item => [this.getSelectionKey(item), item]));
+    if (this.activePolicyPicker && !next.has(this.activePolicyPicker.selectionKey)) this.activePolicyPicker = null;
+    if (![...next.keys()].some(key => this.selections.has(key))) this.collapsed = false;
+    this.activeShipAction = action;
+    this.selections = next;
+    this.render();
+  }
+
   public select(data: SelectionData, shiftKey: boolean): void {
+    this.refreshKey = undefined;
+    this.activePolicyPicker = null;
+    this.collapsed = false;
     if (!shiftKey) {
       this.selections.clear();
     }
@@ -1098,6 +1187,7 @@ export class SelectionPanel {
   }
 
   public deselect(type: SelectionType): void {
+    this.refreshKey = undefined;
     for (const key of Array.from(this.selections.keys())) {
       if (key.startsWith(`${type}:`)) {
         this.selections.delete(key);
@@ -1108,6 +1198,8 @@ export class SelectionPanel {
   }
 
   public clear(): void {
+    this.refreshKey = undefined;
+    this.collapsed = false;
     this.selections.clear();
     this.activeShipAction = null;
     this.activePolicyPicker = null;
@@ -1134,10 +1226,16 @@ export class SelectionPanel {
   }
 
   private render(): void {
-    const existingContainer = this.root.querySelector(".spaceSelectionPanelContainer");
-    if (existingContainer) {
-      existingContainer.remove();
+    const previous = this.containerElement;
+    const active = document.activeElement;
+    const lastFocus = active instanceof HTMLElement && previous?.contains(active) ? active.dataset.followShip : undefined;
+    const scroll = previous?.scrollTop ?? 0;
+    for (const list of previous?.querySelectorAll(".fleetSelectionShipList") ?? []) {
+      const key = list.closest<HTMLElement>("[data-selection-key]")?.dataset.selectionKey;
+      if (key) this.manifestScroll.set(key, list.scrollTop);
     }
+    for (const key of this.manifestScroll.keys()) if (!this.selections.has(key)) this.manifestScroll.delete(key);
+    previous?.remove();
 
     if (this.selections.size === 0) {
       this.containerElement = null;
@@ -1153,15 +1251,44 @@ export class SelectionPanel {
       e.stopPropagation();
       this.canvasElement?.focus({ preventScroll: true });
     });
-    container.addEventListener("click", (e) => e.stopPropagation());
+    container.addEventListener("click", event => {
+      event.stopPropagation();
+      const id = (event.target as Element).closest<HTMLElement>("[data-follow-ship]")?.dataset.followShip;
+      if (id && this.callbacks.onFollowShip?.(id)) this.collapse();
+    });
     container.addEventListener("wheel", (e) => e.stopPropagation(), { passive: true });
 
-    for (const [, data] of this.selections) {
-      const panel = this.createPanelElement(data);
-      container.appendChild(panel);
+    if (this.collapsed) {
+      const first = this.selections.values().next().value!;
+      const show = document.createElement("button");
+      show.className = "fleetSelectionExpand";
+      show.type = "button";
+      show.textContent = this.selections.size > 1 ? `${this.selections.size} fleets` : first.name;
+      show.title = "Show fleet details";
+      show.setAttribute("aria-expanded", "false");
+      show.onclick = () => {
+        this.collapsed = false;
+        this.render();
+        this.containerElement?.querySelector<HTMLButtonElement>("[data-collapse-fleet]")?.focus({ preventScroll: true });
+      };
+      container.append(show);
+    } else {
+      for (const data of this.selections.values()) container.append(this.createPanelElement(data));
     }
-
     this.root.appendChild(container);
+    container.scrollTop = scroll;
+    for (const list of container.querySelectorAll(".fleetSelectionShipList")) {
+      const key = list.closest<HTMLElement>("[data-selection-key]")?.dataset.selectionKey;
+      if (key) list.scrollTop = this.manifestScroll.get(key) ?? 0;
+    }
+    if (lastFocus) container.querySelector<HTMLElement>(`[data-follow-ship="${CSS.escape(lastFocus)}"]`)?.focus({ preventScroll: true });
+  }
+
+  private collapse(): void {
+    this.collapsed = true;
+    this.activePolicyPicker = null;
+    this.render();
+    this.canvasElement?.focus({ preventScroll: true });
   }
 
   private createPanelElement(data: SelectionData): HTMLDivElement {
@@ -1313,6 +1440,11 @@ export class SelectionPanel {
     const ships = data.ships ?? [];
     const shipCount = data.shipCount ?? Math.max(ships.length, 0);
     const selectionKey = this.getSelectionKey(data);
+    panel.dataset.selectionKey = selectionKey;
+    if (!data.canCommand && !data.maxHull && !data.maxHp) {
+      this.renderFleetContact(panel, data);
+      return panel;
+    }
     const secondaryAction: ShipAction = (data.actions ?? []).includes("build")
       ? "build"
       : (data.actions ?? []).includes("colonize")
@@ -1330,8 +1462,6 @@ export class SelectionPanel {
         : "Attack target";
     const secondaryIcon = secondaryAction === "build" || secondaryAction === "colonize" ? "build" : "attack";
     const secondaryText = secondaryAction === "build" ? "BUILD" : secondaryAction === "colonize" ? "COLONIZE" : "ATTACK";
-    panel.dataset.selectionKey = selectionKey;
-
     panel.innerHTML = `
       <div class="fleetSelectionTopStrip">
         ${this.renderFleetActionButton(data, "merge", "fleetSelectionToolBtn", "Merge fleets", "merge")}
@@ -1347,7 +1477,10 @@ export class SelectionPanel {
             : "Activate 10x Dark Matter speed boost",
           "darkMatterBoost",
         )}
-        <div class="fleetSelectionTopMeta">ID: ${this.escapeHtml(data.readoutId ?? data.id ?? "--")}</div>
+        <div class="fleetSelectionTopMeta">${this.escapeHtml(data.readoutId ?? data.id ?? "--")}</div>
+        <button type="button" class="fleetSelectionToolBtn" data-collapse-fleet aria-label="Minimize fleet details" title="Minimize fleet details" aria-expanded="true">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
       </div>
       <div class="fleetSelectionBody">
         <section class="fleetSelectionIdentity">
@@ -1409,6 +1542,8 @@ export class SelectionPanel {
         this.callbacks.onShipAction?.(action, data);
       });
     }
+
+    panel.querySelector("[data-collapse-fleet]")?.addEventListener("click", () => this.collapse());
 
     for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-policy]")) {
       button.addEventListener("click", (ev) => {
@@ -1554,8 +1689,8 @@ export class SelectionPanel {
   private renderFleetLeaderButton(data: SelectionData): string {
     const leader = data.leader ?? null;
     const assignable = data.canCommand === true && Boolean(data.id);
-    const leaderName = leader?.name ?? "Add leader";
-    const leaderLabel = leader ? `Commander | Level ${leader.level}` : "No commander assigned";
+    const leaderName = leader?.name ?? (assignable ? "Add leader" : "Commander");
+    const leaderLabel = leader ? `Level ${leader.level}` : "Vacant";
     const initials = leader
       ? leader.name
         .split(/\s+/)
@@ -1574,8 +1709,8 @@ export class SelectionPanel {
         class="fleetSelectionLeaderCard ${assignable ? "assignable" : ""}"
         type="button"
         ${assignable ? "data-open-fleet-leaders" : "disabled"}
-        title="Add fleet leader"
-        aria-label="Add fleet leader">
+        title="${this.escapeHtml(leaderName)}"
+        aria-label="${this.escapeHtml(leaderName)}">
         <div class="fleetSelectionLeaderPortrait${leader?.portraitUrl ? " hasPortrait" : ""}" aria-hidden="true">
           ${portrait}
         </div>
@@ -1617,7 +1752,7 @@ export class SelectionPanel {
     return `
       <div class="fleetSelectionMetaRow">
         <span>${this.escapeHtml(label)}</span>
-        <span>${this.escapeHtml(value)}</span>
+        <span title="${this.escapeHtml(value)}">${this.escapeHtml(value)}</span>
       </div>
     `;
   }
@@ -1635,15 +1770,15 @@ export class SelectionPanel {
 
   private renderFleetShipRow(ship: SelectionShipData): string {
     const hullPercent = this.percentValue(ship.hull, Math.max(1, ship.maxHull));
+    const subtitle = ship.designName.includes(ship.className) ? ship.designName : `${ship.className} · ${ship.designName}`;
     return `
       <article class="fleetSelectionShipRow" style="--selection-color: ${this.colorToCss(ship.ownerColor ?? [0.35, 1, 0.62], 0.95)}">
-        <div class="fleetSelectionShipThumb" aria-hidden="true">${this.renderShipSilhouette("compact")}</div>
+        ${this.renderShipPortrait(ship)}
         <div class="fleetSelectionShipInfo">
           <div class="fleetSelectionShipNameLine">
-            <div class="fleetSelectionShipName">${this.escapeHtml(ship.name)}</div>
-            <div class="fleetSelectionDesignTag">${this.escapeHtml(ship.designName)}</div>
+            <div class="fleetSelectionShipName" title="${this.escapeHtml(ship.name)}">${this.escapeHtml(ship.name)}</div>
           </div>
-          <div class="fleetSelectionShipClass">${this.escapeHtml(ship.className)}</div>
+          <div class="fleetSelectionShipClass" title="${this.escapeHtml(subtitle)}">${this.escapeHtml(subtitle)}</div>
           <div class="fleetSelectionShipChips">
             <span class="fleetSelectionShipChip">S ${Math.round(ship.shield)}/${Math.round(ship.maxShield)}</span>
             <span class="fleetSelectionShipChip">A ${Math.round(ship.armor)}/${Math.round(ship.maxArmor)}</span>
@@ -1790,12 +1925,35 @@ export class SelectionPanel {
     return icons[name] ?? "";
   }
 
-  private renderShipSilhouette(mode: "wide" | "compact" = "wide"): string {
-    const viewBox = mode === "compact" ? "0 0 64 64" : "0 0 148 60";
-    const body = mode === "compact"
-      ? '<path d="M32 5l15 44-15-9-15 9L32 5z" opacity=".9"/><path d="M32 14l7 23-7-4-7 4 7-23z" opacity=".45"/><path d="M21 47l11-7 11 7-11 8-11-8z" opacity=".62"/>'
-      : '<path d="M6 36l45-19 49 8 42 20-56-6-30 7L6 36z" opacity=".35"/><path d="M39 30l35-17 32 13-29 11-38-7z" opacity=".75"/><path d="M42 31l42 8 34-5-37 15-39-18z" opacity=".48"/><path d="M63 27l23-8 29 13-37 4-15-9z" opacity=".88"/>';
-    return `<svg viewBox="${viewBox}" aria-hidden="true">${body}</svg>`;
+  /** A contact may report classification but withhold live ship telemetry.
+   * Keep the unknowns explicit instead of rendering the placeholder values. */
+  private renderFleetContact(panel: HTMLElement, data: SelectionData): void {
+    const id = data.id ?? "";
+    const count = getClientIntelField<number>("fleet", id, "shipCount");
+    const stale = getClientIntelField("fleet", id, "existence").status === "stale";
+    const ships = stale || count.status !== "current" ? [] : (data.ships ?? []).filter(ship => {
+      const field = getClientIntelField("ship", ship.id, "shipKind");
+      return field.status === "current" && field.value === ship.shipKind;
+    });
+    const text = stale ? "Last seen" : count.status !== "current" ? "Unclassified"
+      : `${count.value} ${count.value === 1 ? "ship" : "ships"}`;
+    panel.classList.add("fleetContact");
+    panel.innerHTML = `<div class="fleetSelectionTitle">${this.escapeHtml(data.name)}</div>
+      <div>${text} · No telemetry</div>
+      <div class="fleetSelectionShipList">${ships.map(ship =>
+        `<div class="fleetSelectionShipRow">${this.renderShipPortrait({...ship,name:ship.className})}${this.escapeHtml(ship.className)}</div>`
+      ).join("")}</div>`;
+  }
+
+  private renderShipPortrait(ship: SelectionShipData): string {
+    if (!ship.shipKind || !isStarbaseShipKind(ship.shipKind)) {
+      return '<span class="fleetSelectionShipThumb" aria-hidden="true">?</span>';
+    }
+    const art = `<span class="fleetSelectionShipThumb" aria-hidden="true" style="${modelArt(ship.shipKind)}"></span>`;
+    if (!this.callbacks.onFollowShip || (ship.maxHull > 0 && ship.hull <= 0)) return art;
+    const label = this.escapeHtml(`Follow ${ship.name}`);
+    return `<button type="button" class="fleetSelectionFollow" data-follow-ship="${this.escapeHtml(ship.id)}"
+      title="${label}" aria-label="${label}">${art}<span>Follow</span></button>`;
   }
 
   private getSelectionKey(data: SelectionData): string {

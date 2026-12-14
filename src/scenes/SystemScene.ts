@@ -178,6 +178,12 @@ export class SystemScene {
     const canvas = universe.canvas;
     this.objectPanel = new CelestialObjectPanel();
     this.selectionPanel = new SelectionPanel(canvas, {
+      onFollowShip: id => {
+        const ship = this.index.get("ship", id);
+        if (!ship) return false;
+        this.universe.flight.track(this.index.subject(ship), ship.radius * 3.86);
+        return true;
+      },
       onShipAction: (action, selection) => this.handleSelectedFleetAction(action, selection),
       onFleetPolicyChange: (control, value, selection) => this.setFleetPolicy(control, value, selection),
       onRepairFleet: (constructionFleetId, targetFleetId) => this.options.onFleetCommand?.({ type: "repairFleet", constructionFleetId, targetFleetId }),
@@ -1040,18 +1046,13 @@ export class SystemScene {
 
   private renderSelectedFleetPanels(): void {
     if (!this.selectionPanel) return;
-    this.selectionPanel.clear();
-    let append = false;
-    for (const fleetId of this.selectedFleetIds) {
-      const fleet = this.serverFleets.find((candidate) => candidate.id === fleetId);
-      if (!fleet) continue;
-      this.selectionPanel.select(this.createFleetSelectionData(fleet), append);
-      append = true;
+    const panels: SelectionData[] = [];
+    for (const id of this.selectedFleetIds) {
+      const fleet = this.systemStore.getFleetById(id);
+      if (fleet) panels.push(this.createFleetSelectionData(fleet));
     }
-    if (append && this.activeFleetAction) {
-      this.selectionPanel.setActiveShipAction(this.activeFleetAction);
-    }
-    if (!append) {
+    this.selectionPanel.syncFleets(panels, this.activeFleetAction);
+    if (!panels.length) {
       this.selectedFleetIds.clear();
       this.selectedFleetId = null;
       this.systemStore?.setSelectedFleetIds([]);

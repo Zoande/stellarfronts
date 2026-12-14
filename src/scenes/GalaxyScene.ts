@@ -1082,20 +1082,19 @@ export class GalaxyScene {
 
   private renderSelectedFleetPanels(): void {
     if (!this.active || !this.selectionPanel || this.selectedFleetIds.size === 0) return;
-    this.selectionPanel.clear();
-    let append = false;
+    const panels: SelectionData[] = [];
     for (const fleetId of this.selectedFleetIds) {
       const fleet = this.serverFleets.find((candidate) => candidate.id === fleetId);
       if (!fleet) continue;
-      this.selectionPanel.select(this.createFleetSelectionData(fleet), append);
-      append = true;
+      panels.push(this.createFleetSelectionData(fleet));
       if (!this.selectedCommandShipId) {
         this.selectedShip = true;
         this.selectedCommandShipStarId = fleet.currentStarId;
         this.selectedCommandShipId = fleet.id;
       }
     }
-    if (!append) {
+    this.selectionPanel.syncFleets(panels, this.activeShipAction);
+    if (!panels.length) {
       this.clearFleetSelection(false);
     }
   }

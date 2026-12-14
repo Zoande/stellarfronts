@@ -266,4 +266,56 @@ await renderBrowser(async ({page, portable}) => {
   assert.match(checks.sources,/ships\.webp.*stations\.webp/);
   assert.ok(checks.placed && checks.clicked && checks.edge && checks.cleared,JSON.stringify(checks));
   console.log(renderer,"fleet and station portraits, hit tests at screen edges and contact redaction passed");
+
+  await page.evaluate(async () => {
+    const {SelectionPanel} = await import("/src/ui/SelectionPanel.ts");
+    const {STARBASE_SHIP_KINDS} = await import("/src/data/Starbase.ts");
+    const ui = new SelectionPanel(undefined, {onFollowShip:id => {
+      window.followedShip = id;
+      return true;
+    }});
+    const fleet = {
+      type:"fleet",id:"solo",name:"Starwatch Fleet",readoutId:"CF-006",hp:1071,maxHp:1071,canCommand:true,
+      actions:["move","build","merge","retreat"],class:"9 ships",status:"Operational",ownerName:"Starwatch",
+      ships:STARBASE_SHIP_KINDS.map((shipKind,i)=>({
+        id:"s"+i,shipKind,hull:119,maxHull:119,shield:157,maxShield:157,armor:78,maxArmor:78,
+        name:"CS-"+i+' "Falcon"',className:shipKind,designName:"Falcon-class",
+      })),
+      movement:{destination:"Rinia-α",startedYear:2100,arrivalYear:2102},
+      repairTargets:[{fleetId:"repair",label:"Cruisers"}],repairStatus:"En route",activeRepairTargetFleetId:"repair",
+    };
+    ui.select(fleet,false);
+    window.refreshFleets = status => ui.syncFleets([{...fleet,status}],null);
+    window.sensorContact = () => ui.syncFleets([{...fleet,id:"redacted",hp:0,maxHp:0,canCommand:false,
+      shipCount:1,ships:[{...fleet.ships[0],shipKind:"corvette",maxHull:0}]}],null);
+    window.closeFleets = () => ui.clear();
+  });
+  const list = page.locator(".fleetSelectionShipList");
+  const detail = page.locator(".fleetSelectionExpand");
+  const follow = page.locator("[data-follow-ship]");
+  assert.equal(await follow.count(),9);
+  assert.match(await background(follow.first().locator(".fleetSelectionShipThumb")),/observatory\/ships.webp/);
+  assert.match(await follow.last().getAttribute("aria-label"),/Follow CS-8 "Falcon"/);
+  for (const [width,height] of [[320,568],[390,844],[600,700],[750,420],[1280,720]]) {
+    await page.setViewportSize({width,height});
+    const overflow = await page.locator(".spaceSelectionPanelContainer").evaluate(el=>el.scrollWidth-el.clientWidth);
+    assert.ok(overflow<=1,`Fleet roster overflows by ${overflow}px at ${width}×${height}`);
+    assert.ok(await list.evaluate(el=>el.clientHeight>=el.firstElementChild.clientHeight));
+    await follow.last().click();
+    assert.equal(await page.evaluate(()=>window.followedShip),"s8");
+    await page.evaluate(()=>window.refreshFleets("Departing"));
+    assert.equal(await detail.count(),1);
+    await detail.click();
+    const scroll = await list.evaluate(el=>el.scrollTop);
+    assert.ok(scroll>0);
+    await page.evaluate(()=>window.refreshFleets("Arriving"));
+    assert.equal(await list.evaluate(el=>el.scrollTop),scroll);
+    await page.evaluate(()=>{window.followedShip = undefined;});
+  }
+  await page.evaluate(()=>window.sensorContact());
+  assert.equal(await follow.count(),0);
+  assert.match(await page.locator(".fleetContact").innerText(),/Unclassified/);
+  assert.doesNotMatch(await page.locator(".fleetContact").innerText(),/Corvette|Operational|0%/i);
+  await page.evaluate(()=>window.closeFleets());
+  console.log(renderer,"following a ship, compact controls, roster scrolling and redacted fleet details passed");
 });

@@ -15,6 +15,7 @@ Run `npm ci` and `npm run dev` to use these pages without a game server.
 | Drag, WASD, or Shift + wheel | Pan and release tracking |
 | Right drag, Q or E | Orbit the target |
 | Double-click or F | Focus a body or selection |
+| Select a fleet in a system, then choose Follow on a ship portrait | Track that vessel within the formation. Use the fleet name to reopen the roster. |
 | Home in a system | Frame the star and its orbits |
 | C | Hide or restore the command interface |
 | P in a match | Download a PNG without the HUD, selection, orders, borders or orbit lines |
