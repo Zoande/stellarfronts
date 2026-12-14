@@ -140,8 +140,24 @@ await renderBrowser(async ({page, url, portable}) => {
   await page.keyboard.press("c");
   await page.waitForSelector("canvas[data-cinematic=true]");
   assert.ok(await page.locator(".obs-header").isHidden());
+  const center=button("Center subject (0)");
+  const reframe=async()=>{
+    await page.mouse.move(404,250);
+    await page.mouse.down();
+    await page.mouse.move(534,297,{steps:5});
+    await page.mouse.up();
+    await center.waitFor();
+    assert.equal(await canvas.getAttribute("data-tracking"),"true");
+  };
+  await reframe();
+  await page.keyboard.press("0");
+  await center.waitFor({state:"hidden"});
+  await reframe();
+  await center.click();
+  await center.waitFor({state:"hidden"});
+  await reframe();
   await page.keyboard.press("Escape");
-  await page.waitForSelector("canvas[data-cinematic=false]");
+  await page.waitForSelector("canvas[data-cinematic=false]:not([data-reframed])");
   await zoom(440,260,388,6);
   await view("galaxy");
   assert.ok(await held.evaluate(c=>c===document.querySelector("canvas")));

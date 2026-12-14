@@ -74,7 +74,8 @@ export class Universe {
         this.flight.pan(dx,dy);
         this.abandon();
       },
-      tracking:()=>!!this.flight.tracking,
+      trackMode:()=>this.flight.tracking ? (this.hidden?"frame":"orbit") : null,
+      look:(yaw,pitch)=>this.flight.look(yaw,pitch),
       rotate:(dx,dy)=>this.flight.rotate(dx,dy),
       hover:ev=>{
         this.hover=ev?{x:ev.clientX,y:ev.clientY}:undefined;
@@ -90,6 +91,8 @@ export class Universe {
       key:ev=>{
         if(ev.code==="KeyC" || this.hidden&&ev.code==="Escape"){
           this.setCinematic(!this.hidden);
+        }else if(this.hidden && (ev.code==="Digit0" || ev.code==="Numpad0")){
+          this.flight.centerLens();
         }else if(ev.code==="KeyF"){
           this.focus(this.hover);
         }else if(ev.code==="Escape"){
@@ -162,6 +165,7 @@ export class Universe {
 
   setCinematic(hidden:boolean):void {
     this.hidden=hidden;
+    if(!hidden)this.flight.centerLens();
     this.interactive()?.hover(null);
     document.body.classList.toggle("sf-cinematic",hidden);
     this.canvas.dataset.cinematic=String(hidden);
@@ -218,6 +222,7 @@ export class Universe {
     if(this.canvas.dataset.view!==state)this.canvas.dataset.view=state;
     const id=star?String(star.id):"";
     if(this.canvas.dataset.system!==id)this.canvas.dataset.system=id;
+    if(this.canvas.hasAttribute("data-reframed")!==flight.reframed)this.canvas.toggleAttribute("data-reframed",flight.reframed);
     if(this.focused!==!!flight.tracking){
       this.focused=!!flight.tracking;
       this.canvas.dataset.tracking=String(this.focused);

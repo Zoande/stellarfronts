@@ -78,6 +78,8 @@ export default function SurveyPage() {
       {leg?<button type="button" className="obs-end-tour" onClick={()=>scene.current?.endTour()}>
         <Icon name="close" />End tour
       </button>:<Tool icon="show" title="Show controls (C)" onClick={()=>scene.current?.universe.setCinematic(false)} />}
+      <Tool className="obs-tool obs-center" icon="reset" title="Center subject (0)"
+        onClick={()=>scene.current?.universe.flight.centerLens()} />
       {saveButton}
     </div>
     {leg && <div className="obs-chapter" key={leg} role="status">

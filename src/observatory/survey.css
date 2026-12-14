@@ -5,6 +5,7 @@
 .obs-flight .obs-tools { top: 50%; }
 .obs-flight [data-cinematic=true] ~ :is(.obs-header,.obs-tools,.obs-shade,.obs-target,.obs-guide),
 .obs-flight .obs-canvas:not([data-cinematic=true]) ~ .obs-return { display: none; }
+.obs-flight .obs-canvas:not([data-reframed]) ~ .obs-return .obs-center { display: none; }
 .obs-location { color: #b6ccdf; font-size: 15px; }
 .obs-location span { font-weight: 650; color: var(--ink); }
 .obs-target {

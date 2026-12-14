@@ -19,6 +19,8 @@ Run `npm ci` and `npm run dev` to use these pages without a game server.
 | Select a fleet in a system, then choose Follow on a ship portrait | Track that vessel within the formation. Use the fleet name to reopen the roster. |
 | Home in a system | Frame the star and its orbits |
 | C | Hide or restore the command interface |
+| Drag in cinematic view while following a subject | Reframe the view around the current eye position |
+| 0 in cinematic view | Center the subject again |
 | P in a match | Download a PNG without the HUD, selection, orders, borders or orbit lines |
 | V in a match | Open graphics, map layers and frame statistics |
 | Esc | Dismiss the current control or step back |

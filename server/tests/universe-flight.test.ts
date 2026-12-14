@@ -27,6 +27,61 @@ function setup(){
   return {events,camera,controller,advance};
 }
 
+test("a cinematic offset preserves the tracked orbit, picking ray and framing through a turn",()=>{
+  const {controller:flight,camera:c,advance}=setup();
+  flight.visit(a);
+  advance();
+  let p=new Vec3(6,0,-15);
+  flight.track({id:"escort",position:()=>p,radius:1},4);
+  advance();
+  const eye=c.eye, radius=c.radius;
+  flight.look(-.31,.155);
+  advance();
+  const here=c.project(p)!;
+  assert.ok(here.x>850 && here.y>450);
+  assert.ok(Vec3.distance(c.eye,eye)<1e-5);
+  assert.equal(c.radius,radius);
+  assert.ok(c.ray(here.x,here.y).dot(p.subtract(c.eye).normalized())>.999999);
+  flight.rotate(1.43,.57);
+  for(let i=0;i<80;i++){
+    p=p.add(new Vec3(.06,.018,-.028));
+    advance(1);
+    const next=c.project(p)!;
+    assert.ok(Math.hypot(next.x-here.x,next.y-here.y)<1e-4);
+  }
+  assert.ok(Vec3.distance(c.eye,eye)>2);
+  assert.equal(flight.tracking,"escort");
+  // Reprojecting the same instant must preserve the offset.
+  flight.update(0,1280,720);
+  assert.ok(Math.abs(c.project(p)!.x-here.x)<1e-4);
+  flight.centerLens();
+  advance();
+  assert.ok(Math.abs(c.project(p)!.x-640)<1e-4);
+  assert.equal(flight.tracking,"escort");
+});
+
+test("off-axis views return to the center on zoom-out, refocus and loss of tracking",()=>{
+  const {controller:flight,camera:c,advance}=setup();
+  flight.visit(a);
+  advance();
+  const p=new Vec3(39,0,-6);
+  let live=true;
+  const target={id:"ring",position:()=>live?p:null,radius:1};
+  for(const reason of ["zoom","focus","hidden"]){
+    flight.track(target,2);
+    advance();
+    flight.look(.75,0);
+    advance();
+    assert.ok(c.project(p)!.x<0);
+    if(reason==="zoom")flight.zoom(Math.log(23),640,360);
+    if(reason==="focus")flight.track(target,2);
+    if(reason==="hidden")live=false;
+    advance();
+    assert.equal(flight.tracking,reason==="focus"?"ring":null);
+    assert.ok(Math.abs(c.project(c.target)!.x-640)<1e-4);
+  }
+});
+
 test("reference-frame changes preserve every pixel of the projected map",()=>{
   const {camera,controller,advance}=setup();
   const project=(star:typeof a)=>camera.project(controller.galaxyPoint(star.x,star.z))!;

@@ -190,6 +190,7 @@ body.sf-cinematic #spaceHudRoot * { pointer-events: none !important; }
 }
 .sfPhotoStatus:empty { display: none; }
 body.sf-cinematic .sfRestore.shown { display: flex; }
+body:not(:has(canvas[data-reframed])) .sfRestore [data-action="center"] { display: none; }
 
 @media (max-width: 760px) {
   .sfView,.sfRestore { right: 9px; bottom: 9px; }

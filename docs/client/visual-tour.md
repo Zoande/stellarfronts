@@ -99,6 +99,10 @@ To find a ringed world in [free flight](http://localhost:5173/observatory?tab=fl
 fly to **Nawis-β**. Focus on **Nawis-β I**, zoom in close and tilt with a right drag
 or one finger until the bands run edge-on across the clouds.
 
+Press **C** or hide the controls, then drag to bring the horizon into frame. The
+camera stays in orbit as the planet moves. Right-drag to turn around the planet
+while keeping it off center. Press **0** or use **Center subject** to face the planet again.
+
 ## Chase an eclipse
 
 [![A rocky satellite casting a soft-edged shadow across the sea and clouds of Aurelia](showcase/eclipse.webp)](http://localhost:5173/observatory?tab=planets&item=Grassland&view=Eclipse)

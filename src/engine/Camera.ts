@@ -91,6 +91,16 @@ export class Camera {
     this.up=this.forward.cross(this.right);
   }
 
+  /** Turn the lens in the current local frame, after orbit and surface
+   * clearance. The eye and tracking pivot remain in place. */
+  turn(yaw:number, pitch:number):void {
+    const x = Math.cos(yaw), y = Math.sin(yaw);
+    const forward = this.forward.scale(x).add(this.right.scale(y));
+    this.right = this.right.scale(x).subtract(this.forward.scale(y));
+    this.forward = forward.scale(Math.cos(pitch)).add(this.up.scale(Math.sin(pitch)));
+    this.up = this.forward.cross(this.right);
+  }
+
   project(p: Point): ScreenPoint | null {
     const rel = Vec3.from(p).subtract(this.eye);
     const depth = this.forward.dot(rel);

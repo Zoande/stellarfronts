@@ -90,6 +90,7 @@ export class ViewControls {
             <dt>Double-click or F</dt><dd>Track an object</dd>
             <dt>Home</dt><dd>Frame the solar system</dd>
             <dt>C</dt><dd>Toggle cinematic view</dd>
+            <dt>Drag in cinema</dt><dd>Reframe a tracked object. Press 0 to center.</dd>
             <dt>P</dt><dd>Save a clean image</dd>
             <dt>Esc</dt><dd>Cancel or return</dd>
           </dl>
@@ -113,6 +114,7 @@ export class ViewControls {
     // Touch users have no Escape key. A tap reveals this control briefly.
     this.exit.className = "sfRestore";
     this.exit.innerHTML = `<button type="button" data-action="save" aria-label="Save image" title="Save image (P)">${photoIcon}</button>
+      <button type="button" data-action="center" title="Center subject (0)" aria-label="Center subject (0)">${focusIcon}</button>
       <button type="button" data-action="restore">${cinemaIcon} Show interface</button>`;
     this.exit.addEventListener("click", this.handleAction, {signal});
     this.message.className = "sfPhotoStatus";
@@ -152,6 +154,7 @@ export class ViewControls {
     if (!target) return;
     const {action, preset, setting, layer} = target.dataset;
     if (action === "restore") this.universe.setCinematic(false);
+    if (action === "center") this.universe.flight.centerLens();
     if (action === "save") void this.photograph();
     if (action === "settings") this.open(this.panel.hidden);
     if (action === "close") this.close(true);

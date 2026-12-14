@@ -10,7 +10,8 @@ interface Handlers {
   zoom:(amount:number,x:number,y:number)=>void;
   rotate:(azimuth:number,tilt:number)=>void;
   pan?:(horizontal:number,vertical:number)=>void;
-  tracking?:()=>boolean;
+  trackMode?:()=>"orbit"|"frame"|null;
+  look?:(yaw:number,pitch:number)=>void;
   hover?:(event:PointerEvent|null)=>void;
   click?:(event:PointerEvent)=>void;
   key?:(event:KeyboardEvent)=>void;
@@ -103,14 +104,17 @@ export class Controls {
       this.handlers.changed?.();
       this.canvas.style.cursor="grabbing";
       const height=Math.max(1,this.canvas.clientHeight);
+      const mode=this.handlers.trackMode?.();
       if(other){
         const prev=Math.hypot(p.x-other.x,p.y-other.y);
         const next=Math.hypot(x-other.x,y-other.y);
         if(prev>4&&next>4)this.handlers.zoom(Math.log(prev/next),(x+other.x)/2,(y+other.y)/2);
         // A two-finger gesture has a single zoom pivot. Panning at the
         // same time would clear the chosen star on each touch event.
-      }else if(this.inspect || p.button===2 || ev.altKey || p.touch && this.handlers.tracking?.()){
+      }else if(this.inspect || p.button===2 || ev.altKey || p.touch && mode==="orbit"){
         this.handlers.rotate(-dx*.006,-dy*.005);
+      }else if(mode==="frame"){
+        this.handlers.look?.(-dx*.86/height,dy*.79/height);
       }else{
         this.handlers.pan?.(-dx*.789/height,dy*.789/height);
       }
@@ -148,7 +152,7 @@ export class Controls {
     let forward=pressed("KeyW")-pressed("KeyS");
     const rotate=pressed("KeyQ")-pressed("KeyE");
     const zoom=pressed("Minus")-pressed("Equal");
-    if(this.mouse && !this.handlers.tracking?.() && performance.now()-this.lastWheel>350){
+    if(this.mouse && !this.handlers.trackMode?.() && performance.now()-this.lastWheel>350){
       const edge=11;
       const {x,y}=this.mouse;
       if(x<edge)right-=.414;

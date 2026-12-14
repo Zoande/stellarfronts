@@ -76,6 +76,7 @@ export class Flight {
   private enteredAt=0;
   private detailsAt=0;
   private returning=false;
+  private lens?:{ yaw:number; pitch:number; desiredYaw:number; desiredPitch:number };
   private threshold=.38;
   private returnTarget=new Vec3();
   private returnRadius:number;
@@ -239,6 +240,7 @@ export class Flight {
     if(!this.anchor)return;
     const p=subject.position();
     if(!p)return;
+    this.centerLens();
     this.arriving=false;
     // Changing the range of an existing lock must not swallow the movement
     // since the previous frame, even when UI code builds a fresh handle.
@@ -258,7 +260,23 @@ export class Flight {
     this.aimX=this.aimY=Infinity;
   }
 
+  get reframed():boolean { return !!(this.lens?.desiredYaw || this.lens?.desiredPitch); }
+
+  /** Frame a shot while following a moving subject. The offset is
+   * relative to the orbit, so turning around the subject preserves it. */
+  look(dx:number,dy:number):void {
+    if(!this.subject)return;
+    const lens=this.lens ??= {yaw:0,pitch:0,desiredYaw:0,desiredPitch:0};
+    lens.desiredYaw=clamp(lens.desiredYaw+dx,-1.23,1.23);
+    lens.desiredPitch=clamp(lens.desiredPitch+dy,-1.08,1.08);
+  }
+
+  centerLens():void {
+    if(this.lens)this.lens.desiredYaw=this.lens.desiredPitch=0;
+  }
+
   release():void {
+    this.centerLens();
     this.orbiting=false;
     this.transfer=undefined;
     this.subject=null;
@@ -424,6 +442,15 @@ export class Flight {
       if(c.clearSurface(body.position,body.radius,this.orbiting,previous,dt)){
         this.contact={key:body.key,eye:c.eye};
       }
+    }
+    const lens=this.lens;
+    if(lens){
+      const k=1-Math.exp(-19*dt);
+      lens.yaw=mix(lens.yaw,lens.desiredYaw,k);
+      lens.pitch=mix(lens.pitch,lens.desiredPitch,k);
+      if(!lens.desiredPitch && !lens.desiredYaw && Math.abs(lens.pitch)+Math.abs(lens.yaw)<1e-6){
+        this.lens=undefined;
+      }else c.turn(lens.yaw,lens.pitch);
     }
   }
 }
