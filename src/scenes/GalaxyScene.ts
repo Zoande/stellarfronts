@@ -275,10 +275,11 @@ export class GalaxyScene {
     this.nebulae = this.options.nebulae ?? [];
     this.planetStates = this.options.planetStates ?? [];
     applyPlanetStatesToStars(this.stars, this.planetStates);
+    const baseLanes = options.hyperlanes ?? buildHyperlanePairs(this.stars, cfg.width, cfg.height, cfg.shape, cfg.seed);
     this.factions =
       this.options.factions && this.options.factions.length > 0
         ? this.options.factions
-        : buildFactions(this.stars, cfg);
+        : buildFactions(this.stars, cfg, undefined, baseLanes);
     this.perspective = this.options.perspective ?? { mode: "observer" };
     this.playerFactionId = this.options.playerFactionId
       ?? (this.perspective.mode === "faction" ? this.perspective.factionId : 0);
@@ -317,7 +318,7 @@ export class GalaxyScene {
     }
 
     const links = options.hyperlanes ?? connectNebulaeWithHyperlanes(
-      buildHyperlanePairs(this.stars, cfg.width, cfg.height, cfg.shape, cfg.seed), this.nebulae, this.stars,
+      baseLanes, this.nebulae, this.stars,
     );
     this.starOwnership = options.starOwnership?.slice() ?? buildHomeSystemOwnership(this.stars, this.factions);
     while (this.starOwnership.length < this.stars.length) this.starOwnership.push(-1);

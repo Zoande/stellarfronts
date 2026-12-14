@@ -1,3 +1,4 @@
+import { buildHyperlaneAdjacency, buildHyperlanePairs } from "./Hyperlanes";
 import { GALAXY_MAP } from "./GalaxyMap";
 import type { GalaxyMapConfig } from "./GalaxyMap";
 import type { StarData } from "./StarMap";
@@ -121,19 +122,69 @@ function selectFactionHomeStarIds(
   return homeStarIds;
 }
 
+/** Preserve the seeded regions where practical. On the initial lane graph
+ * prefer room to explore before meeting another capital, and at least one
+ * plausible colony site. No star, lane or planet is added to meet a quota. */
+export function spaceHomeSystems(
+  stars: StarData[], origins: number[], adjacency: number[][], seed: number,
+): number[] {
+  const local = adjacency.map((neighbors, home) => {
+    const withinTwo = new Set([home, ...neighbors]);
+    for (const neighbor of neighbors) for (const other of adjacency[neighbor]) withinTwo.add(other);
+    // Look for ordinary worlds suitable for a range of founding species.
+    // Avoid selecting for a specific species or hidden rare bonuses.
+    const sites = [...withinTwo].filter((id) =>
+      stars[id].system.planets.some((p) => !p.isHabited && (p.objectDetails.habitability ?? 0) >= 60));
+    return { withinTwo, sites };
+  });
+  const sequence = origins.map((_, index) => index);
+  const random = mulberry32(seed ^ 0x9a6d3e51);
+  for (let i = sequence.length - 1; i > 0; i--) {
+    const swap = Math.floor(random() * (i + 1));
+    [sequence[i], sequence[swap]] = [sequence[swap], sequence[i]];
+  }
+  const chosen = new Set<number>();
+  const homes = [...origins];
+  for (const seat of sequence) {
+    const origin = stars[origins[seat]];
+    let best = -1, bestScore = -1, closest = Infinity;
+    for (const star of stars) {
+      const id = star.id;
+      if (chosen.has(id)) continue;
+      const { withinTwo, sites } = local[id];
+      const gap = adjacency[id].some((n) => chosen.has(n)) ? 1
+        : [...withinTwo].some((n) => chosen.has(n)) ? 2 : 3;
+      // Dense maps may need closer starts. Never prefer an adjacent
+      // rival just because its neighborhood contains a better planet.
+      const score = gap * 2 + Number(sites.some((n) => !chosen.has(n)));
+      const distance = (star.x - origin.x) ** 2 + (star.z - origin.z) ** 2;
+      if (score > bestScore || (score === bestScore && distance < closest)) {
+        best = id;
+        bestScore = score;
+        closest = distance;
+      }
+    }
+    homes[seat] = best;
+    chosen.add(best);
+  }
+  return homes;
+}
+
 export function buildFactions(
   stars: StarData[],
-  config: Pick<GalaxyMapConfig, "width" | "height" | "seed"> = GALAXY_MAP,
+  config: Pick<GalaxyMapConfig, "width" | "height" | "seed"> & Partial<Pick<GalaxyMapConfig, "shape">> = GALAXY_MAP,
   factionCount = FACTION_COUNT,
+  lanes = buildHyperlanePairs(stars, config.width, config.height, config.shape ?? GALAXY_MAP.shape, config.seed),
 ): FactionInfo[] {
   const rng = mulberry32(config.seed ^ 0x43a7f12d);
-  const homeStarIds = selectFactionHomeStarIds(
+  const regions = selectFactionHomeStarIds(
     stars,
     factionCount,
     config.width,
     config.height,
     rng,
   );
+  const homeStarIds = spaceHomeSystems(stars, regions, buildHyperlaneAdjacency(lanes, stars.length), config.seed);
   const palette = pickFactionPalette(homeStarIds.length, rng);
 
   return homeStarIds.map((homeStarId, id) => ({

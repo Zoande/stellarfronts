@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { spaceHomeSystems } from "../../src/data/Factions";
 import { createHeadlessGame } from "../game/headless-game";
 import { openingSeats, openingStats } from "../balance/openings";
 
@@ -27,4 +28,27 @@ test("loading legacy homes restores the original native species even after a cap
   assert.equal(result.homeSpeciesId, native);
   assert.equal(result.ownerId, 1);
   assert.equal(result.speciesPopulations[0].speciesId, native);
+});
+
+test("starting regions are preserved when safe and dense maps still place every seat exactly once", () => {
+  const game = createHeadlessGame({ worldSeed: 100, initialWorld: { starCount: 48, factionCount: 4 } });
+  const { stars } = game.diagnosticState();
+  const line = stars.map((_, id) => [id - 1, id + 1].filter((n) => n >= 0 && n < stars.length));
+  const open = stars.filter((star) => star.system.planets.some((p) => !p.isHabited && (p.objectDetails.habitability ?? 0) >= 60));
+  const ends = [open[0].id, open.at(-1)!.id];
+  assert.ok(ends[1] - ends[0] >= 3);
+  assert.deepEqual(spaceHomeSystems(stars, ends, line, 9), ends);
+  const close = spaceHomeSystems(stars, [1, 2, 3], line, 9);
+  assert.ok(close.every((a) => close.every((b) => a === b || Math.abs(a - b) >= 3)));
+  const dense = spaceHomeSystems(stars, stars.map((s) => s.id), line, 9);
+  assert.equal(new Set(dense).size, stars.length);
+  assert.ok(dense.every((id) => id >= 0 && id < stars.length));
+});
+
+test("restoration keeps a saved home system even if a new game would choose a different site", () => {
+  const checkpoint = createHeadlessGame({ worldSeed: 137, initialWorld: { starCount: 48, factionCount: 4 } }).exportCheckpoint();
+  const expected = checkpoint.state.factions.map((f) => f.homeStarId);
+  [expected[0], expected[1]] = [expected[1], expected[0]];
+  checkpoint.state.factions.forEach((f, index) => { f.homeStarId = expected[index]; });
+  assert.deepEqual(createHeadlessGame({ checkpoint }).diagnosticState().factions.map((f) => f.homeStarId), expected);
 });

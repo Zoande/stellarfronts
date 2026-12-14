@@ -92,7 +92,8 @@ export function createInitialState(ctx: RuntimeContext): GameState {
     cfg.minStarSpacing,
     cfg.shape,
   );
-  const factions = buildFactions(stars, cfg, ctx.services?.initialWorld?.factionCount);
+  const baseLanes = buildHyperlanePairs(stars, cfg.width, cfg.height, cfg.shape, cfg.seed);
+  const factions = buildFactions(stars, cfg, ctx.services?.initialWorld?.factionCount, baseLanes);
   const species = normalizeSpeciesForFactions(factions, []);
   ensureHabitedHomePlanets(stars, factions.map((faction) => faction.homeStarId));
   const homeStarIds = factions.map((faction) => faction.homeStarId);
@@ -101,7 +102,7 @@ export function createInitialState(ctx: RuntimeContext): GameState {
   // Generate lanes, then weld each nebula's members into one connected region so
   // fleets can traverse the whole cloud (matched on the client in GalaxyScene).
   const hyperlanes = connectNebulaeWithHyperlanes(
-    buildHyperlanePairs(stars, cfg.width, cfg.height, cfg.shape, cfg.seed),
+    baseLanes,
     nebulae,
     stars,
   );
