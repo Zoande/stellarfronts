@@ -164,13 +164,23 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
 
 /** One order per decision. On the next decision re-read the actual balance,
  * installed jobs and paid queues before spending any of the proceeds. */
-export function financeDevelopment(view: PlannerObservation, project?: GameAction): GameAction | undefined {
+export function financeDevelopment(view: PlannerObservation, project?: GameAction, supplyRelief = false): GameAction | undefined {
   const economy = view.snapshot.factionEconomies.find((row) => row.factionId === view.factionId);
   if (!economy) return;
   const { stockpiles: stock, monthlyDelta: income } = economy;
   const cost = project ? aiActionCost(view, project) : {};
   const commitments = aiResourceReserve(view, project);
   const target = adjusted(commitments, cost);
+  // A farm needs some food to be built. In famine, waiting to stock six
+  // months of the very resource a project would supply can make recovery
+  // impossible. Keep the queue fully covered and one month of these inputs.
+  if (supplyRelief && project?.type === "buildDistrict") {
+    const input = project.districtKind === "agriculture" ? "food"
+      : project.districtKind === "mining" ? "minerals" : project.districtKind === "generator" ? "energy" : null;
+    if (input && income[input] < 0) {
+      target[input] -= Math.max(0, -income[input] * 6 - Math.max(-income[input], 100));
+    }
+  }
   if (project && goods.every((r) => !cost[r] || stock[r] >= target[r])) return project;
   const need = (r: typeof goods[number]) => Math.max(0, target[r] - stock[r]);
   // First fund the construction bill. In the absence of an investable plan
@@ -179,11 +189,15 @@ export function financeDevelopment(view: PlannerObservation, project?: GameActio
   const missing = MARKET_RESOURCE_KINDS.filter((r) => project ? cost[r] && need(r) > 0 : income[r] < 0 && shortage(r) > 0)
     .sort((a, b) => (a === "food" ? -1 : b === "food" ? 1 :
       stock[a] / Math.max(1, -income[a]) - stock[b] / Math.max(1, -income[b])))[0];
-  const wanted = missing ? Math.ceil(project ? need(missing) : shortage(missing)) : 0;
+  // Further orders happen on later game days. Round up with one month of
+  // draw so that the next decision can actually commission the project.
+  const minimum = missing ? Math.ceil(project ? need(missing) : shortage(missing)) : 0;
+  const wanted = missing && project ? Math.ceil(minimum + Math.max(0, -income[missing])) : minimum;
   const energyTarget = project ? target.energy : Math.max(target.energy, floors.energy - income.energy * HORIZON);
   const budget = stock.energy - energyTarget;
   const amount = missing ? affordableImport(view, missing, budget, wanted) : 0;
-  if (missing && amount > 0 && (amount >= wanted || amount >= Math.max(50, -income[missing] * 4) && !project)) {
+  if (missing && amount > 0 && (amount >= wanted || project && amount >= minimum + Math.ceil(Math.max(0, -income[missing]) / 10)
+    || amount >= Math.max(50, -income[missing] * 4) && !project)) {
     return { type: "marketTrade", resourceId: missing, tradeType: "buy", amount };
   }
   const shortfall = Math.max(0, (missing ? marketCost(view, missing, wanted) : 0) - budget);
@@ -225,7 +239,7 @@ export function planDevelopment(view: PlannerObservation, episode: ActiveEpisode
   const { project, purpose, urgent } = choice;
   const sinceYear = same(episode.economicPlan?.project, project) ? episode.economicPlan!.sinceYear : year;
   episode.economicPlan = { project, purpose, reserve: aiActionCost(view, project), sinceYear, expiresYear: sinceYear + PLAN_DAYS / GAME_DAYS_PER_YEAR };
-  const action = financeDevelopment(view, project);
+  const action = financeDevelopment(view, project, urgent);
   if (!action) episode.nextReviewYear = year + REVIEW_DAYS / GAME_DAYS_PER_YEAR;
   return { action, urgent, project };
 }

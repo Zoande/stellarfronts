@@ -80,3 +80,24 @@ test("future workforce counts paid construction once and cannot displace player-
   assert.notEqual(choice?.type, "setPlanetBuildingEnabled");
   if (choice?.type === "buildPlanetBuilding") assert.notEqual(choice.buildingKind, "civilianFabricators");
 });
+
+test("cost funding covers intervening daily drains and cannot loop on one-unit purchases", () => {
+  const { view, economy, entry } = fixture();
+  const project = { type: "buildDistrict", planetId: entry.planetState.id, districtKind: "mining" } as const;
+  Object.assign(economy.monthlyDelta, { minerals: -33 });
+  Object.assign(economy.stockpiles, { energy: 30_000, minerals: 0 });
+  const purchase = financeDevelopment(view, project);
+  assert.ok(purchase?.type === "marketTrade" && purchase.tradeType === "buy" && purchase.resourceId === "minerals");
+  economy.stockpiles.minerals += purchase.amount + economy.monthlyDelta.minerals / 30;
+  economy.stockpiles.energy -= marketCost(view, "minerals", purchase.amount);
+  assert.deepEqual(financeDevelopment(view, project), project);
+});
+
+test("an emergency farm can break the shortage cycle before storing six months of food", () => {
+  const { view, economy, entry } = fixture();
+  const project = { type: "buildDistrict", planetId: entry.planetState.id, districtKind: "agriculture" } as const;
+  Object.assign(economy.monthlyDelta, { food: -150 });
+  Object.assign(economy.stockpiles, { energy: 4_000, minerals: 2500, food: 300 });
+  assert.deepEqual(financeDevelopment(view, project, true), project);
+  assert.notDeepEqual(financeDevelopment(view, project, false), project);
+});
