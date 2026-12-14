@@ -1,0 +1,1427 @@
+{
+  "note": "One-game-day scripted fixtures, including combat. This measures local schedule error, not full campaign equivalence.",
+  "comparisons": [
+    {
+      "scenario": "idle-economy",
+      "runs": [
+        {
+          "schedule": "production",
+          "ticks": 240,
+          "runtimeMs": 3082.105635,
+          "reasons": {
+            "production": 240
+          },
+          "sample": {
+            "day": 1,
+            "year": 2100.0027777777723,
+            "owners": [
+              0,
+              1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "wars": [],
+            "factions": [
+              {
+                "id": 0,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 3005.466185360277,
+                  "minerals": 5999.037841319439,
+                  "energy": 4004.6819917697794,
+                  "goods": 1200.1429424444461,
+                  "alloys": 801.2352488611103,
+                  "research": 0
+                },
+                "income": {
+                  "food": 171.1153678,
+                  "minerals": -30.11975000000001,
+                  "energy": 146.56669887999993,
+                  "goods": 4.474719999999998,
+                  "alloys": 38.668659999999996,
+                  "research": 37.3014
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10000000000,
+                "researchIncome": 37.3014,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 353.5053678,
+                  "minerals": 139.88025,
+                  "energy": 227.50869887999997,
+                  "goods": 62.16899999999999,
+                  "alloys": 39.78816,
+                  "research": 37.3014
+                },
+                "consumption": {
+                  "food": 182.39,
+                  "minerals": 170,
+                  "energy": 80.94200000000001,
+                  "goods": 57.69427999999999,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              },
+              {
+                "id": 1,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2999.8733551729742,
+                  "minerals": 6000.544188506308,
+                  "energy": 4000.43007192461,
+                  "goods": 1199.463388601216,
+                  "alloys": 801.00217258811,
+                  "research": 0
+                },
+                "income": {
+                  "food": -3.9645337156250378,
+                  "minerals": 17.035466284374962,
+                  "energy": 13.463121118077998,
+                  "goods": -16.798269875000003,
+                  "alloys": 31.37235928,
+                  "research": 33.507229882500006
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10500000000,
+                "researchIncome": 33.507229882500006,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 217.03546628437496,
+                  "minerals": 217.03546628437496,
+                  "energy": 104.038121118078,
+                  "goods": 50.768530125,
+                  "alloys": 32.49185928,
+                  "research": 33.507229882500006
+                },
+                "consumption": {
+                  "food": 221,
+                  "minerals": 200,
+                  "energy": 90.575,
+                  "goods": 67.5668,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              }
+            ]
+          },
+          "shipHealth": [
+            {
+              "id": "ship-0-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-0-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            },
+            {
+              "id": "ship-1-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-1-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            }
+          ],
+          "combatReports": [],
+          "digest": "48dfc2f52efaade1e455196df458b99fcb7aaceffac7a9f1a286501975e87ac7"
+        },
+        {
+          "schedule": "adaptive",
+          "ticks": 1,
+          "runtimeMs": 18.862191999999595,
+          "reasons": {
+            "peace-daily": 1
+          },
+          "sample": {
+            "day": 1,
+            "year": 2100.0027777777777,
+            "owners": [
+              0,
+              1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "wars": [],
+            "factions": [
+              {
+                "id": 0,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 3005.7038455933334,
+                  "minerals": 5998.9960083333335,
+                  "energy": 4004.885556629333,
+                  "goods": 1200.1491573333333,
+                  "alloys": 801.2889553333333,
+                  "research": 0
+                },
+                "income": {
+                  "food": 171.1153678,
+                  "minerals": -30.11975000000001,
+                  "energy": 146.56669887999993,
+                  "goods": 4.474719999999998,
+                  "alloys": 38.668659999999996,
+                  "research": 37.3014
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10000000000,
+                "researchIncome": 37.3014,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 353.5053678,
+                  "minerals": 139.88025,
+                  "energy": 227.50869887999997,
+                  "goods": 62.16899999999999,
+                  "alloys": 39.78816,
+                  "research": 37.3014
+                },
+                "consumption": {
+                  "food": 182.39,
+                  "minerals": 170,
+                  "energy": 80.94200000000001,
+                  "goods": 57.69427999999999,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              },
+              {
+                "id": 1,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2999.8678488761457,
+                  "minerals": 6000.567848876146,
+                  "energy": 4000.448770703936,
+                  "goods": 1199.4400576708333,
+                  "alloys": 801.0457453093334,
+                  "research": 0
+                },
+                "income": {
+                  "food": -3.9645337156250378,
+                  "minerals": 17.035466284374962,
+                  "energy": 13.463121118077998,
+                  "goods": -16.798269875000003,
+                  "alloys": 31.37235928,
+                  "research": 33.507229882500006
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10500000000,
+                "researchIncome": 33.507229882500006,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 217.03546628437496,
+                  "minerals": 217.03546628437496,
+                  "energy": 104.038121118078,
+                  "goods": 50.768530125,
+                  "alloys": 32.49185928,
+                  "research": 33.507229882500006
+                },
+                "consumption": {
+                  "food": 221,
+                  "minerals": 200,
+                  "energy": 90.575,
+                  "goods": 67.5668,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              }
+            ]
+          },
+          "shipHealth": [
+            {
+              "id": "ship-0-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-0-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            },
+            {
+              "id": "ship-1-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-1-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            }
+          ],
+          "combatReports": [],
+          "digest": "fc573c34507b46fdb326b40ff9de38d5fa4840965582a93603c7f3c01e1041e6"
+        }
+      ],
+      "resourceErrors": [
+        {
+          "factionId": 0,
+          "stockpileErrors": {
+            "food": 0.23766023305643103,
+            "minerals": -0.041832986105873715,
+            "energy": 0.20356485955380776,
+            "goods": 0.006214888887143388,
+            "alloys": 0.0537064722229843,
+            "research": 0
+          },
+          "populationError": 0
+        },
+        {
+          "factionId": 1,
+          "stockpileErrors": {
+            "food": -0.005506296828571067,
+            "minerals": 0.02366036983767117,
+            "energy": 0.018698779326314252,
+            "goods": -0.023330930382599036,
+            "alloys": 0.04357272122331324,
+            "research": 0
+          },
+          "populationError": 0
+        }
+      ],
+      "identicalCombat": true
+    },
+    {
+      "scenario": "construction-research",
+      "runs": [
+        {
+          "schedule": "production",
+          "ticks": 240,
+          "runtimeMs": 2993.005114,
+          "reasons": {
+            "production": 240
+          },
+          "sample": {
+            "day": 1,
+            "year": 2100.0027777777723,
+            "owners": [
+              0,
+              1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "wars": [],
+            "factions": [
+              {
+                "id": 0,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2955.466185360277,
+                  "minerals": 5449.037841319439,
+                  "energy": 3904.6819917697794,
+                  "goods": 1200.1429424444461,
+                  "alloys": 801.2352488611103,
+                  "research": 0
+                },
+                "income": {
+                  "food": 171.1153678,
+                  "minerals": -30.11975000000001,
+                  "energy": 146.56669887999993,
+                  "goods": 4.474719999999998,
+                  "alloys": 38.668659999999996,
+                  "research": 37.3014
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10000000000,
+                "researchIncome": 37.3014,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 353.5053678,
+                  "minerals": 139.88025,
+                  "energy": 227.50869887999997,
+                  "goods": 62.16899999999999,
+                  "alloys": 39.78816,
+                  "research": 37.3014
+                },
+                "consumption": {
+                  "food": 182.39,
+                  "minerals": 170,
+                  "energy": 80.94200000000001,
+                  "goods": 57.69427999999999,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 1
+              },
+              {
+                "id": 1,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2999.8733551729742,
+                  "minerals": 6000.544188506308,
+                  "energy": 4000.43007192461,
+                  "goods": 1199.463388601216,
+                  "alloys": 801.00217258811,
+                  "research": 0
+                },
+                "income": {
+                  "food": -3.9645337156250378,
+                  "minerals": 17.035466284374962,
+                  "energy": 13.463121118077998,
+                  "goods": -16.798269875000003,
+                  "alloys": 31.37235928,
+                  "research": 33.507229882500006
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10500000000,
+                "researchIncome": 33.507229882500006,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 217.03546628437496,
+                  "minerals": 217.03546628437496,
+                  "energy": 104.038121118078,
+                  "goods": 50.768530125,
+                  "alloys": 32.49185928,
+                  "research": 33.507229882500006
+                },
+                "consumption": {
+                  "food": 221,
+                  "minerals": 200,
+                  "energy": 90.575,
+                  "goods": 67.5668,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              }
+            ]
+          },
+          "shipHealth": [
+            {
+              "id": "ship-0-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-0-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            },
+            {
+              "id": "ship-1-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-1-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            }
+          ],
+          "combatReports": [],
+          "digest": "6c4b5f473b77b217c91adb3df0359ad56e9ec3b793b47d994cfdc38e7b71bf78"
+        },
+        {
+          "schedule": "adaptive",
+          "ticks": 1,
+          "runtimeMs": 11.682033000000047,
+          "reasons": {
+            "peace-daily": 1
+          },
+          "sample": {
+            "day": 1,
+            "year": 2100.0027777777777,
+            "owners": [
+              0,
+              1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "wars": [],
+            "factions": [
+              {
+                "id": 0,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2955.7038455933334,
+                  "minerals": 5448.9960083333335,
+                  "energy": 3904.885556629333,
+                  "goods": 1200.1491573333333,
+                  "alloys": 801.2889553333333,
+                  "research": 0
+                },
+                "income": {
+                  "food": 171.1153678,
+                  "minerals": -30.11975000000001,
+                  "energy": 146.56669887999993,
+                  "goods": 4.474719999999998,
+                  "alloys": 38.668659999999996,
+                  "research": 37.3014
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10000000000,
+                "researchIncome": 37.3014,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 353.5053678,
+                  "minerals": 139.88025,
+                  "energy": 227.50869887999997,
+                  "goods": 62.16899999999999,
+                  "alloys": 39.78816,
+                  "research": 37.3014
+                },
+                "consumption": {
+                  "food": 182.39,
+                  "minerals": 170,
+                  "energy": 80.94200000000001,
+                  "goods": 57.69427999999999,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 1
+              },
+              {
+                "id": 1,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2999.8678488761457,
+                  "minerals": 6000.567848876146,
+                  "energy": 4000.448770703936,
+                  "goods": 1199.4400576708333,
+                  "alloys": 801.0457453093334,
+                  "research": 0
+                },
+                "income": {
+                  "food": -3.9645337156250378,
+                  "minerals": 17.035466284374962,
+                  "energy": 13.463121118077998,
+                  "goods": -16.798269875000003,
+                  "alloys": 31.37235928,
+                  "research": 33.507229882500006
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10500000000,
+                "researchIncome": 33.507229882500006,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 217.03546628437496,
+                  "minerals": 217.03546628437496,
+                  "energy": 104.038121118078,
+                  "goods": 50.768530125,
+                  "alloys": 32.49185928,
+                  "research": 33.507229882500006
+                },
+                "consumption": {
+                  "food": 221,
+                  "minerals": 200,
+                  "energy": 90.575,
+                  "goods": 67.5668,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              }
+            ]
+          },
+          "shipHealth": [
+            {
+              "id": "ship-0-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-0-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            },
+            {
+              "id": "ship-1-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-1-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            }
+          ],
+          "combatReports": [],
+          "digest": "606cbb2bb413f10170fa19662e49435ea30e13460f3f24ee6f8f1654435cec5b"
+        }
+      ],
+      "resourceErrors": [
+        {
+          "factionId": 0,
+          "stockpileErrors": {
+            "food": 0.23766023305643103,
+            "minerals": -0.041832986105873715,
+            "energy": 0.20356485955380776,
+            "goods": 0.006214888887143388,
+            "alloys": 0.0537064722229843,
+            "research": 0
+          },
+          "populationError": 0
+        },
+        {
+          "factionId": 1,
+          "stockpileErrors": {
+            "food": -0.005506296828571067,
+            "minerals": 0.02366036983767117,
+            "energy": 0.018698779326314252,
+            "goods": -0.023330930382599036,
+            "alloys": 0.04357272122331324,
+            "research": 0
+          },
+          "populationError": 0
+        }
+      ],
+      "identicalCombat": true
+    },
+    {
+      "scenario": "expansion",
+      "runs": [
+        {
+          "schedule": "production",
+          "ticks": 240,
+          "runtimeMs": 5637.021704,
+          "reasons": {
+            "production": 240
+          },
+          "sample": {
+            "day": 1,
+            "year": 2100.0027777777723,
+            "owners": [
+              0,
+              1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "wars": [],
+            "factions": [
+              {
+                "id": 0,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 3,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 3005.466185360277,
+                  "minerals": 3999.0378413194394,
+                  "energy": 4004.662665380885,
+                  "goods": 1100.1416646666646,
+                  "alloys": 551.2336516388887,
+                  "research": 0
+                },
+                "income": {
+                  "food": 171.1153678,
+                  "minerals": -30.11975000000001,
+                  "energy": 145.96169887999994,
+                  "goods": 4.434719999999998,
+                  "alloys": 38.61866,
+                  "research": 37.3014
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10000000000,
+                "researchIncome": 37.3014,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 353.5053678,
+                  "minerals": 139.88025,
+                  "energy": 227.50869887999997,
+                  "goods": 62.16899999999999,
+                  "alloys": 39.78816,
+                  "research": 37.3014
+                },
+                "consumption": {
+                  "food": 182.39,
+                  "minerals": 170,
+                  "energy": 81.54700000000001,
+                  "goods": 57.73427999999999,
+                  "alloys": 1.1695,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              },
+              {
+                "id": 1,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2999.8733551729742,
+                  "minerals": 6000.544188506308,
+                  "energy": 4000.43007192461,
+                  "goods": 1199.463388601216,
+                  "alloys": 801.00217258811,
+                  "research": 0
+                },
+                "income": {
+                  "food": -3.9645337156250378,
+                  "minerals": 17.035466284374962,
+                  "energy": 13.463121118077998,
+                  "goods": -16.798269875000003,
+                  "alloys": 31.37235928,
+                  "research": 33.507229882500006
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10500000000,
+                "researchIncome": 33.507229882500006,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 217.03546628437496,
+                  "minerals": 217.03546628437496,
+                  "energy": 104.038121118078,
+                  "goods": 50.768530125,
+                  "alloys": 32.49185928,
+                  "research": 33.507229882500006
+                },
+                "consumption": {
+                  "food": 221,
+                  "minerals": 200,
+                  "energy": 90.575,
+                  "goods": 67.5668,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              }
+            ]
+          },
+          "shipHealth": [
+            {
+              "id": "ship-0-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-0-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            },
+            {
+              "id": "ship-1-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-1-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            },
+            {
+              "id": "ship-0-colonizationShip-sim1-2",
+              "hull": 194,
+              "armor": 35,
+              "shield": 77
+            }
+          ],
+          "combatReports": [],
+          "digest": "ba2d48c4cfab1700b4d17bb86a7e524bc38e928eb14aa5fb69db2d55278612a7"
+        },
+        {
+          "schedule": "adaptive",
+          "ticks": 1,
+          "runtimeMs": 27.161608000000342,
+          "reasons": {
+            "peace-daily": 1
+          },
+          "sample": {
+            "day": 1,
+            "year": 2100.0027777777777,
+            "owners": [
+              0,
+              1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "wars": [],
+            "factions": [
+              {
+                "id": 0,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 3,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 3005.7038455933334,
+                  "minerals": 3998.9960083333335,
+                  "energy": 4004.8653899626665,
+                  "goods": 1100.147824,
+                  "alloys": 551.2872886666667,
+                  "research": 0
+                },
+                "income": {
+                  "food": 171.1153678,
+                  "minerals": -30.11975000000001,
+                  "energy": 145.96169887999994,
+                  "goods": 4.434719999999998,
+                  "alloys": 38.61866,
+                  "research": 37.3014
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10000000000,
+                "researchIncome": 37.3014,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 353.5053678,
+                  "minerals": 139.88025,
+                  "energy": 227.50869887999997,
+                  "goods": 62.16899999999999,
+                  "alloys": 39.78816,
+                  "research": 37.3014
+                },
+                "consumption": {
+                  "food": 182.39,
+                  "minerals": 170,
+                  "energy": 81.54700000000001,
+                  "goods": 57.73427999999999,
+                  "alloys": 1.1695,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              },
+              {
+                "id": 1,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2999.8678488761457,
+                  "minerals": 6000.567848876146,
+                  "energy": 4000.448770703936,
+                  "goods": 1199.4400576708333,
+                  "alloys": 801.0457453093334,
+                  "research": 0
+                },
+                "income": {
+                  "food": -3.9645337156250378,
+                  "minerals": 17.035466284374962,
+                  "energy": 13.463121118077998,
+                  "goods": -16.798269875000003,
+                  "alloys": 31.37235928,
+                  "research": 33.507229882500006
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10500000000,
+                "researchIncome": 33.507229882500006,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 217.03546628437496,
+                  "minerals": 217.03546628437496,
+                  "energy": 104.038121118078,
+                  "goods": 50.768530125,
+                  "alloys": 32.49185928,
+                  "research": 33.507229882500006
+                },
+                "consumption": {
+                  "food": 221,
+                  "minerals": 200,
+                  "energy": 90.575,
+                  "goods": 67.5668,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              }
+            ]
+          },
+          "shipHealth": [
+            {
+              "id": "ship-0-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-0-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            },
+            {
+              "id": "ship-1-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-1-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            },
+            {
+              "id": "ship-0-colonizationShip-sim1-2",
+              "hull": 194,
+              "armor": 35,
+              "shield": 77
+            }
+          ],
+          "combatReports": [],
+          "digest": "9f01c8f262e9dccfa031f40f2bfd69cce1f1061faa8c87bd3ea1e1228f4099ed"
+        }
+      ],
+      "resourceErrors": [
+        {
+          "factionId": 0,
+          "stockpileErrors": {
+            "food": 0.23766023305643103,
+            "minerals": -0.041832986105873715,
+            "energy": 0.20272458178169472,
+            "goods": 0.006159333335290285,
+            "alloys": 0.05363702777799517,
+            "research": 0
+          },
+          "populationError": 0
+        },
+        {
+          "factionId": 1,
+          "stockpileErrors": {
+            "food": -0.005506296828571067,
+            "minerals": 0.02366036983767117,
+            "energy": 0.018698779326314252,
+            "goods": -0.023330930382599036,
+            "alloys": 0.04357272122331324,
+            "research": 0
+          },
+          "populationError": 0
+        }
+      ],
+      "identicalCombat": true
+    },
+    {
+      "scenario": "combat-repair",
+      "runs": [
+        {
+          "schedule": "production",
+          "ticks": 240,
+          "runtimeMs": 3377.1533690000015,
+          "reasons": {
+            "production": 240
+          },
+          "sample": {
+            "day": 1,
+            "year": 2100.0027777777723,
+            "owners": [
+              0,
+              1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "wars": [
+              [
+                0,
+                1
+              ]
+            ],
+            "factions": [
+              {
+                "id": 0,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 3005.466185360277,
+                  "minerals": 5999.037841319439,
+                  "energy": 4004.6819917697794,
+                  "goods": 1200.1429424444461,
+                  "alloys": 801.2352488611103,
+                  "research": 0
+                },
+                "income": {
+                  "food": 171.1153678,
+                  "minerals": -30.11975000000001,
+                  "energy": 146.56669887999993,
+                  "goods": 4.474719999999998,
+                  "alloys": 38.668659999999996,
+                  "research": 37.3014
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10000000000,
+                "researchIncome": 37.3014,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 353.5053678,
+                  "minerals": 139.88025,
+                  "energy": 227.50869887999997,
+                  "goods": 62.16899999999999,
+                  "alloys": 39.78816,
+                  "research": 37.3014
+                },
+                "consumption": {
+                  "food": 182.39,
+                  "minerals": 170,
+                  "energy": 80.94200000000001,
+                  "goods": 57.69427999999999,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              },
+              {
+                "id": 1,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2999.8733551729742,
+                  "minerals": 6000.544188506308,
+                  "energy": 4000.43007192461,
+                  "goods": 1199.463388601216,
+                  "alloys": 801.00217258811,
+                  "research": 0
+                },
+                "income": {
+                  "food": -3.9645337156250378,
+                  "minerals": 17.035466284374962,
+                  "energy": 13.463121118077998,
+                  "goods": -16.798269875000003,
+                  "alloys": 31.37235928,
+                  "research": 33.507229882500006
+                },
+                "crew": 100000,
+                "militaryPower": 337.50243839999996,
+                "unemployed": 0,
+                "housing": 10500000000,
+                "researchIncome": 33.507229882500006,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 217.03546628437496,
+                  "minerals": 217.03546628437496,
+                  "energy": 104.038121118078,
+                  "goods": 50.768530125,
+                  "alloys": 32.49185928,
+                  "research": 33.507229882500006
+                },
+                "consumption": {
+                  "food": 221,
+                  "minerals": 200,
+                  "energy": 90.575,
+                  "goods": 67.5668,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              }
+            ]
+          },
+          "shipHealth": [
+            {
+              "id": "ship-0-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-0-construction-1",
+              "hull": 153.383104,
+              "armor": 38.3960704,
+              "shield": 77.723264
+            },
+            {
+              "id": "ship-1-1",
+              "hull": 118.383104,
+              "armor": 76.39607040000001,
+              "shield": 142.72326399999997
+            },
+            {
+              "id": "ship-1-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            }
+          ],
+          "combatReports": [],
+          "digest": "8874f462d431db20513a63a27d822ee6bf43f0b308e1b3c37f77041abd402f5b"
+        },
+        {
+          "schedule": "adaptive",
+          "ticks": 240,
+          "runtimeMs": 3290.928545999999,
+          "reasons": {
+            "combat-production-cadence": 240
+          },
+          "sample": {
+            "day": 1,
+            "year": 2100.0027777777723,
+            "owners": [
+              0,
+              1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1,
+              -1
+            ],
+            "wars": [
+              [
+                0,
+                1
+              ]
+            ],
+            "factions": [
+              {
+                "id": 0,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 3005.466185360277,
+                  "minerals": 5999.037841319439,
+                  "energy": 4004.6819917697794,
+                  "goods": 1200.1429424444461,
+                  "alloys": 801.2352488611103,
+                  "research": 0
+                },
+                "income": {
+                  "food": 171.1153678,
+                  "minerals": -30.11975000000001,
+                  "energy": 146.56669887999993,
+                  "goods": 4.474719999999998,
+                  "alloys": 38.668659999999996,
+                  "research": 37.3014
+                },
+                "crew": 100000,
+                "militaryPower": 354,
+                "unemployed": 0,
+                "housing": 10000000000,
+                "researchIncome": 37.3014,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 353.5053678,
+                  "minerals": 139.88025,
+                  "energy": 227.50869887999997,
+                  "goods": 62.16899999999999,
+                  "alloys": 39.78816,
+                  "research": 37.3014
+                },
+                "consumption": {
+                  "food": 182.39,
+                  "minerals": 170,
+                  "energy": 80.94200000000001,
+                  "goods": 57.69427999999999,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              },
+              {
+                "id": 1,
+                "mode": "passive",
+                "systems": 1,
+                "colonies": 1,
+                "population": 10000000000,
+                "ships": 2,
+                "mobileArmies": 0,
+                "armyAttack": 0,
+                "groundBattles": 0,
+                "technologies": 13,
+                "stockpiles": {
+                  "food": 2999.8733551729742,
+                  "minerals": 6000.544188506308,
+                  "energy": 4000.43007192461,
+                  "goods": 1199.463388601216,
+                  "alloys": 801.00217258811,
+                  "research": 0
+                },
+                "income": {
+                  "food": -3.9645337156250378,
+                  "minerals": 17.035466284374962,
+                  "energy": 13.463121118077998,
+                  "goods": -16.798269875000003,
+                  "alloys": 31.37235928,
+                  "research": 33.507229882500006
+                },
+                "crew": 100000,
+                "militaryPower": 337.50243839999996,
+                "unemployed": 0,
+                "housing": 10500000000,
+                "researchIncome": 33.507229882500006,
+                "imports": 0,
+                "exports": 0,
+                "production": {
+                  "food": 217.03546628437496,
+                  "minerals": 217.03546628437496,
+                  "energy": 104.038121118078,
+                  "goods": 50.768530125,
+                  "alloys": 32.49185928,
+                  "research": 33.507229882500006
+                },
+                "consumption": {
+                  "food": 221,
+                  "minerals": 200,
+                  "energy": 90.575,
+                  "goods": 67.5668,
+                  "alloys": 1.1195,
+                  "research": 0
+                },
+                "famine": false,
+                "queues": 0
+              }
+            ]
+          },
+          "shipHealth": [
+            {
+              "id": "ship-0-1",
+              "hull": 119,
+              "armor": 78,
+              "shield": 157
+            },
+            {
+              "id": "ship-0-construction-1",
+              "hull": 153.383104,
+              "armor": 38.3960704,
+              "shield": 77.723264
+            },
+            {
+              "id": "ship-1-1",
+              "hull": 118.383104,
+              "armor": 76.39607040000001,
+              "shield": 142.72326399999997
+            },
+            {
+              "id": "ship-1-construction-1",
+              "hull": 154,
+              "armor": 40,
+              "shield": 92
+            }
+          ],
+          "combatReports": [],
+          "digest": "8874f462d431db20513a63a27d822ee6bf43f0b308e1b3c37f77041abd402f5b"
+        }
+      ],
+      "resourceErrors": [
+        {
+          "factionId": 0,
+          "stockpileErrors": {
+            "food": 0,
+            "minerals": 0,
+            "energy": 0,
+            "goods": 0,
+            "alloys": 0,
+            "research": 0
+          },
+          "populationError": 0
+        },
+        {
+          "factionId": 1,
+          "stockpileErrors": {
+            "food": 0,
+            "minerals": 0,
+            "energy": 0,
+            "goods": 0,
+            "alloys": 0,
+            "research": 0
+          },
+          "populationError": 0
+        }
+      ],
+      "identicalCombat": true
+    }
+  ]
+}
