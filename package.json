@@ -28,7 +28,8 @@
     "build": "tsc && vite build && node scripts/check-client-bundle.mjs",
     "preview": "vite preview",
     "ai:simulate": "node --import tsx server/simulation-cli.ts",
-    "grandsimulation": "node --import tsx server/grand-simulation-cli.ts"
+    "grandsimulation": "node --import tsx server/grand-simulation-cli.ts",
+    "balance:bench": "node --import tsx server/balance-benchmark.ts"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",

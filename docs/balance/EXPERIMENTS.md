@@ -33,3 +33,4 @@ See [benchmarks and recovery instructions](benchmarks/m1/). All durations includ
 | --- | --- | ---: | --- |
 | f0ee685 | M0 reference | 48.3 | reference |
 | 4fb836b | Shared spatial indexes | 44.0 | byte identical |
+| 340b62e | Dormant worlds and market flow reuse | 40.1 | byte identical |
