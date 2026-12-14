@@ -25,6 +25,24 @@ test("idle combat shortcut matches every authoritative field and RNG counter of 
   }
 });
 
+test("small tactical steps accumulate until a fleet reaches its ordered destination", () => {
+  const saved = createHeadlessGame({ worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
+  const { context: ctx } = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: saved.state });
+  const fleet = ctx.state.fleets[0];
+  ctx.state.fleets = [fleet];
+  fleet.speed = 0.5;
+  fleet.phase = "idle";
+  fleet.systemPosition = { x: 100, y: 4.8, z: 0 };
+  fleet.currentTacticalOrder = { type: "move", targetPosition: { x: 101, y: 4.8, z: 0 } };
+  processContinuousFleetCombat(ctx, 0.1, 0.1 / 24);
+  assert.ok(fleet.systemPosition.x > 100 && fleet.systemPosition.x < 100.05);
+  assert.equal(fleet.currentTacticalOrder?.type, "move");
+  ctx.state.clock.year += 12 / GAME_HOURS_PER_YEAR;
+  processContinuousFleetCombat(ctx, 12, 0.5);
+  assert.ok(Math.abs(fleet.systemPosition.x - 101) <= 0.05);
+  assert.equal(fleet.currentTacticalOrder, null);
+});
+
 test("soft separation reports no movement when a tiny push rounds to unchanged positions", () => {
   const saved = createHeadlessGame({ worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
   const core = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: saved.state });

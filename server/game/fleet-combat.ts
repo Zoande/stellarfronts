@@ -1907,11 +1907,13 @@ export function updateFleetCombatMovement(
   }, 1);
   const step = Math.max(0, elapsedDays) * SYSTEM_FLEET_SPEED_UNITS_PER_DAY * Math.max(0.05, fleet.speed * fleetSpeed * engineMultiplier);
   if (step <= 0) return false;
-  const next = movePointToward(actor.position, destination, step);
-  if (isSameSystemPosition(actor.position, next)) {
+  // An ordinary 0.1-hour step is smaller than the arrival tolerance. Test
+  // the remaining distance, otherwise slow fleets never leave their orbit.
+  if (isSameSystemPosition(actor.position, destination)) {
     if (order?.type === "move") fleet.currentTacticalOrder = null;
     return false;
   }
+  const next = movePointToward(actor.position, destination, step);
   leaveTransitForTactics(ctx, fleet);
   fleet.systemPosition = next;
   fleet.combatStatus = "maneuvering";
