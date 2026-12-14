@@ -1,3 +1,4 @@
+import { FLEET_SOFT_SEPARATION_FACTOR } from "../game/constants";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createGameCore } from "../game-runtime";
@@ -103,4 +104,31 @@ test("returning after years without contact grants exactly the same turn as a fr
     return stateDigest(ctx.state);
   };
   assert.equal(run(0), run(30));
+});
+
+test("two opposing neighbors cannot hold the combat loop open with zero net displacement", () => {
+  const saved = createHeadlessGame({ worldSeed: 11, initialWorld: { starCount: 12, factionCount: 3 } }).exportCheckpoint();
+  const core = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: structuredClone(saved.state) });
+  const ctx = core.context;
+  ctx.state.fleets = ctx.state.fleets.slice(0, 3);
+  const [left, middle, right] = ctx.state.fleets;
+  left.stationaryStarbaseId = "left";
+  right.stationaryStarbaseId = "right";
+  for (const fleet of ctx.state.fleets) {
+    fleet.currentStarId = left.currentStarId;
+    fleet.orbitTargetPlanetId = null;
+    fleet.tacticalRadius = 1;
+    fleet.systemPosition = { x: 0, y: 4.8, z: 0 };
+  }
+  const ships = new Map(ctx.state.ships.map((ship) => [ship.id, ship]));
+  const push = (2 * 0.78 - 1) * FLEET_SOFT_SEPARATION_FACTOR;
+  left.systemPosition.x = -1;
+  right.systemPosition.x = 1 + push;
+  const before = middle.systemPosition;
+  assert.equal(applyFleetSoftSeparation(ctx, ships), false);
+  assert.notEqual(middle.systemPosition, before);
+  assert.deepEqual(middle.systemPosition, before);
+  right.systemPosition.x += 0.25;
+  assert.equal(applyFleetSoftSeparation(ctx, ships), true);
+  assert.ok(middle.systemPosition.x > 0);
 });

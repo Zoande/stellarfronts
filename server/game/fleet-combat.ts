@@ -1922,8 +1922,10 @@ export function applyFleetSoftSeparation(
   ctx: RuntimeContext,
   shipsById: Map<string, GameShip>,
 ): boolean {
-  let changed = false;
   const fleets = (ctx.state.fleets as GameFleet[]).filter((fleet) => isFleetAvailableForContinuousCombat(fleet, shipsById));
+  // Each nudge replaces the position object. Compare the net displacement
+  // after all pairs, as two neighbors can exactly cancel each other.
+  const before = fleets.map((fleet) => fleet.systemPosition);
   for (let i = 0; i < fleets.length; i += 1) {
     for (let j = i + 1; j < fleets.length; j += 1) {
       const left = fleets[i];
@@ -1940,8 +1942,6 @@ export function applyFleetSoftSeparation(
       const push = (minimum - distance) * FLEET_SOFT_SEPARATION_FACTOR;
       const ux = dx / distance;
       const uz = dz / distance;
-      const previousLeft = left.systemPosition;
-      const previousRight = right.systemPosition;
       if (!left.stationaryStarbaseId) {
         const amount = right.stationaryStarbaseId ? push : push / 2;
         left.systemPosition = { x: left.systemPosition.x - ux * amount, y: SYSTEM_FLEET_Y, z: left.systemPosition.z - uz * amount };
@@ -1950,13 +1950,12 @@ export function applyFleetSoftSeparation(
         const amount = left.stationaryStarbaseId ? push : push / 2;
         right.systemPosition = { x: right.systemPosition.x + ux * amount, y: SYSTEM_FLEET_Y, z: right.systemPosition.z + uz * amount };
       }
-      // Once floating-point positions have settled, a mathematically positive
-      // push can round to no movement. Do not report an idle pair as moving.
-      changed ||= previousLeft.x !== left.systemPosition.x || previousLeft.y !== left.systemPosition.y || previousLeft.z !== left.systemPosition.z
-        || previousRight.x !== right.systemPosition.x || previousRight.y !== right.systemPosition.y || previousRight.z !== right.systemPosition.z;
     }
   }
-  return changed;
+  return fleets.some(({ systemPosition: after }, i) => {
+    const prior = before[i];
+    return prior.x !== after.x || prior.y !== after.y || prior.z !== after.z;
+  });
 }
 
 function shipHullTier(ship: GameShip): number {
