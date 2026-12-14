@@ -1,0 +1,82 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { createHeadlessGame } from "../game/headless-game";
+import { createActiveEpisode, recordActiveAcceptance, recordActiveRejection } from "../game/active";
+import { financeDevelopment, planDevelopment, rankDevelopment } from "../game/active-development";
+import { marketCost } from "../game/active-trade";
+import { aiActionCost, aiResourceReserve } from "../game/passive";
+import { planetForecast } from "../game/ai-forecast";
+import { createPlanetBuildingState, DISTRICT_COSTS } from "../../src/data/Economy";
+
+const game = createHeadlessGame({ worldSeed: 41, initialWorld: { starCount: 48, factionCount: 4 } });
+function fixture() {
+  const view = structuredClone(game.observe(1)), episode = createActiveEpisode(view, null, 0, 0);
+  const entry = view.planets.planets.find(({ planetState: p }) => p.ownerId === 1 && p.isHabited)!;
+  return { view, episode, entry, economy: view.snapshot.factionEconomies.find((row) => row.factionId === 1)! };
+}
+
+test("development reserves a real plan across decisions, then releases it on completion, rejection or loss of the planet", () => {
+  const { view, episode, entry, economy } = fixture();
+  economy.stockpiles.minerals = 0;
+  economy.stockpiles.energy = 50000;
+  const before = structuredClone(view), plan = planDevelopment(view, episode)!;
+  assert.equal(plan.action?.type, "marketTrade");
+  assert.ok(episode.economicPlan);
+  assert.deepEqual(episode.economicPlan.reserve, aiActionCost(view, plan.project));
+  assert.deepEqual(before, view);
+  const checkpoint = game.exportCheckpoint();
+  checkpoint.state.activeEpisodes = { 1: episode };
+  const saved = createHeadlessGame({ checkpoint }).exportCheckpoint().state.activeEpisodes![1];
+  assert.deepEqual(saved.economicPlan, episode.economicPlan);
+  if (plan.action?.type !== "marketTrade") return;
+  assert.equal(plan.action.tradeType, "buy");
+  assert.equal(plan.action.resourceId, "minerals");
+  recordActiveAcceptance(saved, plan.action, view.snapshot.clock.year);
+  assert.ok(saved.economicPlan);
+  economy.stockpiles.energy -= marketCost(view, "minerals", plan.action.amount);
+  economy.stockpiles.minerals += plan.action.amount;
+  const next = planDevelopment(view, saved)!;
+  assert.deepEqual(next.action, plan.project);
+  const failed = structuredClone(saved);
+  recordActiveRejection(failed, next.action!, view.snapshot.clock.year, "Unavailable.");
+  assert.equal(failed.economicPlan, undefined);
+  recordActiveAcceptance(saved, next.action!, view.snapshot.clock.year);
+  assert.equal(saved.economicPlan, undefined);
+  entry.planetState.ownerId = 2;
+  assert.equal(planDevelopment(view, episode), undefined);
+  assert.equal(episode.economicPlan, undefined);
+});
+
+test("construction commitments, stock floors and realistic prices constrain emergency exports and purchases", () => {
+  const { view, economy, entry } = fixture();
+  const project = { type: "buildDistrict", planetId: entry.planetState.id, districtKind: "agriculture" } as const;
+  const base = view.fleets.starbases.find((b) => b.ownerId === 1)!;
+  Object.assign(economy.stockpiles, { energy: 15, food: 0, goods: 300, alloys: 5500, minerals: 50000 });
+  base.shipQueue.push({ kind: "build", remainingDays: 180, alloyUpkeepPerDay: 30 } as typeof base.shipQueue[number]);
+  const sale = financeDevelopment(view, project);
+  assert.ok(sale?.type === "marketTrade" && sale.tradeType === "sell");
+  assert.equal(sale.resourceId, "minerals");
+  economy.stockpiles.minerals -= sale.amount;
+  economy.stockpiles.energy += marketCost(view, sale.resourceId, sale.amount, "sell");
+  assert.ok(economy.stockpiles.minerals >= aiResourceReserve(view, project).minerals + DISTRICT_COSTS.agriculture.minerals);
+  const purchase = financeDevelopment(view, project);
+  assert.ok(purchase?.type === "marketTrade" && purchase.tradeType === "buy" && purchase.resourceId === "food");
+  economy.stockpiles.energy -= marketCost(view, purchase.resourceId, purchase.amount);
+  economy.stockpiles.food += purchase.amount;
+  assert.deepEqual(financeDevelopment(view, project), project);
+});
+
+test("future workforce counts paid construction once and cannot displace player-disabled factories or occupied zones", () => {
+  const { entry, view, episode, economy } = fixture(), planet = entry.planetState;
+  const action = { type: "buildDistrict", planetId: planet.id, districtKind: "agriculture" } as const;
+  const estimate = planetForecast(view, entry, 36).after(action);
+  planet.constructionQueue.push({ kind: "district", districtKind: "agriculture", label: "Farms", cost: DISTRICT_COSTS.agriculture,
+    id: "farm", remainingDays: 150, totalDays: 180, mineralCost: DISTRICT_COSTS.agriculture.minerals });
+  assert.deepEqual(planetForecast(view, entry, 36, true).before, estimate);
+  for (const sub of planet.urbanSubDistricts) sub.buildings[0] = createPlanetBuildingState("civilianFabricators", 1, false);
+  economy.monthlyDelta.goods = -200;
+  const choice = rankDevelopment(view, episode)?.project;
+  assert.notEqual(choice?.type, "setUrbanSubDistrict");
+  assert.notEqual(choice?.type, "setPlanetBuildingEnabled");
+  if (choice?.type === "buildPlanetBuilding") assert.notEqual(choice.buildingKind, "civilianFabricators");
+});
