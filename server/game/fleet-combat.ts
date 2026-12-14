@@ -1036,6 +1036,23 @@ export function completeFleetOrder(ctx: RuntimeContext, fleet: GameFleet): void 
   ctx.setFleetPhase(fleet, finalOrbitTarget?.kind === "planet" ? "orbitingPlanet" : (finalOrbitTarget ? "orbiting" : "idle"));
 }
 
+/** A tactical maneuver replaces the strategic route. Keep the tactical
+ * order, combat targets and battle snapshot, but never leave a movingSystem
+ * phase without a plan. The legacy phase loop cannot finish that phase. */
+function leaveTransitForTactics(ctx: RuntimeContext, fleet: GameFleet): void {
+  refundPendingStarbaseBuildCost(ctx, fleet);
+  clearFleetOrbit(fleet);
+  fleet.movementPlan = null;
+  fleet.hyperlanePosition = null;
+  fleet.darkMatterBoostActive = false;
+  fleet.darkMatterBoostPaidUntilYear = null;
+  fleet.route = [fleet.currentStarId];
+  fleet.routeIndex = 0;
+  fleet.targetStarId = null;
+  fleet.orderType = "move";
+  if (fleet.phase !== "idle") ctx.setFleetPhase(fleet, "idle");
+}
+
 export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: number): boolean {
   if (fleet.phase === "missingInAction") {
     return false;
@@ -1143,6 +1160,14 @@ export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: nu
   }
 
   if (fleet.phase === "orbitingPlanet" || fleet.phase === "orbiting") {
+    return false;
+  }
+
+  // Repair a tactical interruption persisted by older versions. Local merge
+  // pursuit also lacks a plan, but is already handled by advanceMergeSourceFleet.
+  if (fleet.phase === "movingSystem" && !fleet.movementPlan) {
+    leaveTransitForTactics(ctx, fleet);
+    ctx.hasDirtyState = true;
     return false;
   }
 
@@ -1877,11 +1902,7 @@ export function updateFleetCombatMovement(
     if (order?.type === "move") fleet.currentTacticalOrder = null;
     return false;
   }
-  clearFleetOrbit(fleet);
-  fleet.movementPlan = null;
-  fleet.route = [fleet.currentStarId];
-  fleet.targetStarId = null;
-  fleet.orderType = "move";
+  leaveTransitForTactics(ctx, fleet);
   fleet.systemPosition = next;
   fleet.combatStatus = "maneuvering";
   return true;
