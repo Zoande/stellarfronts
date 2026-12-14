@@ -8,6 +8,7 @@ export function processPopulationPeriods(
   ctx: RuntimeContext,
   targetWeek: number,
   targetMonth: number,
+  groupWeeks = false,
 ): boolean {
   let week = ctx.state.clock.lastProcessedPopulationWeek ?? targetWeek;
   let month = ctx.state.clock.lastProcessedPopulationMonth ?? targetMonth;
@@ -19,8 +20,9 @@ export function processPopulationPeriods(
     const nextMonthHour = month < targetMonth ? (month + 1) * GAME_HOURS_PER_MONTH : Number.POSITIVE_INFINITY;
 
     if (nextWeekHour <= nextMonthHour) {
-      changed = processWeeklyPopulationGrowth(ctx) || changed;
-      week += 1;
+      const count = groupWeeks ? Math.min(targetWeek, Math.floor(nextMonthHour / GAME_HOURS_PER_WEEK)) - week : 1;
+      changed = processWeeklyPopulationGrowth(ctx, count) || changed;
+      week += count;
       ctx.state.clock.lastProcessedPopulationWeek = week;
     }
     if (nextMonthHour <= nextWeekHour) {

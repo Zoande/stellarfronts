@@ -242,8 +242,9 @@ export interface GameCore {
 export function createGameCore(
   game: StoredGame,
   authStore: GameRuntimeAuthPort,
-  options: { now?: () => number; realNow?: () => number; simulationSeed?: number; initialState?: GameState; initialWorld?: { starCount: number; factionCount: number }; deferInitialState?: boolean; enablePassiveAi?: boolean; enableActiveAi?: boolean; activeFactionIds?: readonly number[]; allowAiPeace?: boolean; onAiDecision?: (record: AiDecisionRecord) => void; onAiObservation?: (observation: import("./game/ai-observation").AiObservation) => void } = {},
+  options: { laboratory?: import("./game/headless-game").LaboratoryPolicy; now?: () => number; realNow?: () => number; simulationSeed?: number; initialState?: GameState; initialWorld?: { starCount: number; factionCount: number }; deferInitialState?: boolean; enablePassiveAi?: boolean; enableActiveAi?: boolean; activeFactionIds?: readonly number[]; allowAiPeace?: boolean; onAiDecision?: (record: AiDecisionRecord) => void; onAiObservation?: (observation: import("./game/ai-observation").AiObservation) => void } = {},
 ): GameCore {
+const coarseLab = options.laboratory?.profile === "monthly" || options.laboratory?.profile === "sweep";
 let commandEffects: MutationEffects | null = null;
 let accountNotifications: Map<number, number> | null = null;
 const issuedActors = new WeakSet<object>();
@@ -2641,7 +2642,9 @@ function advanceState(now: number): Set<ServerUpdateField> {
   ctx.state.clock.syncedAtMs = now;
   changed.add("clock");
 
-  refreshDiscovery();
+  // Batch experiments still refresh on travel, command effects and before
+  // a decision. A quiet accounting interval has no client requesting a map.
+  if (!coarseLab || ctx.state.diplomacy.wars.some((war) => !war.endedAtYear)) refreshDiscovery();
 
   // Resting orbits do not advance in advanceFleet. Counting them as movement
   // rebuilt every faction's field-level intelligence twice on every tick,
@@ -2673,7 +2676,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
   if (movingBefore || movingAfter) {
     refreshDiscovery();
   }
-  const combatResult = processContinuousFleetCombat(ctx, elapsedGameHours, elapsedGameDays);
+  const combatResult = processContinuousFleetCombat(ctx, elapsedGameHours, elapsedGameDays, { laboratory: coarseLab });
   if (combatResult.combatContactsChanged) {
     ctx.hasDirtyState = true;
     changed.add("combatContacts");
@@ -2785,7 +2788,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
     changed.add("technologies");
     changed.add("factionEconomies");
   }
-  const marketResult = processMarketTicks(ctx, nextEconomyHour);
+  const marketResult = processMarketTicks(ctx, nextEconomyHour, !coarseLab);
   if (marketResult.marketChanged || marketResult.economyChanged) {
     refreshFactionEconomyDeltas();
   }
@@ -2807,7 +2810,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
 
   const nextPopulationWeek = gameYearToWeekIndex(ctx.state.clock.year);
   const nextPopulationMonth = gameYearToMonthIndex(ctx.state.clock.year);
-  if (processPopulationPeriods(ctx, nextPopulationWeek, nextPopulationMonth)) {
+  if (processPopulationPeriods(ctx, nextPopulationWeek, nextPopulationMonth, options.laboratory?.profile === "sweep")) {
     changed.add("factionEconomies");
     changed.add("habitedPlanetSystems");
   }
@@ -3618,6 +3621,7 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
   const passiveEpisodes = ctx.state.passiveEpisodes ?? (options.enablePassiveAi ? ctx.state.passiveEpisodes = {} : {});
   const activeEpisodes = ctx.state.activeEpisodes ?? (options.enableActiveAi ? ctx.state.activeEpisodes = {} : {});
   const memberships = new Map(caretakerMemberships.map((membership) => [membership.factionId, membership]));
+  let observationsReady = !coarseLab;
   const currentFactions = new Set(ctx.state.factions.map((faction) => String(faction.id)));
   for (const store of [episodes, passiveEpisodes, activeEpisodes]) for (const id of Object.keys(store)) {
     if (!currentFactions.has(id)) { delete store[id]; ctx.hasDirtyState = true; }
@@ -3650,6 +3654,12 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
     }
     const previous = mode === "active" ? activeEpisodes[factionId] : mode === "passive" ? passiveEpisodes[factionId] : episodes[factionId];
     if (previous && ctx.state.clock.year + 1e-9 < previous.nextDecisionYear) continue;
+    const limit = options.laboratory?.orderLimit(factionId, ctx.services.now()) ?? Infinity;
+    if (limit <= 0) continue;
+    if (!observationsReady) {
+      refreshDiscovery();
+      observationsReady = true;
+    }
     const fullObservation = options.onAiObservation && createAiObservation(ctx, factionId);
     if (fullObservation) options.onAiObservation?.(fullObservation);
     const observation = fullObservation ?? createPlannerObservation(ctx, factionId);
@@ -3671,8 +3681,9 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
     ctx.hasDirtyState = true;
     const actor = issueActor({ kind: "ai" as const, factionId, controllerId: `${mode}-${factionId}` });
     const decisions = mode === "active" ? decideActive(observation, activeEpisodes[factionId], ctx.state.aiSettings?.allowWarDeclarations === true, options.allowAiPeace !== false) : mode === "passive" ? decidePassive(observation, passiveEpisodes[factionId]) : decideCaretaker(observation, episode);
-    if (options.onAiDecision) options.onAiDecision(aiDecisionRecord(observation, mode, decisions.map(({ action }) => action), ctx.state.aiSettings?.allowWarDeclarations === true, episode));
-    for (const decision of decisions) {
+    const attempts = decisions.length > limit ? decisions.slice(0, limit) : decisions;
+    if (options.onAiDecision) options.onAiDecision(aiDecisionRecord(observation, mode, attempts.map(({ action }) => action), ctx.state.aiSettings?.allowWarDeclarations === true, episode));
+    for (const decision of attempts) {
       const queuedBefore = decision.replacementForFleetId ? shipQueueIds(factionId) : null;
       const result = executeGameCommand(actor, decision.action);
       records.push({ factionId, mode, action: decision.action, outcome: result });

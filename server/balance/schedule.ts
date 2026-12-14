@@ -57,7 +57,6 @@ export function nextStep(state: Readonly<GameState>, profile: Profile, elapsedMs
   activities: readonly SeatActivity[]): { ms: number; reason: string } {
   if (stopMs <= elapsedMs) throw new Error("Schedule must advance.");
   if (profile === "tick") return { ms: Math.min(100, stopMs - elapsedMs), reason: "production" };
-  if (profile === "adaptive") return campaignStep(state, stopMs - elapsedMs, REAL_MS_PER_GAME_DAY);
   let ms = stopMs - elapsedMs;
   let reason = "sample";
   function bound(duration: number, kind: string) {
@@ -67,6 +66,7 @@ export function nextStep(state: Readonly<GameState>, profile: Profile, elapsedMs
   for (const activity of activities) {
     bound(decisionWindow(activity, gameDay + 1).day * REAL_MS_PER_GAME_DAY - elapsedMs, "visit");
   }
+  if (profile === "adaptive") return campaignStep(state, ms, REAL_MS_PER_GAME_DAY);
   const step = (profile === "monthly" ? 30 : 90) * REAL_MS_PER_GAME_DAY;
   bound(step - elapsedMs % step, "accounting");
   // Include system entries, including waypoints, for movement during war.

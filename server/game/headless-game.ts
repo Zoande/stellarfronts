@@ -7,6 +7,7 @@ import type { GameActor } from "./actions";
 import type { GameAction } from "./actions";
 import type { CommandOutcome } from "./mutation-coordinator";
 import { createAiObservation } from "./ai-observation";
+import { useLaboratoryIntelRoots, refreshIntelligence } from "./intelligence";
 import { restoreState } from "./state-bootstrap";
 import { CURRENT_PROTOCOL_VERSION } from "../versionManifest";
 
@@ -57,7 +58,16 @@ export interface GameCheckpoint {
   accounts: MemoryAccounts;
   state: GameState;
 }
+/** Optional batch-only execution policy. The network server never sets it. */
+export interface LaboratoryPolicy {
+  profile: import("../balance/schedule").Profile;
+  /** Receives only a country ID and the synthetic time, never the state. */
+  orderLimit: (factionId: number, nowMs: number) => number;
+  /** Only the matching-source checkpoint reader may request exact continuation. */
+  resume?: boolean;
+}
 export interface HeadlessGameOptions {
+  laboratory?: LaboratoryPolicy;
   worldSeed?: number;
   initialWorld?: { starCount: number; factionCount: number };
   simulationSeed?: number;
@@ -109,11 +119,15 @@ export function createHeadlessGame(options: HeadlessGameOptions = {}) {
     enableActiveAi: options.enableActiveAi ?? options.checkpoint?.enableActiveAi ?? false,
     activeFactionIds: options.activeFactionIds ?? options.checkpoint?.activeFactionIds,
     allowAiPeace: options.allowAiPeace ?? options.checkpoint?.allowAiPeace ?? true,
+    laboratory: options.laboratory,
     onAiDecision: options.onAiDecision,
     onAiObservation: options.onAiObservation,
   });
   // New worlds are canonicalized too, so restoring a checkpoint is idempotent.
-  core.context.state = restoreState(core.context, structuredClone(core.context.state));
+  if (!options.laboratory?.resume) core.context.state = restoreState(core.context, structuredClone(core.context.state));
+  else if (!options.checkpoint) throw new Error("Laboratory continuation needs a checkpoint.");
+  if (options.laboratory && options.laboratory.profile !== "tick") useLaboratoryIntelRoots(core.context.state);
+  else if (options.laboratory?.resume) refreshIntelligence(core.context.state, true);
   return {
     createAiActor: core.createAiActor,
     createHumanActor: core.createHumanActor,
@@ -143,7 +157,9 @@ export function createHeadlessGame(options: HeadlessGameOptions = {}) {
       if (!Number.isSafeInteger(elapsedMs) || elapsedMs < 0 || !Number.isSafeInteger(nowMs + elapsedMs)) throw new Error("Elapsed duration must be nonnegative and finite.");
       const target = nowMs + elapsedMs;
       while (nowMs < target) {
-        nowMs = Math.min(target, nowMs + stepMs);
+        const nextMs = Math.min(target, nowMs + stepMs);
+        if (options.laboratory) realNowMs += nextMs - nowMs;
+        nowMs = nextMs;
         core.context.advanceState(nowMs);
         for (const record of core.processAiControllers()) {
           options.onAiAction?.(record);

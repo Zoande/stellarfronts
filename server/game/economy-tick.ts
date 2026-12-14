@@ -244,7 +244,7 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { 
   return { economyChanged, technologiesChanged };
 }
 
-export function processMarketTicks(ctx: RuntimeContext, targetHour: number): { marketChanged: boolean; economyChanged: boolean } {
+export function processMarketTicks(ctx: RuntimeContext, targetHour: number, recordHistory = true): { marketChanged: boolean; economyChanged: boolean } {
   const processedHour = Number.isFinite(ctx.state.market.lastProcessedHour)
     ? ctx.state.market.lastProcessedHour
     : targetHour;
@@ -271,7 +271,7 @@ export function processMarketTicks(ctx: RuntimeContext, targetHour: number): { m
     ? ctx.state.market.lastSnapshotHour
     : targetHour;
   if (targetHour - snapshotHour >= MARKET_PRICE_SNAPSHOT_INTERVAL_HOURS) {
-    appendMarketPriceSnapshots(ctx, ctx.state.clock.year);
+    if (recordHistory) appendMarketPriceSnapshots(ctx, ctx.state.clock.year);
     ctx.state.market.lastSnapshotHour = targetHour;
     marketChanged = true;
   }

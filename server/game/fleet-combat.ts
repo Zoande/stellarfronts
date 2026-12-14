@@ -2520,6 +2520,8 @@ function processContinuousFleetCombatStep(
 }
 
 interface CombatStepOptions {
+  /** A settled tactical order can wait until the next lab accounting boundary. */
+  laboratory?: boolean;
   disableIdleSkip?: boolean;
   onIdleSkip?: (hours: number) => void;
   /** Diagnostic equivalence path. Cache lifetime never crosses an update. */
@@ -2589,7 +2591,7 @@ function processContinuousFleetCombatSteps(
       // Travel resolves MIA returns outside this loop. Pending reports on
       // unavailable fleets must still close at the normal game hour.
       && ctx.state.fleets.every((fleet) => !fleet.battleSnapshot && (fleet.phase === "missingInAction"
-        || (!fleet.currentTargetId && !fleet.retreatState && !fleet.currentTacticalOrder && fleet.orderType !== "attack")))
+        || (!fleet.currentTargetId && (options.laboratory || (!fleet.retreatState && !fleet.currentTacticalOrder && fleet.orderType !== "attack")))))
       && ctx.state.ships.every((ship) => Object.values(ship.weaponCooldowns ?? {}).every((value) => value <= 0))
       && ctx.state.starbases.every((base) => Object.values(base.weaponCooldowns ?? {}).every((value) => value <= 0))) {
       options.onIdleSkip?.(remaining);

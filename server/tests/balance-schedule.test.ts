@@ -34,3 +34,41 @@ test("a fast schedule hits every requested window without drift after fractional
     assert.equal(visited.length, 38);
   }
 });
+
+test("the batch policy applies real order limits and cannot order between visits", () => {
+  const orders: Array<{ factionId: number }> = [];
+  const epochMs = 1_700_000_000_000;
+  const game = createHeadlessGame({
+    worldSeed: 11, simulationSeed: 31, initialWorld: { starCount: 8, factionCount: 2 },
+    epochMs, stepMs: 30 * REAL_MS_PER_GAME_DAY, enableActiveAi: true, activeFactionIds: [0, 1],
+    laboratory: { profile: "sweep", orderLimit: (id, now) => id === 1 && now === epochMs ? 1 : 0 },
+    onAiAction: (record) => orders.push(record),
+  });
+  game.advanceRealTime(0);
+  assert.equal(orders.length, 1);
+  assert.equal(orders[0].factionId, 1);
+  game.step(30 * REAL_MS_PER_GAME_DAY);
+  assert.equal(orders.length, 1);
+  assert.equal(game.realNow(), epochMs + 30 * REAL_MS_PER_GAME_DAY);
+  assert.equal(game.diagnosticState().activeEpisodes?.[0], undefined);
+  assert.equal(game.diagnosticState().clock.year, 2100 + 1 / 12);
+});
+
+test("resuming a same-version synthetic batch preserves ordinary decisions and all gameplay fields", () => {
+  for (const profile of ["monthly", "sweep"] as const) {
+    const options = {
+      worldSeed: 17, simulationSeed: 41, initialWorld: { starCount: 8, factionCount: 2 },
+      stepMs: 30 * REAL_MS_PER_GAME_DAY, enableActiveAi: true, activeFactionIds: [0, 1],
+      laboratory: { profile, orderLimit: () => 3 },
+    };
+    const game = createHeadlessGame(options);
+    game.advanceRealTime(0);
+    game.step();
+    const checkpoint = game.exportCheckpoint();
+    const continuation = createHeadlessGame({ ...options, checkpoint, laboratory: { ...options.laboratory, resume: true } });
+    assert.equal(game.digest(), continuation.digest());
+    game.step();
+    continuation.step();
+    assert.equal(game.digest(), continuation.digest());
+  }
+});
