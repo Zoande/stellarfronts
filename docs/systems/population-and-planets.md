@@ -32,21 +32,23 @@ indefinitely offsetting famine deaths. A planet's local food deficit does not af
 other colonies and market imports can feed specialist worlds. The population panel shows the
 factor; older snapshots without it display 1 until the next authoritative economy refresh.
 
-Population pressure is 1.30 through 50% occupancy, 1.00 at 100%, 0.20 at 150%, and 0.05 at 200% and
-above, with linear interpolation between anchors. Quality of life equally weights normalized
-housing satisfaction, amenity satisfaction, stability, and safety (`1 − crime`) and maps the result
-to 0.70–1.30. The final rate is clamped nonnegative, so breeder traits, living standards, leaders,
-technology, and nebula effects modify births only.
+Population pressure is 1.30 through 50% occupancy, 1.00 at 75%, 0.70 at 90% and zero
+at or above 100%, with linear interpolation between anchors. Quality of life equally weights
+housing satisfaction, amenity satisfaction, stability, and safety and maps the result to
+0.70–1.30. Breeder traits, living standards, leaders, technology and nebula effects affect
+births. The population panel identifies the current limit.
 
-Planet capacity is deliberately hidden from the player. It blends:
+The lower of two figures determines developed capacity.
 
-- 35% maximum productive jobs from the best level-1 use of all district and compatible building
-  slots.
-- 35% maximum housing from the best level-1 housing layout.
-- 30% currently vacant productive jobs.
+- Housing supports 105% of its nominal value divided by average housing use per resident.
+- Employment supports 104% of jobs in eligible classes plus 250M residents. This provides a
+  small pool of labor for growing settlements. Disabled workplaces, unbuilt districts, crime
+  and unemployment create no capacity.
 
-Potential layouts ignore technology. `planetCapacity` modifiers apply after blending and the
-technical minimum is 1M.
+Apply `planetCapacity` modifiers after taking the lower figure. The technical floor is 1M.
+Each weekly update and each laboratory growth step is bounded by the remaining capacity.
+Losing jobs or housing can halt growth. Existing residents remain and can migrate elsewhere.
+Famine losses are handled separately.
 
 ## Migration
 
@@ -58,8 +60,7 @@ Monthly intake is `5M / 10M / 20M / 40M / 80M` for capital levels 1–5 plus 2.5
 district. Cohorts are processed as unemployed, productive lower class (criminals use this tier),
 middle class, then upper class. Unemployed residents need any compatible vacancy. Employed cohorts
 need a matching-class vacancy and an attractiveness improvement of +10/+20/+30 respectively.
-Allocation is deterministic and proportional across eligible sources, limited by intake and
-vacancies.
+Allocation is deterministic and proportional across eligible sources, limited by intake, vacancies and available population capacity.
 
 Destinations require at least 20 species habitability. Habitability and nearby-first hyperlane
 distance affect destination weight, not the displayed attractiveness score. Internal movement

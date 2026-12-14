@@ -3705,13 +3705,26 @@ export class CelestialObjectPanel {
     `;
   }
 
+  private populationAdvice(planet: PlanetState): string {
+    const { capacity, support, factors } = planet.economy.populationGrowth;
+    if (!support) return "Growth depends on the living conditions on this planet.";
+    if ((factors.foodSupplyMultiplier ?? 1) === 0) return "Restore the empire’s food supply to resume growth.";
+    const expand = support.housingLimit < support.employmentLimit
+      ? "Build housing or add a city district" : "Create jobs by building districts or upgrading workplaces";
+    if (planet.population > capacity) return `Residents stay when capacity falls. ${expand} to resume growth.`;
+    if (planet.population === capacity) return `At capacity. ${expand} to resume growth.`;
+    return `${expand} to support more residents.`;
+  }
+
   private renderGrowthTooltip(planetState: PlanetState): string {
     const growth = planetState.economy.populationGrowth;
     const minuteGrowth = weeklyToRealMinute(growth.netPerWeek);
     return `
       <div class="coTooltipTitle">Population Growth</div>
-      <p>Natural growth is calculated weekly and displayed as its equivalent change per real minute at standard speed.</p>
+      <p>Growth slows near capacity and stops at the limit. ${this.populationAdvice(planetState)}</p>
       <div class="coTooltipGrid">
+        ${this.renderTooltipGridItem("Residents", this.formatPeople(planetState.population))}
+        ${this.renderTooltipGridItem("Capacity", this.formatPeople(growth.capacity))}
         ${this.renderTooltipGridItem("Growth / min", `${this.formatSignedPeople(minuteGrowth)}${RESOURCE_RATE_LABEL}`)}
         ${this.renderTooltipGridItem("Weekly Rate", `${(growth.ratePerWeek * 100).toFixed(3)}%`)}
         ${this.renderTooltipGridItem("Weekly Change", this.formatSignedPeople(growth.netPerWeek))}
@@ -4858,6 +4871,14 @@ export class CelestialObjectPanel {
         ["Local food deficit", decline.foodDeficitRatio],
         ["Crisis factor", decline.crisisFactor],
       ] as const;
+    const support = growth.support;
+    const capacity = mode === "growth" && support ? `
+      <div class="coCapacityMetrics">
+        <span><small>Residents</small><strong>${this.formatPeople(planetState.population)}</strong></span>
+        <span><small>Capacity</small><strong>${this.formatPeople(growth.capacity)}</strong></span>
+        <span><small>Limited by</small><strong>${support.housingLimit < support.employmentLimit ? "Housing" : "Jobs"}</strong></span>
+      </div>
+      <p class="coCapacityAdvice">${this.populationAdvice(planetState)}</p>` : "";
     const famineScale = decline.foodDeficitRatio * decline.crisisFactor;
     const famineRates = mode === "decline"
       ? `
@@ -4875,6 +4896,7 @@ export class CelestialObjectPanel {
         <div><h4>${label}</h4><p>Projected from current planetary conditions</p></div>
         <strong class="${activeChange < 0 ? "negative" : "positive"}">${activeChange === 0 ? "No change" : `${this.formatSignedPeople(activeChange)}${RESOURCE_RATE_LABEL}`}</strong>
       </div>
+      ${capacity}
       <div class="coEconomyFactorGrid">
         ${factors.map(([factor, value]) => `<span><small>${factor}</small><strong>${mode === "growth" ? `${value.toFixed(2)}x` : `${(value * 100).toFixed(1)}%`}</strong></span>`).join("")}
       </div>
@@ -7909,6 +7931,8 @@ button.coBuildingIconSlot {
   font-size: 12px;
   white-space: nowrap;
 }
+
+.coCapacityAdvice { margin: 6px 0; font-size: 10px; line-height: 1.4; color: #b7d7cf; }
 
 .coEconomyFactorGrid,
 .coCapacityMetrics {
