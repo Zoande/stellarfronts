@@ -466,6 +466,47 @@ fn aurora(b: Body, offset: vec3f, d: f32, ray: vec3f, light: vec3f, px: f32) -> 
   return glow*(.295+.576*sq(d))*night*activity*(1.-minHeight);
 }
 
+// A sphere subtends a cone around the eye-to-center vector. Rasterize
+// that cone for the ground and only a narrow band around it for the air.
+// These are conservative bounds. The pixel shader still solves the exact
+// ray/sphere intersection, including when a pole or limb is off screen.
+fn planetBound(i: u32,index: u32,air: bool) -> BodyOut {
+  let b = bodies[index];
+  let d = length(b.center.xyz)/b.center.w;
+  if (d<1.14 || frequencyScale(b)<6.) {
+    // Inside the outer bounding sphere, or when the antialiasing filter
+    // spans a significant fraction of the world, keep the full rectangle.
+    if (i>=6u) { return BodyOut(vec4f(0.,0.,0.,1.),index); }
+    return BodyOut(vec4f(b.bounds.xy+quad(i)*b.bounds.zw,0.,1.),index);
+  }
+
+  let axis = normalize(b.center.xyz);
+  var point = axis;
+  if (air || i%3u!=0u) {
+    let pole = select(vec3f(0,1,0),vec3f(1,0,0),abs(axis.y)>.96);
+    let tangent = normalize(cross(pole,axis));
+    let bitangent = cross(axis,tangent);
+    let corner = quad(i%6u);
+    let step = select(i/3u,i/6u,air);
+    let next = select(i%3u==2u,corner.x>0.,air);
+    let angle = tau*f32((step+u32(next))%planetSections)/f32(planetSections);
+    // Expand the outer radius past the chord error of a 64-gon. The
+    // inner edge lies just inside the surface. Haze fades out at 1.101.
+    let radius = select(1.002,select(.998,1.115,corner.y>0.),air);
+    point = axis*sqrt(sq(d)-sq(radius))+(tangent*cos(angle)+bitangent*sin(angle))*radius;
+  }
+  let clip = project(point);
+  return BodyOut(vec4f(clip.xy,0.,clip.w),index);
+}
+
+@vertex fn planetVertex(@builtin(vertex_index) i: u32, @builtin(instance_index) index: u32) -> BodyOut {
+  return planetBound(i,index,false);
+}
+
+@vertex fn atmosphereVertex(@builtin(vertex_index) i: u32, @builtin(instance_index) index: u32) -> BodyOut {
+  return planetBound(i,index,true);
+}
+
 // The cloud tops and rock stop a ray. Beyond the limb, haze can tint
 // a more distant object but must never become part of the depth buffer.
 fn planetPixel(input: BodyOut, exterior: bool) -> SpherePixel {

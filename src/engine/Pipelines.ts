@@ -58,9 +58,10 @@ async function shader(device: GPUDevice, name: string, ...fragments: string[]): 
 }
 
 async function compile(device: GPUDevice, format: GPUTextureFormat) {
+  const planetSections=64;
   const [cosmos, solar, worlds, surfaces, icons, tonemap] = await Promise.all([
     shader(device,"Sky",space,disk,sky), shader(device,"Stars",space,body,star),
-    shader(device,"Planets",body,orbit,planet,ring,debris), shader(device,"Materials",orbit,model),
+    shader(device,"Planets",body,orbit,`const planetSections = ${planetSections}u;`,planet,ring,debris), shader(device,"Materials",orbit,model),
     shader(device,"Overlay",primitives,shield,aperture), shader(device,"Optics",post),
   ]);
   const fragment = GPUShaderStage.FRAGMENT;
@@ -110,8 +111,8 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
     pipeline(stream,cosmos,"cloudVertex","volumeFragment",undefined,true),
     pipeline(cloudsAndDust,cosmos,"skyVertex","integrateVolume",transparent,true),
     pipeline(stream,solar,"bodyVertex","starFragment",opaque,true),
-    pipeline(stream,worlds,"bodyVertex","planetFragment",opaque,true),
-    pipeline(stream,worlds,"bodyVertex","atmosphereFragment",transparent,true),
+    pipeline(stream,worlds,"planetVertex","planetFragment",opaque,true),
+    pipeline(stream,worlds,"atmosphereVertex","atmosphereFragment",transparent,true),
     pipeline(stream,worlds,"bodyVertex","farRingFragment",transparent,true),
     pipeline(stream,worlds,"bodyVertex","ringFragment",transparent,true),
     pipeline(stream,worlds,"debrisVertex","debrisFragment",opaque,true),
@@ -132,7 +133,7 @@ async function compile(device: GPUDevice, format: GPUTextureFormat) {
   ]);
   const linear: GPUSamplerDescriptor = { magFilter:"linear", minFilter:"linear" };
   return {
-    global, storage, shadows, filter, output,
+    global, storage, shadows, filter, output, planetSections,
     background, galaxy, paintDisk, diskMip, paintHorizon, clouds, volume, integrateVolume, stars, planets, atmospheres, farRings, rings, debris:debrisLayer, mesh, shadow, strokes, sprites, shields, apertures, bright, down, up, final,
     device, format, noise:makeNoise(device),
     clamp:device.createSampler(linear),

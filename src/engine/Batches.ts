@@ -224,11 +224,11 @@ export class Batches {
   }
 
   scene(pass:GPURenderPassEncoder,f:Frame,shadow:GPUBindGroup,volume?:GPUBindGroup):void {
-    const draw=(stream:Stream,pipe:GPURenderPipeline,count:number,first=0)=>{
+    const draw=(stream:Stream,pipe:GPURenderPipeline,count:number,first=0,vertices=6)=>{
       if (!count) return;
       pass.setPipeline(pipe);
       pass.setBindGroup(1,stream.group);
-      pass.draw(6,count,0,first);
+      pass.draw(vertices,count,0,first);
       this.calls++;
     };
     pass.setBindGroup(0,this.global);
@@ -241,11 +241,12 @@ export class Batches {
     }else{
       draw(this.cloud,this.pipes.clouds,f.clouds.length);
     }
+    const sections=this.pipes.planetSections;
     for (let i=0; i<this.order.length;) {
       const star=this.order[i];
       let end=i+1;
       while (this.order[end]===star) end++;
-      draw(this.body,star?this.pipes.stars:this.pipes.planets,end-i,i);
+      draw(this.body,star?this.pipes.stars:this.pipes.planets,end-i,i,star?6:sections*3);
       i=end;
     }
     draw(this.stroke,this.pipes.strokes,f.lines.length);
@@ -256,14 +257,14 @@ export class Batches {
       if(this.order[i]){ i++; continue; } // Star
       if(i===this.rings[ring]){
         draw(this.body,this.pipes.farRings,1,i);
-        draw(this.body,this.pipes.atmospheres,1,i);
+        draw(this.body,this.pipes.atmospheres,1,i,sections*6);
         draw(this.body,this.pipes.rings,1,i);
         ring++;
         i++;
       }else{
         let end=i+1;
         while(end<this.order.length && !this.order[end] && end!==this.rings[ring])end++;
-        draw(this.body,this.pipes.atmospheres,end-i,i);
+        draw(this.body,this.pipes.atmospheres,end-i,i,sections*6);
         i=end;
       }
     }
