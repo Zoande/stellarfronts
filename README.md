@@ -2,10 +2,33 @@
 
 StellarFronts is a browser-based multiplayer 4X space-strategy prototype. Players claim a country,
 explore a persistent procedural galaxy, build planetary and orbital infrastructure, design fleets,
-research technologies, trade, negotiate, and fight real-time battles. React provides the account and
-home experience; BabylonJS and imperative DOM overlays power the in-game command view.
+research technologies, trade, negotiate, and fight real-time battles. The custom WebGPU renderer
+keeps one camera from the galaxy map to a ship in orbit. React handles account and home pages.
+The command HUD uses HTML over the game canvas.
 
 Balance and content are still in active development.
+
+## Try the flight controls
+
+Run `npm ci` and `npm run dev`. Open
+[the Observatory](http://localhost:5173/observatory) to inspect the ships, station tiers,
+planets, stars and nebulae. It works with the client alone.
+
+- [Free flight](http://localhost:5173/observatory?tab=flight) opens a sample galaxy. Point at
+  a star and scroll or pinch in. Keep zooming toward a planet or a patrol ship to follow it.
+  Reverse the gesture to fly back out.
+- [Take a tour](http://localhost:5173/observatory?tab=flight&tour=1) flies past the orbital city
+  at Erath-α and down to a moving planet. Any camera gesture hands you control. With reduced
+  motion enabled, use **Take a tour** to start.
+- [Cross the rings](http://localhost:5173/observatory?tab=flight&tour=rings) takes you from the
+  spiral arms to the ice around Nawis-β I. Drag as the red giant rises to frame your own shot.
+- [Fly through the rings](http://localhost:5173/observatory?tab=planets&item=Methane&view=Rings) of Nereid. Move **Altitude** through the middle and zoom between bands.
+- In a match, press **V** for graphics and map layers, **F** to focus and **C** for cinematic
+  flight. **P** saves a clean screenshot. System access follows your faction’s intelligence.
+
+WebGPU requires a secure browser context such as localhost or HTTPS. Other supported browsers
+use WebGL 2. See [rendering and controls](docs/client/scenes-and-rendering.md) and
+[editable 3D assets](docs/client/3d-assets.md).
 
 ## Quick start
 
@@ -49,7 +72,7 @@ For an isolated three-country combat test with two matched colonies each, run `n
 
 StellarFronts normally runs as three long-lived processes:
 
-- `src/`: React pages, BabylonJS scenes, DOM HUD/panels, and gameplay modules shared with the server.
+- `src/`: React pages, the WebGPU engine, DOM HUD/panels, and gameplay modules shared with the server.
 - `server/auth-server.ts`: account, profile, news, messaging, game-catalog, and developer HTTP APIs.
 - `server/orchestrator.ts`: the supervised multi-version host and public WebSocket gateway.
 
@@ -66,7 +89,8 @@ builds and must remain compatible with persisted state and the supported wire pr
 
 - `/`: login and signup.
 - `/home`: game catalog, joined games, account profile, progression, quests, and achievements.
-- `/game/:gameId`: the BabylonJS galaxy/system command view.
+- `/observatory` opens the interactive gallery. `?tab=flight` opens its sample galaxy.
+- `/game/:gameId` opens the connected galaxy and system command view.
 - `/news` and `/news/:slug`: public news, comments, and voting.
 - `/dev`: password-gated developer and version-management tools.
 
@@ -151,6 +175,13 @@ wire state.
 | `npm run server:typecheck` | Type-check server and shared TypeScript. |
 | `npm run server:test` | Run the Node server test suite. |
 | `npm run server:test:coverage` | Run server tests with enforced line, branch, and function coverage floors. |
+| `npm run models:export` / `npm run models:check` | Export or verify the editable GLBs. |
+| `npm run graphics:test` | Draw every asset class in Chromium and check the rendered output. |
+| `npm run graphics:panels` | Check planet, ship and station previews on the game panels. |
+| `npm run graphics:flight` | Check gallery and flight controls with wheel, keyboard and touch. |
+| `npm run graphics:recovery` | Force device or context loss and compare two restored views. |
+| `npm run graphics:production` | Test the built site, including the geometry worker, responsive layout and static login. Run `npm run build` first. |
+| `npm run graphics:thumbnails` | Regenerate the Observatory's WebP strips and home artwork. |
 | `npm run build` | Type-check and build the production client. |
 | `npm run preview` | Preview the production client build. |
 
@@ -165,9 +196,10 @@ src/
   components/    React shells and shared page components
   data/          Shared gameplay models and definitions
   game/          Protocol, time, boot, and shared gameplay helpers
-  pages/         Login, home, game, news, and developer pages
-  scenes/        BabylonJS galaxy/system scenes
-  systems/       Scene rendering and interaction subsystems
+  engine/        WebGPU renderer, WGSL, WebGL 2 compatibility, cameras and model assemblies
+  observatory/   Catalogue, exhibits and sample flights
+  pages/         Login, home, game, news, Observatory and developer pages
+  scenes/        Interactive galaxy and system layers
   ui/            In-game DOM HUD, panels, and modals
 server/
   game/          Authoritative simulation, persistence, intelligence, snapshots

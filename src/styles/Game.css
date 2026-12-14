@@ -18,8 +18,12 @@
 
 .game-username {
   position: absolute;
-  top: 12px;
-  right: 16px;
+  top: 59px;
+  right: 111px;
+  max-width: 148px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-family: 'Orbitron', 'Rajdhani', 'Trebuchet MS', sans-serif;
   font-size: 11px;
   letter-spacing: 0.08em;

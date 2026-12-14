@@ -34,7 +34,8 @@ class FakeWebSocket {
     this.emit("message", { data: JSON.stringify(payload) });
   }
 
-  close(): void {
+  close(code = 1000): void {
+    assert.ok(code === 1000 || (code >= 3000 && code <= 4999), "valid browser close code");
     this.readyState = 3;
     this.emit("close");
   }
@@ -125,6 +126,23 @@ test("protocol 8+ commands resolve out of order without disturbing detail or adm
       WebSocket: originalWebSocket,
       window: originalWindow,
     });
+  }
+});
+
+test("a malformed initial message closes the browser transport and reports the original error", async () => {
+  const original = globalThis.WebSocket;
+  Object.assign(globalThis, { WebSocket: FakeWebSocket });
+  try {
+    const client = new GameServerClient("game", "ws://example.test");
+    const connecting = client.connect();
+    const socket = FakeWebSocket.instance!;
+    socket.open();
+    socket.serverMessage({ type: "update" });
+    await assert.rejects(connecting, /before the initial snapshot/);
+    assert.equal(socket.readyState, 3);
+    client.dispose();
+  } finally {
+    Object.assign(globalThis, { WebSocket: original });
   }
 });
 

@@ -10,6 +10,8 @@ const GamePage = lazy(() => import('./pages/GamePage'));
 const HomePage = lazy(() => import('./pages/HomePage'));
 const DevPage = lazy(() => import('./pages/DevPage'));
 const NewsPage = lazy(() => import('./pages/NewsPage'));
+const ObservatoryPage = lazy(() => import('./pages/ObservatoryPage'));
+const SurveyPage = lazy(() => import('./pages/SurveyPage'));
 const BackgroundScene = lazy(() => import('./components/BackgroundScene'));
 
 function RouteFallback() {
@@ -43,6 +45,8 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, { failed: bool
 }
 
 function MainAppFlow() {
+  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
+  const loginRoute = currentPath === '/';
   const {
     authLoadingProgress,
     authLoadingDetail,
@@ -61,9 +65,8 @@ function MainAppFlow() {
     handleStartGameFromHome,
     homeTransitionTitle,
     handleHomeTransitionHidden,
-  } = useAppFlow();
+  } = useAppFlow(loginRoute);
 
-  const currentPath = typeof window !== 'undefined' ? window.location.pathname : '/';
   const gameRouteMatch = currentPath.match(/^\/game\/([^/]+)$/);
   const gameId = gameRouteMatch?.[1] ? decodeURIComponent(gameRouteMatch[1]) : null;
 
@@ -73,12 +76,18 @@ function MainAppFlow() {
         <UserErrorPage
           kind="serviceUnavailable"
           onPrimary={() => window.location.reload()}
+          secondaryLabel="Explore Observatory"
+          onSecondary={() => window.location.assign('/observatory')}
         />
       </Router>
     );
   }
 
-  if ((gameId || currentPath === '/home') && authSessionReady && !auth.isLoggedIn) {
+  // A protected route cannot display the login page while the session
+  // resolves. Avoid mounting a second WebGPU canvas and fetching its art.
+  if (!loginRoute && !authSessionReady) return <RouteFallback />;
+
+  if (!loginRoute && !auth.isLoggedIn) {
     return (
       <Router>
         <UserErrorPage
@@ -203,6 +212,14 @@ function App() {
           <DevPage />
         </Suspense>
       </Router>
+    );
+  }
+
+  if (currentPath === '/observatory' || currentPath === '/observatory/') {
+    return (
+      <Suspense fallback={<RouteFallback />}>
+        {new URLSearchParams(location.search).get('tab') === 'flight' ? <SurveyPage /> : <ObservatoryPage />}
+      </Suspense>
     );
   }
 

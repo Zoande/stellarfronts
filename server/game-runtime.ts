@@ -3850,8 +3850,10 @@ function attachClient(socket: WebSocket, account: AuthAccount, perspective: Gala
     detailSubscriptions: new Map(),
     sentInitialSnapshot: false,
   };
-  ctx.clients.add(session);
+  // Sync new names first. This can broadcast visibility changes, which only
+  // clients with a negotiated snapshot are able to consume.
   touchMembershipNames();
+  ctx.clients.add(session);
   try {
     authStore.recordGameEnter(account, ctx.game.id);
   } catch (error) {

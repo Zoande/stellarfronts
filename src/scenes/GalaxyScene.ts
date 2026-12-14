@@ -1,21 +1,3 @@
-/**
- * GalaxyScene
- * Pure galaxy-map view with stars and camera controls.
- * Clicking a star requests navigation into a separate SystemScene.
- */
-
-import {
-  Scene,
-  Vector3,
-  Color3,
-  Color4,
-  MeshBuilder,
-  StandardMaterial,
-  Texture,
-  PointerEventTypes,
-} from "@babylonjs/core";
-import type { AbstractEngine, LinesMesh, Mesh, Observer, PointerInfo } from "@babylonjs/core";
-import type { IGameScene } from "../SceneManager";
 import { GALAXY_MAP } from "../data/GalaxyMap";
 import {
   FOG_OF_WAR_MAX_JUMPS,
@@ -24,19 +6,14 @@ import {
   getPerspectiveVisibleStarIds,
 } from "../data/Factions";
 import type { FactionInfo, GalaxyPerspective } from "../data/Factions";
-import { applyPlanetStatesToStars, generateStarMap, PLANET_TYPES } from "../data/StarMap";
+import { applyPlanetStatesToStars, generateStarMap } from "../data/StarMap";
 import type { PlanetConfig, StarData } from "../data/StarMap";
 import type { PlanetState } from "../data/Economy";
 import type { LeaderState } from "../data/Leaders";
-import { CameraController } from "../systems/CameraController";
-import { OwnershipOverlayRenderer } from "../systems/OwnershipOverlayRenderer";
-import { NebulaFieldRenderer } from "../systems/NebulaFieldRenderer";
-import { NEBULA_DEFINITIONS, buildNebulaStarIdSet, connectNebulaeWithHyperlanes, findNebulaForStar } from "../data/Nebula";
+import { NEBULA_DEFINITIONS, connectNebulaeWithHyperlanes, findNebulaForStar } from "../data/Nebula";
 import type { NebulaRegion } from "../data/Nebula";
-import { StarFieldRenderer } from "../systems/StarFieldRenderer";
-import type { GalaxyIconClickType, GalaxyShipIcon, ShipIconStyle } from "../systems/StarFieldRenderer";
 import { SelectionPanel } from "../ui/SelectionPanel";
-import type { FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
+import type { FleetPanelState, FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
 import { CelestialObjectPanel } from "../ui/CelestialObjectPanel";
 import { StarbasePanel } from "../ui/StarbasePanel";
 import { GalaxySystemTooltip } from "../ui/GalaxySystemTooltip";
@@ -47,7 +24,6 @@ import type { ShipDesign } from "../data/ShipDesigns";
 import { computeStarbasePower } from "../game/combatPower";
 import {
   getEmpireBorderColor,
-  getEmpireDisplayColor,
   getEmpireSystemRelation,
 } from "../game/EmpireDisplayColors";
 import type { EmpireSystemRelation } from "../game/EmpireDisplayColors";
@@ -61,23 +37,20 @@ import { GAME_DAYS_PER_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import { ContextActionMenu } from "./shared/ContextActionMenu";
 import type { ContextMenuItem } from "./shared/ContextActionMenu";
 import { getCanvasPoint } from "./shared/pointerMath";
-import { createProceduralSpaceSkybox, getGalaxySkyboxSettings } from "../utils/proceduralSpaceSkybox";
+
+import { buildHyperlaneAdjacency, buildHyperlanePairs } from "../data/Hyperlanes";
+import type { Flight } from "../engine/Flight";
+import type { Frame } from "../engine/Frame";
+import { GalacticMap } from "../engine/GalacticMap";
+import { clamp, Vec3 } from "../engine/math";
+import { GalaxyLabels, type GalaxyIconClickType, type GalaxyShipIcon } from "./GalaxyLabels";
 
 type EnterSystemHandler = (star: StarData) => void | Promise<void>;
-
-export interface GalaxyViewState {
-  alpha: number;
-  beta: number;
-  radius: number;
-  targetX: number;
-  targetY: number;
-  targetZ: number;
-}
 
 export interface GalaxySceneOptions {
   stars?: StarData[];
   nebulae?: NebulaRegion[];
-  initialViewState?: GalaxyViewState;
+  hyperlanes?: Array<[number, number]>;
   factions?: FactionInfo[];
   perspective?: GalaxyPerspective;
   visibilityJumps?: number;
@@ -87,7 +60,6 @@ export interface GalaxySceneOptions {
   diplomacy?: DiplomacyMovementPayload;
   playerFactionId?: number;
   playerShipStarId?: number;
-  playerShipSystemIds?: Iterable<number>;
   playerShipTransit?: GalaxyShipTransit | null;
   clockYear?: number;
   serverFleets?: ServerFleet[];
@@ -101,120 +73,20 @@ export interface GalaxySceneOptions {
   technology?: FactionTechnologyView | null;
   habitedPlanetSystemIds?: Iterable<number>;
   selectedFleetIds?: Iterable<string>;
+  fleetPanelState?: FleetPanelState;
   onGameplayFrame?: (deltaTime: number) => void;
   onShipCommand?: (action: ShipAction, targetStarId: number, shipId?: string) => void;
   onFleetCommand?: (command: ClientCommand) => void;
   onSelectedFleetIdsChange?: (fleetIds: string[]) => void;
   onPlanetCommand?: (command: ClientCommand) => void;
   onReleasePlanetDetails?: (planetId: string) => void;
-  onRequestStarbaseDetails?: (starbaseId: string) => Promise<ServerStarbase | null>;
+  onRequestStarbaseDetails?: (starbaseId: string) => void;
   onReleaseStarbaseDetails?: (starbaseId: string) => void;
   onOpenHabitedPlanet?: (starId: number) => void | Promise<void>;
 }
 
-function mulberry32(seed: number): () => number {
-  let s = seed | 0;
-  return () => {
-    s = (s + 0x6d2b79f5) | 0;
-    let t = Math.imul(s ^ (s >>> 15), 1 | s);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
-const TAU = Math.PI * 2;
-const HYPERLANE_MIN_CONNECTIONS = 2;
-const HYPERLANE_MAX_CONNECTIONS = 3;
-const HYPERLANE_BASE_VISIBILITY = 0.052;
-const HYPERLANE_ZOOM_VISIBILITY_BOOST = 0.15;
-const HYPERLANE_BASE_ALPHA = 0.011;
-const HYPERLANE_DISTANCE_ALPHA_BOOST = 0.026;
-const HYPERLANE_ENDPOINT_ALPHA_FACTOR = 0.14;
-const HYPERLANE_STAR_ENDPOINT_OFFSET_FACTOR = 0.2;
-const HYPERLANE_STAR_ENDPOINT_OFFSET_MIN = 4;
-const HYPERLANE_STAR_ENDPOINT_OFFSET_MAX = 10;
-const OWNERSHIP_FACTION_COUNT = 15;
-const OWNERSHIP_TEXTURE_SIZE = 2400;
-const OWNERSHIP_OVERLAY_PADDING_FACTOR = 0.16;
-const OWNERSHIP_OVERLAY_Y = 0.055;
-const NEBULA_TEXTURE_SIZE = 2048;
-const NEBULA_OVERLAY_Y = 0.06;
-// Rendering-group stack (groups draw strictly low→high, ignoring depth). The
-// nebula gas is the load-bearing layer here: it sits ABOVE the additive star glow
-// (group 1) so a dense cluster of stars no longer sums their halos to white over
-// the cloud, but BELOW the crisp star cores, icons and lanes (group 3) so systems
-// stay visible and clickable through the gas. Star sprites split halo↔core across
-// groups 1 and 3 in StarFieldRenderer to straddle the gas.
-//   0 territory tint (ownership) + galactic core   →  1 star glow (halos)
-//   2 nebula gas                                    →  3 star cores, icons, lanes
-const BACKGROUND_RENDERING_GROUP = 0;
-const NEBULA_RENDERING_GROUP = 2;
-const FOREGROUND_RENDERING_GROUP = 3;
-const OWNERSHIP_TIE_EPSILON = 0.0001;
-const STAR_PICK_RADIUS_MIN = 5.5;
-const STAR_PICK_RADIUS_MAX = 10;
-const STAR_PICK_RADIUS_CAMERA_FACTOR = 0.012;
-const SHIP_TARGET_SCALE_BOOST = 1.36;
 const ACTION_MENU_STYLE_ID = "space-action-menu-style";
-// Stationary ship icons sit just off their star so they neither cover the star
-// nor each other; a moving ship is pushed at least this far along its lane so it
-// always clears the system it just left (and the one it is approaching).
-const SHIP_ICON_OFFSET_X = 7;
-const SHIP_ICON_OFFSET_Z = -7;
 const SHIP_ICON_TRANSIT_MIN_CLEARANCE = 13;
-const FLEET_ROUTE_LINE_Y = 1.2;
-const FLEET_ROUTE_LINE_COLOR = new Color3(1, 0.55, 0.08);
-
-const OWNERSHIP_COLOR_BANK: Array<[number, number, number]> = [
-  [224, 83, 83],
-  [230, 128, 74],
-  [216, 172, 79],
-  [186, 196, 86],
-  [123, 185, 85],
-  [77, 183, 121],
-  [66, 176, 152],
-  [74, 171, 219],
-  [92, 132, 222],
-  [121, 106, 216],
-  [158, 102, 204],
-  [194, 98, 188],
-  [217, 97, 152],
-  [213, 109, 121],
-  [173, 130, 102],
-  [145, 170, 191],
-  [130, 158, 95],
-  [193, 146, 86],
-  [173, 104, 86],
-  [122, 144, 186],
-  [94, 162, 206],
-  [119, 188, 161],
-  [178, 187, 107],
-  [206, 125, 164],
-];
-
-function pickOwnershipPalette(factionCount: number, rng: () => number): Color3[] {
-  const available = OWNERSHIP_COLOR_BANK.slice();
-  for (let i = available.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    const temp = available[i];
-    available[i] = available[j];
-    available[j] = temp;
-  }
-
-  const palette: Color3[] = [];
-  for (let i = 0; i < factionCount; i++) {
-    const [r, g, b] = available[i % available.length];
-    const jitter = (rng() - 0.5) * 0.07;
-    palette.push(
-      new Color3(
-        clamp(r / 255 + jitter, 0.08, 1),
-        clamp(g / 255 + jitter, 0.08, 1),
-        clamp(b / 255 + jitter, 0.08, 1),
-      ),
-    );
-  }
-  return palette;
-}
 
 function ensureActionMenuStyles(): void {
   if (document.getElementById(ACTION_MENU_STYLE_ID)) return;
@@ -322,649 +194,17 @@ function ensureActionMenuStyles(): void {
   document.head.appendChild(style);
 }
 
-function selectOwnershipSeedIndices(
-  stars: StarData[],
-  factionCount: number,
-  mapWidth: number,
-  mapHeight: number,
-  rng: () => number,
-): number[] {
-  const targetCount = Math.max(0, Math.min(factionCount, stars.length));
-  if (targetCount === 0) return [];
 
-  const seeds: number[] = [];
-  const used = new Set<number>();
-
-  for (let i = 0; i < targetCount; i++) {
-    const startX = (rng() - 0.5) * mapWidth;
-    const startZ = (rng() - 0.5) * mapHeight;
-    let bestIndex = -1;
-    let bestDistanceSq = Number.POSITIVE_INFINITY;
-
-    for (let starIndex = 0; starIndex < stars.length; starIndex++) {
-      if (used.has(starIndex)) continue;
-      const dx = stars[starIndex].x - startX;
-      const dz = stars[starIndex].z - startZ;
-      const distanceSq = dx * dx + dz * dz;
-      if (distanceSq < bestDistanceSq) {
-        bestDistanceSq = distanceSq;
-        bestIndex = starIndex;
-      }
-    }
-
-    if (bestIndex >= 0) {
-      used.add(bestIndex);
-      seeds.push(bestIndex);
-    }
-  }
-
-  if (seeds.length < targetCount) {
-    for (let starIndex = 0; starIndex < stars.length && seeds.length < targetCount; starIndex++) {
-      if (used.has(starIndex)) continue;
-      used.add(starIndex);
-      seeds.push(starIndex);
-    }
-  }
-
-  return seeds;
-}
-
-function computeHyperlaneJumpDistances(adjacency: number[][], seedIndex: number): number[] {
-  const count = adjacency.length;
-  const distances = new Array<number>(count).fill(-1);
-  if (seedIndex < 0 || seedIndex >= count) return distances;
-
-  const queue: number[] = [seedIndex];
-  let head = 0;
-  distances[seedIndex] = 0;
-
-  while (head < queue.length) {
-    const current = queue[head++];
-    const nextDistance = distances[current] + 1;
-    const neighbors = adjacency[current] ?? [];
-    for (const neighbor of neighbors) {
-      if (neighbor < 0 || neighbor >= count) continue;
-      if (distances[neighbor] >= 0) continue;
-      distances[neighbor] = nextDistance;
-      queue.push(neighbor);
-    }
-  }
-
-  return distances;
-}
-
-function assignOwnershipToStars(
-  stars: StarData[],
-  seedIndices: number[],
-  adjacency: number[][],
-): number[] {
-  if (seedIndices.length === 0) return new Array<number>(stars.length).fill(-1);
-
-  // Ownership is determined by lane-jump distance from each faction seed.
-  // Factions that run out of reachable neighbors simply stop expanding.
-  const jumpMaps = seedIndices.map((seed) => computeHyperlaneJumpDistances(adjacency, seed));
-  const ownerByStar = new Array<number>(stars.length).fill(-1);
-
-  for (let starIndex = 0; starIndex < stars.length; starIndex++) {
-    let bestOwner = -1;
-    let bestJumps = Number.POSITIVE_INFINITY;
-    let bestSeedDistanceSq = Number.POSITIVE_INFINITY;
-
-    for (let ownerIndex = 0; ownerIndex < seedIndices.length; ownerIndex++) {
-      const jumps = jumpMaps[ownerIndex][starIndex];
-      if (jumps < 0) continue;
-
-      const seed = stars[seedIndices[ownerIndex]];
-      const star = stars[starIndex];
-      const dx = star.x - seed.x;
-      const dz = star.z - seed.z;
-      const distanceSq = dx * dx + dz * dz;
-
-      if (jumps < bestJumps) {
-        bestOwner = ownerIndex;
-        bestJumps = jumps;
-        bestSeedDistanceSq = distanceSq;
-        continue;
-      }
-
-      if (jumps === bestJumps) {
-        if (
-          distanceSq < bestSeedDistanceSq - OWNERSHIP_TIE_EPSILON
-          || (Math.abs(distanceSq - bestSeedDistanceSq) <= OWNERSHIP_TIE_EPSILON
-            && (bestOwner < 0 || ownerIndex < bestOwner))
-        ) {
-          bestOwner = ownerIndex;
-          bestJumps = jumps;
-          bestSeedDistanceSq = distanceSq;
-        }
-      }
-    }
-
-    ownerByStar[starIndex] = bestOwner;
-  }
-
-  return ownerByStar;
-}
-
-function clamp(v: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, v));
-}
-
-function normalizeAngle(angle: number): number {
-  let a = angle % TAU;
-  if (a < 0) a += TAU;
-  return a;
-}
-
-function shortestAngleDiff(a: number, b: number): number {
-  const d = Math.abs(a - b) % TAU;
-  return d > Math.PI ? TAU - d : d;
-}
-
-export type CoreTextureShape = {
-  innerRadiusFraction: number;
-  outerRadiusFraction: number;
-  spiralArms: number;
-  spiralTightness: number;
-  armSpread: number;
-};
-
-type StarArmMeta = {
-  armIndex: number;
-  spiralPhase: number;
-  normalizedR: number;
-};
-
-type HyperlaneCandidate = {
-  index: number;
-  distance: number;
-  score: number;
-  sameArm: boolean;
-};
-
-function buildStarArmMetadata(
-  stars: StarData[],
-  width: number,
-  height: number,
-  shape: CoreTextureShape,
-): StarArmMeta[] {
-  const minAxis = Math.min(width, height);
-  const xScale = width / minAxis;
-  const zScale = height / minAxis;
-  const halfSize = minAxis / 2;
-  const innerR = halfSize * shape.innerRadiusFraction;
-  const outerR = halfSize * shape.outerRadiusFraction;
-  const radialSpan = Math.max(0.0001, outerR - innerR);
-  const armCount = Math.max(0, Math.floor(shape.spiralArms));
-  const armSector = armCount > 0 ? TAU / armCount : TAU;
-
-  const metadata: StarArmMeta[] = [];
-  for (const star of stars) {
-    const nx = star.x / xScale;
-    const nz = star.z / zScale;
-    const r = Math.hypot(nx, nz);
-    const theta = Math.atan2(nz, nx);
-    const normalizedR = clamp((r - innerR) / radialSpan, 0, 1);
-    const twist = normalizedR * shape.spiralTightness * Math.PI;
-    const spiralPhase = normalizeAngle(theta - twist);
-
-    let armIndex = 0;
-    if (armCount > 0) {
-      armIndex = Math.round(spiralPhase / armSector) % armCount;
-      if (armIndex < 0) armIndex += armCount;
-    }
-
-    metadata.push({ armIndex, spiralPhase, normalizedR });
-  }
-
-  return metadata;
-}
-
-export function buildHyperlanePairs(
-  stars: StarData[],
-  width: number,
-  height: number,
-  shape: CoreTextureShape,
-  seed: number,
-): Array<[number, number]> {
-  if (stars.length < 2) return [];
-
-  const rng = mulberry32(seed ^ 0x9e3779b1);
-  const armCount = Math.max(0, Math.floor(shape.spiralArms));
-  const starMeta = buildStarArmMetadata(stars, width, height, shape);
-
-  const minAxis = Math.min(width, height);
-  const maxCandidateDistance = minAxis * 0.34;
-  const minBridgeDistance = minAxis * 0.1;
-  const candidatePoolSize = 26;
-
-  const candidates: HyperlaneCandidate[][] = Array.from({ length: stars.length }, () => []);
-
-  for (let i = 0; i < stars.length; i++) {
-    const localCandidates: HyperlaneCandidate[] = [];
-    for (let j = 0; j < stars.length; j++) {
-      if (i === j) continue;
-
-      const dx = stars[j].x - stars[i].x;
-      const dz = stars[j].z - stars[i].z;
-      const distance = Math.hypot(dx, dz);
-      if (distance > maxCandidateDistance) continue;
-
-      const sameArm = armCount > 0 && starMeta[i].armIndex === starMeta[j].armIndex;
-      const radialDelta = Math.abs(starMeta[i].normalizedR - starMeta[j].normalizedR);
-      const spiralDelta = shortestAngleDiff(starMeta[i].spiralPhase, starMeta[j].spiralPhase);
-
-      let score = distance;
-      if (armCount > 0) {
-        if (sameArm) {
-          score *= 0.78 + radialDelta * 0.32;
-          score *= 1 + (spiralDelta / Math.PI) * 0.18;
-        } else {
-          score *= 1.18 + Math.max(0, 0.1 - radialDelta) * 0.6;
-          score *= 1 + ((Math.PI - spiralDelta) / Math.PI) * 0.08;
-        }
-      }
-
-      localCandidates.push({ index: j, distance, score, sameArm });
-    }
-
-    if (localCandidates.length === 0) {
-      for (let j = 0; j < stars.length; j++) {
-        if (i === j) continue;
-        const dx = stars[j].x - stars[i].x;
-        const dz = stars[j].z - stars[i].z;
-        localCandidates.push({
-          index: j,
-          distance: Math.hypot(dx, dz),
-          score: Math.hypot(dx, dz),
-          sameArm: armCount > 0 && starMeta[i].armIndex === starMeta[j].armIndex,
-        });
-      }
-    }
-
-    localCandidates.sort((a, b) => {
-      if (a.score !== b.score) return a.score - b.score;
-      return a.distance - b.distance;
-    });
-    candidates[i] = localCandidates.slice(0, candidatePoolSize);
-  }
-
-  const degree = new Uint8Array(stars.length);
-  const targetDegree = new Uint8Array(stars.length);
-  for (let i = 0; i < stars.length; i++) {
-    targetDegree[i] = rng() < 0.42 ? 3 : 2;
-  }
-
-  const edges = new Set<string>();
-  const hyperlanes: Array<[number, number]> = [];
-
-  const edgeKey = (a: number, b: number): string => {
-    const x = Math.min(a, b);
-    const y = Math.max(a, b);
-    return `${x}:${y}`;
-  };
-
-  const connect = (a: number, b: number): boolean => {
-    if (a === b) return false;
-    if (degree[a] >= HYPERLANE_MAX_CONNECTIONS || degree[b] >= HYPERLANE_MAX_CONNECTIONS) {
-      return false;
-    }
-
-    const key = edgeKey(a, b);
-    if (edges.has(key)) return false;
-
-    edges.add(key);
-    degree[a] += 1;
-    degree[b] += 1;
-    hyperlanes.push([Math.min(a, b), Math.max(a, b)]);
-    return true;
-  };
-
-  // Pass 1: ensure each star reaches at least 2 links where possible.
-  for (let pass = 0; pass < HYPERLANE_MIN_CONNECTIONS; pass++) {
-    for (let i = 0; i < stars.length; i++) {
-      while (degree[i] <= pass && degree[i] < HYPERLANE_MIN_CONNECTIONS) {
-        const candidate = candidates[i].find((c) => {
-          if (degree[c.index] >= HYPERLANE_MAX_CONNECTIONS) return false;
-          return !edges.has(edgeKey(i, c.index));
-        });
-        if (!candidate) break;
-        connect(i, candidate.index);
-      }
-    }
-  }
-
-  // Pass 2: fill some stars to 3 links, mostly preserving lane structure.
-  for (let i = 0; i < stars.length; i++) {
-    if (degree[i] >= targetDegree[i]) continue;
-
-    const candidate = candidates[i].find((c) => {
-      if (degree[c.index] >= HYPERLANE_MAX_CONNECTIONS) return false;
-      if (edges.has(edgeKey(i, c.index))) return false;
-      return c.sameArm || rng() < 0.24;
-    });
-
-    if (candidate) connect(i, candidate.index);
-  }
-
-  // Pass 3: occasional inter-arm bridges to create cross-lane navigation.
-  if (armCount > 1) {
-    for (let i = 0; i < stars.length; i++) {
-      if (degree[i] >= HYPERLANE_MAX_CONNECTIONS) continue;
-      if (rng() > 0.18) continue;
-
-      const bridge = candidates[i].find((c) => {
-        if (c.sameArm) return false;
-        if (c.distance < minBridgeDistance) return false;
-        if (degree[c.index] >= HYPERLANE_MAX_CONNECTIONS) return false;
-        return !edges.has(edgeKey(i, c.index));
-      });
-
-      if (bridge) connect(i, bridge.index);
-    }
-  }
-
-  // Final rescue: try to pull low-degree stars up to 2 links.
-  for (let i = 0; i < stars.length; i++) {
-    while (degree[i] < HYPERLANE_MIN_CONNECTIONS) {
-      const candidate = candidates[i].find((c) => {
-        if (degree[c.index] >= HYPERLANE_MAX_CONNECTIONS) return false;
-        return !edges.has(edgeKey(i, c.index));
-      });
-      if (!candidate) break;
-      connect(i, candidate.index);
-    }
-  }
-
-  return hyperlanes;
-}
-
-export function buildHyperlaneAdjacency(
-  hyperlanes: Array<[number, number]>,
-  starCount: number,
-): number[][] {
-  const adjacency: number[][] = Array.from({ length: starCount }, () => []);
-  for (const [a, b] of hyperlanes) {
-    if (a < 0 || b < 0 || a >= starCount || b >= starCount) continue;
-    adjacency[a].push(b);
-    adjacency[b].push(a);
-  }
-  return adjacency;
-}
-
-function createGalacticCoreTextureDataURL(
-  size: number,
-  shape: CoreTextureShape,
-  axisRatio: number,
-): string {
-  const canvas = document.createElement("canvas");
-  canvas.width = size;
-  canvas.height = size;
-
-  const ctx = canvas.getContext("2d");
-  if (!ctx) {
-    return "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADElEQVR42mP4z8AAAAMBAQAY0x6sAAAAAElFTkSuQmCC";
-  }
-
-  const c = size / 2;
-  ctx.clearRect(0, 0, size, size);
-
-  const majorStretch = Math.max(1.05, Math.min(1.34, axisRatio * 0.88));
-  const minorStretch = Math.max(0.74, Math.min(0.98, 1 / (majorStretch * 0.96)));
-  const armCount = Math.max(2, shape.spiralArms);
-  const armTightness = Math.max(1.35, shape.spiralTightness);
-  const armSpread = Math.max(0.12, shape.armSpread);
-
-  // Keep the core physically broad, but make brightness drop much faster.
-  const decayRadius =
-    c
-    * Math.max(0.56, Math.min(0.74, shape.innerRadiusFraction * 1.9 + 0.18));
-  const shoulderRadius = c * Math.max(0.78, Math.min(0.96, decayRadius / c + 0.26));
-
-  const base = ctx.createRadialGradient(c, c, 0, c, c, decayRadius);
-  base.addColorStop(0, "rgba(255,244,220,1)");
-  base.addColorStop(0.08, "rgba(255,230,196,0.84)");
-  base.addColorStop(0.2, "rgba(255,208,160,0.46)");
-  base.addColorStop(0.36, "rgba(255,187,138,0.17)");
-  base.addColorStop(0.52, "rgba(255,170,120,0.05)");
-  base.addColorStop(1, "rgba(255,164,116,0)");
-  ctx.fillStyle = base;
-  ctx.fillRect(0, 0, size, size);
-
-  const diffuse = ctx.createRadialGradient(c, c, decayRadius * 0.68, c, c, shoulderRadius);
-  diffuse.addColorStop(0, "rgba(255,224,186,0)");
-  diffuse.addColorStop(0.52, "rgba(255,188,134,0.08)");
-  diffuse.addColorStop(1, "rgba(255,176,124,0)");
-  ctx.fillStyle = diffuse;
-  ctx.fillRect(0, 0, size, size);
-
-  const rng = mulberry32(7331);
-  ctx.globalCompositeOperation = "screen";
-
-  // Irregular warm cloud field with mixed directional drift.
-  // Still favors galaxy elongation, but spreads into diagonal/vertical directions too.
-  for (let i = 0; i < 360; i++) {
-    const ang = rng() * Math.PI * 2;
-    const r = Math.pow(rng(), 1.85) * size * 0.46;
-    const directionMode = rng();
-    let dirX = 0;
-    let dirY = 0;
-    if (directionMode < 0.46) {
-      dirX = (rng() < 0.5 ? -1 : 1) * (0.42 + rng() * 0.58);
-      dirY = (rng() - 0.5) * 0.48;
-    } else if (directionMode < 0.78) {
-      dirX = (rng() < 0.5 ? -1 : 1) * (0.34 + rng() * 0.54);
-      dirY = (rng() < 0.5 ? -1 : 1) * (0.34 + rng() * 0.54);
-    } else {
-      dirX = (rng() - 0.5) * 0.44;
-      dirY = (rng() < 0.5 ? -1 : 1) * (0.44 + rng() * 0.56);
-    }
-    const dirPull = size * (0.004 + rng() * 0.048) * (0.4 + r / (size * 0.46));
-    const x =
-      c
-      + Math.cos(ang) * r * majorStretch
-      + dirX * dirPull;
-    const y =
-      c
-      + Math.sin(ang) * r * minorStretch * (0.72 + rng() * 0.28)
-      + dirY * dirPull * 0.92
-      + Math.sin(ang * (1.2 + rng() * 0.8)) * size * 0.01;
-    const blobRadius = size * (0.01 + rng() * 0.09);
-    const alpha = 0.02 + rng() * 0.11 + (1 - r / (size * 0.46)) * 0.07;
-    const warmR = 255;
-    const warmG = 204 + Math.floor(rng() * 36);
-    const warmB = 150 + Math.floor(rng() * 40);
-
-    const blob = ctx.createRadialGradient(x, y, 0, x, y, blobRadius);
-    blob.addColorStop(0, `rgba(${warmR},${warmG},${warmB},${alpha})`);
-    blob.addColorStop(1, `rgba(${warmR},${warmG},${warmB},0)`);
-
-    ctx.fillStyle = blob;
-    ctx.beginPath();
-    ctx.arc(x, y, blobRadius, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Secondary isotropic plume layer to spread energy off the major axis.
-  for (let i = 0; i < 120; i++) {
-    const ang = rng() * Math.PI * 2;
-    const r = Math.pow(rng(), 1.55) * size * 0.4;
-    const radialWarp = 0.88 + rng() * 0.28;
-    const x = c + Math.cos(ang) * r * radialWarp;
-    const y = c + Math.sin(ang) * r * radialWarp;
-    const rr = size * (0.012 + rng() * 0.065);
-    const alpha = 0.012 + rng() * 0.055;
-    const plume = ctx.createRadialGradient(x, y, 0, x, y, rr);
-    plume.addColorStop(0, `rgba(255,198,142,${alpha})`);
-    plume.addColorStop(1, "rgba(255,174,120,0)");
-    ctx.fillStyle = plume;
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.globalCompositeOperation = "lighter";
-  // Arm-like wisps anchored to galaxy settings, with jitter so it does not look ringed/even.
-  for (let arm = 0; arm < armCount; arm++) {
-    const strands = 4 + Math.floor(rng() * 3);
-    for (let s = 0; s < strands; s++) {
-      const phase = (arm / armCount) * Math.PI * 2 + (rng() - 0.5) * 0.48;
-      const jitterA = rng() * Math.PI * 2;
-      const jitterB = rng() * Math.PI * 2;
-      const wobbleAmp = size * (0.004 + rng() * 0.012);
-      const lineAlpha = 0.018 + rng() * 0.035;
-      const armLength = size * (0.24 + rng() * 0.34);
-      const sideSkew = rng() < 0.68 ? 1 : -1;
-      const verticalSkew = (rng() < 0.5 ? -1 : 1) * size * (0.004 + rng() * 0.01);
-      ctx.lineWidth = Math.max(1, size * (0.0014 + rng() * 0.0032));
-      ctx.beginPath();
-      for (let t = 0; t <= 1; t += 0.015) {
-        const swirl = t * armTightness * Math.PI + Math.sin(t * 7 + jitterA) * 0.18;
-        const rr = Math.pow(t, 1.25) * armLength;
-        const scatter = Math.sin(t * 15 + jitterB) * wobbleAmp * (0.5 + t);
-        const sidePull = sideSkew * size * 0.014 * t * t;
-        const x = c + Math.cos(phase + swirl) * rr * majorStretch + scatter + sidePull;
-        const y =
-          c
-          + Math.sin(phase + swirl) * rr * minorStretch
-          + Math.cos(t * 11 + jitterA * 0.7) * wobbleAmp * 0.8
-          + Math.sin(t * 6 + jitterB) * size * armSpread * 0.009
-          + verticalSkew * t * t;
-        if (t === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.strokeStyle = `rgba(255,204,150,${lineAlpha})`;
-      ctx.stroke();
-    }
-  }
-
-  // Mixed-direction drifting veils break ring cues while spreading beyond horizontal.
-  for (let i = 0; i < 34; i++) {
-    const dirMode = rng();
-    let angle: number;
-    if (dirMode < 0.42) {
-      angle = (rng() < 0.5 ? 0 : Math.PI) + (rng() - 0.5) * 0.56;
-    } else if (dirMode < 0.76) {
-      angle = (rng() < 0.5 ? Math.PI / 4 : -Math.PI / 4) + (rng() - 0.5) * 0.68;
-    } else {
-      angle = (rng() < 0.5 ? Math.PI / 2 : -Math.PI / 2) + (rng() - 0.5) * 0.58;
-    }
-
-    const perp = angle + Math.PI / 2;
-    const startRadius = size * (0.03 + rng() * 0.09);
-    const length = size * (0.14 + rng() * 0.28);
-    const bend = size * (0.05 + rng() * 0.18);
-
-    const startX = c + Math.cos(angle + (rng() - 0.5) * 0.8) * startRadius;
-    const startY = c + Math.sin(angle + (rng() - 0.5) * 0.8) * startRadius;
-    const endX = startX + Math.cos(angle) * length + Math.cos(perp) * (rng() - 0.5) * bend;
-    const endY = startY + Math.sin(angle) * length + Math.sin(perp) * (rng() - 0.5) * bend;
-    const cpX = c + Math.cos(angle) * length * (0.45 + rng() * 0.22);
-    const cpY = c + Math.sin(angle) * length * (0.45 + rng() * 0.22);
-
-    ctx.beginPath();
-    ctx.moveTo(startX, startY);
-    ctx.quadraticCurveTo(cpX, cpY, endX, endY);
-    ctx.strokeStyle = `rgba(255,194,140,${0.011 + rng() * 0.024})`;
-    ctx.lineWidth = size * (0.003 + rng() * 0.008);
-    ctx.lineCap = "round";
-    ctx.stroke();
-  }
-
-  // Carve uneven dust channels and pits to destroy concentric ring cues.
-  ctx.globalCompositeOperation = "destination-out";
-  for (let i = 0; i < 24; i++) {
-    const laneRadius = size * (0.08 + rng() * 0.3);
-    const laneStart = rng() * Math.PI * 2;
-    const laneSweep = (0.2 + rng() * 0.55) * Math.PI;
-    const laneWidth = size * (0.006 + rng() * 0.018);
-
-    ctx.save();
-    ctx.translate(c + (rng() - 0.35) * size * 0.08, c + (rng() - 0.5) * size * 0.08);
-    ctx.rotate((rng() - 0.5) * 0.9);
-    ctx.scale(majorStretch * (0.86 + rng() * 0.24), minorStretch * (0.72 + rng() * 0.28));
-    ctx.beginPath();
-    ctx.arc(0, 0, laneRadius, laneStart, laneStart + laneSweep);
-    ctx.strokeStyle = `rgba(0,0,0,${0.03 + rng() * 0.07})`;
-    ctx.lineWidth = laneWidth;
-    ctx.lineCap = "round";
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  for (let i = 0; i < 32; i++) {
-    const x = c + (rng() - 0.5) * size * 0.8;
-    const y = c + (rng() - 0.5) * size * 0.56;
-    const rr = size * (0.01 + rng() * 0.04);
-    const pit = ctx.createRadialGradient(x, y, 0, x, y, rr);
-    pit.addColorStop(0, `rgba(0,0,0,${0.04 + rng() * 0.09})`);
-    pit.addColorStop(1, "rgba(0,0,0,0)");
-    ctx.fillStyle = pit;
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Keep center punchy while the outer glow fades quickly.
-  ctx.globalCompositeOperation = "screen";
-  for (let i = 0; i < 24; i++) {
-    const ang = rng() * Math.PI * 2;
-    const r = Math.pow(rng(), 2.5) * size * 0.11;
-    const x = c + Math.cos(ang) * r * majorStretch;
-    const y = c + Math.sin(ang) * r * minorStretch;
-    const rr = size * (0.016 + rng() * 0.04);
-    const knot = ctx.createRadialGradient(x, y, 0, x, y, rr);
-    knot.addColorStop(0, `rgba(255,240,208,${0.16 + rng() * 0.2})`);
-    knot.addColorStop(1, "rgba(255,224,182,0)");
-    ctx.fillStyle = knot;
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Keep very faint asymmetrical haze with multi-direction distribution.
-  ctx.globalCompositeOperation = "screen";
-  for (let i = 0; i < 24; i++) {
-    const mode = rng();
-    let ang: number;
-    if (mode < 0.45) {
-      ang = (rng() < 0.5 ? 0 : Math.PI) + (rng() - 0.5) * 0.7;
-    } else if (mode < 0.76) {
-      ang = (rng() < 0.5 ? Math.PI / 3 : -Math.PI / 3) + (rng() - 0.5) * 0.78;
-    } else {
-      ang = (rng() < 0.5 ? Math.PI / 2 : -Math.PI / 2) + (rng() - 0.5) * 0.64;
-    }
-    const radial = size * (0.1 + rng() * 0.28);
-    const x = c + Math.cos(ang) * radial * (0.92 + rng() * 0.24);
-    const y = c + Math.sin(ang) * radial * (0.92 + rng() * 0.24);
-    const rr = size * (0.08 + rng() * 0.16);
-    const haze = ctx.createRadialGradient(x, y, 0, x, y, rr);
-    haze.addColorStop(0, `rgba(255,184,128,${0.015 + rng() * 0.03})`);
-    haze.addColorStop(1, "rgba(255,166,112,0)");
-    ctx.fillStyle = haze;
-    ctx.beginPath();
-    ctx.arc(x, y, rr, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  ctx.globalCompositeOperation = "source-over";
-  return canvas.toDataURL("image/png");
-}
-
-export class GalaxyScene implements IGameScene {
-  public scene: Scene;
-  private engine: AbstractEngine;
-  private canvas!: HTMLCanvasElement;
-  private cam!: CameraController;
-  private starField!: StarFieldRenderer;
+/** The strategic layer stays resident throughout a match, including while a
+ * single solar system is in focus. Only the active layer owns the panels. */
+export class GalaxyScene {
+  private labels: GalaxyLabels;
+  private map!: GalacticMap;
+  private active = true;
+  private dirty = true;
+  private inhabited = new Set<number>();
+  private pointerStar: StarData | null = null;
   private stars: StarData[] = [];
-  private clickPlane!: Mesh;
-  private hyperlaneMesh: Mesh | null = null;
-  private ownershipOverlayMesh: Mesh | null = null;
-  private ownershipRenderer: OwnershipOverlayRenderer | null = null;
-  private nebulaOverlayMesh: Mesh | null = null;
-  private nebulaEffectsOverlayMesh: Mesh | null = null;
-  private nebulaRenderer: NebulaFieldRenderer | null = null;
   private nebulae: NebulaRegion[] = [];
   private hyperlanePairs: Array<[number, number]> = [];
   private hyperlaneAdjacency: number[][] = [];
@@ -979,7 +219,6 @@ export class GalaxyScene implements IGameScene {
   private explicitKnownStarIds: Set<number> | null | undefined = undefined;
   private playerFactionId = 0;
   private playerShipStarId = -1;
-  private playerShipSystemIds = new Set<number>();
   private playerShipTransit: GalaxyShipTransit | null = null;
   private clockYear = 2100;
   private serverFleets: ServerFleet[] = [];
@@ -997,16 +236,11 @@ export class GalaxyScene implements IGameScene {
   private selectedFleetIds = new Set<string>();
   private shipIconCycleKey: string | null = null;
   private shipIconCycleIndex = 0;
-  private fleetRouteLines: LinesMesh[] = [];
-  private fleetRouteSignature = "";
   private activeShipAction: ShipAction | null = null;
   private targetableStarIds = new Set<number>();
   private readonly contextMenu = new ContextActionMenu();
   private buildPickerElement: HTMLDivElement | null = null;
-  private galacticCoreMeshes: Mesh[] = [];
-  private galacticCoreSpinSpeeds: number[] = [];
   private hoveredStarId = -1;
-  private readonly hoverScaleBoost = 1.3;
   private selectionPanel!: SelectionPanel;
   private objectPanel!: CelestialObjectPanel;
   private starbasePanel!: StarbasePanel;
@@ -1015,40 +249,17 @@ export class GalaxyScene implements IGameScene {
   private hyperlanesVisible = true;
   private centerCloudVisible = true;
   private starsVisible = true;
-  private bloomEnabled = true;
   private ownershipVisible = true;
 
-  private pointerObserver: Observer<PointerInfo> | null = null;
   private isNavigating = false;
-  private readonly onEnterSystem: EnterSystemHandler;
-  private readonly options: GalaxySceneOptions;
-
-  private readonly onContextMenu = (ev: MouseEvent): void => {
-    ev.preventDefault();
-  };
-
-  private readonly onCanvasPointerLeave = (): void => {
-    this.hoveredStarId = -1;
-    this.systemTooltip?.hide();
-  };
 
   constructor(
-    engine: AbstractEngine,
-    onEnterSystem: EnterSystemHandler,
-    options?: GalaxySceneOptions,
+    private canvas: HTMLCanvasElement,
+    private flight: Flight,
+    private onEnterSystem: EnterSystemHandler,
+    private options: GalaxySceneOptions,
   ) {
-    this.engine = engine;
-    this.onEnterSystem = onEnterSystem;
-    this.options = options ?? {};
-    this.scene = new Scene(engine);
-    this.scene.clearColor = new Color4(0, 0, 0, 1);
-  }
-
-  async setup(): Promise<void> {
-    this.canvas = this.engine.getRenderingCanvas()!;
-    this.canvas.addEventListener("contextmenu", this.onContextMenu);
-    this.canvas.addEventListener("mouseleave", this.onCanvasPointerLeave);
-
+    this.labels = new GalaxyLabels(canvas);
     const cfg = GALAXY_MAP;
     this.stars =
       this.options.stars && this.options.stars.length > 0
@@ -1075,14 +286,6 @@ export class GalaxyScene implements IGameScene {
       ?? this.factions[this.playerFactionId]?.homeStarId
       ?? this.factions[0]?.homeStarId
       ?? -1;
-    this.playerShipSystemIds = new Set(
-      this.options.playerShipSystemIds
-        ? Array.from(this.options.playerShipSystemIds)
-        : this.factions.map((faction) => faction.homeStarId),
-    );
-    if (this.playerShipStarId >= 0) {
-      this.playerShipSystemIds.add(this.playerShipStarId);
-    }
     this.playerShipTransit = this.options.playerShipTransit ?? null;
     this.clockYear = this.options.clockYear ?? 2100;
     this.serverFleets = this.options.serverFleets ?? [];
@@ -1113,182 +316,156 @@ export class GalaxyScene implements IGameScene {
         : null;
     }
 
-    const initialViewState = this.options.initialViewState;
-
-    this.cam = new CameraController(this.scene, this.canvas, {
-      alpha: initialViewState?.alpha ?? cfg.camera.startAlpha,
-      beta: initialViewState?.beta ?? cfg.camera.startBeta,
-      radius: initialViewState?.radius ?? cfg.camera.startRadius,
-      target: initialViewState
-        ? new Vector3(
-          initialViewState.targetX,
-          initialViewState.targetY,
-          initialViewState.targetZ,
-        )
-        : Vector3.Zero(),
-      lowerRadiusLimit: cfg.camera.minRadius,
-      upperRadiusLimit: cfg.camera.maxRadius,
-      lowerBetaLimit: cfg.camera.minBeta,
-      upperBetaLimit: cfg.camera.maxBeta,
-      wheelDeltaPercentage: cfg.camera.wheelDeltaPercentage,
-      inertia: cfg.camera.inertia,
-    });
-
-    this.cam.setBounds(
-      -cfg.width / 2,
-      cfg.width / 2,
-      -cfg.height / 2,
-      cfg.height / 2,
+    const links = options.hyperlanes ?? connectNebulaeWithHyperlanes(
+      buildHyperlanePairs(this.stars, cfg.width, cfg.height, cfg.shape, cfg.seed), this.nebulae, this.stars,
     );
-
-    this.clickPlane = MeshBuilder.CreateGround(
-      "galaxyClickPlane",
-      { width: cfg.width * 1.5, height: cfg.height * 1.5 },
-      this.scene,
-    );
-    this.clickPlane.isVisible = false;
-    this.clickPlane.isPickable = true;
-
-    const generatedSkybox = createProceduralSpaceSkybox(this.scene, {
-      name: "galaxySkybox",
-      materialName: "galaxySkyboxMat",
-      size: 5000,
-      render: getGalaxySkyboxSettings(),
-      textureLevel: 0.78,
-      environmentIntensity: 0.2,
-    });
-    if (!generatedSkybox) {
-      const bgSphere = MeshBuilder.CreateSphere(
-        "galaxyBackground",
-        { diameter: 5000, segments: 24 },
-        this.scene,
-      );
-      const bgMat = new StandardMaterial("galaxyBackgroundMat", this.scene);
-      bgMat.emissiveTexture = new Texture("/textures/galaxy_bg.webp", this.scene);
-      bgMat.disableLighting = true;
-      bgMat.backFaceCulling = false;
-      bgSphere.material = bgMat;
-      bgSphere.isPickable = false;
-      bgSphere.infiniteDistance = true;
-    }
-
-    this.setupGalacticCore(cfg.width, cfg.height);
-    this.setupHyperlanes(cfg.width, cfg.height, cfg.shape, cfg.seed);
-    this.setupOwnershipLayer(cfg.width, cfg.height, cfg.seed);
-    this.setupNebulaLayer(cfg.width, cfg.height);
-
-    this.starField = new StarFieldRenderer(
-      this.scene,
-      this.stars,
-      this.playerShipStarId,
-      Array.from(this.promotedStarbaseSystemIds),
-      Array.from(this.playerShipSystemIds),
-      this.getShipIconStyles(),
-      this.getSystemRelations(),
-    );
-    this.starField.setVisibleStarIds(this.visibleStarIds);
-    this.starField.setKnownStarIds(this.knownStarIds);
-    // Damp the halos of stars inside nebulas so their clustered glow stops washing
-    // the coloured gas white (the gas itself supplies the regional glow).
-    this.starField.setNebulaStarIds(buildNebulaStarIdSet(this.nebulae));
-    if (this.options.habitedPlanetSystemIds) {
-      this.hasExplicitHabitedPlanetSystemIds = true;
-      this.starField.setHabitedPlanetSystemIds(this.options.habitedPlanetSystemIds);
-    }
-    this.starField.setPlayerShipState(this.playerShipStarId, this.playerShipTransit);
-
+    this.starOwnership = options.starOwnership?.slice() ?? buildHomeSystemOwnership(this.stars, this.factions);
+    while (this.starOwnership.length < this.stars.length) this.starOwnership.push(-1);
+    this.setMap(this.stars, links, this.nebulae);
+    this.updateVisibilityFromPerspective();
+    if (options.habitedPlanetSystemIds) this.setHabitedPlanetSystemIds(options.habitedPlanetSystemIds);
+    else this.inhabited = new Set(this.stars.filter(s => s.system.planets.some(p => p.isHabited)).map(s => s.id));
     this.selectionPanel = new SelectionPanel(this.canvas, {
       onShipAction: (action, selection) => this.beginShipAction(action, selection),
       onFleetPolicyChange: (control, value, selection) => this.setFleetPolicy(control, value, selection),
       onRepairFleet: (constructionFleetId, targetFleetId) => this.options.onFleetCommand?.({ type: "repairFleet", constructionFleetId, targetFleetId }),
-    });
+    }, options.fleetPanelState);
     this.renderSelectedFleetPanels();
     this.objectPanel = new CelestialObjectPanel();
     this.starbasePanel = new StarbasePanel();
     this.systemTooltip = new GalaxySystemTooltip();
-    this.starField.setIconClickCallback((type, shiftKey, starId) => {
-      this.handleIconClick(type, shiftKey, starId);
-    });
-    this.starField.setShipIconClickCallback((fleetIds, shiftKey) => {
-      this.handleShipIconClick(fleetIds, shiftKey);
-    });
-
-    this.pointerObserver = this.scene.onPointerObservable.add((pointerInfo) => {
-      if (pointerInfo.type === PointerEventTypes.POINTERMOVE) {
-        this.updateHoveredStarFromPointer(pointerInfo.event as PointerEvent);
-        return;
-      }
-
-      if (pointerInfo.type !== PointerEventTypes.POINTERDOWN) return;
-      const ev = pointerInfo.event as PointerEvent;
-      if (this.isNavigating) return;
-
-      if (ev.button === 2) {
-        ev.preventDefault();
-        this.openShipActionMenuAtPointer(ev);
-        return;
-      }
-
-      if (ev.button !== 0) return;
-      this.closeActionMenu();
-
-      if (this.tryIssueActiveShipActionAtPointer()) {
-        return;
-      }
-      
-      // Check for icon click first
-      const point = getCanvasPoint(this.canvas, ev);
-      if (point && this.starField.checkIconClick(point.canvasX, point.canvasY, {width: this.canvas.width, height: this.canvas.height}, ev.shiftKey)) {
-        return;
-      }
-
-      if (this.tryEnterSystemAtPointer()) {
-        return;
-      }
-      if (!ev.shiftKey) this.clearFleetSelection();
-    });
-
-    await this.scene.whenReadyAsync();
   }
 
-  onBeforeRender(): void {
-    const dt = this.engine.getDeltaTime() / 1000;
+  setMap(stars: StarData[], lanes: Array<[number, number]>, regions: NebulaRegion[]): void {
+    if (this.map && stars === this.stars && lanes === this.hyperlanePairs && regions === this.nebulae) return;
+    this.stars = stars;
+    this.hyperlanePairs = lanes;
+    this.nebulae = regions;
+    this.hyperlaneAdjacency = buildHyperlaneAdjacency(lanes, stars.length);
+    this.map = new GalacticMap(stars, lanes, regions);
+    this.dirty = true;
+    if (this.activeShipAction) this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
+  }
+
+  setActive(active: boolean, selection: Iterable<string>): void {
+    if (this.active === active) return;
+    this.active = active;
+    this.hover(null);
+    this.closeActionMenu();
+    if (!active) {
+      this.clearShipAction();
+      this.selectionPanel.detach();
+      this.starbasePanel.close();
+      this.objectPanel.close();
+      this.selectedFleetIds.clear();
+      this.selectedCommandShipId = null;
+      this.selectedCommandShipStarId = -1;
+      this.selectedShip = false;
+    } else {
+      this.selectedFleetIds = new Set(selection);
+      this.renderSelectedFleetPanels();
+    }
+  }
+
+  tick(dt: number): void {
     this.options.onGameplayFrame?.(dt);
-    this.cam.updatePanning(dt);
+  }
 
-    const camera = this.cam.camera;
-    const minRadius = camera.lowerRadiusLimit ?? GALAXY_MAP.camera.minRadius;
-    const maxRadius = camera.upperRadiusLimit ?? GALAXY_MAP.camera.maxRadius;
-    const zoomOutBlend =
-      (this.cam.radius - minRadius) / Math.max(0.0001, maxRadius - minRadius);
+  draw(f: Frame, cinematic: boolean): void {
+    const flight = this.flight;
+    f.backgroundStars = this.starsVisible;
+    if (this.dirty && this.ownershipVisible && flight.systemMix < 1) {
+      const colors = this.factions.map(faction => getEmpireBorderColor(faction.color, this.getEmpireRelation(faction.id)));
+      this.map.updateOwnership(this.starOwnership, colors, this.knownStarIds);
+      this.dirty = false;
+    }
+    this.map.draw(f, flight, {
+      known: this.knownStarIds, visible: this.visibleStarIds, targets: this.targetableStarIds,
+      hover: this.hoveredStarId, lanes: this.hyperlanesVisible, core: this.centerCloudVisible,
+      stars: this.starsVisible, ownership: this.ownershipVisible, cinematic,
+    });
+    if (f.photograph) return; // Leave the HTML overlay untouched during a capture.
+    if (cinematic || flight.systemMix > .75) {
+      this.labels.hide();
+      return;
+    }
+    this.labels.draw(flight, {
+      stars: this.stars, nebulae: this.nebulae, known: this.knownStarIds, hover: this.hoveredStarId,
+      stations: this.promotedStarbaseSystemIds, inhabited: this.inhabited, fleets: this.buildGalaxyShipIcons(),
+      relation: id => this.getEmpireRelation(this.starOwnership[id] ?? -1),
+    });
+    const fleet = this.getSelectedCommandFleet();
+    if (!fleet || fleet.ownerId !== this.playerFactionId) return;
+    let last: Vec3 | undefined;
+    for (const id of this.getFleetRouteStarIds(fleet)) {
+      const star = this.stars[id];
+      if (!star) break;
+      const pos = flight.galaxyPoint(star.x, star.z);
+      if (last) {
+        f.line(last, pos, [1,.327,.055], 1.8, .89, .77);
+        f.sprite(Vec3.lerp(last, pos, (f.time * .5) % 1), 8, [1,.573,.107], 1.16);
+      }
+      last = pos;
+    }
+  }
 
-    this.starField.update(dt);
-    this.nebulaRenderer?.update(dt);
-    this.starField.resetOverrides();
-    if (this.hoveredStarId >= 0 && this.hoveredStarId < this.stars.length) {
-      this.starField.setStarScale(this.hoveredStarId, this.hoverScaleBoost);
-    }
-    for (const starId of this.targetableStarIds) {
-      this.starField.setStarScale(starId, SHIP_TARGET_SCALE_BOOST);
-    }
-    this.starField.setSelectionMarkerStar(this.hoveredStarId);
-    this.starField.setZoomOutBlend(zoomOutBlend);
-    this.starField.setStarsVisible(this.starsVisible);
-    this.starField.setBloomEnabled(this.bloomEnabled);
-    this.starField.setGalaxyShipIcons(this.buildGalaxyShipIcons());
-    this.updateFleetRouteLines();
-    this.starField.applyVisuals();
+  canVisit(starId: number): boolean {
+    return !!this.stars[starId] && (this.isStarKnownToPerspective(starId)
+      || this.serverFleets.some(f => f.ownerId === this.playerFactionId && f.currentStarId === starId
+        && !f.hyperlanePosition && f.combatStatus !== "destroyed" && f.phase !== "missingInAction"));
+  }
 
-    if (this.hyperlaneMesh) {
-      this.hyperlaneMesh.visibility = this.hyperlanesVisible
-        ? HYPERLANE_BASE_VISIBILITY + zoomOutBlend * HYPERLANE_ZOOM_VISIBILITY_BOOST
-        : 0;
-    }
+  private at(x: number, y: number, tolerance: number): StarData | null {
+    const label = this.labels.hit(x, y);
+    if (label?.starId !== undefined) return this.stars[label.starId] ?? null;
+    return this.map.nearest(this.flight, x, y, tolerance);
+  }
 
-    for (let i = 0; i < this.galacticCoreMeshes.length; i++) {
-      this.galacticCoreMeshes[i].setEnabled(this.centerCloudVisible);
-      this.galacticCoreMeshes[i].rotation.y += this.galacticCoreSpinSpeeds[i] * dt;
+  destination(x: number, y: number): StarData | null {
+    const star = this.at(x, y, 29);
+    return star && this.canVisit(star.id) ? star : null;
+  }
+
+  hover(ev: PointerEvent | null): void {
+    const point = ev && getCanvasPoint(this.canvas, ev);
+    if (!point || !ev || !this.active) {
+      this.pointerStar = null;
+      this.hoveredStarId = -1;
+      this.systemTooltip?.hide();
+      this.canvas.style.cursor = "";
+      return;
     }
+    this.pointerStar = this.at(point.canvasX, point.canvasY, 11);
+    this.canvas.style.cursor = this.pointerStar || this.labels.hit(point.canvasX, point.canvasY) ? "pointer" : "";
+    this.updateHoveredStarFromPointer(ev);
+  }
+
+  click(ev: PointerEvent): void {
+    if (!this.active || this.isNavigating) return;
+    const point = getCanvasPoint(this.canvas, ev);
+    if (!point) return;
+    this.pointerStar = this.at(point.canvasX, point.canvasY, ev.pointerType === "touch" ? 22 : 13);
+    if (ev.button === 2) {
+      this.openShipActionMenuAtPointer(ev);
+      return;
+    }
+    this.closeActionMenu();
+    if (this.tryIssueActiveShipActionAtPointer()) return;
+    const hit = this.labels.hit(point.canvasX, point.canvasY);
+    if (hit?.fleetIds) this.handleShipIconClick(hit.fleetIds, ev.shiftKey);
+    else if (hit?.icon) this.handleIconClick(hit.icon, ev.shiftKey, hit.starId);
+    else if (!this.tryEnterSystemAtPointer() && !ev.shiftKey) this.clearFleetSelection();
+  }
+
+  escape(): void {
+    if (this.contextMenu.isOpen) this.closeActionMenu();
+    else if (this.starbasePanel.escape()) return;
+    else if (this.activeShipAction || this.buildPickerElement) this.clearShipAction();
+    else this.clearFleetSelection();
+  }
+
+  private findNearestStarAtPointer(): StarData | null {
+    return this.pointerStar;
   }
 
   private updateVisibilityFromPerspective(): void {
@@ -1314,10 +491,6 @@ export class GalaxyScene implements IGameScene {
     }
   }
 
-  private isStarVisibleToPerspective(starId: number): boolean {
-    return this.visibleStarIds === null || this.visibleStarIds.has(starId);
-  }
-
   private isStarKnownToPerspective(starId: number): boolean {
     return this.knownStarIds === null || this.knownStarIds.has(starId);
   }
@@ -1329,368 +502,6 @@ export class GalaxyScene implements IGameScene {
       if (!b.has(value)) return false;
     }
     return true;
-  }
-
-  private applyVisibilityToOwnership(ownerByStar: number[]): number[] {
-    if (this.knownStarIds === null) return ownerByStar;
-
-    return ownerByStar.map((owner, starId) => (
-      this.knownStarIds?.has(starId) ? owner : -1
-    ));
-  }
-
-  private setupHyperlanes(
-    width: number,
-    height: number,
-    shape: CoreTextureShape,
-    seed: number,
-  ): void {
-    // Mirror the server (state-bootstrap): weld each nebula's members into one
-    // connected region so the lanes and adjacency match the authoritative state.
-    const hyperlanes = connectNebulaeWithHyperlanes(
-      buildHyperlanePairs(this.stars, width, height, shape, seed),
-      this.nebulae,
-      this.stars,
-    );
-    this.hyperlanePairs = hyperlanes;
-    this.hyperlaneAdjacency = buildHyperlaneAdjacency(hyperlanes, this.stars.length);
-    this.updateVisibilityFromPerspective();
-    this.rebuildHyperlaneMesh(width, height);
-  }
-
-  private rebuildHyperlaneMesh(width: number, height: number): void {
-    this.hyperlaneMesh?.dispose();
-    this.hyperlaneMesh = null;
-    const hyperlanes = this.hyperlanePairs;
-    if (hyperlanes.length === 0) return;
-
-    const minAxis = Math.min(width, height);
-    const maxLaneDistance = minAxis * 0.34;
-    const lineSegments: Vector3[][] = [];
-    const lineColors: Color4[][] = [];
-
-    for (const [a, b] of hyperlanes) {
-      const knownA = this.isStarKnownToPerspective(a);
-      const knownB = this.isStarKnownToPerspective(b);
-      if (!knownA && !knownB) {
-        continue;
-      }
-
-      const starA = this.stars[a];
-      const starB = this.stars[b];
-
-      const dx = starB.x - starA.x;
-      const dz = starB.z - starA.z;
-      const distance = Math.hypot(dx, dz);
-      if (distance < 0.0001) continue;
-
-      const endpointInset = clamp(
-        distance * HYPERLANE_STAR_ENDPOINT_OFFSET_FACTOR,
-        HYPERLANE_STAR_ENDPOINT_OFFSET_MIN,
-        HYPERLANE_STAR_ENDPOINT_OFFSET_MAX,
-      );
-
-      const ux = dx / distance;
-      const uz = dz / distance;
-      const ax = starA.x + ux * endpointInset;
-      const az = starA.z + uz * endpointInset;
-      const bx = starB.x - ux * endpointInset;
-      const bz = starB.z - uz * endpointInset;
-      const mx = (ax + bx) * 0.5;
-      const mz = (az + bz) * 0.5;
-
-      const shortLaneFactor = 1 - clamp(distance / maxLaneDistance, 0, 1);
-      const midAlpha = HYPERLANE_BASE_ALPHA + shortLaneFactor * HYPERLANE_DISTANCE_ALPHA_BOOST;
-      const endAlpha = midAlpha * HYPERLANE_ENDPOINT_ALPHA_FACTOR;
-
-      let laneColorStart = new Color4(0.53, 0.57, 0.62, endAlpha);
-      let laneColorMid = new Color4(0.56, 0.61, 0.67, midAlpha);
-      let laneColorEnd = new Color4(0.53, 0.57, 0.62, endAlpha);
-
-      if (knownA !== knownB) {
-        const knownColor = new Color4(0.62, 0.72, 0.76, midAlpha * 1.2);
-        const fadeColor = new Color4(0.43, 0.46, 0.49, midAlpha * 0.52);
-        const unknownColor = new Color4(0.31, 0.32, 0.35, endAlpha * 0.12);
-        laneColorStart = knownA ? knownColor : unknownColor;
-        laneColorMid = fadeColor;
-        laneColorEnd = knownB ? knownColor : unknownColor;
-      }
-
-      lineSegments.push([
-        new Vector3(ax, 0.06, az),
-        new Vector3(mx, 0.06, mz),
-        new Vector3(bx, 0.06, bz),
-      ]);
-      lineColors.push([laneColorStart, laneColorMid, laneColorEnd]);
-    }
-
-    if (lineSegments.length === 0) return;
-
-    this.hyperlaneMesh = MeshBuilder.CreateLineSystem(
-      "galaxyHyperlanes",
-      {
-        lines: lineSegments,
-        colors: lineColors,
-        updatable: false,
-      },
-      this.scene,
-    );
-    this.hyperlaneMesh.isPickable = false;
-    this.hyperlaneMesh.alwaysSelectAsActiveMesh = true;
-    this.hyperlaneMesh.renderingGroupId = FOREGROUND_RENDERING_GROUP;
-    this.hyperlaneMesh.visibility = this.hyperlanesVisible
-      ? HYPERLANE_BASE_VISIBILITY + HYPERLANE_ZOOM_VISIBILITY_BOOST
-      : 0;
-  }
-
-  private setupOwnershipLayer(width: number, height: number, seed: number): void {
-    if (this.stars.length === 0) return;
-
-    const factionCount = Math.min(this.factions.length, this.stars.length);
-    if (factionCount <= 0) return;
-
-    const palette = this.getRelationshipPalette().slice(0, factionCount);
-    const borderPalette = this.getRelationshipBorderPalette().slice(0, factionCount);
-    this.starOwnership = this.options.starOwnership
-      ? this.options.starOwnership.slice(0, this.stars.length)
-      : buildHomeSystemOwnership(this.stars, this.factions);
-    while (this.starOwnership.length < this.stars.length) {
-      this.starOwnership.push(-1);
-    }
-    const ownershipPadding = Math.min(width, height) * OWNERSHIP_OVERLAY_PADDING_FACTOR;
-    const ownershipWidth = width + ownershipPadding * 2;
-    const ownershipHeight = height + ownershipPadding * 2;
-
-    this.ownershipRenderer = new OwnershipOverlayRenderer(this.scene, {
-      textureSize: OWNERSHIP_TEXTURE_SIZE,
-      mapWidth: ownershipWidth,
-      mapHeight: ownershipHeight,
-      stars: this.stars,
-      palette,
-      borderPalette,
-      hyperlanePairs: this.hyperlanePairs,
-    });
-    this.ownershipRenderer.updateOwnership(this.applyVisibilityToOwnership(this.starOwnership));
-
-    const overlay = MeshBuilder.CreateGround(
-      "galaxyOwnershipOverlay",
-      { width: ownershipWidth, height: ownershipHeight },
-      this.scene,
-    );
-    overlay.position.y = OWNERSHIP_OVERLAY_Y;
-    overlay.isPickable = false;
-    overlay.alwaysSelectAsActiveMesh = true;
-    // Territory tint sits on the floor of the stack, beneath the gas and stars.
-    overlay.renderingGroupId = BACKGROUND_RENDERING_GROUP;
-
-    const tex = this.ownershipRenderer.texture;
-
-    const mat = new StandardMaterial("galaxyOwnershipOverlayMat", this.scene);
-    mat.diffuseTexture = tex;
-    mat.opacityTexture = tex;
-    mat.emissiveTexture = tex;
-    mat.diffuseColor = Color3.White();
-    mat.emissiveColor = Color3.White();
-    mat.specularColor = Color3.Black();
-    mat.disableLighting = true;
-    mat.backFaceCulling = false;
-    mat.alpha = 1;
-
-    overlay.material = mat;
-    overlay.setEnabled(this.ownershipVisible);
-    this.ownershipOverlayMesh = overlay;
-  }
-
-  private setupNebulaLayer(width: number, height: number): void {
-    if (this.stars.length === 0 || this.nebulae.length === 0) return;
-
-    const padding = Math.min(width, height) * OWNERSHIP_OVERLAY_PADDING_FACTOR;
-    const nebulaWidth = width + padding * 2;
-    const nebulaHeight = height + padding * 2;
-
-    this.nebulaRenderer = new NebulaFieldRenderer(this.scene, {
-      textureSize: NEBULA_TEXTURE_SIZE,
-      mapWidth: nebulaWidth,
-      mapHeight: nebulaHeight,
-      stars: this.stars,
-      nebulae: this.nebulae,
-      hyperlanePairs: this.hyperlanePairs,
-    });
-
-    const overlay = MeshBuilder.CreateGround(
-      "galaxyNebulaOverlay",
-      { width: nebulaWidth, height: nebulaHeight },
-      this.scene,
-    );
-    overlay.position.y = NEBULA_OVERLAY_Y;
-    overlay.isPickable = false;
-    overlay.alwaysSelectAsActiveMesh = true;
-    overlay.renderingGroupId = NEBULA_RENDERING_GROUP;
-
-    const tex = this.nebulaRenderer.texture;
-    // Mirror the ownership overlay's material EXACTLY — it is the proven path for
-    // showing a DynamicTexture's true colours on a galaxy-plane ground. The earlier
-    // setup (no diffuseTexture, black diffuse, a forced ALPHA_COMBINE alphaMode) made
-    // the cloud render as flat white — its painted hues were dropped and only the
-    // texture's alpha shaped a white blob. Sampling diffuse+emissive from the texture
-    // with white tint colours (and letting the opacityTexture drive Babylon's own
-    // transparency, no manual alphaMode) is what makes the colour read.
-    const mat = new StandardMaterial("galaxyNebulaOverlayMat", this.scene);
-    mat.diffuseTexture = tex;
-    mat.opacityTexture = tex;
-    mat.emissiveTexture = tex;
-    mat.diffuseColor = Color3.White();
-    mat.emissiveColor = Color3.White();
-    mat.specularColor = Color3.Black();
-    mat.disableLighting = true;
-    mat.backFaceCulling = false;
-    mat.alpha = 1;
-
-    overlay.material = mat;
-    this.nebulaOverlayMesh = overlay;
-
-    const effectsTex = this.nebulaRenderer.effectsTexture;
-    if (effectsTex) {
-      const effectsOverlay = MeshBuilder.CreateGround(
-        "galaxyNebulaEffectsOverlay",
-        { width: nebulaWidth, height: nebulaHeight },
-        this.scene,
-      );
-      effectsOverlay.position.y = NEBULA_OVERLAY_Y + 0.004;
-      effectsOverlay.isPickable = false;
-      effectsOverlay.alwaysSelectAsActiveMesh = true;
-      effectsOverlay.renderingGroupId = NEBULA_RENDERING_GROUP;
-      effectsOverlay.alphaIndex = 1;
-
-      const effectsMat = new StandardMaterial("galaxyNebulaEffectsMat", this.scene);
-      effectsMat.diffuseTexture = effectsTex;
-      effectsMat.opacityTexture = effectsTex;
-      effectsMat.emissiveTexture = effectsTex;
-      effectsMat.diffuseColor = Color3.White();
-      effectsMat.emissiveColor = Color3.White();
-      effectsMat.specularColor = Color3.Black();
-      effectsMat.disableLighting = true;
-      effectsMat.backFaceCulling = false;
-      effectsMat.alpha = 1;
-
-      effectsOverlay.material = effectsMat;
-      this.nebulaEffectsOverlayMesh = effectsOverlay;
-    }
-  }
-
-  private setupGalacticCore(width: number, height: number): void {
-    const minSize = Math.min(width, height);
-    const axisRatio = width / Math.max(1, height);
-    const coreTextureDataURL = createGalacticCoreTextureDataURL(
-      1024,
-      GALAXY_MAP.shape,
-      axisRatio,
-    );
-    const majorScale = Math.max(1.08, Math.min(1.32, axisRatio * 0.88));
-    const minorScale = Math.max(0.76, Math.min(0.98, 1 / (majorScale * 0.96)));
-
-    const layers = [
-      {
-        name: "galaxyCoreOuter",
-        radius: minSize * 0.62,
-        alpha: 0.065,
-        color: new Color3(1.0, 0.69, 0.47),
-        spin: 0.0019,
-        scaleX: majorScale * 1.03,
-        scaleZ: minorScale * 1.1,
-        offsetX: minSize * 0.012,
-        offsetZ: -minSize * 0.016,
-        yaw: 0.11,
-        texScale: 1.02,
-        texOffsetU: -0.012,
-        texOffsetV: 0.01,
-      },
-      {
-        name: "galaxyCoreMid",
-        radius: minSize * 0.49,
-        alpha: 0.115,
-        color: new Color3(1.0, 0.74, 0.51),
-        spin: -0.0036,
-        scaleX: majorScale * 0.99,
-        scaleZ: minorScale * 1.07,
-        offsetX: -minSize * 0.008,
-        offsetZ: minSize * 0.014,
-        yaw: -0.15,
-        texScale: 1.0,
-        texOffsetU: 0.007,
-        texOffsetV: -0.013,
-      },
-      {
-        name: "galaxyCoreInner",
-        radius: minSize * 0.35,
-        alpha: 0.195,
-        color: new Color3(1.0, 0.81, 0.6),
-        spin: 0.0058,
-        scaleX: majorScale * 0.94,
-        scaleZ: minorScale * 0.99,
-        offsetX: minSize * 0.004,
-        offsetZ: minSize * 0.009,
-        yaw: 0.08,
-        texScale: 0.985,
-        texOffsetU: -0.004,
-        texOffsetV: 0.011,
-      },
-      {
-        name: "galaxyCoreNucleus",
-        radius: minSize * 0.24,
-        alpha: 0.285,
-        color: new Color3(1.0, 0.88, 0.7),
-        spin: -0.0105,
-        scaleX: majorScale * 0.89,
-        scaleZ: minorScale * 0.92,
-        offsetX: -minSize * 0.003,
-        offsetZ: -minSize * 0.006,
-        yaw: -0.06,
-        texScale: 0.97,
-        texOffsetU: 0.003,
-        texOffsetV: -0.007,
-      },
-    ];
-
-    for (let i = 0; i < layers.length; i++) {
-      const layer = layers[i];
-      const disc = MeshBuilder.CreateDisc(
-        layer.name,
-        { radius: layer.radius, tessellation: 96 },
-        this.scene,
-      );
-      disc.rotation.x = Math.PI / 2;
-      disc.rotation.z = layer.yaw;
-      disc.position.y = 0.02 + i * 0.01;
-      disc.position.x = layer.offsetX;
-      disc.position.z = layer.offsetZ;
-      disc.scaling.x = layer.scaleX;
-      disc.scaling.y = layer.scaleZ;
-      disc.isPickable = false;
-
-      const layerTexture = new Texture(coreTextureDataURL, this.scene);
-      layerTexture.hasAlpha = true;
-      layerTexture.wrapU = Texture.CLAMP_ADDRESSMODE;
-      layerTexture.wrapV = Texture.CLAMP_ADDRESSMODE;
-      layerTexture.uScale = layer.texScale;
-      layerTexture.vScale = layer.texScale * (0.97 + i * 0.012);
-      layerTexture.uOffset = layer.texOffsetU;
-      layerTexture.vOffset = layer.texOffsetV;
-
-      const mat = new StandardMaterial(`${layer.name}Mat`, this.scene);
-      mat.emissiveTexture = layerTexture;
-      mat.opacityTexture = layerTexture;
-      mat.emissiveColor = layer.color;
-      mat.diffuseColor = Color3.Black();
-      mat.specularColor = Color3.Black();
-      mat.disableLighting = true;
-      mat.backFaceCulling = false;
-      mat.alpha = layer.alpha;
-
-      disc.material = mat;
-      this.galacticCoreMeshes.push(disc);
-      this.galacticCoreSpinSpeeds.push(layer.spin);
-    }
   }
 
   private getShipOwnerForStarId(starId: number): FactionInfo | null {
@@ -1733,16 +544,6 @@ export class GalaxyScene implements IGameScene {
       }),
       { shield: 0, maxShield: 0, armor: 0, maxArmor: 0, hull: 0, maxHull: 0 },
     );
-  }
-
-  private getShipIconStyles(): ShipIconStyle[] {
-    const styles: ShipIconStyle[] = [];
-    for (const starId of this.playerShipSystemIds) {
-      const owner = this.getShipOwnerForStarId(starId);
-      if (!owner) continue;
-      styles.push({ starId, color: owner.color });
-    }
-    return styles;
   }
 
   private isOwnShipOwner(ownerId: number | null): boolean {
@@ -1952,7 +753,6 @@ export class GalaxyScene implements IGameScene {
 
     this.activeShipAction = action;
     this.targetableStarIds = this.getReachableStarIds(action);
-    this.starField.setHighlightedStarIds(this.targetableStarIds);
     this.selectionPanel.setActiveShipAction(action);
   }
 
@@ -2087,8 +887,7 @@ export class GalaxyScene implements IGameScene {
     this.closeBuildPicker();
     this.activeShipAction = null;
     this.targetableStarIds.clear();
-    this.starField.setHighlightedStarIds([]);
-    this.selectionPanel?.setActiveShipAction(null);
+    if (this.active) this.selectionPanel?.setActiveShipAction(null);
   }
 
   private tryIssueActiveShipActionAtPointer(): boolean {
@@ -2144,43 +943,6 @@ export class GalaxyScene implements IGameScene {
 
   private closeActionMenu(): void {
     this.contextMenu.close();
-  }
-
-  private findNearestStarAtPointer(): StarData | null {
-    const pick = this.scene.pick(
-      this.scene.pointerX,
-      this.scene.pointerY,
-      (mesh) => mesh === this.clickPlane,
-      false,
-      this.cam.camera,
-    );
-
-    if (!pick?.hit || !pick.pickedPoint) return null;
-
-    const clickX = pick.pickedPoint.x;
-    const clickZ = pick.pickedPoint.z;
-    const pickRadius = clamp(
-      this.cam.radius * STAR_PICK_RADIUS_CAMERA_FACTOR,
-      STAR_PICK_RADIUS_MIN,
-      STAR_PICK_RADIUS_MAX,
-    );
-    const pickRadiusSq = pickRadius * pickRadius;
-
-    let nearestStar: StarData | null = null;
-    let nearestDistSq = Infinity;
-
-    for (const star of this.stars) {
-      const dx = clickX - star.x;
-      const dz = clickZ - star.z;
-      const dSq = dx * dx + dz * dz;
-      if (dSq < nearestDistSq) {
-        nearestDistSq = dSq;
-        nearestStar = star;
-      }
-    }
-
-    if (!nearestStar || nearestDistSq > pickRadiusSq) return null;
-    return nearestStar;
   }
 
   private updateHoveredStarFromPointer(event: PointerEvent): void {
@@ -2320,21 +1082,20 @@ export class GalaxyScene implements IGameScene {
   }
 
   private renderSelectedFleetPanels(): void {
-    if (!this.selectionPanel || this.selectedFleetIds.size === 0) return;
-    this.selectionPanel.clear();
-    let append = false;
+    if (!this.active || !this.selectionPanel || this.selectedFleetIds.size === 0) return;
+    const panels: SelectionData[] = [];
     for (const fleetId of this.selectedFleetIds) {
       const fleet = this.serverFleets.find((candidate) => candidate.id === fleetId);
       if (!fleet) continue;
-      this.selectionPanel.select(this.createFleetSelectionData(fleet), append);
-      append = true;
+      panels.push(this.createFleetSelectionData(fleet));
       if (!this.selectedCommandShipId) {
         this.selectedShip = true;
         this.selectedCommandShipStarId = fleet.currentStarId;
         this.selectedCommandShipId = fleet.id;
       }
     }
-    if (!append) {
+    this.selectionPanel.syncFleets(panels, this.activeShipAction);
+    if (!panels.length) {
       this.clearFleetSelection(false);
     }
   }
@@ -2486,7 +1247,7 @@ export class GalaxyScene implements IGameScene {
   }
 
   private requestEnterSystem(star: StarData): void {
-    if (this.isNavigating) return;
+    if (this.isNavigating || !this.canVisit(star.id)) return;
     this.isNavigating = true;
     Promise.resolve(this.onEnterSystem(star))
       .catch((err) => console.error("Failed to open system view", err))
@@ -2670,8 +1431,8 @@ export class GalaxyScene implements IGameScene {
       const colorFleet = fleets.find((fleet) => fleet.ownerId === this.playerFactionId) ?? fleets[0];
       icons.push({
         fleetIds: fleets.map((fleet) => fleet.id),
-        x: star.x + SHIP_ICON_OFFSET_X,
-        z: star.z + SHIP_ICON_OFFSET_Z,
+        x: star.x, starId: star.id,
+        z: star.z,
         color: this.getFleetIconColor(colorFleet),
         moving: false,
         selected: fleets.some((fleet) => this.selectedFleetIds.has(fleet.id)),
@@ -2687,8 +1448,8 @@ export class GalaxyScene implements IGameScene {
         const owner = this.factions[this.playerFactionId] ?? this.factions[0] ?? null;
         icons.push({
           fleetIds: [],
-          x: star.x + SHIP_ICON_OFFSET_X,
-          z: star.z + SHIP_ICON_OFFSET_Z,
+          x: star.x, starId: star.id,
+          z: star.z,
           color: owner?.color ?? [1, 1, 1],
           moving: false,
         });
@@ -2736,44 +1497,6 @@ export class GalaxyScene implements IGameScene {
     return null;
   }
 
-  /**
-   * Redraw the orange route lines for selected player fleets. The route follows
-   * the fleet's remaining hyperlane hops from system to system. Rebuilt only when
-   * the waypoint set changes to avoid per-frame mesh churn.
-   */
-  private updateFleetRouteLines(): void {
-    const routes: Vector3[][] = [];
-    // Only the primary (command) fleet draws a route line, to avoid clutter when
-    // several fleets are selected at once.
-    const primaryFleetId = this.selectedCommandShipId;
-    if (primaryFleetId) {
-      const fleet = this.serverFleets.find((candidate) => candidate.id === primaryFleetId);
-      if (fleet && fleet.ownerId === this.playerFactionId) {
-        const points = this.getFleetRouteStarIds(fleet)
-          .map((starId) => this.stars[starId])
-          .filter((star): star is StarData => !!star)
-          .map((star) => new Vector3(star.x, FLEET_ROUTE_LINE_Y, star.z));
-        if (points.length >= 2) routes.push(points);
-      }
-    }
-
-    const signature = routes
-      .map((points) => points.map((point) => `${point.x.toFixed(1)},${point.z.toFixed(1)}`).join("|"))
-      .join(";");
-    if (signature === this.fleetRouteSignature) return;
-    this.fleetRouteSignature = signature;
-
-    this.disposeFleetRouteLines();
-    for (let i = 0; i < routes.length; i++) {
-      const line = MeshBuilder.CreateLines(`galaxyFleetRoute_${i}`, { points: routes[i] }, this.scene);
-      line.color = FLEET_ROUTE_LINE_COLOR;
-      line.alpha = 0.92;
-      line.isPickable = false;
-      line.renderingGroupId = FOREGROUND_RENDERING_GROUP;
-      this.fleetRouteLines.push(line);
-    }
-  }
-
   private getFleetRouteStarIds(fleet: ServerFleet): number[] {
     const year = this.getClockYearEstimate();
     if (fleet.movementPlan) {
@@ -2791,11 +1514,6 @@ export class GalaxyScene implements IGameScene {
     return [];
   }
 
-  private disposeFleetRouteLines(): void {
-    for (const line of this.fleetRouteLines) line.dispose();
-    this.fleetRouteLines = [];
-  }
-
   private showFirstHabitedPlanet(starId: number): void {
     this.clearFleetSelection();
     const star = this.stars[starId];
@@ -2810,7 +1528,6 @@ export class GalaxyScene implements IGameScene {
       isHabited: planet.isHabited === true,
       objectDetails: planet.objectDetails,
       planetState,
-      imageUrl: this.getPlanetTextureUrl(planet),
       accentColor: "rgba(102, 236, 199, 0.95)",
       technology: this.options.technology,
       assignedLeader: this.getAssignedLeader("planet", planet.id),
@@ -2837,6 +1554,7 @@ export class GalaxyScene implements IGameScene {
       ownerName: owner?.name,
       ownerColor: owner?.color,
       status: starbase?.status ?? "online",
+      summary: starbase,
       power: this.formatStarbasePower(starbase),
       fleets: this.serverFleets,
       ships: this.serverShips,
@@ -2846,11 +1564,7 @@ export class GalaxyScene implements IGameScene {
       onStarbaseCommand: (command) => this.options.onPlanetCommand?.(command),
       onClose: (starbaseId) => this.options.onReleaseStarbaseDetails?.(starbaseId),
     });
-    if (starbase) {
-      void this.options.onRequestStarbaseDetails?.(starbase.id).then((detail) => {
-        if (detail) this.starbasePanel.refreshStarbase(detail);
-      });
-    }
+    if (starbase) this.options.onRequestStarbaseDetails?.(starbase.id);
   }
 
   private formatStarbasePower(starbase?: ServerStarbaseSummary): string {
@@ -2900,12 +1614,6 @@ export class GalaxyScene implements IGameScene {
     return this.getStarName(target.starId);
   }
 
-  private getPlanetTextureUrl(planet: PlanetConfig): string {
-    const cfg = PLANET_TYPES[planet.type];
-    const variation = String(planet.textureVariation + 1).padStart(2, "0");
-    return `${cfg.texturePrefix}_${variation}-1024x512.webp`;
-  }
-
   getStars(): StarData[] {
     return this.stars;
   }
@@ -2922,34 +1630,11 @@ export class GalaxyScene implements IGameScene {
     return out;
   }
 
-  setHyperlanesVisible(visible: boolean): void {
-    this.hyperlanesVisible = visible;
-    if (this.hyperlaneMesh) {
-      this.hyperlaneMesh.visibility = visible
-        ? HYPERLANE_BASE_VISIBILITY + HYPERLANE_ZOOM_VISIBILITY_BOOST
-        : 0;
-    }
-  }
 
-  setCenterCloudVisible(visible: boolean): void {
-    this.centerCloudVisible = visible;
-    for (const mesh of this.galacticCoreMeshes) {
-      mesh.setEnabled(visible);
-    }
-  }
-
-  setStarsVisible(visible: boolean): void {
-    this.starsVisible = visible;
-  }
-
-  setBloomEnabled(enabled: boolean): void {
-    this.bloomEnabled = enabled;
-  }
-
-  setOwnershipVisible(visible: boolean): void {
-    this.ownershipVisible = visible;
-    this.ownershipOverlayMesh?.setEnabled(visible);
-  }
+  setHyperlanesVisible(visible: boolean): void { this.hyperlanesVisible = visible; }
+  setCenterCloudVisible(visible: boolean): void { this.centerCloudVisible = visible; }
+  setStarsVisible(visible: boolean): void { this.starsVisible = visible; }
+  setOwnershipVisible(visible: boolean): void { this.ownershipVisible = visible; }
 
   setVisibleStarIds(starIds: Iterable<number> | null): void {
     const previousVisibleStarIds = this.visibleStarIds ? new Set(this.visibleStarIds) : null;
@@ -2958,13 +1643,9 @@ export class GalaxyScene implements IGameScene {
     const visibilityChanged = !this.areVisibleStarSetsEqual(previousVisibleStarIds, this.visibleStarIds);
     if (!visibilityChanged) return;
 
-    this.starField?.setVisibleStarIds(this.visibleStarIds);
-    this.starField?.setKnownStarIds(this.knownStarIds);
-    this.ownershipRenderer?.updateOwnership(this.applyVisibilityToOwnership(this.starOwnership));
-    this.rebuildHyperlaneMesh(GALAXY_MAP.width, GALAXY_MAP.height);
+    this.dirty = true;
     if (this.activeShipAction) {
       this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
-      this.starField?.setHighlightedStarIds(this.targetableStarIds);
     }
   }
 
@@ -2975,30 +1656,20 @@ export class GalaxyScene implements IGameScene {
     const knownChanged = !this.areVisibleStarSetsEqual(previousKnownStarIds, this.knownStarIds);
     if (!knownChanged) return;
 
-    this.starField?.setKnownStarIds(this.knownStarIds);
-    this.ownershipRenderer?.updateOwnership(this.applyVisibilityToOwnership(this.starOwnership));
-    this.rebuildHyperlaneMesh(GALAXY_MAP.width, GALAXY_MAP.height);
+    this.dirty = true;
     if (this.activeShipAction) {
       this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
-      this.starField?.setHighlightedStarIds(this.targetableStarIds);
     }
   }
 
   setPlayerShipState(starId: number, transit: GalaxyShipTransit | null): void {
     this.playerShipStarId = starId;
-    if (starId >= 0) {
-      this.playerShipSystemIds.add(starId);
-    }
     this.playerShipTransit = transit;
-    this.starField?.setPlayerShipSystemIds(this.playerShipSystemIds);
-    this.starField?.setShipIconStyles(this.getShipIconStyles());
-    this.starField?.setPlayerShipState(starId, transit);
   }
 
   setServerShips(ships: ServerShip[]): void {
     this.serverShips = ships;
     this.starbasePanel?.refreshMilitaryContext(this.serverFleets, this.serverShips, this.shipDesigns);
-    this.starField?.setShipIconStyles(this.getShipIconStyles());
     if (this.selectedFleetIds.size > 0) this.renderSelectedFleetPanels();
   }
 
@@ -3024,14 +1695,6 @@ export class GalaxyScene implements IGameScene {
   setServerFleets(fleets: ServerFleet[]): void {
     this.serverFleets = fleets;
     this.starbasePanel?.refreshMilitaryContext(this.serverFleets, this.serverShips, this.shipDesigns);
-    this.playerShipSystemIds = new Set(
-      fleets
-        .map((fleet) => fleet.currentStarId)
-        .filter((starId) => starId >= 0),
-    );
-    if (this.playerShipStarId >= 0) {
-      this.playerShipSystemIds.add(this.playerShipStarId);
-    }
     if (this.selectedCommandShipId && !fleets.some((fleet) => fleet.id === this.selectedCommandShipId)) {
       this.selectedShip = false;
       this.selectedCommandShipStarId = -1;
@@ -3045,24 +1708,22 @@ export class GalaxyScene implements IGameScene {
         selectionChanged = true;
       }
     }
-    if (selectionChanged) {
+    if (selectionChanged && this.active) {
       this.options.onSelectedFleetIdsChange?.(Array.from(this.selectedFleetIds));
     }
     if (this.selectedFleetIds.size > 0) {
       this.renderSelectedFleetPanels();
-    } else if (selectionChanged) {
+    } else if (selectionChanged && this.active) {
       this.selectionPanel?.clear();
     }
-    this.starField?.setPlayerShipSystemIds(this.playerShipSystemIds);
-    this.starField?.setShipIconStyles(this.getShipIconStyles());
     if (this.activeShipAction) {
       this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
-      this.starField?.setHighlightedStarIds(this.targetableStarIds);
     }
   }
 
   setClockYear(year: number): void {
     this.clockYear = year;
+    if (!this.active) return;
     this.selectionPanel?.setClockYear(year);
     this.objectPanel?.setClockYear(year);
   }
@@ -3104,13 +1765,13 @@ export class GalaxyScene implements IGameScene {
       const habitedSystemIds = this.stars
         .filter((star) => star.system.planets.some((planet) => planet.isHabited === true))
         .map((star) => star.id);
-      this.starField?.setHabitedPlanetSystemIds(habitedSystemIds);
+      this.inhabited = new Set(habitedSystemIds);
     }
   }
 
   setHabitedPlanetSystemIds(starIds: Iterable<number>): void {
     this.hasExplicitHabitedPlanetSystemIds = true;
-    this.starField?.setHabitedPlanetSystemIds(starIds);
+    this.inhabited = new Set(starIds);
   }
 
   setTechnology(technology: FactionTechnologyView | null): void {
@@ -3158,7 +1819,6 @@ export class GalaxyScene implements IGameScene {
       isHabited: planet.isHabited === true,
       objectDetails: planet.objectDetails,
       planetState,
-      imageUrl: this.getPlanetTextureUrl(planet),
       accentColor: "rgba(102, 236, 199, 0.95)",
       technology: this.options.technology,
       assignedLeader: this.getAssignedLeader("planet", planet.id),
@@ -3194,13 +1854,11 @@ export class GalaxyScene implements IGameScene {
     this.starbaseSystemIds = new Set(starIds);
     if (this.activeShipAction) {
       this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
-      this.starField?.setHighlightedStarIds(this.targetableStarIds);
     }
   }
 
   setPromotedStarbaseSystemIds(starIds: Iterable<number>): void {
     this.promotedStarbaseSystemIds = new Set(starIds);
-    this.starField?.setStarbaseSystemIds(this.promotedStarbaseSystemIds);
   }
 
   setServerStarbases(starbases: ServerStarbaseSummary[]): void {
@@ -3208,12 +1866,12 @@ export class GalaxyScene implements IGameScene {
     this.setPromotedStarbaseSystemIds(this.getPromotedStarbaseSystemIds());
     if (this.activeShipAction) {
       this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
-      this.starField?.setHighlightedStarIds(this.targetableStarIds);
     }
   }
 
-  refreshStarbaseDetails(starbase: ServerStarbase): void {
-    this.starbasePanel?.refreshStarbase(starbase);
+  refreshStarbaseDetails(id: string, starbase: ServerStarbase | null): void {
+    if (starbase) this.starbasePanel.refreshStarbase(starbase);
+    else this.starbasePanel.unavailable(id);
   }
 
   private getPromotedStarbaseSystemIds(): number[] {
@@ -3225,14 +1883,9 @@ export class GalaxyScene implements IGameScene {
   setStarOwnership(starId: number, owner: number): void {
     if (starId < 0 || starId >= this.starOwnership.length) return;
     this.starOwnership[starId] = owner;
-    this.ownershipRenderer?.setStarOwner(
-      starId,
-      this.isStarKnownToPerspective(starId) ? owner : -1,
-    );
-    this.starField?.setSystemRelation(starId, this.getEmpireRelation(owner));
+    this.dirty = true;
     if (this.activeShipAction) {
       this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
-      this.starField?.setHighlightedStarIds(this.targetableStarIds);
     }
   }
 
@@ -3248,11 +1901,9 @@ export class GalaxyScene implements IGameScene {
     while (this.starOwnership.length < this.stars.length) {
       this.starOwnership.push(-1);
     }
-    this.ownershipRenderer?.updateOwnership(this.applyVisibilityToOwnership(this.starOwnership));
-    this.starField?.setSystemRelations(this.getSystemRelations());
+    this.dirty = true;
     if (this.activeShipAction) {
       this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
-      this.starField?.setHighlightedStarIds(this.targetableStarIds);
     }
   }
 
@@ -3261,7 +1912,6 @@ export class GalaxyScene implements IGameScene {
     this.refreshEmpireRelationshipVisuals();
     if (this.activeShipAction) {
       this.targetableStarIds = this.getReachableStarIds(this.activeShipAction);
-      this.starField?.setHighlightedStarIds(this.targetableStarIds);
     }
   }
 
@@ -3274,101 +1924,18 @@ export class GalaxyScene implements IGameScene {
     return getEmpireSystemRelation(ownerFactionId, this.playerFactionId, this.warFactionIds);
   }
 
-  private getSystemRelations(): EmpireSystemRelation[] {
-    return this.stars.map((_star, starId) => (
-      this.getEmpireRelation(this.starOwnership[starId] ?? -1)
-    ));
-  }
-
-  private getRelationshipPalette(): Color3[] {
-    return this.factions.map((faction) => {
-      const color = getEmpireDisplayColor(faction.color, this.getEmpireRelation(faction.id));
-      return new Color3(color[0], color[1], color[2]);
-    });
-  }
-
-  private getRelationshipBorderPalette(): Color3[] {
-    return this.factions.map((faction) => {
-      const color = getEmpireBorderColor(faction.color, this.getEmpireRelation(faction.id));
-      return new Color3(color[0], color[1], color[2]);
-    });
-  }
 
   private refreshEmpireRelationshipVisuals(): void {
-    this.ownershipRenderer?.setPalette(
-      this.getRelationshipPalette(),
-      this.getRelationshipBorderPalette(),
-    );
-    this.starField?.setSystemRelations(this.getSystemRelations());
-  }
-
-  captureViewState(): GalaxyViewState | null {
-    if (!this.cam) return null;
-
-    const target = this.cam.target;
-    return {
-      alpha: this.cam.camera.alpha,
-      beta: this.cam.camera.beta,
-      radius: this.cam.radius,
-      targetX: target.x,
-      targetY: target.y,
-      targetZ: target.z,
-    };
+    this.dirty = true;
   }
 
   dispose(): void {
-    this.closeActionMenu();
+    this.contextMenu.dispose();
     this.closeBuildPicker();
-    if (this.pointerObserver) {
-      this.scene.onPointerObservable.remove(this.pointerObserver);
-      this.pointerObserver = null;
-    }
-    this.canvas?.removeEventListener("contextmenu", this.onContextMenu);
-    this.canvas?.removeEventListener("mouseleave", this.onCanvasPointerLeave);
-    this.selectionPanel?.clear();
-    this.objectPanel?.dispose();
-    this.starbasePanel?.dispose();
+    this.selectionPanel.clear();
+    this.objectPanel.dispose();
+    this.starbasePanel.dispose();
     this.systemTooltip?.dispose();
-    this.systemTooltip = null;
-    this.hyperlaneMesh?.dispose();
-    this.hyperlaneMesh = null;
-    if (this.ownershipOverlayMesh) {
-      const ownershipMaterial = this.ownershipOverlayMesh.material;
-      this.ownershipOverlayMesh.material = null;
-      this.ownershipOverlayMesh.dispose();
-      ownershipMaterial?.dispose(false, false);
-      this.ownershipOverlayMesh = null;
-    }
-    this.ownershipRenderer?.dispose();
-    this.ownershipRenderer = null;
-    if (this.nebulaOverlayMesh) {
-      const nebulaMaterial = this.nebulaOverlayMesh.material;
-      this.nebulaOverlayMesh.material = null;
-      this.nebulaOverlayMesh.dispose();
-      nebulaMaterial?.dispose(false, false);
-      this.nebulaOverlayMesh = null;
-    }
-    if (this.nebulaEffectsOverlayMesh) {
-      const nebulaEffectsMaterial = this.nebulaEffectsOverlayMesh.material;
-      this.nebulaEffectsOverlayMesh.material = null;
-      this.nebulaEffectsOverlayMesh.dispose();
-      nebulaEffectsMaterial?.dispose(false, false);
-      this.nebulaEffectsOverlayMesh = null;
-    }
-    this.nebulaRenderer?.dispose();
-    this.nebulaRenderer = null;
-    this.nebulae = [];
-    this.hyperlanePairs = [];
-    this.hyperlaneAdjacency = [];
-    this.starOwnership = [];
-    this.hoveredStarId = -1;
-    this.galacticCoreMeshes = [];
-    this.galacticCoreSpinSpeeds = [];
-    this.disposeFleetRouteLines();
-    this.fleetRouteSignature = "";
-    this.clickPlane?.dispose();
-    this.starField?.dispose();
-    this.cam?.dispose();
-    this.scene.dispose();
+    this.labels.dispose();
   }
 }

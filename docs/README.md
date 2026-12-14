@@ -18,7 +18,7 @@ project and to make a safe change. Everything else is reference you pull in as n
 | [`must-read/`](must-read/) | Project overview, architecture, the versioning/schema rules, backward-compatibility discipline, contributing rules, and local dev setup. Read this first. |
 | [`systems/`](systems/) | One doc per gameplay system (economy, research, combat, diplomacy, …). Each covers the shared `src/data/*` model, its server-side processing, and how to extend it. |
 | [`server/`](server/) | Server runtime engineering: the tick loop, persistence/normalization, the wire protocol, the orchestrator/version lifecycle, and auth. |
-| [`client/`](client/) | Client engineering: app flow/boot, BabylonJS scenes and renderers, the DOM overlay panels, and the server client. |
+| [`client/`](client/) | Client engineering: app flow/boot, WebGPU flight and rendering, the DOM overlay panels, and the server client. |
 | [`reference/`](reference/) | Lookup material: the `GameState` data model, the admin-command catalog, and a glossary. |
 
 ## Suggested reading order

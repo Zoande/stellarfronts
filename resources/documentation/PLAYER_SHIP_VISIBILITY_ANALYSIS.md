@@ -1,5 +1,9 @@
 # Player Ship Model Visibility Issue - Investigation Report
 
+> This report describes the retired renderer. For the current ship builder, camera
+> and in-game diagnostics, see [Scenes and rendering](../../docs/client/scenes-and-rendering.md)
+> and [3D assets](../../docs/client/3d-assets.md). Open **View** with **V** in a match.
+
 ## Executive Summary
 The player ship GLB model is supposed to render in the system view when the player visits their home star system, but **it's not visible**. The investigation identified **multiple interconnected issues** preventing visibility.
 

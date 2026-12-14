@@ -1,27 +1,10 @@
-import {
-  ArcRotateCamera,
-  Color3,
-  Color4,
-  Engine,
-  HemisphericLight,
-  Material,
-  MeshBuilder,
-  MultiMaterial,
-  PointLight,
-  Scene,
-  SceneLoader,
-  StandardMaterial,
-  TransformNode,
-  Vector3,
-} from "@babylonjs/core";
-import type { AbstractMesh } from "@babylonjs/core";
-import "@babylonjs/loaders/glTF";
+import { modelArt } from "./ModelArt";
+import { ShipPreview } from "./ShipPreview";
 import type { FactionInfo } from "../data/Factions";
 import {
   STARBASE_SHIP_DEFINITIONS,
   STARBASE_SHIP_KINDS,
   PLAYER_DESIGNABLE_SHIP_KINDS,
-  SHIP_MODEL_DEFINITIONS,
   countStarbaseShipyards,
 } from "../data/Starbase";
 import type { StarbaseShipKind } from "../data/Starbase";
@@ -89,7 +72,6 @@ export interface FleetManagerPanelData {
 }
 
 const STYLE_ID = "fleet-manager-panel-style";
-const DEFAULT_SHIP_PREVIEW_TARGET_SIZE = 3.8;
 const FLEET_MANAGER_SCROLL_SELECTORS = [
   ".fmFleetList",
   ".fmCompositionList",
@@ -97,6 +79,7 @@ const FLEET_MANAGER_SCROLL_SELECTORS = [
   ".fmDesignListPane",
   ".fmDesignStatsPane",
   ".fmPaletteList",
+  ".fmPreviewBandScroll",
   ".fmBody",
   ".fmDesignerBody",
 ] as const;
@@ -130,22 +113,13 @@ export class FleetManagerPanel {
   private pendingRefreshData: FleetManagerPanelData | null = null;
   private pendingRefreshTimer: number | null = null;
   private readonly interactionGate = new PanelInteractionGate();
-  private shipPreviewCanvas: HTMLCanvasElement | null = null;
-  private shipPreviewEngine: Engine | null = null;
-  private shipPreviewScene: Scene | null = null;
-  private shipPreviewCamera: ArcRotateCamera | null = null;
-  private shipPreviewRoot: TransformNode | null = null;
-  private shipPreviewLoadPromise: Promise<void> | null = null;
-  private shipPreviewResizeObserver: ResizeObserver | null = null;
-  private shipPreviewHost: HTMLElement | null = null;
-  private lastLoadedShipKind: string | null = null;
+  private preview: ShipPreview | null = null;
 
   private readonly onPointerMove = (ev: PointerEvent): void => {
     if (!this.isDragging || !this.panelElement) return;
     ev.preventDefault();
-    const rect = this.panelElement.getBoundingClientRect();
-    this.position.x = Math.max(8, Math.min(window.innerWidth - rect.width - 8, ev.clientX - this.dragOffset.x));
-    this.position.y = Math.max(8, Math.min(window.innerHeight - rect.height - 8, ev.clientY - this.dragOffset.y));
+    this.position.x = ev.clientX - this.dragOffset.x;
+    this.position.y = ev.clientY - this.dragOffset.y;
     this.applyPosition();
   };
 
@@ -174,6 +148,7 @@ export class FleetManagerPanel {
       this.panelElement = document.createElement("div");
       this.panelElement.className = "fleetManagerPanel";
       this.root.appendChild(this.panelElement);
+      window.addEventListener("resize", this.applyPosition);
     }
     this.interactionGate.bind(this.panelElement);
 
@@ -208,6 +183,7 @@ export class FleetManagerPanel {
     this.onPointerUp();
     this.clearPendingRefresh();
     this.interactionGate.clear();
+    window.removeEventListener("resize", this.applyPosition);
     this.disposeShipPreview();
     this.panelElement?.remove();
     this.panelElement = null;
@@ -252,242 +228,31 @@ export class FleetManagerPanel {
 
   private mountShipPreview(): void {
     const host = this.panelElement?.querySelector<HTMLElement>("[data-fm-ship-preview]");
-    if (!host) return;
-
-    if (!this.shipPreviewCanvas) {
-      this.shipPreviewCanvas = document.createElement("canvas");
-      this.shipPreviewCanvas.className = "fmShipPreviewCanvas";
-      this.shipPreviewCanvas.setAttribute("aria-hidden", "true");
-    }
-    if (this.shipPreviewCanvas.parentElement !== host) {
-      host.prepend(this.shipPreviewCanvas);
-    }
-
-    if (this.shipPreviewHost !== host) {
-      this.shipPreviewResizeObserver?.disconnect();
-      this.shipPreviewResizeObserver = null;
-      this.shipPreviewHost = host;
-      if (typeof ResizeObserver !== "undefined") {
-        this.shipPreviewResizeObserver = new ResizeObserver(() => this.shipPreviewEngine?.resize());
-        this.shipPreviewResizeObserver.observe(host);
-      }
-    }
-
-    if (!this.shipPreviewEngine || !this.shipPreviewScene) {
-      this.createShipPreviewScene();
-    }
-    this.shipPreviewEngine?.resize();
-  }
-
-  private createShipPreviewScene(): void {
-    if (!this.shipPreviewCanvas) return;
-
-    const engine = new Engine(this.shipPreviewCanvas, true, {
-      antialias: true,
-      preserveDrawingBuffer: true,
-      stencil: true,
-    }, true);
-    const scene = new Scene(engine);
-    scene.clearColor = new Color4(0.01, 0.025, 0.04, 0);
-
-    const camera = new ArcRotateCamera(
-      "fleetManagerShipPreviewCamera",
-      -Math.PI * 0.46,
-      Math.PI * 0.58,
-      6.2,
-      new Vector3(0, 0.08, 0),
-      scene,
-    );
-    camera.lowerRadiusLimit = 4.2;
-    camera.upperRadiusLimit = 8.5;
-    camera.wheelPrecision = 72;
-    camera.panningSensibility = 0;
-    camera.attachControl(this.shipPreviewCanvas, true);
-    scene.activeCamera = camera;
-    this.shipPreviewCamera = camera;
-
-    const fill = new HemisphericLight("fleetManagerShipPreviewFill", new Vector3(0.2, 1, 0.35), scene);
-    fill.intensity = 0.85;
-    fill.diffuse = new Color3(0.66, 0.78, 0.92);
-    fill.groundColor = new Color3(0.08, 0.12, 0.16);
-
-    const key = new PointLight("fleetManagerShipPreviewKey", new Vector3(-3.4, 3.2, -4.2), scene);
-    key.intensity = 18;
-    key.range = 18;
-    key.diffuse = new Color3(0.76, 0.88, 1.0);
-    key.specular = new Color3(0.95, 0.98, 1.0);
-
-    const rim = new PointLight("fleetManagerShipPreviewRim", new Vector3(3.6, 1.7, 3.2), scene);
-    rim.intensity = 7;
-    rim.range = 18;
-    rim.diffuse = new Color3(0.38, 1.0, 0.82);
-
-    this.shipPreviewEngine = engine;
-    this.shipPreviewScene = scene;
-    engine.runRenderLoop(() => {
-      if (!this.shipPreviewScene || this.shipPreviewScene.isDisposed) return;
-      if (this.shipPreviewRoot) {
-        this.shipPreviewRoot.rotation.y += (engine.getDeltaTime() / 1000) * 0.13;
-      }
-      scene.render();
-    });
-
-    void this.loadShipPreviewModel();
-  }
-
-  private async loadShipPreviewModel(): Promise<void> {
-    const shipKind = this.designerDraft?.shipKind ?? "corvette";
-    
-    if (!this.shipPreviewScene || this.shipPreviewLoadPromise) {
-      return this.shipPreviewLoadPromise ?? Promise.resolve();
-    }
-
-    if (this.shipPreviewRoot && this.lastLoadedShipKind === shipKind) {
+    const data = this.currentData;
+    if (!host || !this.designerDraft || !data) {
+      this.disposeShipPreview();
       return;
     }
-
-    if (this.shipPreviewRoot && this.lastLoadedShipKind !== shipKind) {
-      this.shipPreviewRoot.dispose();
-      this.shipPreviewRoot = null;
-    }
-
-    const scene = this.shipPreviewScene;
-    this.shipPreviewLoadPromise = (async () => {
-      try {
-        const modelDef = SHIP_MODEL_DEFINITIONS[shipKind];
-        
-        const result = await SceneLoader.ImportMeshAsync(
-          "",
-          modelDef.modelPath,
-          modelDef.modelFile,
-          scene,
-        );
-        if (this.shipPreviewScene !== scene || scene.isDisposed) {
-          result.meshes.forEach((mesh) => mesh.dispose());
-          return;
-        }
-
-        const meshes = result.meshes.filter((mesh) => (
-          typeof mesh.getTotalVertices === "function" && mesh.getTotalVertices() > 0
-        ));
-        if (meshes.length === 0) throw new Error("Ship preview model did not produce renderable meshes.");
-
-        const bounds = this.computeMeshBounds(meshes);
-        const maxDimension = Math.max(
-          0.001,
-          bounds.max.x - bounds.min.x,
-          bounds.max.y - bounds.min.y,
-          bounds.max.z - bounds.min.z,
-        );
-
-        const root = new TransformNode("fleetManagerShipPreviewRoot", scene);
-        root.rotation.set(
-          modelDef.modelPitch ?? 0.2,
-          -0.55 + (modelDef.modelYawOffset ?? 0),
-          modelDef.modelRoll ?? -0.06,
-        );
-        root.scaling.setAll((modelDef.previewTargetSize ?? DEFAULT_SHIP_PREVIEW_TARGET_SIZE) / maxDimension);
-
-        const assetRoot = new TransformNode("fleetManagerShipPreviewAssetRoot", scene);
-        assetRoot.parent = root;
-        assetRoot.position = bounds.center.scale(-1);
-
-        for (const mesh of meshes) {
-          mesh.parent = assetRoot;
-          mesh.isPickable = false;
-          mesh.alwaysSelectAsActiveMesh = true;
-          this.applyShipPreviewMaterialStyle(mesh.material);
-        }
-
-        this.shipPreviewRoot = root;
-        this.lastLoadedShipKind = shipKind;
-      } catch (error) {
-        console.warn("[FleetManagerPanel] Failed to load ship preview model.", error);
-        if (!scene.isDisposed && this.shipPreviewScene === scene) {
-          this.createFallbackShipPreview(scene);
-        }
-      }
-    })().finally(() => {
-      this.shipPreviewLoadPromise = null;
+    this.preview ??= new ShipPreview(({kind,index}) => {
+      if (!this.currentData) return;
+      const slot = kind + ":" + index;
+      this.selectedDesignerSlot = this.selectedDesignerSlot === slot ? null : slot;
+      this.show(this.currentData);
     });
-
-    return this.shipPreviewLoadPromise;
+    this.preview.mount(host, this.designerDraft, this.getFaction(data, this.designerDraft.ownerId)?.color,
+      this.selectedDesignerSlot ? this.parseDesignerSlot(this.selectedDesignerSlot) : undefined);
   }
 
-  private createFallbackShipPreview(scene: Scene): void {
-    if (this.shipPreviewRoot) return;
-    const root = new TransformNode("fleetManagerShipPreviewFallbackRoot", scene);
-    root.rotation.set(0.2, -0.55, -0.06);
-    this.shipPreviewRoot = root;
-
-    const material = new StandardMaterial("fleetManagerShipPreviewFallbackMat", scene);
-    material.diffuseColor = new Color3(0.58, 0.68, 0.76);
-    material.emissiveColor = new Color3(0.03, 0.05, 0.06);
-    material.specularColor = new Color3(0.86, 0.94, 1.0);
-
-    const body = MeshBuilder.CreateBox("fleetManagerShipPreviewFallbackBody", { width: 2.9, height: 0.34, depth: 0.9 }, scene);
-    body.parent = root;
-    body.material = material;
-    const wing = MeshBuilder.CreateBox("fleetManagerShipPreviewFallbackWing", { width: 1.15, height: 0.08, depth: 2.0 }, scene);
-    wing.parent = root;
-    wing.position.z = 0.08;
-    wing.material = material;
+  private previewFitting(slot?: string, moduleId?: string): void {
+    if (!this.preview || !this.designerDraft) return;
+    const target = slot ?? this.selectedDesignerSlot;
+    const design = moduleId ? this.withModule(this.designerDraft, moduleId) : this.designerDraft;
+    this.preview.show(design, target ? this.parseDesignerSlot(target) : undefined);
   }
 
   private disposeShipPreview(): void {
-    this.shipPreviewResizeObserver?.disconnect();
-    this.shipPreviewResizeObserver = null;
-    this.shipPreviewHost = null;
-    this.shipPreviewCanvas?.remove();
-    this.shipPreviewScene?.dispose();
-    this.shipPreviewEngine?.dispose();
-    this.shipPreviewCanvas = null;
-    this.shipPreviewEngine = null;
-    this.shipPreviewScene = null;
-    this.shipPreviewCamera = null;
-    this.shipPreviewRoot = null;
-    this.shipPreviewLoadPromise = null;
-    this.lastLoadedShipKind = null;
-  }
-
-  private computeMeshBounds(meshes: AbstractMesh[]): { min: Vector3; max: Vector3; center: Vector3 } {
-    const min = new Vector3(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
-    const max = new Vector3(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY);
-
-    for (const mesh of meshes) {
-      mesh.computeWorldMatrix(true);
-      const corners = mesh.getBoundingInfo().boundingBox.vectorsWorld;
-      for (const corner of corners) {
-        min.minimizeInPlace(corner);
-        max.maximizeInPlace(corner);
-      }
-    }
-
-    if (!Number.isFinite(min.x) || !Number.isFinite(max.x)) {
-      return { min: new Vector3(-1, -1, -1), max: new Vector3(1, 1, 1), center: Vector3.Zero() };
-    }
-    return { min, max, center: min.add(max).scale(0.5) };
-  }
-
-  private applyShipPreviewMaterialStyle(material: Material | null): void {
-    if (!material) return;
-
-    if (material instanceof MultiMaterial) {
-      for (const subMaterial of material.subMaterials) {
-        this.applyShipPreviewMaterialStyle(subMaterial);
-      }
-      return;
-    }
-
-    if (!(material instanceof StandardMaterial)) return;
-
-    const name = material.name.toLowerCase();
-    material.disableLighting = false;
-    material.diffuseColor = new Color3(0.92, 0.96, 1.0);
-    material.ambientColor = new Color3(0.34, 0.38, 0.44);
-    material.specularColor = new Color3(0.82, 0.86, 0.9);
-    material.emissiveColor = new Color3(0.014, 0.016, 0.019);
-    material.specularPower = name.includes("engine") || name.includes("emissive") ? 160 : 120;
+    this.preview?.dispose();
+    this.preview = null;
   }
 
   private bindEvents(data: FleetManagerPanelData): void {
@@ -644,6 +409,11 @@ export class FleetManagerPanel {
       this.show(data);
     });
     this.panelElement.querySelectorAll<HTMLButtonElement>("[data-fm-design-slot]").forEach((button) => {
+      const light = () => this.previewFitting(button.dataset.fmDesignSlot);
+      button.addEventListener("pointerenter", light);
+      button.addEventListener("focus", light);
+      button.addEventListener("pointerleave", () => this.previewFitting());
+      button.addEventListener("blur", () => this.previewFitting());
       button.addEventListener("click", () => {
         const slot = button.dataset.fmDesignSlot;
         if (!slot) return;
@@ -652,10 +422,15 @@ export class FleetManagerPanel {
       });
     });
     this.panelElement.querySelectorAll<HTMLButtonElement>("[data-fm-module]").forEach((button) => {
+      const preview = () => this.previewFitting(undefined, button.dataset.fmModule);
+      button.addEventListener("pointerenter", preview);
+      button.addEventListener("focus", preview);
+      button.addEventListener("pointerleave", () => this.previewFitting());
+      button.addEventListener("blur", () => this.previewFitting());
       button.addEventListener("click", () => {
         const moduleId = button.dataset.fmModule;
         if (!moduleId || !this.designerDraft) return;
-        this.applyModuleToDraft(moduleId);
+        this.designerDraft = this.withModule(this.designerDraft, moduleId);
         this.show(data);
       });
     });
@@ -684,27 +459,19 @@ export class FleetManagerPanel {
     });
     this.panelElement.querySelectorAll<HTMLButtonElement>("[data-fm-preview-zoom]").forEach((button) => {
       button.addEventListener("click", () => {
-        this.adjustShipPreviewZoom(button.dataset.fmPreviewZoom ?? "reset");
+        this.preview?.adjust(button.dataset.fmPreviewZoom ?? "reset");
       });
     });
   }
 
-  private adjustShipPreviewZoom(action: string): void {
-    const camera = this.shipPreviewCamera;
-    if (!camera) return;
-    if (action === "reset") {
-      camera.radius = 6.2;
-      return;
-    }
-    const delta = action === "in" ? -0.55 : 0.55;
-    camera.radius = Math.max(camera.lowerRadiusLimit ?? 4.2, Math.min(camera.upperRadiusLimit ?? 8.5, camera.radius + delta));
-  }
-
-  private applyPosition(): void {
+  private applyPosition = (): void => {
     if (!this.panelElement) return;
-    this.panelElement.style.left = `${this.position.x}px`;
-    this.panelElement.style.top = `${this.position.y}px`;
-  }
+    const rect = this.panelElement.getBoundingClientRect();
+    const x = Math.max(8, Math.min(this.position.x, window.innerWidth - rect.width - 8));
+    const y = Math.max(8, Math.min(this.position.y, window.innerHeight - rect.height - 8));
+    this.panelElement.style.left = `${x}px`;
+    this.panelElement.style.top = `${y}px`;
+  };
 
   private render(data: FleetManagerPanelData): string {
     return `
@@ -1126,7 +893,7 @@ export class FleetManagerPanel {
               : `${this.formatResourceList(stats.cost)} | ${stats.buildDays.toFixed(1)} days | ${this.formatCompact(stats.crewDemand)} crew`;
             return `
               <button class="fmBuildShipCard" type="button" data-fm-build-ship="${design.shipKind}" data-fm-build-design="${this.escapeAttribute(design.id)}" ${canBuild ? "" : "disabled"}>
-                <span class="fmShipIcon">${this.escapeHtml(this.getInitials(SHIP_HULL_DEFINITIONS[design.shipKind]?.label ?? design.shipKind))}</span>
+                <span class="fmShipIcon" aria-hidden="true" style="${modelArt(design.shipKind)}"></span>
                 <span>
                   <strong>${this.escapeHtml(design.name)}</strong>
                   <small>${this.escapeHtml(SHIP_HULL_DEFINITIONS[design.shipKind]?.label ?? design.shipKind)}</small>
@@ -1170,7 +937,6 @@ export class FleetManagerPanel {
             <input type="text" value="${this.escapeAttribute(draft.name)}" maxlength="40" data-fm-design-name aria-label="Design name">
             <button class="fmNameSaveButton" type="button" data-fm-save-design-name>Save Name</button>
           </div>
-          ${this.renderCombatReports(data)}
           <div class="fmDesignViewport" data-fm-ship-preview aria-label="Ship preview">
             <div class="fmPreviewOverlay">
               <div class="fmPreviewZoomControls" aria-label="Ship preview zoom">
@@ -1236,6 +1002,7 @@ export class FleetManagerPanel {
             <button type="button" data-fm-save-design>Save</button>
             <button type="button" data-fm-decommission-design ${draft.id && activeDesignCount > 1 ? "" : "disabled"}>Decommission</button>
           </div>
+          ${this.renderCombatReports(data)}
         </aside>
       </section>
     `;
@@ -1260,12 +1027,12 @@ export class FleetManagerPanel {
           <div class="fmDesignTypeLabel">${this.escapeHtml(hull?.label ?? shipKind)}</div>
           ${designs.map((design) => `
             <button class="fmDesignCard ${draft.id === design.id ? "selected" : ""}" type="button" data-fm-select-design="${this.escapeAttribute(design.id)}">
-              <span class="fmDesignThumb fmShipSilhouette" aria-hidden="true"></span>
+              <span class="fmDesignThumb" aria-hidden="true" style="${modelArt(shipKind)}"></span>
               <span class="fmDesignCardCopy">
                 <strong>${this.escapeHtml(design.name)}</strong>
                 <small>${this.escapeHtml(hull?.label ?? shipKind)}</small>
-                <span class="fmDesignModuleStrip">${this.renderDesignModuleStrip(design)}</span>
               </span>
+              <span class="fmDesignModuleStrip">${this.renderDesignModuleStrip(design)}</span>
             </button>
           `).join("")}
         </div>
@@ -1322,6 +1089,9 @@ export class FleetManagerPanel {
     return `
       <div class="fmPaletteHeader">
         <strong>${this.escapeHtml(this.formatSlotKind(slot.kind))}</strong>
+        ${slot.kind.endsWith("Section") ? "" : `
+          <span class="fmFittingName" data-fm-fitting-name></span>
+          <button type="button" class="fmFittingView" data-fm-fitting-view>Whole ship</button>`}
       </div>
       <div class="fmPaletteList">
         ${modules.map((module) => this.renderModuleButton(module)).join("")}
@@ -1377,7 +1147,8 @@ export class FleetManagerPanel {
 
   private ensureDesignerDraft(data: FleetManagerPanelData): void {
     const available = this.getActiveDesigns(data, data.playerFactionId ?? undefined)
-      .filter((design) => this.isShipHullUnlocked(data, design.shipKind));
+      .filter((design) => PLAYER_DESIGNABLE_SHIP_KINDS.includes(design.shipKind) && this.isShipHullUnlocked(data, design.shipKind))
+      .sort((a, b) => PLAYER_DESIGNABLE_SHIP_KINDS.indexOf(a.shipKind) - PLAYER_DESIGNABLE_SHIP_KINDS.indexOf(b.shipKind));
     const selected = this.selectedDesignId
       ? data.shipDesigns.find((design) => design.id === this.selectedDesignId)
       : null;
@@ -1524,33 +1295,26 @@ export class FleetManagerPanel {
       : [];
   }
 
-  private applyModuleToDraft(moduleId: string): void {
-    if (!this.designerDraft) return;
-    if (!this.selectedDesignerSlot) return;
-    const slot = this.parseDesignerSlot(this.selectedDesignerSlot);
-    if (slot.kind === "weaponSection" || slot.kind === "defenseSection") {
-      const module = getShipSectionModuleDefinition(moduleId);
-      if (!module || module.slotType !== slot.kind || !module.shipKinds.includes(this.designerDraft.shipKind)) return;
-      if (slot.kind === "weaponSection" && slot.index < this.designerDraft.weaponSectionModuleIds.length) {
-        this.designerDraft.weaponSectionModuleIds[slot.index] = moduleId;
-      } else if (slot.kind === "defenseSection" && slot.index < this.designerDraft.defenseSectionModuleIds.length) {
-        this.designerDraft.defenseSectionModuleIds[slot.index] = moduleId;
-      }
-      this.normalizeDesignerDraft();
-      return;
-    }
-
-    const module = getShipModuleDefinition(moduleId);
-    if (!module || module.slotType !== slot.kind) return;
-    if (slot.kind === "weapon" && slot.index < this.designerDraft.weaponModuleIds.length) {
-      this.designerDraft.weaponModuleIds[slot.index] = moduleId;
-    } else if (slot.kind === "defense" && slot.index < this.designerDraft.defenseModuleIds.length) {
-      this.designerDraft.defenseModuleIds[slot.index] = moduleId;
-    } else if (slot.kind === "utility" && slot.index < this.designerDraft.utilityModuleIds.length) {
-      this.designerDraft.utilityModuleIds[slot.index] = moduleId;
-      this.designerDraft.utilityModuleId = moduleId;
-    }
-    this.normalizeDesignerDraft();
+  /** Both comparison and installation use the same normalized loadout. Hovering
+   * a palette option leaves the saved design and the editable draft untouched. */
+  private withModule(current: ShipDesign, moduleId: string): ShipDesign {
+    if (!this.selectedDesignerSlot) return current;
+    const { kind, index } = this.parseDesignerSlot(this.selectedDesignerSlot);
+    const module = kind === "weaponSection" || kind === "defenseSection"
+      ? getShipSectionModuleDefinition(moduleId) : getShipModuleDefinition(moduleId);
+    if (!module || module.slotType !== kind || (module.shipKinds && !module.shipKinds.includes(current.shipKind))) return current;
+    const design = this.cloneDesign(current);
+    const rows = {
+      weaponSection: design.weaponSectionModuleIds,
+      defenseSection: design.defenseSectionModuleIds,
+      weapon: design.weaponModuleIds,
+      defense: design.defenseModuleIds,
+      utility: design.utilityModuleIds,
+    };
+    if (index >= rows[kind].length) return current;
+    rows[kind][index] = moduleId;
+    if (kind === "utility") design.utilityModuleId = design.utilityModuleIds[0] ?? null;
+    return normalizeShipDesign(design, design.ownerId, this.currentData?.clockYear ?? design.updatedAtYear);
   }
 
   private isModuleSelectedInSlot(moduleId: string): boolean {
@@ -1562,11 +1326,6 @@ export class FleetManagerPanel {
     if (slot.kind === "weapon") return this.designerDraft.weaponModuleIds[slot.index] === moduleId;
     if (slot.kind === "defense") return this.designerDraft.defenseModuleIds[slot.index] === moduleId;
     return this.designerDraft.utilityModuleIds[slot.index] === moduleId;
-  }
-
-  private normalizeDesignerDraft(): void {
-    if (!this.designerDraft) return;
-    this.designerDraft = normalizeShipDesign(this.designerDraft, this.designerDraft.ownerId, this.currentData?.clockYear ?? this.designerDraft.updatedAtYear);
   }
 
   private formatSlotKind(kind: DesignerSlotKind): string {
@@ -2030,10 +1789,6 @@ export class FleetManagerPanel {
     return abs.toFixed(abs >= 10 ? 0 : 1);
   }
 
-  private getInitials(label: string): string {
-    return label.split(" ").map((word) => word[0]).join("").slice(0, 2).toUpperCase();
-  }
-
   private colorToCss(color: [number, number, number] | undefined, alpha: number): string {
     if (!color) return `rgba(114, 226, 255, ${alpha})`;
     const r = Math.round(Math.max(0, Math.min(1, color[0])) * 255);
@@ -2051,8 +1806,8 @@ export class FleetManagerPanel {
   --fleet-accent: rgba(114, 226, 255, 0.95);
   --fleet-panel-scale: 0.82;
   position: fixed;
-  width: min(1200px, calc(100vw - 32px));
-  height: min(680px, calc(100vh - 32px));
+  width: min(1200px, calc((100vw - 24px) / var(--fleet-panel-scale)));
+  height: min(756px, calc((100dvh - 24px) / var(--fleet-panel-scale)));
   transform: scale(var(--fleet-panel-scale));
   transform-origin: top left;
   z-index: 58;
@@ -2793,9 +2548,8 @@ export class FleetManagerPanel {
 }
 
 .fmShipIcon {
-  width: 32px;
+  width: 56px;
   height: 32px;
-  font-size: 10px;
 }
 
 .fmCompositionColumn {
@@ -3202,7 +2956,7 @@ export class FleetManagerPanel {
 }
 
 .fmBuildShipCard {
-  grid-template-columns: 38px minmax(0, 1fr);
+  grid-template-columns: 56px minmax(0, 1fr);
   color: #e9fff8;
   font: inherit;
   text-align: left;
@@ -3229,6 +2983,8 @@ export class FleetManagerPanel {
   min-height: 0;
   display: grid;
   grid-template-columns: 230px minmax(500px, 1fr) 270px;
+  grid-template-rows: minmax(565px, 1fr);
+  overflow-y: auto;
   gap: 8px;
   padding: 8px;
 }
@@ -3270,8 +3026,7 @@ export class FleetManagerPanel {
   background: rgba(103, 255, 221, 0.08);
 }
 
-.fmNewDesignCard > span,
-.fmDesignThumb {
+.fmNewDesignCard > span {
   display: grid;
   place-items: center;
   width: 34px;
@@ -3281,18 +3036,10 @@ export class FleetManagerPanel {
   font-weight: 900;
 }
 
-.fmShipSilhouette {
-  position: relative;
-  overflow: hidden;
-}
-
-.fmShipSilhouette::before {
-  content: "";
-  width: 25px;
-  height: 13px;
-  background: linear-gradient(90deg, rgba(114, 226, 255, 0.9), rgba(117, 255, 155, 0.72));
-  clip-path: polygon(0 50%, 34% 14%, 82% 0, 100% 50%, 82% 100%, 34% 86%);
-  filter: drop-shadow(0 0 5px rgba(114, 226, 255, 0.55));
+.fmDesignThumb {
+  width: 58px;
+  height: 33px;
+  border: 1px solid rgba(130, 199, 222, .27);
 }
 
 .fmDesignTypeGroup {
@@ -3309,13 +3056,14 @@ export class FleetManagerPanel {
 }
 
 .fmDesignCard {
-  grid-template-columns: 40px minmax(0, 1fr);
+  grid-template-columns: 58px minmax(0, 1fr);
   min-height: 62px;
   padding: 7px;
 }
 
 .fmDesignCardCopy {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .fmDesignCard.selected,
@@ -3344,8 +3092,9 @@ export class FleetManagerPanel {
 
 .fmDesignModuleStrip {
   display: flex;
-  gap: 3px;
-  margin-top: 5px;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 4px;
   min-height: 16px;
   overflow: hidden;
 }
@@ -3358,6 +3107,7 @@ export class FleetManagerPanel {
 
 .fmDesignWorkbench {
   display: grid;
+  min-width: 0;
   grid-template-rows: 36px minmax(0, 1fr);
   gap: 8px;
 }
@@ -3557,6 +3307,11 @@ export class FleetManagerPanel {
   touch-action: none;
 }
 
+.fmShipPreviewCanvas:focus-visible {
+  outline: 1px solid var(--fleet-accent);
+  outline-offset: -2px;
+}
+
 .fmPreviewOverlay {
   position: absolute;
   inset: 0;
@@ -3722,7 +3477,7 @@ export class FleetManagerPanel {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 122px;
+  bottom: 92px;
   z-index: 6;
   pointer-events: auto;
   border-color: rgba(103, 255, 221, 0.28);
@@ -3742,9 +3497,42 @@ export class FleetManagerPanel {
 }
 
 .fmPaletteHeader {
-  margin-bottom: 7px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 22px;
+  margin-bottom: 5px;
   color: #eafff8;
   font-size: 12px;
+}
+
+.fmFittingName {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  color: #a7cdd2;
+  text-overflow: ellipsis;
+  font-size: 11px;
+}
+
+.fmFittingView {
+  flex: none;
+  margin-left: auto;
+  padding: 3px 9px;
+  border: 1px solid #67ffdd57;
+  background: #0c302fd4;
+  color: #8dfde5;
+  cursor: pointer;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.fmFittingView:hover,
+.fmFittingView:focus-visible {
+  border-color: #67ffdd;
+  background: #144643;
+  color: white;
 }
 
 .fmPaletteList {
@@ -4242,26 +4030,89 @@ export class FleetManagerPanel {
   background: linear-gradient(135deg, rgba(39, 104, 88, 0.82), rgba(13, 39, 39, 0.96));
 }
 
-@media (max-width: 900px) {
+@media (max-width: 970px) {
   .fleetManagerPanel {
+    --fleet-panel-scale: 1;
     width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+    grid-template-rows: 48px minmax(0, 1fr) 44px;
   }
 
-  .fmBody {
-    grid-template-columns: 1fr;
+  .fmBody,
+  .fmDesignerBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    grid-auto-rows: max-content;
+    align-content: start;
     overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .fmDesignerBody {
-    grid-template-columns: 1fr;
-    overflow-y: auto;
+    gap: 6px;
+    padding: 6px;
   }
+
+  .fmDesignListPane {
+    min-width: 0;
+    display: flex;
+    gap: 6px;
+    padding: 5px;
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .fmNewDesignCard,
+  .fmDesignTypeGroup {
+    display: flex;
+    flex: none;
+    margin: 0;
+  }
+
+  .fmNewDesignCard {
+    flex-direction: column;
+    justify-content: center;
+    width: 65px;
+    gap: 4px;
+    text-align: center;
+  }
+
+  .fmNewDesignCard span { width: 26px; height: 26px; }
+  .fmDesignTypeLabel { display: none; }
+  .fmDesignCard { width: 207px; gap: 5px; }
+  .fmDesignWorkbench { min-height: 570px; padding: 6px; }
+  .fmDesignStatsPane { overflow: visible; }
 
   .fmFleetList,
   .fmCompositionList,
   .fmBuildShipList {
     max-height: none;
   }
+}
+
+@media (max-width: 570px) {
+  .fmDesignWorkbench { min-height: 592px; }
+  .fmDesignNameBar { grid-template-columns: minmax(0, 1fr) auto; gap: 5px; }
+  .fmNameSaveButton { min-width: 76px; }
+  .fmPreviewTopBands { top: 6px; left: 6px; right: 6px; }
+  .fmPreviewBottomBands {
+    bottom: 6px;
+    left: 6px;
+    right: 6px;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .fmPreviewBand {
+    padding: 3px 4px;
+    gap: 4px;
+    grid-template-columns: 53px minmax(0, 1fr);
+  }
+  .fmPreviewBand .fmSectionModuleSlot { width: 165px; }
+  .fmPreviewZoomControls { top: 116px; right: 8px; }
+  .fmPreviewZoomControls button { background: #051820dc; }
+  .fmPreviewPalette { bottom: 134px; left: 6px; right: 6px; }
+  .fmPaletteHeader { gap: 6px; }
+  .fmPaletteHeader strong { font-size: 11px; }
+  .fmFittingView { padding: 5px 7px; }
 }
     `;
     document.head.appendChild(style);

@@ -1,4 +1,5 @@
-import type { CelestialObjectDetails, DistrictCounts, DistrictKind, PlanetType, StarType } from "../data/StarMap";
+import { celestialArt } from "./CelestialArt";
+import type { CelestialObjectDetails, DistrictCounts, DistrictKind, PlanetType } from "../data/StarMap";
 import {
   BUILDING_KINDS,
   BUILDING_DEFINITIONS,
@@ -113,7 +114,6 @@ export interface CelestialObjectPanelData {
   isHabited: boolean;
   objectDetails: CelestialObjectDetails;
   planetState?: PlanetState;
-  imageUrl?: string;
   accentColor?: string;
   technology?: FactionTechnologyView | null;
   factionEconomy?: FactionEconomyState | null;
@@ -147,7 +147,6 @@ const CELESTIAL_SCROLL_SELECTORS = [
   ".coEconomySpeciesBreakdown",
   ".coCapacityBreakdown",
 ] as const;
-const PLANET_BANNER_DIR = "/textures/planet-banners";
 const BUILDING_ICON_DIR = "/textures/buildings";
 const DISTRICT_ICON_DIR = "/textures/districts";
 
@@ -221,52 +220,6 @@ const BUILDING_ICON_BY_KIND: Record<BuildingKind, string> = {
   fortress: `${BUILDING_ICON_DIR}/Security_Office.webp`,
 };
 
-const HABITED_PLANET_BANNERS: Partial<Record<PlanetType, string>> = {
-  Barren: `${PLANET_BANNER_DIR}/Barren_banner.webp`,
-  Gaseous: `${PLANET_BANNER_DIR}/Gaseous_banner.webp`,
-  Snowy: `${PLANET_BANNER_DIR}/Snowy_banner_city.webp`,
-  Arid: `${PLANET_BANNER_DIR}/Arid_banner_city.webp`,
-  Dusty: `${PLANET_BANNER_DIR}/Dusty_banner_city.webp`,
-  Grassland: `${PLANET_BANNER_DIR}/Grassland_banner_city.webp`,
-  Jungle: `${PLANET_BANNER_DIR}/Jungle_banner_city.webp`,
-  Marshy: `${PLANET_BANNER_DIR}/Marsh_banner_city.webp`,
-  Martian: `${PLANET_BANNER_DIR}/Martian_banner_city.webp`,
-  Methane: `${PLANET_BANNER_DIR}/Methane_banner_city.webp`,
-  Sandy: `${PLANET_BANNER_DIR}/Sandy_banner_city.webp`,
-  Tundra: `${PLANET_BANNER_DIR}/Tundra_banner_city.webp`,
-};
-
-const PLANET_NO_CITY_BANNERS: Record<PlanetType, string> = {
-  Barren: `${PLANET_BANNER_DIR}/Barren_banner.webp`,
-  Gaseous: `${PLANET_BANNER_DIR}/Gaseous_banner.webp`,
-  Snowy: `${PLANET_BANNER_DIR}/Snowy_banner.webp`,
-  Arid: `${PLANET_BANNER_DIR}/Arid_banner.webp`,
-  Dusty: `${PLANET_BANNER_DIR}/Dusty_banner.webp`,
-  Grassland: `${PLANET_BANNER_DIR}/Grassland_banner.webp`,
-  Jungle: `${PLANET_BANNER_DIR}/Jungle_banner.webp`,
-  Marshy: `${PLANET_BANNER_DIR}/Marsh_banner.webp`,
-  Martian: `${PLANET_BANNER_DIR}/Martian_banner.webp`,
-  Methane: `${PLANET_BANNER_DIR}/Methane_banner.webp`,
-  Sandy: `${PLANET_BANNER_DIR}/Sandy_banner.webp`,
-  Tundra: `${PLANET_BANNER_DIR}/Tundra_banner.webp`,
-};
-
-const STAR_BANNER_DIR = PLANET_BANNER_DIR;
-
-const STAR_BANNERS: Record<StarType, string> = {
-  B: `${STAR_BANNER_DIR}/Star_B_banner.webp`,
-  A: `${STAR_BANNER_DIR}/Star_A_banner.webp`,
-  F: `${STAR_BANNER_DIR}/Star_F_banner.webp`,
-  G: `${STAR_BANNER_DIR}/Star_G_banner.webp`,
-  K: `${STAR_BANNER_DIR}/Star_K_banner.webp`,
-  M: `${STAR_BANNER_DIR}/Star_M_banner.webp`,
-  ["M Red Giant"]: `${STAR_BANNER_DIR}/Star_M_Red_Giant_banner.webp`,
-  ["T Brown Dwarf"]: `${STAR_BANNER_DIR}/Star_T_Brown_Dwarf_banner.webp`,
-  ["Neutron Star"]: `${STAR_BANNER_DIR}/Star_Neutron_Star_banner.webp`,
-  Pulsar: `${STAR_BANNER_DIR}/Star_Pulsar_banner.webp`,
-  ["Black Hole"]: `${STAR_BANNER_DIR}/Star_Black_Hole_banner.webp`,
-};
-
 export class CelestialObjectPanel {
   private root: HTMLDivElement;
   private panelElement: HTMLDivElement | null = null;
@@ -323,35 +276,20 @@ export class CelestialObjectPanel {
     window.removeEventListener("pointerup", this.onPointerUp);
   };
 
-  private getHeroBackgroundLayers(data: CelestialObjectPanelData): string | null {
-    if (data.kind === "star") {
-      const starType = data.objectDetails.typeName as StarType;
-      const starBanner = STAR_BANNERS[starType];
-      const fallbackTexture = data.imageUrl ?? null;
-      const layers = [starBanner, fallbackTexture];
+  private updateCelestialArt(data: CelestialObjectPanelData): void {
+    const hero = this.panelElement?.querySelector<HTMLElement>("[data-co-hero]");
+    const portrait = this.panelElement?.querySelector<HTMLElement>("[data-co-portrait]");
+    if (!hero || !portrait) return;
 
-      return layers.filter((layer): layer is string => Boolean(layer))
-        .map((layer) => `url("${layer}")`)
-        .join(", ");
-    }
-
-    const planetType = data.objectDetails.typeName as PlanetType;
-
-    if (!planetType) {
-      return data.imageUrl ? `url("${data.imageUrl}")` : null;
-    }
-
-    const noCityBanner = PLANET_NO_CITY_BANNERS[planetType];
-    const cityBanner = HABITED_PLANET_BANNERS[planetType];
-    const fallbackTexture = data.imageUrl ?? null;
-
-    const layers = data.isHabited && cityBanner
-      ? [cityBanner, noCityBanner, fallbackTexture]
-      : [noCityBanner, fallbackTexture];
-
-    return layers.filter((layer): layer is string => Boolean(layer))
-      .map((layer) => `url("${layer}")`)
-      .join(", ");
+    const type = this.planetIntel(data, "objectDetails.typeName")?.status === "unknown"
+      ? "?" : data.objectDetails.typeName;
+    const inhabited = data.isHabited && this.planetIntel(data, "isHabited")?.status !== "unknown";
+    const { banner, portrait: style } = celestialArt(data.kind, type, inhabited);
+    if (hero.dataset.coArt === banner) return;
+    hero.dataset.coArt = banner;
+    hero.style.backgroundImage = banner
+      ? `linear-gradient(90deg, rgba(3, 12, 16, 0.14), rgba(3, 12, 16, 0.78)), url("${banner}")` : "";
+    portrait.style.cssText = style;
   }
 
   private getBuildingIconCandidates(definition: BuildingDefinition): string[] {
@@ -568,16 +506,7 @@ export class CelestialObjectPanel {
       window.addEventListener("pointerup", this.onPointerUp);
     });
 
-    const hero = this.panelElement.querySelector<HTMLElement>("[data-co-hero]");
-    const portrait = this.panelElement.querySelector<HTMLElement>("[data-co-portrait]");
-    const heroLayers = this.getHeroBackgroundLayers(data);
-    if (heroLayers) {
-      hero?.style.setProperty("background-image", `linear-gradient(90deg, rgba(3, 12, 16, 0.14), rgba(3, 12, 16, 0.78)), ${heroLayers}`);
-    }
-    if (data.imageUrl) {
-      portrait?.style.setProperty("background-image", `url("${data.imageUrl}")`);
-    }
-
+    this.updateCelestialArt(data);
     this.initializeDynamicMedia(this.panelElement);
 
     this.panelElement.querySelectorAll<HTMLButtonElement>("[data-co-tab]").forEach((button) => {
@@ -1117,6 +1046,7 @@ export class CelestialObjectPanel {
       return;
     }
 
+    this.updateCelestialArt(data);
     this.patchPlanetSummary(data);
     this.patchResourceStrip(data.planetState);
 
@@ -2045,7 +1975,7 @@ export class CelestialObjectPanel {
           <div class="coSectionTitle">${isPlanet ? "Planet Summary" : "Stellar Summary"}</div>
           <div class="coTypeName${typeClass}" data-co-type-name${typeFreshness ? ` data-co-tooltip="${this.tooltipAttr(typeFreshness)}"` : ""}>${this.escapeHtml(displayedType)}</div>
           ${this.renderSummaryGrid(data)}
-          <div class="coPortrait" data-co-portrait></div>
+          <div class="coPortrait" data-co-portrait aria-hidden="true"></div>
         </aside>
         ${this.renderResourceStrip(planetState)}
       </div>
@@ -5673,7 +5603,7 @@ export class CelestialObjectPanel {
   height: 60px;
   border-radius: 50%;
   background:
-    radial-gradient(circle at 36% 30%, rgba(239, 255, 243, 0.92), rgba(91, 167, 144, 0.78) 32%, rgba(17, 38, 48, 0.92) 68%, rgba(0, 0, 0, 0.92));
+    radial-gradient(circle at 36% 30%, #425667, #121e2c 60%, #030810);
   background-size: cover;
   background-position: center;
   border: 2px solid rgba(147, 252, 223, 0.62);

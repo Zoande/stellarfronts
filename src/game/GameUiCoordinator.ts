@@ -1,27 +1,17 @@
-import { SceneManager } from "@/SceneManager";
+import { Universe } from "@/engine/Universe";
+import { SystemStream } from "./SystemStream";
 import { GalaxyScene } from "@/scenes/GalaxyScene";
 import { SystemScene } from "@/scenes/SystemScene";
-import type { IGameScene } from "@/SceneManager";
 import { applyPlanetStatesToStars } from "@/data/StarMap";
 import type { PlanetConfig, StarData } from "@/data/StarMap";
-import {
-  getHyperlaneDirection,
-  getHyperlaneExitSystemPosition,
-  getPlanetSystemPosition,
-  getSystemFleetStagingPosition,
-  getSystemHyperlaneEntryPosition,
-  getSystemHyperlaneExitPosition,
-  getSystemOrbitLayout,
-  DEFAULT_ORBIT_EPOCH_MS,
-  SYSTEM_FLEET_Y,
-  interpolateSystemPosition,
-} from "@/data/SystemCoordinates";
 import type { PlanetState } from "@/data/Economy";
-import type { GalaxySceneOptions, GalaxyViewState } from "@/scenes/GalaxyScene";
+import type { GalaxySceneOptions } from "@/scenes/GalaxyScene";
 import { buildHyperlaneAdjacency } from "@/data/Hyperlanes";
 import { findNebulaForStar } from "@/data/Nebula";
+import { ViewControls, type LayerState } from "@/ui/ViewControls";
 import { HudOverlay } from "@/ui/HudOverlay";
-import type { HudConnectedSystem, HudResourcePlanetSummary, HudSidebarItemKey, HudVisualToggles } from "@/ui/HudOverlay";
+import type { FleetPanelState } from "@/ui/SelectionPanel";
+import type { HudConnectedSystem, HudResourcePlanetSummary, HudSidebarItemKey } from "@/ui/HudOverlay";
 import { EventModal } from "@/ui/EventModal";
 import { SituationModal } from "@/ui/SituationModal";
 import { FleetManagerPanel } from "@/ui/FleetManagerPanel";
@@ -49,7 +39,6 @@ import type {
   PlanetManagerPlanetEntry,
   PlanetDetailPayload,
   ServerFleet,
-  ServerStarbase,
   ServerUpdateField,
   SocietyDetailPayload,
   StarbaseDetailPayload,
@@ -58,8 +47,8 @@ import type {
 } from "./GameProtocol";
 import { isLocalAdminCommand, parseAdminCommand } from "./AdminCommands";
 import type { AdminCommandContext, AdminCommandResult } from "./AdminCommands";
-import { GAME_DAYS_PER_YEAR, GAME_START_YEAR, REAL_MS_PER_GAME_DAY, estimateClockYear } from "./GameTime";
-import type { HyperlaneExitPoint, ShipAction } from "./GameplayTypes";
+import { GAME_DAYS_PER_YEAR, estimateClockYear } from "./GameTime";
+import type { ShipAction } from "./GameplayTypes";
 import type { BootOptions } from "./boot";
 
 export async function startGameUi(
@@ -100,14 +89,13 @@ export async function startGameUi(
 
   reportProgress(0.28, "Receiving authoritative galaxy state");
 
-  const mgr = new SceneManager();
+  const mgr = new Universe(canvas);
   cleanup.add(() => mgr.dispose());
-  const engine = await mgr.initEngine(canvas);
-  let isSwitching = false;
+  await mgr.view.init();
+  if (mgr.view.isDisposed) return;
   let activeGalaxyScene: GalaxyScene | null = null;
   let activeSystemScene: SystemScene | null = null;
   let cachedGalaxyStars: StarData[] | null = snapshot.stars;
-  let cachedGalaxyViewState: GalaxyViewState | null = null;
   // Galaxy snapshots deliberately omit system planets. Keep full system
   // payloads separately so a normal snapshot update cannot replace the base
   // star while an individual planet-detail request is still in flight.
@@ -116,6 +104,7 @@ export async function startGameUi(
   let cachedHyperlaneAdjacency: number[][] = buildHyperlaneAdjacency(snapshot.hyperlanes, snapshot.stars.length);
   let currentSystemStar: StarData | null = null;
   let hud: HudOverlay | null = null;
+  let viewControls: ViewControls | undefined;
   let darkMatterRefreshTimer: number | null = null;
   const seenEventIds = new Set<string>();
   const eventModal = new EventModal({
@@ -177,11 +166,19 @@ export async function startGameUi(
   let releaseGovernmentDetail: (() => void) | null = null;
   let releaseDiplomacyDetail: (() => void) | null = null;
   let releaseSocietyDetail: (() => void) | null = null;
-  let releaseActiveSystemDetail: (() => void) | null = null;
+  const stream = new SystemStream(server, {
+    allowed: id => activeGalaxyScene?.canVisit(id) === true,
+    system: applySystemDetailPayload,
+    station: (id, value) => activeSystemScene?.setStation(id, value),
+    unavailable: id => {
+      if (mgr.flight.star?.id === id) mgr.flight.cancel();
+    },
+  });
   const releaseStarbaseDetails = new Map<string, () => void>();
   const releasePlanetDetails = new Map<string, () => void>();
   const pendingPlanetDetailInitials = new Map<string, Promise<PlanetDetailPayload>>();
   let selectedFleetIds = new Set<string>();
+  const fleetPanelState: FleetPanelState = {};
 
   cleanup.add(() => {
     if (darkMatterRefreshTimer !== null) window.clearInterval(darkMatterRefreshTimer);
@@ -200,19 +197,16 @@ export async function startGameUi(
     releaseStarbaseDetails.clear();
     for (const release of releasePlanetDetails.values()) release();
     releasePlanetDetails.clear();
-    releaseSystemDetail();
+    stream.clear();
     releaseSocietyDetail?.();
     adminCommandPanel?.dispose();
   });
 
-  const visualToggles: HudVisualToggles = {
+  const visualToggles: LayerState = {
     hyperlanes: true,
-    bloom: true,
     centerCloud: true,
     stars: true,
     ownership: true,
-  };
-  const systemViewToggles = {
     labels: true,
     ranges: true,
     footprints: false,
@@ -234,7 +228,6 @@ export async function startGameUi(
       .filter((starbase) => starbase.status === "online" && starbase.level !== "outpost")
       .map((starbase) => starbase.starId)
   );
-  const getFleetSystemIds = (): number[] => snapshot.fleets.map((fleet) => fleet.currentStarId);
   const expandStarOwnership = (): number[] => {
     const ownerByStar = new Array<number>(snapshot.stars.length).fill(-1);
     for (const [starId, ownerId] of snapshot.starOwnership) {
@@ -350,7 +343,7 @@ export async function startGameUi(
           const fleetId = id === "selected" || !id ? currentContext.selectedFleetId : id;
           if (!fleetId) throw new Error("No fleet selected.");
           setSelectedFleetIds([fleetId]);
-          const selected = activeSystemScene?.selectFleetById(fleetId) || activeGalaxyScene?.selectFleetById(fleetId);
+          const selected = currentSystemStar ? activeSystemScene?.selectFleetById(fleetId) : activeGalaxyScene?.selectFleetById(fleetId);
           return adminResult(input, selected ? true : false, selected ? `Selected fleet ${fleetId}.` : "Fleet is not visible in the active view.");
         }
         if (kind === "starbase") {
@@ -364,23 +357,26 @@ export async function startGameUi(
         || parsed.canonicalName === "show_labels") {
         const enabled = (args[0] ?? "on") !== "off";
         if (parsed.canonicalName === "show_labels") {
-          systemViewToggles.labels = enabled;
-          document.body.classList.toggle("admin-hide-system-labels", !enabled);
+          visualToggles.labels = enabled;
+          viewControls?.sync();
           activeSystemScene?.setLabelsVisible(enabled);
           return adminResult(input, true, `System labels ${enabled ? "shown" : "hidden"}.`);
         }
         if (parsed.canonicalName === "show_ranges") {
-          systemViewToggles.ranges = enabled;
+          visualToggles.ranges = enabled;
+          viewControls?.sync();
           activeSystemScene?.setRangeRingsVisible(enabled);
           return adminResult(input, true, `System range rings ${enabled ? "shown" : "hidden"}.`);
         }
         if (parsed.canonicalName === "show_footprints") {
-          systemViewToggles.footprints = enabled;
+          visualToggles.footprints = enabled;
+          viewControls?.sync();
           activeSystemScene?.setFootprintsVisible(enabled);
           return adminResult(input, true, `System fleet footprints ${enabled ? "shown" : "hidden"}.`);
         }
-        systemViewToggles.renderDebug = enabled;
-        activeSystemScene?.setRenderDebugEnabled(enabled);
+        visualToggles.renderDebug = enabled;
+        viewControls?.sync();
+        mgr.setRenderDebugEnabled(enabled);
         return adminResult(input, true, `System render debug ${enabled ? "enabled" : "disabled"}.`);
       }
       return adminResult(input, false, `"${parsed.canonicalName}" is not implemented as a local command.`);
@@ -412,7 +408,7 @@ export async function startGameUi(
   const requestFleetActionInGalaxy = (fleetId: string, action: ShipAction): void => {
     setSelectedFleetIds([fleetId]);
     void openGalaxyView().then(() => {
-      activeGalaxyScene?.startFleetAction(fleetId, action);
+      if (!currentSystemStar) activeGalaxyScene?.startFleetAction(fleetId, action);
     });
   };
   const getFleetManagerData = () => ({
@@ -891,96 +887,6 @@ export async function startGameUi(
     return null;
   };
 
-  const getFleetSystemPosition = (fleet: ServerFleet, year = getRenderClockYear()): { x: number; y: number; z: number } => {
-    if (fleet.orbitTarget?.kind && fleet.orbitTarget.kind !== "planet") {
-      return fleet.orbitTarget.position;
-    }
-
-    if (fleet.orbitTargetPlanetId) {
-      const targetStar = snapshot.stars[fleet.currentStarId];
-      const planetIndex = targetStar?.system.planets.findIndex((planet) => planet.id === fleet.orbitTargetPlanetId) ?? -1;
-      const planet = planetIndex >= 0 ? targetStar.system.planets[planetIndex] : null;
-      if (targetStar && planet) {
-        const nowMs = DEFAULT_ORBIT_EPOCH_MS + ((year - GAME_START_YEAR) * GAME_DAYS_PER_YEAR * REAL_MS_PER_GAME_DAY);
-        const planetPosition = getPlanetSystemPosition(planet, planetIndex, nowMs, getSystemOrbitLayout(targetStar.type));
-        const offset = fleet.orbitOffset ?? { x: 3.4, y: SYSTEM_FLEET_Y, z: 0 };
-        return {
-          x: planetPosition.x + offset.x,
-          y: offset.y,
-          z: planetPosition.z + offset.z,
-        };
-      }
-    }
-
-    if (fleet.movementPlan) {
-      const segment = fleet.movementPlan.segments.find((candidate) => (
-        year >= candidate.startYear && year < candidate.endYear
-      ));
-      if (segment) {
-        const progress = clamp01((year - segment.startYear) / Math.max(0.000001, segment.endYear - segment.startYear));
-        return interpolateSystemPosition(segment.from, segment.to, progress);
-      }
-      const finalSegment = fleet.movementPlan.segments[fleet.movementPlan.segments.length - 1];
-      if (finalSegment) return finalSegment.to;
-    }
-
-    if (fleet.systemPosition) return fleet.systemPosition;
-    const progress = getFleetPhaseProgress(fleet, year);
-    const stars = resolveRoutingStars();
-    if (fleet.phase === "departingSystem") {
-      const fromStar = stars[fleet.currentStarId];
-      const toStar = fleet.route[fleet.routeIndex + 1] !== undefined
-        ? stars[fleet.route[fleet.routeIndex + 1]]
-        : undefined;
-      return fromStar && toStar
-        ? interpolateSystemPosition(getSystemFleetStagingPosition(), getSystemHyperlaneExitPosition(fromStar, toStar), progress)
-        : getSystemFleetStagingPosition();
-    }
-    if (fleet.phase === "arrivingSystem") {
-      const toStar = stars[fleet.currentStarId];
-      const fromStar = fleet.route[fleet.routeIndex - 1] !== undefined
-        ? stars[fleet.route[fleet.routeIndex - 1]]
-        : undefined;
-      return fromStar && toStar
-        ? interpolateSystemPosition(getSystemHyperlaneEntryPosition(fromStar, toStar), getSystemFleetStagingPosition(), progress)
-        : getSystemFleetStagingPosition();
-    }
-    return getSystemFleetStagingPosition();
-  };
-
-  const getFleetSystemPositions = (year = getRenderClockYear()): Record<string, { x: number; y: number; z: number }> => (
-    Object.fromEntries(snapshot.fleets
-      .filter((fleet) => !getFleetHyperlanePosition(fleet, year))
-      .map((fleet) => [fleet.id, getFleetSystemPosition(fleet, year)]))
-  );
-
-  const getFleetSystemStarId = (fleet: ServerFleet, year = getRenderClockYear()): number => {
-    const segment = fleet.movementPlan?.segments.find((candidate) => (
-      candidate.kind !== "hyperlane"
-      && year >= candidate.startYear
-      && year < candidate.endYear
-    ));
-    return segment?.toStarId ?? fleet.currentStarId;
-  };
-
-  const getHyperlaneExitsForSystem = (star: StarData): HyperlaneExitPoint[] => {
-    const stars = resolveRoutingStars();
-    return (cachedHyperlaneAdjacency[star.id] ?? [])
-      .map((targetStarId) => {
-        const targetStar = stars[targetStarId];
-        if (!targetStar) return null;
-        const direction = getHyperlaneDirection(star, targetStar);
-        return {
-          starId: targetStar.id,
-          name: targetStar.name,
-          dx: direction.dx,
-          dz: direction.dz,
-          systemPosition: getHyperlaneExitSystemPosition(direction),
-        };
-      })
-      .filter((exit): exit is HyperlaneExitPoint => exit !== null);
-  };
-
   const updateSmoothGameplayFrame = (): void => {
     const year = getRenderClockYear();
     if (activeGalaxyScene) {
@@ -1032,15 +938,11 @@ export async function startGameUi(
     const star = cachedSystemStar ?? snapshot.stars[starId];
     if (!star) return null;
     const planets = star.system.planets.slice();
-    // Do not create holes in a redacted map star. The normal galaxy-icon flow
-    // has a full cached system here; other callers may only have the map shell.
-    if (
-      Number.isInteger(planetState.planetIndex)
-      && planetState.planetIndex >= 0
-      && planetState.planetIndex <= planets.length
-    ) {
-      planets[planetState.planetIndex] = planet;
-    }
+    // A redacted map can hold only a subset of the original orbit slots.
+    // Avoid replacing a known planet with another one at a sparse index.
+    const index = planets.findIndex(existing => existing?.id === planet.id);
+    if (index >= 0) planets[index] = planet;
+    else if (planetState.planetIndex === planets.length) planets.push(planet);
     const nextStar = {
       ...star,
       system: { planets },
@@ -1062,21 +964,19 @@ export async function startGameUi(
   };
 
   const applyVisualToggles = (): void => {
+    mgr.setRenderDebugEnabled(visualToggles.renderDebug);
     if (activeGalaxyScene) {
       activeGalaxyScene.setHyperlanesVisible(visualToggles.hyperlanes);
-      activeGalaxyScene.setBloomEnabled(visualToggles.bloom);
       activeGalaxyScene.setCenterCloudVisible(visualToggles.centerCloud);
       activeGalaxyScene.setStarsVisible(visualToggles.stars);
       activeGalaxyScene.setOwnershipVisible(visualToggles.ownership);
     }
 
     if (activeSystemScene) {
-      activeSystemScene.setBloomEnabled(visualToggles.bloom);
       activeSystemScene.setStarsVisible(visualToggles.stars);
-      activeSystemScene.setLabelsVisible(systemViewToggles.labels);
-      activeSystemScene.setRangeRingsVisible(systemViewToggles.ranges);
-      activeSystemScene.setFootprintsVisible(systemViewToggles.footprints);
-      activeSystemScene.setRenderDebugEnabled(systemViewToggles.renderDebug);
+      activeSystemScene.setLabelsVisible(visualToggles.labels);
+      activeSystemScene.setRangeRingsVisible(visualToggles.ranges);
+      activeSystemScene.setFootprintsVisible(visualToggles.footprints);
     }
   };
 
@@ -1091,7 +991,6 @@ export async function startGameUi(
       title: currentSystemStar ? `${currentSystemStar.name} System` : "Galaxy Map",
       canExitSystem: currentSystemStar !== null,
       connectedSystems,
-      toggles: visualToggles,
       clock: snapshot.clock,
       economy: getCurrentFactionEconomy(),
       darkMatter,
@@ -1160,45 +1059,57 @@ export async function startGameUi(
     return initial;
   }
 
-  function requestStarbaseDetails(starbaseId: string): Promise<ServerStarbase | null> {
-    const cached = server.getCachedDetail<StarbaseDetailPayload>("starbase", starbaseId);
-    if (!releaseStarbaseDetails.has(starbaseId)) {
-      const release = server.subscribeDetail<StarbaseDetailPayload>("starbase", starbaseId, (event) => {
-        if (!event.payload || !("starbase" in event.payload)) return;
-        activeGalaxyScene?.refreshStarbaseDetails(event.payload.starbase);
-        activeSystemScene?.refreshStarbaseDetails(event.payload.starbase);
-      });
-      releaseStarbaseDetails.set(starbaseId, release);
-    }
-    if (cached?.starbase) return Promise.resolve(cached.starbase);
-    return server.requestDetail<StarbaseDetailPayload>("starbase", starbaseId)
-      .then((event) => (event.payload && "starbase" in event.payload ? event.payload.starbase : null))
-      .catch(() => null);
-  }
-
-  function releaseSystemDetail(): void {
-    releaseActiveSystemDetail?.();
-    releaseActiveSystemDetail = null;
+  // The galaxy inspector is the only panel that needs its own station
+  // subscription. Inside a system the visible model already owns one.
+  function requestStarbaseDetails(starbaseId: string): void {
+    if (releaseStarbaseDetails.has(starbaseId)) return;
+    const release = server.subscribeDetail<StarbaseDetailPayload>("starbase", starbaseId, (event) => {
+      if (event.status === "unavailable") {
+        activeGalaxyScene?.refreshStarbaseDetails(starbaseId, null);
+      } else if (event.payload && "starbase" in event.payload && event.payload.starbase.id === starbaseId) {
+        activeGalaxyScene?.refreshStarbaseDetails(starbaseId, event.payload.starbase);
+      }
+    }, { emitCached: false });
+    releaseStarbaseDetails.set(starbaseId, release);
   }
 
   function applySystemDetailPayload(payload: SystemDetailPayload): void {
+    if (currentSystemStar?.id !== payload.star.id) return;
     cacheSystemDetails(payload.star, payload.planetStates);
-    if (!activeSystemScene || currentSystemStar?.id !== payload.star.id) return;
     currentSystemStar = payload.star;
-    activeSystemScene.applySystemPayload(payload, {
-      leaders: snapshot.leaders,
-      selectedFleetIds,
-      clockYear: getRenderClockYear(),
-    });
+    if (activeSystemScene) {
+      activeSystemScene.applySystemPayload(payload, {
+        leaders: snapshot.leaders,
+        selectedFleetIds,
+        clockYear: getRenderClockYear(),
+      });
+    } else {
+      activeSystemScene = new SystemScene(mgr, payload, openGalaxyView, {
+        nebula: findNebulaForStar(snapshot.nebulae, payload.star.id),
+        starOwnership: expandStarOwnership(),
+        diplomacy: snapshot.diplomacy,
+        playerFactionId: snapshot.perspective.mode === "faction" ? snapshot.perspective.factionId : 0,
+        clockYear: getRenderClockYear(),
+        selectedFleetIds,
+        fleetPanelState,
+        empirePlanetStates: snapshot.planetStates,
+        leaders: snapshot.leaders,
+        species: snapshot.species,
+        armies: snapshot.armies,
+        groundBattles: snapshot.groundBattles,
+        technology: payload.technology,
+        factionEconomy: getCurrentFactionEconomy(),
+        onPlanetCommand: sendPlanetCommand,
+        onFleetCommand: command => server.send(command),
+        onReleasePlanetDetails: releasePlanetDetail,
+        onSelectedFleetIdsChange: setSelectedFleetIds,
+        onRequestFleetActionInGalaxy: requestFleetActionInGalaxy,
+        onRequestPlanetDetails: subscribePlanetDetail,
+      });
+      mgr.setSystem(activeSystemScene);
+      applyVisualToggles();
+    }
     updateHud();
-  }
-
-  function subscribeSystemDetail(starId: number): void {
-    releaseSystemDetail();
-    releaseActiveSystemDetail = server.subscribeDetail<SystemDetailPayload>("system", starId, (event) => {
-      if (!event.payload || !("star" in event.payload)) return;
-      applySystemDetailPayload(event.payload);
-    });
   }
 
   function applySnapshotToActiveScene(changed?: ServerUpdateField[]): void {
@@ -1223,6 +1134,7 @@ export async function startGameUi(
     if (activeGalaxyScene) {
       activeGalaxyScene.setClockYear(getRenderClockYear());
       if (isFull || has("visibility")) {
+        activeGalaxyScene.setMap(snapshot.stars, snapshot.hyperlanes, snapshot.nebulae);
         activeGalaxyScene.setFactions(snapshot.factions);
         activeGalaxyScene.setVisibleStarIds(snapshot.visibleStarIds);
         activeGalaxyScene.setKnownStarIds(snapshot.knownStarIds);
@@ -1263,8 +1175,10 @@ export async function startGameUi(
       );
     }
 
+    if (has("visibility") || has("fleets")) stream.checkAccess();
     if (activeSystemScene) {
       activeSystemScene.setClockYear(getRenderClockYear());
+      if (has("technologies")) activeSystemScene.setTechnology(getCurrentFactionTechnology());
       if (isFull || has("factionEconomies")) {
         activeSystemScene.setFactionEconomy(getCurrentFactionEconomy());
       }
@@ -1350,21 +1264,13 @@ export async function startGameUi(
     }
   }
 
-  async function switchScene(factory: () => IGameScene): Promise<void> {
-    if (isSwitching) return;
-    isSwitching = true;
-    try {
-      await mgr.startScene(factory());
-    } finally {
-      isSwitching = false;
-    }
-  }
-
   async function openGalaxyView(): Promise<void> {
+    if (activeGalaxyScene) {
+      await mgr.toMap();
+      return;
+    }
     controller.store.setView("galaxy");
-    reportProgress(0.58, "Loading galaxy scene");
-    releaseSystemDetail();
-    applyPlanetStatesToStars(snapshot.stars, snapshot.planetStates);
+    reportProgress(0.58, "Charting the galaxy");
 
     const optionsForGalaxy: GalaxySceneOptions = {
       stars: snapshot.stars,
@@ -1375,7 +1281,7 @@ export async function startGameUi(
       playerShipStarId: getPrimaryFleetStarId(),
       playerShipTransit: getPrimaryTransit(),
       clockYear: getRenderClockYear(),
-      playerShipSystemIds: getFleetSystemIds(),
+      hyperlanes: snapshot.hyperlanes,
       serverFleets: snapshot.fleets,
       serverShips: snapshot.ships,
       shipDesigns: snapshot.shipDesigns,
@@ -1388,6 +1294,7 @@ export async function startGameUi(
       visibleStarIds: snapshot.visibleStarIds,
       knownStarIds: snapshot.knownStarIds,
       selectedFleetIds,
+      fleetPanelState,
       planetStates: snapshot.planetStates,
       technology: getCurrentFactionTechnology(),
       habitedPlanetSystemIds: snapshot.habitedPlanetSystemIds,
@@ -1419,98 +1326,36 @@ export async function startGameUi(
       onGameplayFrame: updateSmoothGameplayFrame,
     };
 
-    if (cachedGalaxyViewState) {
-      optionsForGalaxy.initialViewState = cachedGalaxyViewState;
-    }
-
-    await switchScene(() => {
-      const galaxy = new GalaxyScene(engine, (star) => openSystemView(star), optionsForGalaxy);
-      activeGalaxyScene = galaxy;
-      activeSystemScene = null;
-      currentSystemStar = null;
-      return galaxy;
+    const galaxy = new GalaxyScene(canvas, mgr.flight, openSystemView, optionsForGalaxy);
+    activeGalaxyScene = galaxy;
+    mgr.start(galaxy, {
+      prefetch: star => stream.prefetch(star.id),
+      abandon: () => stream.abandon(),
+      enter: star => {
+        currentSystemStar = star;
+        controller.store.setView("system", star.id);
+        galaxy.setActive(false, selectedFleetIds);
+        stream.enter(star.id);
+        updateHud();
+      },
+      leave: () => {
+        stream.clear();
+        activeSystemScene = null;
+        currentSystemStar = null;
+        controller.store.setView("galaxy");
+        galaxy.setActive(true, selectedFleetIds);
+        updateHud();
+      },
     });
-
     applyVisualToggles();
     updateHud();
     reportProgress(1, "Galaxy command is ready");
   }
 
   async function openSystemView(star: StarData): Promise<void> {
-    controller.store.setView("system", star.id);
-    const detailEvent = await server.requestDetail<SystemDetailPayload>("system", star.id);
-    const systemPayload = detailEvent.payload ?? server.getCachedDetail<SystemDetailPayload>("system", star.id);
-    if (!systemPayload || !("star" in systemPayload)) throw new Error("System details are unavailable.");
-    cacheSystemDetails(systemPayload.star, systemPayload.planetStates);
-    const systemStar = systemPayload.star;
-
-    if (activeGalaxyScene) {
-      activeGalaxyScene.setClockYear(getRenderClockYear());
-      cachedGalaxyViewState = activeGalaxyScene.captureViewState();
-      activeGalaxyScene = null;
-    }
-
-    await switchScene(() => {
-      const system = new SystemScene(
-        engine,
-        systemStar,
-        () => openGalaxyView(),
-        {
-          playerShipSystemIds: getFleetSystemIds(),
-          systemPayload,
-          nebula: findNebulaForStar(snapshot.nebulae, systemStar.id),
-          serverFleets: systemPayload.fleets,
-          serverShips: systemPayload.ships,
-          shipDesigns: systemPayload.shipDesigns,
-          recentCombatContacts: systemPayload.recentCombatContacts,
-          combatProjectiles: systemPayload.combatProjectiles ?? [],
-          starbaseSystemIds: systemPayload.starbases.map((starbase) => starbase.starId),
-          starbases: systemPayload.starbases,
-          factions: systemPayload.factions,
-          starOwnership: expandStarOwnership(),
-          diplomacy: snapshot.diplomacy,
-          playerFactionId: snapshot.perspective.mode === "faction" ? snapshot.perspective.factionId : 0,
-          playerShipStarId: getPrimaryFleetStarId(),
-          shipTransit: getPrimaryTransit(),
-          fleetSystemPositions: {},
-          hyperlaneExits: systemPayload.hyperlaneExits,
-          clockYear: getRenderClockYear(),
-          selectedFleetIds,
-          planetStates: systemPayload.planetStates,
-          empirePlanetStates: snapshot.planetStates,
-          leaders: snapshot.leaders,
-          species: snapshot.species,
-          armies: snapshot.armies,
-          groundBattles: snapshot.groundBattles,
-          technology: systemPayload.technology,
-          factionEconomy: getCurrentFactionEconomy(),
-          onPlanetCommand: sendPlanetCommand,
-          onFleetCommand: (command) => server.send(command),
-          onReleasePlanetDetails: releasePlanetDetail,
-          onRequestStarbaseDetails: requestStarbaseDetails,
-          onReleaseStarbaseDetails: releaseStarbaseDetail,
-          onGameplayFrame: updateSmoothGameplayFrame,
-          onSelectedFleetIdsChange: setSelectedFleetIds,
-          onRequestFleetActionInGalaxy: requestFleetActionInGalaxy,
-          onRequestPlanetDetails: async (planetId) => {
-            const planetDetails = await subscribePlanetDetail(planetId);
-            return {
-              planet: planetDetails.planet,
-              planetState: planetDetails.planetState,
-              armies: planetDetails.armies,
-              groundBattle: planetDetails.groundBattle,
-            };
-          },
-        },
-      );
-      activeSystemScene = system;
-      currentSystemStar = systemStar;
-      return system;
-    });
-
-    subscribeSystemDetail(systemStar.id);
-    applyVisualToggles();
-    updateHud();
+    if (!activeGalaxyScene?.canVisit(star.id)) return;
+    mgr.flight.visit(star);
+    await stream.ready;
   }
 
   async function openFirstHabitedPlanetFromGalaxy(starId: number): Promise<void> {
@@ -1519,7 +1364,8 @@ export async function startGameUi(
     cacheSystemDetails(systemDetails.star, systemDetails.planetStates);
     const habitedState = systemDetails.planetStates.find((planetState) => planetState.isHabited);
     if (!habitedState) return;
-    const cachedPlanet = systemDetails.star.system.planets[habitedState.planetIndex];
+    const cachedPlanet = systemDetails.star.system.planets.find(p => p.id === habitedState.id);
+    if (currentSystemStar) return;
     if (cachedPlanet) activeGalaxyScene?.showPlanetDetails(systemDetails.star, cachedPlanet, habitedState, false);
     const planetDetails = await subscribePlanetDetail(habitedState.id);
     if (cachedPlanet && !activeGalaxyScene?.isShowingPlanetDetails(habitedState.id)) return;
@@ -1539,7 +1385,7 @@ export async function startGameUi(
         activeSystemScene.showPlanetDetails(localEntry.planet, localEntry.planetState, false);
         showedLocal = true;
       } else {
-        if (!activeGalaxyScene) await openGalaxyView();
+        if (currentSystemStar) await openGalaxyView();
         if (localStar) {
           activeGalaxyScene?.showPlanetDetails(localStar, localEntry.planet, localEntry.planetState, false);
           showedLocal = true;
@@ -1558,7 +1404,7 @@ export async function startGameUi(
       activeSystemScene.showPlanetDetails(planetDetails.planet, planetDetails.planetState);
       return;
     }
-    if (!activeGalaxyScene) {
+    if (currentSystemStar) {
       await openGalaxyView();
     }
     activeGalaxyScene?.showPlanetDetails(star, planetDetails.planet, planetDetails.planetState);
@@ -1575,11 +1421,6 @@ export async function startGameUi(
       if (!target) return;
       void openSystemView(target);
     },
-    onToggleVisual: (key, enabled) => {
-      visualToggles[key] = enabled;
-      applyVisualToggles();
-      updateHud();
-    },
     onSidebarItem: handleSidebarItem,
     onOpenEvent: (eventId) => {
       const event = snapshot.events?.find((candidate) => candidate.id === eventId);
@@ -1591,6 +1432,8 @@ export async function startGameUi(
     },
     onOpenMarket: () => openMarketPanel(),
   });
+  viewControls = new ViewControls(mgr, visualToggles, applyVisualToggles);
+  cleanup.add(() => viewControls?.dispose());
   server.onAccountResources((nextDarkMatter) => {
     const normalized = Number.isFinite(nextDarkMatter)
       ? Math.max(0, Math.floor(nextDarkMatter))

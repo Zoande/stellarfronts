@@ -1,14 +1,14 @@
 # UI Panels
 
-In-game UI is **DOM overlaid on the BabylonJS canvas**, not React. The HUD frames the view; panels and
-modals open on top. All live in [`src/ui/`](../../src/ui/).
+The in-game HUD, panels and modals are **HTML overlays** on the universe canvas.
+They live in [`src/ui/`](../../src/ui/).
 
 ## The pattern
 
 A panel is a class that:
 
 1. Builds its own DOM into an overlay root.
-2. Is constructed/opened from [`src/game/boot.ts`](../../src/game/boot.ts) (often via the HUD
+2. Is constructed/opened from [`GameUiCoordinator`](../../src/game/GameUiCoordinator.ts) (often via the HUD
    sidebar).
 3. **Subscribes** to a server detail scope for its data (`subscribeDetail` on the
    `GameServerClient` — see [server-client-and-details.md](server-client-and-details.md)) and
@@ -30,6 +30,17 @@ Shared helpers: [`panelTheme.ts`](../../src/ui/panelTheme.ts) (styling),
 - [`LoginOverlay.ts`](../../src/ui/LoginOverlay.ts) — in-view login overlay.
 - [`SelectionPanel.ts`](../../src/ui/SelectionPanel.ts) — selected fleet/entity actions, fleet route
   progress, and the Dark Matter travel-boost toggle.
+
+## Graphics and inspectors
+
+- [`ViewControls`](../../src/ui/ViewControls.ts) controls the map layers and graphics preferences.
+  Press **V** to open it. **C** hides the interface and **Esc** restores it.
+- [`ShipPreview`](../../src/ui/ShipPreview.ts) assembles the current design and highlights a
+  fitting or an empty socket. [`StarbasePreview`](../../src/ui/StarbasePreview.ts) shows installed
+  buildings, the construction queue and the next tier. Each owns a viewport and
+  [inspection controls](../../src/ui/InspectionOrbit.ts).
+- Panels can share detail subscriptions with the system layer. Release each panel’s own handle on
+  close. [`SystemStream`](../../src/game/SystemStream.ts) releases the orbital view's handles on departure.
 
 ## Panel catalog
 
@@ -69,5 +80,5 @@ the economy; the capital downgrade control is disabled at every level.
 ## Key files
 
 - HUD/panels/modals: [`src/ui/`](../../src/ui/).
-- Composition root: [`src/game/boot.ts`](../../src/game/boot.ts).
+- Composition root: [`GameUiCoordinator`](../../src/game/GameUiCoordinator.ts).
 - Command types: [`src/game/GameProtocol.ts`](../../src/game/GameProtocol.ts).

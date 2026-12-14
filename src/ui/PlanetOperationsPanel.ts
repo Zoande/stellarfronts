@@ -7,9 +7,7 @@ import type {
   FactionEconomyState,
   ResourceKind,
 } from "../data/Economy";
-import {
-  PLANET_TYPES,
-} from "../data/StarMap";
+import { celestialArt } from "./CelestialArt";
 import type { LeaderState } from "../data/Leaders";
 import type { PlanetManagerPlanetEntry } from "../game/GameProtocol";
 import {
@@ -291,7 +289,7 @@ export class PlanetOperationsPanel {
       <article class="poPlanetRow" data-po-planet-row="${this.escapeAttribute(entry.planetState.id)}">
         <div class="poPlanetCell">
           <div class="poPlanetBadge">
-            <div class="poPlanetPortrait" style="background-image: url('${this.escapeAttribute(this.getPlanetTextureUrl(entry))}')"></div>
+            <div class="poPlanetPortrait" style="${celestialArt("planet", entry.planet.objectDetails.typeName).portrait}" aria-hidden="true"></div>
             <span class="poPlanetOrbit" aria-hidden="true"></span>
           </div>
           <div class="poPlanetCopy">
@@ -350,7 +348,7 @@ export class PlanetOperationsPanel {
       <article class="poPlanetRow poPlanetRow-uninhabited" data-po-planet-row="${this.escapeAttribute(entry.planetState.id)}">
         <div class="poPlanetCell">
           <div class="poPlanetBadge">
-            <div class="poPlanetPortrait" style="background-image: url('${this.escapeAttribute(this.getPlanetTextureUrl(entry))}')"></div>
+            <div class="poPlanetPortrait" style="${celestialArt("planet", entry.planet.objectDetails.typeName).portrait}" aria-hidden="true"></div>
             <span class="poPlanetOrbit" aria-hidden="true"></span>
           </div>
           <div class="poPlanetCopy">
@@ -586,12 +584,6 @@ export class PlanetOperationsPanel {
       && leader.assignment?.kind === "planet"
       && leader.assignment.targetId === planetId
     )) ?? null;
-  }
-
-  private getPlanetTextureUrl(entry: PlanetManagerPlanetEntry): string {
-    const cfg = PLANET_TYPES[entry.planet.type];
-    const variation = String(entry.planet.textureVariation + 1).padStart(2, "0");
-    return `${cfg.texturePrefix}_${variation}-1024x512.webp`;
   }
 
   private getFaction(data: PlanetOperationsPanelData, ownerId: number): FactionInfo | null {
@@ -1092,9 +1084,8 @@ export class PlanetOperationsPanel {
   width: 50px;
   height: 50px;
   border-radius: 50%;
-  background-size: 170% 100%;
-  background-position: center;
-  box-shadow: inset -9px -8px 16px rgba(0, 0, 0, 0.62), 0 0 18px rgba(54, 238, 230, 0.28);
+  background: radial-gradient(circle at 36% 30%, #425667, #121e2c 60%, #030810);
+  box-shadow: 0 0 18px rgba(54, 238, 230, 0.28);
 }
 
 .poPlanetOrbit {

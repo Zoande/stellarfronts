@@ -1,0 +1,405 @@
+.sfView, .sfRestore {
+  position: fixed;
+  inset: auto 16px 16px auto;
+  z-index: 62;
+  color: #d3e2ef;
+  font: 13px/1.35 "Trebuchet MS", system-ui, sans-serif;
+  pointer-events: auto;
+  font-variant-numeric: tabular-nums;
+}
+.sfView :is(button,input,summary), .sfRestore button {
+  cursor: pointer;
+  touch-action: manipulation;
+  color: inherit;
+  font: inherit;
+  background: none;
+  border: none;
+}
+.sfView :focus-visible, .sfRestore button:focus-visible {
+  outline: 2px solid #7cf5d6;
+  outline-offset: -2px;
+}
+.sfView svg,.sfRestore svg { width: 18px; height: 18px; flex: none; }
+.sfViewDock, .sfRestore, #sfDisplay {
+  border-radius: 6px;
+  border: 1px solid #8fc9d351;
+  background: linear-gradient(130deg,#0d2130f2,#050d18ed);
+  box-shadow: 0 8px 26px #0007;
+}
+.sfViewDock {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+}
+.sfViewDock button, .sfRestore button {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: center;
+  font: 600 11px/1 "Trebuchet MS", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .12em;
+  min-height: 38px;
+  padding: 9px 12px;
+}
+.sfViewDock button + button, .sfRestore button + button { border-left: 1px solid #86bcdd2e; }
+.sfView button:hover:enabled, .sfView summary:hover, .sfRestore button:enabled:hover { background-color: #7bdde51a; color: #fff; }
+.sfViewDock button[aria-expanded=true] { color: #83f1d7; background: #1362535e; }
+body:has(#renderCanvas[data-view=galaxy]) .sfFocus { display: none; }
+#sfDisplay {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  right: 0;
+  padding: 16px 17px;
+  max-height: calc(100dvh - 90px);
+  width: min(348px, calc(100vw - 24px));
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #315568 #040d16;
+  overscroll-behavior: contain;
+  background: linear-gradient(149deg,#112636 0,#091826 34%,#060f1afc);
+}
+#sfDisplay[hidden] { display: none; }
+#sfDisplay header, .sfViewLine, #sfDisplay h3, .sfSwitches button {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+#sfDisplay header strong { font: 600 18px/1.3 "Trebuchet MS", system-ui,sans-serif; }
+#sfDisplay header button {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  margin: -5px;
+  border-radius: 4px;
+}
+.sfDevice, #sfDisplay h3 {
+  font: 600 10px/1.4 "Trebuchet MS", sans-serif;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+.sfDevice { color: #80dbc8; margin-top: 2px; }
+.sfDevice::before {
+  content: "";
+  margin: 0 7px 1px 0;
+  display: inline-block;
+  background: currentColor;
+  box-shadow: 0 0 6px #51f8c6b0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+#sfDisplay h3, #sfDisplay details {
+  margin: 14px 0 8px;
+  padding-top: 12px;
+  border-top: 1px solid #6c96af49;
+  color: #94afc1;
+}
+.sfPresets,.sfSwitches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.sfPresets button {
+  padding: 8px 4px;
+  font-size: 12px;
+  border-radius: 4px;
+  border: 1px solid #486579a1;
+  background: #071524;
+}
+.sfPresets button[aria-pressed=true] {
+  border-color: #76e3ce;
+  color: #a4ffdf;
+  background: #18433f;
+}
+.sfViewLine { margin: 14px 0 2px; }
+.sfViewLine output { color: #95ffe5; }
+.sfView input { accent-color: #6ae4cb; width: 100%; margin: 3px 0 8px; }
+.sfSwitches { grid-template-columns: 1fr 1fr; gap: 4px 12px; }
+.sfSwitches button { text-align: left; min-height: 31px; border-radius: 3px; font-size: 12px; }
+.sfSwitches button:disabled { opacity: .43; cursor: default; }
+.sfSwitches i {
+  display: flex;
+  flex: none;
+  width: 25px;
+  height: 14px;
+  margin-left: 4px;
+  border-radius: 8px;
+  padding: 2px;
+  background: #304558;
+  color: #7892a7;
+}
+.sfSwitches i::before {
+  content: "";
+  display: block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.sfSwitches [aria-pressed=true] i { justify-content: flex-end; color: #aaffec; background: #247567; }
+#sfDisplay details { margin-bottom: 0; font-size: 12px; }
+#sfDisplay summary { padding: 5px 0; color: #deedf7; }
+#sfDisplay dl { display:grid; grid-template-columns: auto 1fr; gap: 7px 16px; margin: 10px 0 3px; }
+#sfDisplay dt { color: #9ce3d3; }
+#sfDisplay dd { margin: 0; }
+body.sf-cinematic :is(#spaceHudRoot,.game-logout-rail,.game-username,.spaceActionMenu,.spaceHudTooltip,.galaxyLabels) {
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+body.sf-cinematic #spaceHudRoot * { pointer-events: none !important; }
+.sfRestore { display: none; color: #ecf8ff; overflow: hidden; }
+.sfView .sfCapture {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  margin: 14px 0;
+  padding: 8px 10px;
+  background: #79c7cb0f;
+  border: 1px solid #68b7c73b;
+  border-radius: 4px;
+  color: #cee9f5;
+}
+.sfCapture svg { color: #87e9d8; }
+.sfCapture kbd {
+  margin-left: auto;
+  padding: 1px 5px;
+  font: 11px/1.35 monospace;
+  color: #afcbda;
+  border-radius: 3px;
+  border: 1px solid #7eb3c851;
+}
+.sfCapture:disabled,.sfRestore button:disabled { cursor: progress; opacity: .6; }
+.sfPhotoStatus {
+  position: fixed;
+  z-index: 99;
+  pointer-events: none;
+  bottom: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 14px;
+  width: max-content;
+  max-width: 90vw;
+  border: 1px solid #8fc9d351;
+  border-radius: 5px;
+  background: #071724f7;
+  box-shadow: 0 6px 24px #000b;
+  color: #dbf8fc;
+  font: 13px/1.4 "Trebuchet MS", system-ui, sans-serif;
+}
+.sfPhotoStatus:empty { display: none; }
+body.sf-cinematic .sfRestore.shown { display: flex; }
+body:not(:has(canvas[data-reframed])) .sfRestore [data-action="center"] { display: none; }
+
+@media (max-width: 760px) {
+  .sfView,.sfRestore { right: 9px; bottom: 9px; }
+  .sfViewDock button { padding: 8px 9px; }
+  .sfViewDock span { display: none; }
+  .sfViewDock .sfFocus { display: none; }
+}
+@media (max-width: 375px) {
+  .sfViewDock button { padding: 8px; }
+  #sfDisplay { padding: 14px; }
+  .sfSwitches { gap: 4px 8px; }
+  .sfSwitches button { font-size: 11px; }
+}
+
+/* The center of the screen stays open for the approach and orbital tracking. */
+#spaceHudBottom {
+  position: absolute;
+  bottom: 11px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: grid;
+  grid-template-areas: "links links" "title exit";
+  align-items: center;
+  justify-content: center;
+  justify-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 380px);
+}
+#spaceHudRoot[data-layer="galaxy"] #spaceHudBottom { grid-template-areas: "title"; }
+#spaceHudRoot[data-layer="galaxy"] :is(#spaceHudExitBtn, #spaceHudConnected), #spaceHudConnected:empty { display: none; }
+#spaceHudConnected {
+  grid-area: links;
+  display: flex;
+  pointer-events: auto;
+  gap: 6px;
+  padding: 2px 6px;
+  max-width: min(50vw, 680px);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.spaceHudConnectedBtn, #spaceHudExitBtn {
+  border-radius: 4px;
+  border: 1px solid #649bbc62;
+  background: #04111ed9;
+  color: #b2daed;
+  letter-spacing: .04em;
+  font: 12px/1.2 "Trebuchet MS", system-ui, sans-serif;
+  padding: 6px 11px;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.spaceHudConnectedBtn::before {
+  display: inline-block;
+  content: "";
+  border: solid #86dada;
+  border-width: 1px 1px 0 0;
+  width: 5px;
+  height: 5px;
+  margin-right: 8px;
+  transform: rotate(45deg);
+  vertical-align: 1px;
+}
+#spaceHudTitle {
+  grid-area: title;
+  color: #f0f8ff;
+  text-shadow: 0 1px 5px black;
+  font: 600 13px/1.5 "Trebuchet MS", system-ui, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .19em;
+  white-space: nowrap;
+  background: linear-gradient(90deg, transparent, #031223c9 20%, #031223c9 80%,transparent);
+  padding: 6px 22px;
+  text-align: center;
+  max-width: min(59vw, 450px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  position: relative;
+}
+#spaceHudTitle::before {
+  content: "";
+  height: 1px;
+  background: linear-gradient(90deg,transparent,#76b7da,transparent);
+  position: absolute;
+  inset: 0 0 auto;
+}
+#spaceHudRoot[data-layer="galaxy"] #spaceHudTitle::after {
+  content: "Scroll into a known star";
+  font: 11px/1.5 "Trebuchet MS",system-ui,sans-serif;
+  text-transform: none;
+  letter-spacing: .042em;
+  color: #a5bccc;
+  display: block;
+}
+#spaceHudExitBtn {
+  grid-area: exit;
+  text-transform: uppercase;
+  color: #95f3de;
+  border-color: #4baf987a;
+  font: 600 10px/1.2 "Trebuchet MS",system-ui,sans-serif;
+  letter-spacing: .13em;
+  padding: 9px 13px;
+  background: #0c302ede;
+}
+#spaceHudExitBtn:hover,.spaceHudConnectedBtn:hover { color: #ebfffa; background: #18433f; border-color: #86dcd2; }
+#spaceHudRoot #spaceHudResources:empty { display: none; }
+#spaceHudRoot #spaceHudClock { min-width: 170px; transform: scale(1.13); }
+#spaceHudRoot #spaceHudSidebar { gap: clamp(4px, 1vh, 10px); }
+#spaceHudRoot .spaceHudSidebarBtn { flex: 0 0 auto; border-radius: 5px; background: #061822d9; border-color: #72a8b944; }
+#spaceHudRoot .spaceHudSidebarBtn img { width: 78%; height: 78%; object-fit: contain; filter: saturate(.78); }
+#spaceHudRoot .spaceHudSidebarBtn:is(:hover,:focus-visible) { border-color: #7cead3; background: #0a3839; }
+#spaceHudRoot .spaceHudSidebarBtn:is(:hover,:focus-visible) img { filter: drop-shadow(0 0 5px #8dfad479); }
+#spaceHudRoot :is(#spaceHudClock,#spaceHudResources,#spaceHudDarkMatter) {
+  background: linear-gradient(180deg,#0b2130fa,#06111df7);
+  border-color: #73aaa968;
+}
+#spaceHudRoot .spaceHudResourceItem { background: transparent; border-color: #74a8b73b; }
+
+/* Keep every balance visible without stealing horizontal gestures from the map. */
+@media (max-width: 1440px) {
+  #spaceHudRoot { --resource-height: 48px; }
+  #spaceHudRoot #spaceHudResources {
+    transform: none;
+    display: grid;
+    grid-template-columns: repeat(6,minmax(0,1fr));
+    width: calc(100% - 176px);
+    max-width: none;
+    height: var(--resource-height);
+    padding-left: 46px;
+  }
+  #spaceHudRoot .spaceHudResourceItem { min-width: 0; gap: 4px; padding: 3px 4px; grid-template-columns: 20px minmax(0,1fr); }
+  #spaceHudRoot .spaceHudResourceIcon { width: 20px; height: 20px; }
+  #spaceHudRoot .spaceHudFactionFlag, #spaceHudRoot .spaceHudFactionFlag svg { height: 38px; width: 38px; }
+  #spaceHudRoot .spaceHudFactionFlag { top: 4px; left: 4px; }
+  #spaceHudRoot #spaceHudClock { transform: none; width: 176px; min-width: 0; height: var(--resource-height); padding: 6px 9px; }
+  #spaceHudRoot .spaceHudClockGrid { column-gap: 4px; }
+  #spaceHudRoot .spaceHudClockValue, #spaceHudRoot .spaceHudClockTime { white-space: nowrap; letter-spacing: .02em; }
+  #spaceHudRoot #spaceHudDarkMatter { top: var(--resource-height); }
+}
+@media (min-width: 1221px) and (max-width: 1440px) {
+  #spaceHudRoot #spaceHudResources { padding-left: 52px; }
+  #spaceHudRoot .spaceHudFactionFlag, #spaceHudRoot .spaceHudFactionFlag svg { height: 44px; width: 44px; }
+  #spaceHudRoot .spaceHudResourceItem { grid-template-columns: 24px minmax(0,1fr); gap: 7px; padding: 4px 7px; }
+  #spaceHudRoot .spaceHudResourceIcon { width: 24px; height: 24px; }
+  #spaceHudRoot .spaceHudResourceLabel { font-size: 9px; }
+  #spaceHudRoot .spaceHudResourceValue { font-size: 13px; }
+  #spaceHudRoot .spaceHudResourceDelta { font-size: 10px; }
+}
+@media (max-width: 1120px) {
+  .game-container .game-username { max-width: min(148px, calc(50% - 250px)); }
+  #spaceHudRoot .spaceHudResourceText { grid-template-columns: minmax(0,1fr); gap: 1px; line-height: 1.15; }
+  #spaceHudRoot .spaceHudResourceLabel { grid-column: 1; font-size: 8px; letter-spacing: .065em; }
+  #spaceHudRoot .spaceHudResourceValue { font-size: 12px; }
+}
+@media (max-height: 640px) {
+  #spaceHudRoot #spaceHudSidebar {
+    justify-content: flex-start;
+    overflow-y: auto;
+    scrollbar-width: none;
+    bottom: 70px;
+    top: 80px;
+    gap: 4px;
+  }
+  #spaceHudRoot .spaceHudSidebarBtn { height: 33px; width: 33px; }
+}
+@media (max-width: 980px) {
+  #spaceHudBottom { max-width: calc(100vw - 190px); }
+  #spaceHudTitle { font-size: 11px; }
+}
+@media (max-width: 760px) {
+  .game-container .game-username { display: none; }
+  .game-container .game-logout-rail { top: 80px; right: 8px; }
+  #spaceHudRoot:has(#spaceHudResources:empty) { --resource-height: 0px; }
+  #spaceHudRoot #spaceHudResources { width: 100%; padding-left: 0; }
+  #spaceHudRoot .spaceHudFactionFlag, #spaceHudRoot .spaceHudFactionFlag svg { height: 25px; width: 25px; }
+  #spaceHudRoot .spaceHudFactionFlag { top: var(--resource-height); z-index: 7; }
+  #spaceHudRoot #spaceHudClock {
+    top: var(--resource-height);
+    width: 148px;
+    min-height: 0;
+    height: 27px;
+    padding: 7px;
+  }
+  #spaceHudRoot .spaceHudClockLabel { display: none; }
+  #spaceHudRoot .spaceHudClockValue, #spaceHudRoot .spaceHudClockTime { grid-row: 1; font-size: 10px; }
+  #spaceHudRoot #spaceHudDarkMatter {
+    transform: none;
+    left: 0;
+    right: 148px;
+    min-width: 0;
+    gap: clamp(4px,1.3vw,8px);
+    height: 27px;
+    padding: 3px 5px 4px 34px;
+    border-radius: 0;
+  }
+  #spaceHudRoot #spaceHudNotifications { top: calc(var(--resource-height) + 32px); left: 52px; max-width: calc(100vw - 150px); }
+  #spaceHudRoot #spaceHudSidebar { top: calc(var(--resource-height) + 32px); bottom: 86px; overflow-y: auto; justify-content: flex-start; scrollbar-width: none; }
+  #spaceHudBottom { left: 10px; transform: none; max-width: calc(100vw - 113px); bottom: 9px; gap: 6px; justify-content: start; }
+  #spaceHudConnected { max-width: calc(100vw - 112px); }
+  #spaceHudTitle { max-width: calc(100vw - 191px); padding: 4px 8px; letter-spacing: .08em; }
+  #spaceHudRoot[data-layer="galaxy"] #spaceHudTitle { max-width: calc(100vw - 112px); }
+  #spaceHudRoot[data-layer="galaxy"] #spaceHudTitle::after { content: "Pinch to explore a star"; }
+}
+@media (max-width: 560px) {
+  #spaceHudRoot { --resource-height: 68px; }
+  #spaceHudRoot .spaceHudResourceItem { grid-template-columns: minmax(0,1fr); text-align: center; gap: 2px; padding-inline: 1px; }
+  #spaceHudRoot .spaceHudResourceLabel { font-size: clamp(8px,2.25vw,10px); }
+  #spaceHudRoot .spaceHudResourceDelta { font-size: clamp(9px,2.56vw,10.5px); letter-spacing: -.035em; }
+  #spaceHudRoot .spaceHudResourceIcon { justify-self: center; }
+  #spaceHudRoot .spaceHudDarkMatterLabel { display: none; }
+  .game-container .game-logout-rail { top: 100px; }
+}

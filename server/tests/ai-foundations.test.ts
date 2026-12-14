@@ -106,6 +106,27 @@ test("rejected replacement orders preserve the previous movement and reserved bu
   ]) { assert.equal(game.act(actor, action).ok, false); assert.equal(game.digest(), before); }
 });
 
+test("joining a new country publishes membership changes to existing viewers before the newcomer receives a snapshot", () => {
+  const checkpoint = fresh().exportCheckpoint();
+  const auth = createMemoryAuth(checkpoint.accounts);
+  const core = createGameCore(checkpoint.game, auth, { initialState: checkpoint.state, now: () => checkpoint.nowMs });
+  const attach = (id: number) => {
+    const events: Array<{ type: string }> = [];
+    const socket = Object.assign(new EventEmitter(), { readyState: 1, send: (value: string) => events.push(JSON.parse(value)) });
+    core.runtime.attachClient(socket as unknown as WebSocket,
+      { id, username: "test", accountType: "user", factionId: 0, createdAt: 0, updatedAt: 0 },
+      { mode: "faction", factionId: 0 });
+    return events;
+  };
+  const existing = attach(17);
+  existing.length = 0;
+  // Joining a newly claimed country triggers a visibility delta at attach time.
+  core.context.state.factions[0].name = "Former name";
+  const joining = attach(17);
+  assert.ok(existing.some(event => event.type === "update"));
+  assert.equal(joining.find(event => event.type === "snapshot" || event.type === "update")?.type, "snapshot");
+});
+
 test("WebSocket adapters correlate accepted and malformed commands and retain planet detail responses", () => {
   const checkpoint = fresh().exportCheckpoint();
   const core = createGameCore(checkpoint.game, createMemoryAuth(checkpoint.accounts), { initialState: checkpoint.state, now: () => checkpoint.nowMs });
