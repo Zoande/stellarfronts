@@ -897,11 +897,16 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
       clearWarMaps(observation.value);
     }
     const absent: string[] = [];
-    // Remove a discrete ghost only when a live source scans its last-known
-    // location with a band capable of detecting that entity's existence.
+    // A former owner knows a ship has left its own complete roster even
+    // if it lost the local sensors with it. Other countries must rescan
+    // the last location before forgetting a contact. Retain base history.
     for (const [entityKey, stored] of Object.entries(preserveObservations ? {} : store.entities)) {
       if (!["fleet", "ship", "starbase"].includes(stored.kind)) continue;
       if (evaluation.fieldSources.get(entityKey)?.get("existence")?.size) continue;
+      if (stored.kind !== "starbase" && stored.fields.ownerId?.value === faction.id) {
+        absent.push(entityKey);
+        continue;
+      }
       const fleetId = stored.fields.fleetId?.value;
       const fleet = typeof fleetId === "string" ? store.entities[intelEntityKey("fleet", fleetId)] : undefined;
       const starId = Number(stored.fields.starId?.value ?? stored.fields.currentStarId?.value ?? fleet?.fields.currentStarId?.value);

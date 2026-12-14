@@ -6,7 +6,7 @@ import { createAiObservation, createPlannerObservation, type PlannerObservation 
 import { createActiveEpisode, decideActive } from "../game/active";
 import { createPassiveEpisode, decidePassive } from "../game/passive";
 import { createCaretakerEpisode, decideCaretaker } from "../game/caretaker";
-import { getIntelEntityView, withIntelViewAssembly, refreshIntelligence, useLaboratoryIntelRoots } from "../game/intelligence";
+import { getCurrentStarIds, getKnownDiscreteEntityViews, grantOneShotIntelReport, getIntelEntityView, withIntelViewAssembly, refreshIntelligence, useLaboratoryIntelRoots } from "../game/intelligence";
 
 test("scoped views preserve full observations and compact observations preserve decisions", () => {
   const checkpoint = createHeadlessGame({ worldSeed: 19, initialWorld: { starCount: 12, factionCount: 3 } }).exportCheckpoint();
@@ -95,5 +95,31 @@ test("the laboratory can omit nested tooltips without changing any player-visibl
     for (const { id } of lab.state.factions) {
       assert.deepEqual(createPlannerObservation(lab, id), createPlannerObservation(full, id));
     }
+  }
+});
+
+test("an isolated destroyed fleet leaves its owner's roster without revealing the loss to a foreign observer", () => {
+  const { state } = createHeadlessGame({ worldSeed: 11, initialWorld: { starCount: 48, factionCount: 2 } }).exportCheckpoint();
+  refreshIntelligence(state);
+  const known = new Set([...getCurrentStarIds(state, 0), ...getCurrentStarIds(state, 1)]);
+  const remote = state.stars.find((star) => !known.has(star.id))!;
+  const fleet = state.fleets.find((f) => f.ownerId === 0)!;
+  const ship = state.ships.find((s) => s.fleetId === fleet.id)!;
+  fleet.currentStarId = remote.id;
+  refreshIntelligence(state);
+  const sees = (id: number, kind: "fleet" | "ship", key: string) =>
+    getKnownDiscreteEntityViews(state, id, kind).some((entry) => entry.id === key);
+  for (const [kind, key] of [["fleet", fleet.id], ["ship", ship.id]] as const) {
+    assert.ok(sees(0, kind, key));
+    assert.ok(grantOneShotIntelReport(state, 1, kind, key));
+    assert.ok(sees(1, kind, key));
+  }
+  state.fleets = state.fleets.filter((f) => f.id !== fleet.id);
+  state.ships = state.ships.filter((s) => s.fleetId !== fleet.id);
+  refreshIntelligence(state);
+  for (const [kind, key] of [["fleet", fleet.id], ["ship", ship.id]] as const) {
+    assert.equal(sees(0, kind, key), false);
+    assert.ok(sees(1, kind, key));
+    assert.equal(getIntelEntityView(state, 1, kind, key)?.fields.existence.status, "stale");
   }
 });
