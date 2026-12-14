@@ -36,3 +36,8 @@ See [benchmarks and recovery instructions](benchmarks/m1/). All durations includ
 | 340b62e | Dormant worlds and market flow reuse | 40.1 | byte identical |
 | 227cec9 | Reuse unchanged intelligence disclosures | 26.1 | byte identical |
 | 150b264 | Typed player-visible planner subset | 22.4 | byte identical |
+| 8aa7804 | Tactical profiles, local targets, idle MIA | 21.8 | byte identical |
+
+This is a 2.2× improvement on this opening, including fixed setup and recording. A single opening does not predict a 600-year campaign. For example, at the end of this run a missing fleet kept combat busy in a peaceful galaxy. The median time for that specific combat-day fixture fell from 45.0 to 0.53 ms. The full opening spent little time in this state. Production-cadence battles still use the same substeps.
+
+The component benchmark reads the M0 final checkpoint. Run `npm run balance:bench -- --rounds 8 --checkpoint ../m0-opening/final.checkpoint.json --out ../components.json`. All-faction planning input construction in the last benchmark took 52.3 ms vs 127.4 ms for the full compact diagnostic views. The planner tests compare every exposed value, episode state and controller orders after contact and loss of visibility. Keep these full diagnostic views for forensics.
