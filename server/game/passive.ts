@@ -1,3 +1,4 @@
+import { chooseSettlement, settlementChoices, frontierScore } from "./active-expansion";
 import { countPlanetShipyards, DISTRICT_COSTS, RESOURCE_KINDS, PLANET_DEFENSE_BUILDING_DEFINITIONS, getBuildingCost, getBuildingUpgradeCost, getPlanetBuildingKind, getPlanetBuildingLevel, getEffectivePlanetDistrictLimits, getQueuedDistrictCount } from "../../src/data/Economy";
 import { ARMY_TYPE_DEFINITIONS } from "../../src/data/Armies";
 import type { ResourceCounts } from "../../src/data/Economy";
@@ -189,7 +190,7 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
   if (pending.length >= 2) return;
   const ownShips = observation.fleets.ships.filter((ship) => ship.ownerId === observation.factionId && ship.hull > 0);
   const owners = new Map(observation.snapshot.starOwnership);
-  const knownColony = observation.planets.planets.some((entry) => !entry.planetState.isHabited && entry.colonizationEligibility?.eligible && owners.get(entry.starId) === observation.factionId);
+  const knownColony = active ? settlementChoices(observation).length > 0 : observation.planets.planets.some((entry) => !entry.planetState.isHabited && entry.colonizationEligibility?.eligible && owners.get(entry.starId) === observation.factionId);
   const supportKind = !ownShips.some((ship) => ship.shipKind === "constructionShip") && !pending.some((ship) => ship.shipKind === "constructionShip") ? "constructionShip"
     : knownColony && !ownShips.some((ship) => ship.shipKind === "colonizationShip") && !pending.some((ship) => ship.shipKind === "colonizationShip") ? "colonizationShip"
     : active && !ownShips.some((ship) => ship.shipKind === "scienceShip") && !pending.some((ship) => ship.shipKind === "scienceShip") ? "scienceShip" : null;
@@ -262,11 +263,18 @@ export function decidePassive(observation: PlannerObservation, episode: PassiveE
   const chooseOutpost = () => {
     const owners = new Map(observation.snapshot.starOwnership);
     const busy = new Set(decisions.flatMap(({ action }) => action.type === "repairFleet" ? [action.constructionFleetId] : action.type === "moveFleet" ? [action.fleetId] : []));
-    return candidates.expansion.find((action) => action.type === "buildStarbase" && !!action.fleetId && !busy.has(action.fleetId)
+    const frontier = candidates.expansion.filter((action): action is Extract<GameAction, { type: "buildStarbase" }> => action.type === "buildStarbase" && !!action.fleetId && !busy.has(action.fleetId)
       && !episode.repairOrders?.[action.fleetId] && affordableWithReserve(observation, action, active)
       && observation.snapshot.hyperlanes.some(([a, b]) => a === action.targetStarId && owners.get(b) === observation.factionId || b === action.targetStarId && owners.get(a) === observation.factionId)
       && !observation.fleets.fleets.some((fleet) => fleet.ownerId === observation.factionId && fleet.orderType === "build" && fleet.targetStarId === action.targetStarId));
+    if (active) frontier.sort((a, b) => frontierScore(observation, b.targetStarId) - frontierScore(observation, a.targetStarId));
+    return frontier[0];
   };
+  if (active && !atWar && candidates.colonization.length && year + 1e-9 >= episode.nextColonyYear) {
+    const busy = new Set(decisions.flatMap(({ action }) => "fleetId" in action && action.fleetId ? [action.fleetId] : []));
+    const colony = chooseSettlement(observation, candidates.colonization, busy);
+    if (colony) return [...decisions, { action: colony }];
+  }
   if (active && hasPeaceExpansionGoal(observation) && year + 1e-9 >= episode.nextOutpostYear) {
     const outpost = chooseOutpost();
     if (outpost) return [...decisions, { action: outpost }];
@@ -282,7 +290,7 @@ export function decidePassive(observation: PlannerObservation, episode: PassiveE
   }
   if (atWar) return decisions;
   const owners = new Map(observation.snapshot.starOwnership);
-  if (year + 1e-9 >= episode.nextColonyYear) {
+  if (!active && year + 1e-9 >= episode.nextColonyYear) {
     const colony = candidates.colonization.find((action) => action.type === "colonizePlanet"
       && owners.get(observation.planets.planets.find((entry) => entry.planetState.id === action.planetId)?.starId ?? -1) === observation.factionId);
     if (colony) return [...decisions, { action: colony }];

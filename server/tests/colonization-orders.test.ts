@@ -135,7 +135,8 @@ test("colonization orders travel, found authoritatively, cancel, and fail safely
   assert.equal(routed.fleet.movementPlan?.destinationPlanetId, targetPlanet.id);
   assert.ok(receipt.reinforcements[routed.shipId]);
   arrive(routed.fleet);
-  assert.deepEqual(receipt.reinforcements, { other: assignment });
+  assert.deepEqual(Object.keys(receipt.reinforcements), ["other"]);
+  assert.deepEqual(receipt.reinforcements.other, assignment);
   assert.equal(receipt.fleets[0].ships.length, 0);
   const founded = ctx.state.planetStates[targetStateIndex];
   assert.equal(founded.isHabited, true);
