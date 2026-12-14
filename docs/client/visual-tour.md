@@ -86,6 +86,12 @@ in a match moves with its ship as the formation turns.
 
 ## Cross the rings
 
+[Watch the crossing over Nereid](showcase/ring-flight.mp4) · 8 seconds · 720p · 3.3 MiB
+
+In this WebGPU capture, the camera descends through a gap in Nereid’s ice.
+Watch the far arc disappear behind the clouds as the near arc passes overhead.
+The recording uses 30 fixed steps per second.
+
 | [Sunrise over Halcyon](http://localhost:5173/observatory?tab=planets&item=Gaseous&view=Rings) | [Nereid’s ice](http://localhost:5173/observatory?tab=planets&item=Methane&view=Rings) |
 | --- | --- |
 | ![An amber sun above the dusty rings and bright limb of a gas giant](showcase/ring-sunrise.webp) | ![Faceted ice against the blue storm clouds of a methane world](showcase/ring-ice.webp) |
