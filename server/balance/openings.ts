@@ -28,6 +28,7 @@ export function openingSeats(seed: number, starCount: number, factionCount: numb
       stability: home.economy.stability, net, stocks: economy.stockpiles,
       firstDepletionMonths: Number.isFinite(runway) ? runway : null,
       exits: state.adjacency[homeStarId].length, rivalJumps: Number.isFinite(Math.min(...rivals)) ? Math.min(...rivals) : null,
+      reachableStars: distance.size,
       nearbySites: candidates.filter((h) => h >= 50).length, bestNearby: Math.max(0, ...candidates),
     };
   });
@@ -42,7 +43,9 @@ export function openingStats(rows: OpeningSeat[]) {
     }])),
     shortBeforeMorning: rows.filter((r) => r.firstDepletionMonths !== null && r.firstDepletionMonths < 45).length,
     overCapacity: rows.filter((r) => r.population > r.capacity).length,
-    disconnected: rows.filter((r) => r.rivalJumps === null).length,
+    disconnected: rows.filter((r) => r.reachableStars !== r.actualStars).length,
+    noReachableRival: rows.filter((r) => r.rivalJumps === null).length,
+    closeRivals: rows.filter((r) => r.rivalJumps !== null && r.rivalJumps < 3).length,
     noNearbySites: rows.filter((r) => !r.nearbySites).length,
     localSites: spread(rows.map((r) => r.nearbySites)),
     support: spread(rows.map((r) => r.capacity)),

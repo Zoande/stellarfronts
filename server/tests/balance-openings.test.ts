@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { spaceHomeSystems } from "../../src/data/Factions";
+import { buildHyperlaneAdjacency, buildHyperlanePairs } from "../../src/data/Hyperlanes";
+import { computeJumpDistances } from "../game/pure-helpers";
 import { createHeadlessGame } from "../game/headless-game";
 import { openingSeats, openingStats } from "../balance/openings";
 
@@ -28,6 +30,27 @@ test("loading legacy homes restores the original native species even after a cap
   assert.equal(result.homeSpeciesId, native);
   assert.equal(result.ownerId, 1);
   assert.equal(result.speciesPopulations[0].speciesId, native);
+});
+
+test("the stranded capital on galaxy 123 and all other star systems are mutually reachable", () => {
+  const rows = openingSeats(123, 80, 6);
+  assert.ok(rows.every((r) => r.reachableStars === r.actualStars));
+  assert.equal(openingStats(rows).disconnected, 0);
+});
+
+test("isolated star clusters are joined deterministically without duplicates or exceeding three lanes", () => {
+  const stars = createHeadlessGame({ worldSeed: 100, initialWorld: { starCount: 24, factionCount: 2 } })
+    .diagnosticState().stars.map((star, i) => ({ ...star, x: (Math.floor(i / 4) - 3) * 500 + i % 2, z: (i % 4) >> 1 }));
+  const shape = { spiralArms: 1, armSpread: 0, spiralTightness: 0, innerRadiusFraction: 0, outerRadiusFraction: 1 };
+  for (let seed = 0; seed < 24; seed++) {
+    const lanes = buildHyperlanePairs(stars, 1000, 1000, shape, seed);
+    assert.deepEqual(lanes, buildHyperlanePairs(stars, 1000, 1000, shape, seed));
+    assert.ok(lanes.every(([a, b]) => a < b));
+    assert.equal(new Set(lanes.map(String)).size, lanes.length);
+    const graph = buildHyperlaneAdjacency(lanes, stars.length);
+    assert.ok(graph.every((neighbors) => neighbors.length >= 2 && neighbors.length <= 3));
+    assert.equal(computeJumpDistances(graph, 0, stars.length).size, stars.length);
+  }
 });
 
 test("starting regions are preserved when safe and dense maps still place every seat exactly once", () => {
