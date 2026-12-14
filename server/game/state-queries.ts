@@ -1,3 +1,4 @@
+import { getActiveTreatyPartnersForArticle, MIGRATION_PACT_ARTICLE_ID } from "../../src/data/Diplomacy";
 import { createEmptyResourceCounts, getEffectivePlanetDistrictLimits, RESOURCE_KINDS } from "../../src/data/Economy";
 import type { FactionEconomyState, PlanetModifier, PlanetState, ResourceCounts, ResourceKind, PlanetEconomySpeciesContext } from "../../src/data/Economy";
 import { createInitialGovernmentState, getGovernmentPositionDefinition, getSelectedGovernmentLawOptions } from "../../src/data/Government";
@@ -553,6 +554,18 @@ export function getEmpireSpeciesIds(nextState: GameState, factionId: number): Sp
   const foundingSpeciesId = nextState.factions.find((faction) => faction.id === factionId)?.foundingSpeciesId;
   if (foundingSpeciesId && ids.size === 0) ids.add(foundingSpeciesId);
   return Array.from(ids).sort((a, b) => a.localeCompare(b));
+}
+
+/** Founding species are identified by diplomacy. Residents alone would
+ * make first contact migration impossible under default internal rights.
+ * No foreign census, minor species, or foreign rights are exposed here. */
+export function getManageableSpeciesIds(state: GameState, factionId: number): SpeciesId[] {
+  const ids = new Set(getEmpireSpeciesIds(state, factionId));
+  for (const partner of getActiveTreatyPartnersForArticle(state.diplomacy, factionId, MIGRATION_PACT_ARTICLE_ID)) {
+    const species = state.factions.find((faction) => faction.id === partner)?.foundingSpeciesId;
+    if (species) ids.add(species);
+  }
+  return [...ids].sort((a, b) => a.localeCompare(b));
 }
 
 export function getPlanetState(ctx: RuntimeContext, planetId: string): PlanetState | null {

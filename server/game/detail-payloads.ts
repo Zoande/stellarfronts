@@ -50,7 +50,7 @@ import { getIntelEntityView, getKnownDiscreteEntityViews, getKnownStarIds, getPe
 import { createVisibleState, createVisibleStars, createRevision } from "./snapshot";
 import {
   getSpeciesLawSelections,
-  getEmpireSpeciesIds,
+  getManageableSpeciesIds,
   getSpeciesRightsForFaction,
   getFactionGovernment,
   getPlanetConfig,
@@ -533,7 +533,7 @@ export function createEligiblePeaceTransferSystems(
 export function visibleSpeciesAndRights(ctx: RuntimeContext, playerFactionId: number | null): Pick<SocietyDetailPayload, "species" | "rights"> {
   const speciesIds = playerFactionId === null
     ? ctx.state.species.map((species) => species.id)
-    : getEmpireSpeciesIds(ctx.state, playerFactionId);
+    : getManageableSpeciesIds(ctx.state, playerFactionId);
   const speciesIdSet = new Set(speciesIds);
   const species = ctx.state.species.filter((entry) => speciesIdSet.has(entry.id));
   const rights = playerFactionId === null

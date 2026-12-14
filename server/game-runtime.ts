@@ -170,7 +170,7 @@ import type {
 import { normalizeCombatStance, isDistrictKind, isValidSlotIndex } from "./game/validators";
 import { computeSpeedMultiplier } from "./game/clock";
 import { saveState, acquireOwnership, releaseOwnership } from "./game/persistence";
-import { computeShortageSeverity, getLeaderDayIndex, getSpeciesRightsForFaction, getPlanetSpeciesContext, getPlanetDistrictLimitsFromState, getFactionSpeciesRightsState, getFactionTechnology, getPlanetTechnologyModifiers, getSpeciesLawSelections, getEmpireSpeciesIds, getPlanetState, getPlanetConfig, canAccessStar, canAccessPlanet, validateCommandPerspective } from "./game/state-queries";
+import { computeShortageSeverity, getLeaderDayIndex, getSpeciesRightsForFaction, getPlanetSpeciesContext, getPlanetDistrictLimitsFromState, getFactionSpeciesRightsState, getFactionTechnology, getPlanetTechnologyModifiers, getSpeciesLawSelections, getManageableSpeciesIds, getPlanetState, getPlanetConfig, canAccessStar, canAccessPlanet, validateCommandPerspective } from "./game/state-queries";
 import { findShipDesign, findShipDesignById, getNewestActiveShipDesign } from "./game/ship-designs";
 import { calculateFactionResourceFlow, calculateTradeQuote, refreshFactionEconomyDeltas as applyFactionEconomyDeltas, recalculatePlanetEconomies as applyRecalculatePlanetEconomies, getMarketPlayerStats, recordMarketTransaction, recordMarketTradeVolume } from "./game/economy-market";
 import { refreshDiscovery as applyRefreshDiscovery } from "./game/visibility";
@@ -3028,8 +3028,8 @@ function handleSetSpeciesRights(
   if (factionId === null) return reject(reply, "Observer mode is read-only.");
   const species = ctx.state.species.find((candidate) => candidate.id === speciesId);
   if (!species) return reject(reply, "Species not found.");
-  if (!getEmpireSpeciesIds(ctx.state, factionId).includes(species.id)) {
-    return reject(reply, "That species does not live in your empire.");
+  if (!getManageableSpeciesIds(ctx.state, factionId).includes(species.id)) {
+    return reject(reply, "That species must live here or be the founding species of an active migration partner.");
   }
 
   let rightsState = ctx.state.speciesRights.find((candidate) => candidate.factionId === factionId);

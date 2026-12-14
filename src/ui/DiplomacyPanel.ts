@@ -302,7 +302,7 @@ export class DiplomacyPanel {
           <div class="diplomacyCardBody">
             <div class="diplomacyCardEyebrow">Migration Pact</div>
             <strong>${country.migrationPactActive ? "Active" : country.migrationPactSuspended ? "Suspended" : "None"}</strong>
-            <p>${country.migrationPactSuspended ? "Migration pact is suspended by war." : country.migrationPactActive ? "Civilian migration is strongly encouraged between both empires." : "No migration pact."}</p>
+            <p>${country.migrationPactSuspended ? "Migration pact is suspended by war." : country.migrationPactActive ? "Open Society to grant Free Migration. A species needs this right in both empires and room to work at its destination." : "No migration pact."}</p>
             <button type="button" data-diplomacy-tab="treaties" ${country.isSelf ? "disabled" : ""}>Treaty Desk</button>
           </div>
         </article>

@@ -99,7 +99,26 @@ function marketCapacity(view: PlannerObservation, episode: ActiveEpisode) {
   return (strategyOf(episode) === "diplomacy" ? 2 : 1) - links;
 }
 
+function freeMigrationAllowed(view: PlannerObservation): boolean {
+  return view.society.legalOptions.migration.some((option) => option.id === "free" && option.allowed);
+}
+
+/** Opt in only through a signed pact and the same rights UI as a player.
+ * Respect explicit restrictions and never change policy for an absent user. */
+export function migrationRightsOrder(view: PlannerObservation, episode: ActiveEpisode): GameAction | undefined {
+  if (episode.source === "afk" || !freeMigrationAllowed(view)) return;
+  const partners = view.diplomacy.countries.filter((country) => country.migrationPactActive && !country.atWar);
+  if (!partners.length) return;
+  const self = view.diplomacy.countries.find((country) => country.isSelf);
+  for (const party of [self, ...partners]) {
+    const speciesId = party?.faction.foundingSpeciesId;
+    if (!speciesId || view.society.rights?.rightsBySpeciesId[speciesId]?.migration !== "internalOnly") continue;
+    return { type: "setSpeciesRights", speciesId, rights: { migration: "free" } };
+  }
+}
+
 function migrationOpportunity(view: PlannerObservation) {
+  if (!freeMigrationAllowed(view)) return false;
   const own = view.planets.planets.filter(({ planetState: p }) => p.isHabited && p.ownerId === view.factionId);
   if (!own.length || own.some(({ planetState: p }) => p.economy.populationDecline.active)) return false;
   return own.some(({ planetState: p }) => p.economy.unemployedPopulation > 250_000_000 ||

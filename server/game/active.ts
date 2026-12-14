@@ -1,7 +1,7 @@
 import { scoutRoute } from "./active-scouting";
 import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
-import { rememberWarBorders, peaceAssessment, acceptsTreaty, commercialOffer } from "./active-diplomacy";
+import { rememberWarBorders, peaceAssessment, acceptsTreaty, commercialOffer, migrationRightsOrder } from "./active-diplomacy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { ServerFleet } from "../../src/game/GameProtocol";
 import { getPlanetBuildingKind, getUnlockedPlanetDefenseSlots } from "../../src/data/Economy";
@@ -243,7 +243,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   }
 
   if (!incoming && !decisions.some(({ action }) => action.type === "declareWar")) {
-    const offer = commercialOffer(observation, episode);
+    const offer = migrationRightsOrder(observation, episode) ?? commercialOffer(observation, episode);
     if (offer) decisions.push({ action: offer });
   }
 
