@@ -40,7 +40,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   const { factionId, snapshot, fleets, diplomacy } = observation;
   const year = snapshot.clock.year;
   const owners = new Map(snapshot.starOwnership);
-  const candidates = getAiCandidates(observation);
+  const candidates = getAiCandidates(observation, true);
   const opportunities = localWarOpportunities(observation);
   let decisions = decidePassive(observation, episode, true, candidates, false);
   const economy = snapshot.factionEconomies.find((entry) => entry.factionId === factionId);
@@ -68,7 +68,10 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   const armyGoal = groundAssessment(observation, allowWarDeclarations);
   const needsArmyCrew = armyGoal.requiredAttack > (armyGoal.mobileAttack + armyGoal.pendingAttack)
     * getArmyHabitabilityMultiplier(armyGoal.targets[0]?.habitability ?? 40);
-  const needsCrewTraining = !!economy && economy.crewStockpile < (diplomacy.countries.some((country) => country.atWar) || needsArmyCrew ? ARMY_TOTAL_CREW_DEMAND + 50_000 : 50_000);
+  const technologies = snapshot.technologies.find((row) => row.factionId === factionId)?.completedTechIds;
+  const navalReserve = technologies?.includes("battleship_hulls") ? 200_000 : technologies?.includes("cruiser_hulls") ? 100_000 : 50_000;
+  const needsCrewTraining = !!economy && economy.crewStockpile < navalReserve
+    + (diplomacy.countries.some((country) => country.atWar) || needsArmyCrew ? ARMY_TOTAL_CREW_DEMAND : 0);
   // Bootstrap the inputs that new empires lack. Without labs and trained crew,
   // selecting research and constructing a shipyard never leads to progress.
   if (!recovery && solvent && year >= episode.nextDevelopmentYear && !decisions.some(({ action }) => action.type === "marketTrade")) {

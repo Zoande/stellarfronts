@@ -83,7 +83,7 @@ export function activeAllocationAction(observation: PlannerObservation, episode:
  * Leave economic development to the forecast-based planner. */
 export function infrastructureProject(observation: PlannerObservation, episode: ActiveEpisode) {
   const projected = projectPlanningView(observation);
-  return decidePassive(projected, structuredClone(episode), true, getAiCandidates(projected), false)
+  return decidePassive(projected, structuredClone(episode), true, getAiCandidates(projected, true), false)
     .find(({ action }) => PROJECTS.has(action.type))?.action;
 }
 

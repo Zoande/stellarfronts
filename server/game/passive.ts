@@ -1,3 +1,4 @@
+import { navalBudget, rankNavalOrders } from "./active-navy";
 import { researchPriority } from "./active-policy";
 import { chooseSettlement, settlementChoices, frontierScore } from "./active-expansion";
 import { countPlanetShipyards, DISTRICT_COSTS, RESOURCE_KINDS, PLANET_DEFENSE_BUILDING_DEFINITIONS, getBuildingCost, getBuildingUpgradeCost, getPlanetBuildingKind, getPlanetBuildingLevel, getEffectivePlanetDistrictLimits, getQueuedDistrictCount } from "../../src/data/Economy";
@@ -206,14 +207,21 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
   for (const base of observation.fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base) && base.status === "online")) {
     recurring.energy += base.economy.production.energy; recurring.alloys += base.economy.production.alloys;
   }
-  for (const ship of [...ownShips, ...pending].filter((ship) => MILITARY_KINDS.has(ship.shipKind))) {
+  const inventory = [...ownShips, ...pending].filter((ship) => MILITARY_KINDS.has(ship.shipKind));
+  const statsByDesign = new Map<string, ReturnType<typeof calculateShipDesignStats>>();
+  for (const ship of inventory) {
     const design = observation.fleets.shipDesigns.find((design) => design.id === ship.designId && design.ownerId === observation.factionId);
     if (!design) return; // Unknown upkeep never licenses additional spending.
-    const upkeep = calculateShipDesignStats(design).upkeep;
+    const stats = statsByDesign.get(design.id) ?? calculateShipDesignStats(design);
+    statsByDesign.set(design.id, stats);
+    const upkeep = stats.upkeep;
     const multiplier = "fleetId" in ship ? observation.fleetUpkeepMultipliers[ship.fleetId] ?? observation.newShipUpkeepMultiplier : observation.newShipUpkeepMultiplier;
     military.energy += upkeep.energy * multiplier; military.alloys += upkeep.alloys * multiplier;
   }
-  for (const action of candidates.ships) {
+  const budget = active ? navalBudget(observation, episode as ActiveEpisode) : PASSIVE_MILITARY_UPKEEP_SHARE;
+  const choices = active && !supportKind
+    ? rankNavalOrders(observation, episode as ActiveEpisode, candidates.ships, inventory) : candidates.ships;
+  for (const action of choices) {
     if (action.type !== "buildStarbaseShip" && action.type !== "buildPlanetShip" || !affordableWithReserve(observation, action, active)) continue;
     if (supportKind ? action.shipKind !== supportKind : !MILITARY_KINDS.has(action.shipKind)) continue;
     const design = observation.fleets.shipDesigns.find((design) => design.id === action.designId)!;
@@ -224,7 +232,10 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
     if (RESOURCE_KINDS.some((resource) => stats.upkeep[resource] > 0 && (economy.monthlyDelta[resource] - extra[resource] < 0
       || economy.stockpiles[resource] - stats.cost[resource] < extra[resource] * 6))
       && !(active && hasTradeLiquidity(observation, extra, stats.cost))) continue;
-    if (!supportKind && (["energy", "alloys"] as const).some((resource) => military[resource] + stats.upkeep[resource] * upkeepMultiplier > recurring[resource] * (active ? 0.4 : PASSIVE_MILITARY_UPKEEP_SHARE))) continue;
+    if (!supportKind && (["energy", "alloys"] as const).some((resource) => military[resource] + stats.upkeep[resource] * upkeepMultiplier > recurring[resource] * budget)) continue;
+    // A platform stays at its yard. It must not be assigned to a mobile
+    // reinforcement group or count as a pending support vessel after completion.
+    if (action.shipKind === "defensePlatform") return { action };
     const target = !supportKind && observation.fleets.fleets.find((fleet) => fleet.ownerId === observation.factionId
       && !fleet.stationaryStarbaseId && !fleet.stationaryPlanetId && fleet.shipIds.some((id) => ownShips.some((ship) => ship.id === id && MILITARY_KINDS.has(ship.shipKind))));
     const fleetId = target ? target.id : `passive-${observation.factionId}-${supportKind ?? "reserve"}`;

@@ -41,7 +41,7 @@ export interface AiCandidates {
 }
 
 /** Advisory candidates, computed only from detached observations and public catalogs. */
-export function getAiCandidates(observation: PlannerObservation): AiCandidates {
+export function getAiCandidates(observation: PlannerObservation, includePlatforms = false): AiCandidates {
   const { factionId, snapshot, fleets, planets } = observation;
   const result: AiCandidates = { economy: [], research: [], repairs: [], movement: [], expansion: [], colonization: [], ships: [], infrastructure: [] };
   const economy = snapshot.factionEconomies.find((e) => e.factionId === factionId);
@@ -50,7 +50,7 @@ export function getAiCandidates(observation: PlannerObservation): AiCandidates {
   const unlocked = (ids: string[]) => ids.length === 0 || ids.some((id) => completed.has(id));
   const affordable = (cost: Partial<ResourceCounts>) => !!economy && RESOURCE_KINDS.every((r) => economy.stockpiles[r] >= (cost[r] ?? 0));
   const shipDesigns = fleets.shipDesigns.filter((design) => design.ownerId === factionId && design.status === "active"
-    && design.shipKind !== "armyShip" && design.shipKind !== "defensePlatform" && unlocked(getRequiredTechIdsForShipHull(design.shipKind))
+    && design.shipKind !== "armyShip" && (includePlatforms || design.shipKind !== "defensePlatform") && unlocked(getRequiredTechIdsForShipHull(design.shipKind))
     && [...design.weaponSectionModuleIds, ...design.defenseSectionModuleIds].every((id) => unlocked(getRequiredTechIdsForShipSection(id)))
     && [...design.weaponModuleIds, ...design.defenseModuleIds, ...design.utilityModuleIds].every((id) => unlocked(getRequiredTechIdsForShipModule(id))));
   for (const base of fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base) && base.status === "online")) {
