@@ -40,7 +40,7 @@ import type {
 } from "../../src/game/GameProtocol";
 import { buildSystemDetailPayload, createSystemDetailRevision } from "./system-view";
 import {
-  calculatePlayerMarketQuote,
+  marketQuoteBatch,
   getReadonlyMarketPlayerStats,
   getMarketPriceHistory,
   getMarketTrend,
@@ -336,8 +336,10 @@ export function createSystemDetailPayload(
 export function createMarketDetailPayload(ctx: RuntimeContext, perspective: GalaxyPerspective): MarketDetailPayload {
   const factionId = perspective.mode === "faction" ? perspective.factionId : null;
   const playerStats = getReadonlyMarketPlayerStats(ctx, factionId);
+  const quoteFor = marketQuoteBatch(ctx.state);
   const resources = factionId === null ? [] : MARKET_RESOURCE_KINDS.map<MarketResourceQuote>((resourceId) => {
-    const quote = calculatePlayerMarketQuote(resourceId, factionId, ctx.state);
+    const quote = quoteFor(resourceId, factionId);
+    const priceHistory = getMarketPriceHistory(ctx, factionId, resourceId);
     const pricing = quote.pricing;
     return {
       resourceId,
@@ -359,8 +361,8 @@ export function createMarketDetailPayload(ctx: RuntimeContext, perspective: Gala
       effectiveDemand: pricing.effectiveDemand,
       totalExportsEnergy: playerStats?.totalExportsEnergy ?? 0,
       totalImportsEnergy: playerStats?.totalImportsEnergy ?? 0,
-      priceHistory: getMarketPriceHistory(ctx, factionId, resourceId),
-      trend: getMarketTrend(ctx, factionId, resourceId, pricing.currentPrice),
+      priceHistory,
+      trend: getMarketTrend(ctx, factionId, resourceId, pricing.currentPrice, priceHistory),
     };
   });
 

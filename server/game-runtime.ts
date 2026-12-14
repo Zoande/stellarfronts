@@ -305,7 +305,7 @@ function createRuntimeId(prefix: string, parts: Array<string | number | undefine
 
 function recalculatePlanetEconomies(nextState = ctx.state): void {
   if (commandEffects && nextState === ctx.state) { commandEffects.recalculatePlanets = true; return; }
-  applyRecalculatePlanetEconomies(nextState);
+  applyRecalculatePlanetEconomies(nextState, true);
 }
 
 function refreshFactionEconomyDeltas(nextState = ctx.state): void {

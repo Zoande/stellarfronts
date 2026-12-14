@@ -57,6 +57,7 @@ import {
 } from "./state-queries";
 import {
   calculateFactionMonthlyDelta,
+  isDormantPlanet,
   calculateTradeQuote,
   getMarketPlayerStats,
   recordMarketTransaction,
@@ -77,7 +78,11 @@ function getPlanetDetailSignature(planetState: PlanetState): string {
 function queueChangedPlanetDetailRefreshes(ctx: RuntimeContext, previousSignatures: Map<string, string>): boolean {
   let changed = false;
   for (const planetState of ctx.state.planetStates) {
-    if (previousSignatures.get(planetState.id) === getPlanetDetailSignature(planetState)) continue;
+    // Keep an entry for planets that had a modifier at the start of this
+    // update, even if its expiry left an otherwise dormant planet.
+    const previous = previousSignatures.get(planetState.id);
+    if (previous === undefined && isDormantPlanet(planetState)) continue;
+    if (previous === getPlanetDetailSignature(planetState)) continue;
     ctx.queuePlanetDetailRefresh(planetState.id);
     changed = true;
   }
@@ -181,10 +186,11 @@ export function recruitPlanetCrew(ctx: RuntimeContext, factionId: number, elapse
 
 export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { economyChanged: boolean; technologiesChanged: boolean } {
   const previousPlanetSignatures = new Map(
-    ctx.state.planetStates.map((planetState) => [planetState.id, getPlanetDetailSignature(planetState)]),
+    ctx.state.planetStates.filter((planet) => !isDormantPlanet(planet)).map((planetState) => [planetState.id, getPlanetDetailSignature(planetState)]),
   );
   let expiredModifiers = false;
   ctx.state.planetStates = ctx.state.planetStates.map((planetState) => {
+    if (!planetState.modifiers?.length) return planetState;
     const result = removeExpiredPlanetModifiers(planetState, ctx.state.clock.year);
     expiredModifiers = expiredModifiers || result.changed;
     return result.state;

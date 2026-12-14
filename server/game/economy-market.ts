@@ -190,9 +190,16 @@ export function refreshFactionEconomyDeltas(nextState: GameState): void {
   }
 }
 
-export function recalculatePlanetEconomies(nextState: GameState): void {
+// Creation and restoration always normalize every world. During ordinary play
+// empty planets have no production and need no worker or building allocation.
+// A settlement enters the full path on the very tick it becomes inhabited.
+export function isDormantPlanet(planet: GameState["planetStates"][number]): boolean {
+  return !planet.isHabited && planet.ownerId === null && planet.population === 0 && !planet.modifiers.length;
+}
+
+export function recalculatePlanetEconomies(nextState: GameState, initialized = false): void {
   nextState.planetStates = nextState.planetStates.map((planetState) => (
-    recalculatePlanetStateEconomy(
+    initialized && isDormantPlanet(planetState) ? planetState : recalculatePlanetStateEconomy(
       planetState,
       getPlanetDistrictLimitsFromState(nextState, planetState),
       getPlanetTechnologyModifiers(nextState, planetState),
@@ -206,17 +213,29 @@ export function recalculatePlanetEconomies(nextState: GameState): void {
 // Market quotes
 // ---------------------------------------------------------------------------
 
+/** Scope to one synchronous read of the market. Orders can change supply
+ * between quotes, so never keep a flow cache across a command or tick. */
+export function marketQuoteBatch(state: GameState) {
+  const flows = new Map<number, FactionResourceFlow>();
+  return (resource: MarketResourceKind, factionId: number) => calculatePlayerMarketQuote(resource, factionId, state, flows);
+}
+
 export function calculatePlayerMarketQuote(
   resourceId: MarketResourceKind,
   factionId: number,
   nextState: GameState,
+  cache?: Map<number, FactionResourceFlow>,
 ): PlayerMarketQuote {
   const economy = nextState.factionEconomies.find((candidate) => candidate.factionId === factionId) ?? null;
   const marketMemberIds = getMarketBlocMemberIds(nextState, factionId);
   let monthlyProduction = 0;
   let monthlyUpkeep = 0;
   for (const memberId of marketMemberIds) {
-    const flows = calculateFactionResourceFlow(nextState, memberId);
+    let flows = cache?.get(memberId);
+    if (!flows) {
+      flows = calculateFactionResourceFlow(nextState, memberId);
+      cache?.set(memberId, flows);
+    }
     monthlyProduction += Math.max(0, flows.production[resourceId]);
     monthlyUpkeep += Math.max(0, flows.consumption[resourceId]);
   }
@@ -319,8 +338,8 @@ export function getMarketTrend(
   factionId: number,
   resourceId: MarketResourceKind,
   currentPrice: number,
+  history = getMarketPriceHistory(ctx, factionId, resourceId),
 ): MarketResourceQuote["trend"] {
-  const history = getMarketPriceHistory(ctx, factionId, resourceId);
   const previous = history.length >= 2 ? history[history.length - 2]?.price : history[0]?.price;
   if (!Number.isFinite(previous) || !previous) return "flat";
   const change = (currentPrice - previous) / Math.max(0.000001, previous);
@@ -330,9 +349,10 @@ export function getMarketTrend(
 }
 
 export function appendMarketPriceSnapshots(ctx: RuntimeContext, timestamp = ctx.state.clock.year): void {
+  const quoteFor = marketQuoteBatch(ctx.state);
   for (const faction of ctx.state.factions) {
     for (const resourceId of MARKET_RESOURCE_KINDS) {
-      const quote = calculatePlayerMarketQuote(resourceId, faction.id, ctx.state);
+      const quote = quoteFor(resourceId, faction.id);
       ctx.state.market.priceSnapshots.push({
         playerId: faction.id,
         resourceId,
