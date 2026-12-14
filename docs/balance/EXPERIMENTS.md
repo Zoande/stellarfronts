@@ -24,3 +24,12 @@ The five cases in `server/tests/research-progression.test.ts` failed before the 
 The mixed funding test positions a real research project half a passive share below the active completion threshold. The full catalog test uses a fixed synthetic rate of 10 per game hour to exercise auto-selection and caps. This verifies completion, not campaign pacing.
 
 [Corrected starting line](benchmarks/m0/findings.md) at `f0ee685`. The same opening command with a new output directory ran 110 steps in 48.3 seconds (including setup and recording), 133 accepted orders and no rejections. Six starting technologies per country. The [full archive](benchmarks/m0/opening.tar.gz) includes the command stream, exact starting and ending checkpoints and state digests. All 497 server tests passed.
+
+## M1 matched openings
+
+See [benchmarks and recovery instructions](benchmarks/m1/). All durations include setup and logging unless specified. Each run uses 422 systems, 15 active countries, war declarations enabled, adaptive steps, seed 42, 30 game days.
+
+| Revision | Change | Seconds | Orders and final checkpoint vs M0 |
+| --- | --- | ---: | --- |
+| f0ee685 | M0 reference | 48.3 | reference |
+| 4fb836b | Shared spatial indexes | 44.0 | byte identical |
