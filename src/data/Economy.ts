@@ -3126,28 +3126,34 @@ export function applyPopulationDeltaToSpecies(
       : [];
   }
 
-  const targetTotal = Math.max(0, total + delta);
-  const growthWeights = delta > 0
-    ? populations.map((entry) => entry.population * getContextEffects(speciesContext, entry.speciesId).growthMultiplier)
-    : populations.map((entry) => entry.population);
-  const totalWeight = growthWeights.reduce((sum, weight) => sum + Math.max(0, weight), 0);
-  let runningTotal = 0;
-  const next = populations.map((entry, index) => {
-    const weight = totalWeight > 0 ? Math.max(0, growthWeights[index]) / totalWeight : entry.population / total;
-    const population = Math.max(0, Math.round(targetTotal * weight));
-    runningTotal += population;
-    return { speciesId: entry.speciesId, population };
+  const change = Math.max(-total, Math.round(delta));
+  if (populations.length === 1) return total + change > 0
+    ? [{ speciesId: populations[0].speciesId, population: total + change }] : [];
+
+  // Growth traits weight births only. Reweighting the whole population on
+  // every growth tick would convert existing residents into another species.
+  const weights = populations.map((entry) => entry.population * (change > 0
+    ? Math.max(0, getContextEffects(speciesContext, entry.speciesId).growthMultiplier) : 1));
+  const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
+  const direction = Math.sign(change);
+  let remainder = Math.abs(change);
+  const shares = populations.map(({ speciesId, population }, index) => {
+    const fraction = weightSum > 0 ? weights[index] / weightSum : population / total;
+    const exact = Math.abs(change) * fraction;
+    const whole = Math.floor(exact);
+    remainder -= whole;
+    return { speciesId, population: population + direction * whole, fraction: exact - whole };
   });
-
-  let remainder = targetTotal - runningTotal;
-  for (let i = 0; remainder !== 0 && i < next.length; i++) {
-    const step = remainder > 0 ? 1 : -1;
-    if (step < 0 && next[i].population <= 0) continue;
-    next[i].population += step;
-    remainder -= step;
+  // Largest remainders preserve the integer census and avoid a permanent
+  // rounding advantage for whichever species happens to be listed first.
+  if (remainder > 0) {
+    for (const entry of [...shares].sort((a, b) => b.fraction - a.fraction || a.speciesId.localeCompare(b.speciesId))) {
+      if (direction < 0 && entry.population === 0) continue;
+      entry.population += direction;
+      if (--remainder === 0) break;
+    }
   }
-
-  return next.filter((entry) => entry.population > 0);
+  return shares.filter((entry) => entry.population > 0).map(({ speciesId, population }) => ({ speciesId, population }));
 }
 
 function createConstructionId(prefix: string, parts: Array<string | number | undefined>): string {

@@ -12,10 +12,12 @@ import {
   calculatePopulationQuality,
   calculateWeeklyNaturalGrowthRate,
 } from "../../src/data/Population";
+import type { SpeciesState } from "../../src/data/Species";
 import type { PopGroup } from "../../src/data/Economy";
 import {
   createPlanetStateFromSeed,
   applyPopulationGrowth,
+  applyPopulationDeltaToSpecies,
   applyPopulationGrowthFraction,
   calculatePlanetCapacity,
   createPlanetBuildingState,
@@ -513,5 +515,36 @@ test("migration diagnostics count every person who actually moves, including pre
     });
     assert.ok(moved > 0);
     assert.equal(moved, ctx.state.planetStates[1].populationMigration.inbound);
+  }
+});
+
+test("growth traits divide births without changing the species of existing residents", () => {
+  const species: SpeciesState[] = [
+    { id: "rapid", name: "Rapid", archetypeId: "humanoid", traitIds: ["rapidBreeders"], originFactionId: 0 },
+    { id: "slow", name: "Slow", archetypeId: "humanoid", traitIds: ["slowBreeders"], originFactionId: 1 },
+  ];
+  const initial = species.map((s) => ({ speciesId: s.id, population: 5e9 }));
+  const births = applyPopulationDeltaToSpecies(initial, 200_000, { species });
+  assert.equal(births[0].population, 5e9 + 110_000);
+  assert.equal(births[1].population, 5e9 + 90_000);
+  const mixed = [{ speciesId: "rapid", population: 1e6 }, { speciesId: "slow", population: 10e9 }];
+  let current = mixed;
+  for (let week = 0; week < 500; week++) {
+    const next = applyPopulationDeltaToSpecies(current, 2_500_001, { species });
+    assert.ok(next.every((entry, i) => entry.population >= current[i].population));
+    current = next;
+  }
+  assert.equal(sumSpeciesPopulation(current), 10e9 + 1e6 + 500 * 2_500_001);
+  assert.ok(current[0].population < 1_200_000);
+  assert.ok(current[1].population > 11e9);
+});
+
+test("integer redistributions conserve totals across input ordering, small deltas, and population loss", () => {
+  const groups = [9, 7, 7, 5, 2, 1].map((population, i) => ({ speciesId: String(i), population }));
+  for (let delta = -35; delta <= 35; delta++) {
+    const result = applyPopulationDeltaToSpecies(groups, delta);
+    assert.deepEqual(result, applyPopulationDeltaToSpecies([...groups].reverse(), delta).reverse());
+    assert.equal(sumSpeciesPopulation(result), Math.max(0, 31 + delta));
+    for (const entry of result) assert.ok((entry.population - groups[Number(entry.speciesId)].population) * delta >= 0);
   }
 });
