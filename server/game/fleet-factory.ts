@@ -13,7 +13,7 @@ import { createEmptyResourceCounts, RESOURCE_KINDS } from "../../src/data/Econom
 import type { ResourceCounts } from "../../src/data/Economy";
 import { STARBASE_LEVEL_DEFINITIONS } from "../../src/data/Starbase";
 import type { StarbaseShipKind } from "../../src/data/Starbase";
-import { getFleetTacticalRadius } from "../../src/game/tacticalFormation";
+import { BASE_FLEET_COMMAND, getFleetTacticalRadius } from "../../src/game/tacticalFormation";
 import type {
   FleetCombatSettings,
   FleetRetreatDestination,
@@ -182,7 +182,7 @@ export function createFleet(
     battleSnapshot: null,
     repairOrder: null,
     commandUsed: 0,
-    commandCapacity: 20,
+    commandCapacity: BASE_FLEET_COMMAND,
     commandAccuracyMultiplier: 1,
     commandCooldownMultiplier: 1,
     commandCoordinationMultiplier: 1,

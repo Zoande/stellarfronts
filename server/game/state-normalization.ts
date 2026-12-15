@@ -62,7 +62,7 @@ import type {
   ServerStarbase,
   ShipTransitPhase,
 } from "../../src/game/GameProtocol";
-import { getFleetTacticalRadius } from "../../src/game/tacticalFormation";
+import { BASE_FLEET_COMMAND, getFleetTacticalRadius } from "../../src/game/tacticalFormation";
 import { isFleetFormation, normalizeCombatStance } from "./validators";
 import { systemCenterPosition, scaleResourceCounts } from "./pure-helpers";
 import {
@@ -356,7 +356,7 @@ export function normalizeFleet(
       }
       : null,
     commandUsed: Math.max(0, Number(fleet.commandUsed) || 0),
-    commandCapacity: Math.max(1, Number(fleet.commandCapacity) || 20),
+    commandCapacity: Math.max(1, Number(fleet.commandCapacity) || BASE_FLEET_COMMAND),
     commandAccuracyMultiplier: Math.max(0.6, Math.min(1, Number(fleet.commandAccuracyMultiplier) || 1)),
     commandCooldownMultiplier: Math.max(1, Math.min(1.5, Number(fleet.commandCooldownMultiplier) || 1)),
     commandCoordinationMultiplier: Math.max(0.5, Math.min(1, Number(fleet.commandCoordinationMultiplier) || 1)),

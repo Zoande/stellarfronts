@@ -49,3 +49,16 @@ test("destroyers approaching from afar finish a duel within the tactical trial",
   const battle = runBattle(template, { attack: "destroyer", guard: "destroyer", guards: 1, ships: 1, entry: 62 }, 3);
   assert.ok(battle.hours < 24 * 75 && (battle.attackers === 0 || battle.guards === 0));
 });
+
+test("the grouped trial preserves every ship while keeping both sides in command", () => {
+  const setup = { ...raid, attack: "battleship", ships: 5, guard: "cruiser", guards: 7, wings: true } as const;
+  for (const wings of [false, true]) {
+    const ctx = battleContext(template, { ...setup, wings });
+    const { ships, fleets } = ctx.state;
+    buildContinuousCombatActors(ctx, new Map(ships.map(s => [s.id, s])));
+    assert.equal(ships.length, 12);
+    assert.equal(fleets.length, wings ? 5 : 2);
+    assert.equal(fleets.every(f => f.commandUsed !== undefined && f.commandCapacity !== undefined && f.commandUsed <= f.commandCapacity), wings);
+    assert.equal(new Set(fleets.flatMap(f => f.shipIds)).size, 12);
+  }
+});

@@ -37,7 +37,7 @@ import {
   REAL_MS_PER_GAME_DAY,
 } from "../../src/game/GameTime";
 import { DARK_MATTER_FLEET_SPEED_MULTIPLIER } from "../../src/game/DarkMatter";
-import { getFleetTacticalRadius, hashTacticalId } from "../../src/game/tacticalFormation";
+import { BASE_FLEET_COMMAND, getShipCommandCost, getFleetTacticalRadius, hashTacticalId } from "../../src/game/tacticalFormation";
 import type {
   FleetFormation,
   FleetMovementPlan,
@@ -1341,10 +1341,9 @@ export function ensureFleetBattleSnapshot(ctx: RuntimeContext, fleet: GameFleet,
 export function getFleetCommandProfile(ctx: RuntimeContext, fleet: GameFleet, shipsById: Map<string, GameShip>): {
   used: number; capacity: number; accuracyMultiplier: number; cooldownMultiplier: number; coordinationMultiplier: number;
 } {
-  const commandCost = (kind: GameShip["shipKind"]): number => kind === "defensePlatform" ? 0 : kind === "battleship" ? 8 : kind === "cruiser" ? 4 : kind === "destroyer" ? 2 : 1;
-  const used = getFleetLivingShips(fleet, shipsById).reduce((sum, ship) => sum + commandCost(ship.shipKind), 0);
+  const used = getFleetLivingShips(fleet, shipsById).reduce((sum, ship) => sum + getShipCommandCost(ship.shipKind), 0);
   const commander = ctx.state.leaders.find((leader) => leader.assignment?.kind === "fleet" && leader.assignment.targetId === fleet.id && leader.status === "recruited");
-  const capacity = 20 + 2 * Math.max(0, commander?.level ?? 0);
+  const capacity = BASE_FLEET_COMMAND + 2 * Math.max(0, commander?.level ?? 0);
   return { used, capacity, ...getCommanderOverageMultipliers(used, capacity) };
 }
 

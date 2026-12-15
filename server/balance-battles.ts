@@ -11,10 +11,10 @@ import { STARBASE_LEVEL_ORDER, type StarbaseLevel } from "../src/data/Starbase";
 const { values } = parseArgs({ options: {
   out: { type: "string" }, suite: { type: "string", default: "opening" },
   samples: { type: "string", default: "8" }, start: { type: "string", default: "1" },
-  full: { type: "boolean" }, help: { type: "boolean" },
+  wings: { type: "boolean" }, full: { type: "boolean" }, help: { type: "boolean" },
 } });
 if (values.help) {
-  console.log("balance:battles --out new-directory [--suite opening|line|late|duels] [--samples 8] [--start 1] [--full]");
+  console.log("balance:battles --out new-directory [--suite opening|line|late|duels] [--samples 8] [--start 1] [--wings] [--full]");
   process.exit(0);
 }
 const { out, suite } = values;
@@ -23,7 +23,7 @@ if (!out || !Number.isSafeInteger(samples) || samples < 1 || !Number.isSafeInteg
     !Number.isSafeInteger(start + samples) || start + samples > 2 ** 32) throw new Error("Provide an output directory and valid trial range.");
 const setups: Omit<BattleSetup, "entry">[] = [];
 function line(station: StarbaseLevel | undefined, guard: TrialHull, guards: number, attack: MobileHull, counts: number[]) {
-  for (const ships of counts) setups.push({ station, guard, guards, attack, ships });
+  for (const ships of counts) setups.push({ wings: !!values.wings, station, guard, guards, attack, ships });
 }
 if (suite === "opening") {
   for (const [guard, guards] of [["defensePlatform", 0], ["defensePlatform", 2], ["corvette", 4], ["destroyer", 2]] as const) {
@@ -59,7 +59,7 @@ mkdirSync(dirname(out), { recursive: true });
 mkdirSync(out, { recursive: false });
 const source = sourceArchive(out);
 const template = battleTemplate();
-const meta = { source, runtime: process.version, suite, start, samples, laboratory: !values.full,
+const meta = { source, runtime: process.version, suite, start, samples, wings: !!values.wings, laboratory: !values.full,
   hulls: Object.fromEntries([...mobileHulls, "defensePlatform" as const].map((h) => [h, hullValue(h)])),
   stations: Object.fromEntries(STARBASE_LEVEL_ORDER.map((level) => [level, stationValue(level)])) };
 atomicWrite(out + "/settings.json", json(meta));

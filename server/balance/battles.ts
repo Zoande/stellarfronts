@@ -7,6 +7,7 @@ import { calculateShipDesignStats, createDefaultShipDesign } from "../../src/dat
 import { OUTPOST_CONSTRUCTION_COST, STARBASE_LEVEL_DEFINITIONS as bases, STARBASE_LEVEL_ORDER,
   calculateStarbaseEconomy, type StarbaseLevel } from "../../src/data/Starbase";
 import { getSystemStarbaseOrbitPosition, getSystemStarbasePosition } from "../../src/data/SystemCoordinates";
+import { BASE_FLEET_COMMAND, getShipCommandCost } from "../../src/game/tacticalFormation";
 import { materialValue } from "./settlements";
 
 export const mobileHulls = ["corvette", "destroyer", "cruiser", "battleship"] as const;
@@ -20,6 +21,8 @@ export interface BattleSetup {
   guards: number;
   /** Distance from station centre. Negative means approach from the far side. */
   entry: number;
+  /** Split each force into groups within its unled command limit. */
+  wings?: boolean;
 }
 
 export function hullValue(kind: TrialHull) {
@@ -79,16 +82,25 @@ export function battleContext(template: GameCheckpoint, setup: BattleSetup) {
   for (const owner of [0, 1]) {
     const kind = owner ? guard : attack, count = owner ? guards : ships;
     if (!count) continue;
-    const id = "trial-" + owner;
     const design = resolveShipDesign(state.shipDesigns, owner, kind);
-    const roster = Array.from({ length: count }, () => createShipFromDesign(ctx, owner, id, design));
-    state.ships.push(...roster);
-    const fleet = createFleet(ctx, owner, starId, roster.map((s) => s.id), id);
-    fleet.systemPosition = owner ? getSystemStarbaseOrbitPosition(center) : { ...center, x: center.x + entry };
-    fleet.combatSettings.engagementRule = "engageSystem";
-    fleet.combatSettings.retreatPreset = "fightOn";
-    if (kind === "defensePlatform") fleet.stationaryStarbaseId = state.starbases[0].id;
-    state.fleets.push(fleet);
+    const command = getShipCommandCost(kind);
+    const capacity = setup.wings && command > 0 ? Math.floor(BASE_FLEET_COMMAND / command) : count;
+    const groups = Math.ceil(count / capacity);
+    for (let group = 0; group < groups; group++) {
+      const id = "trial-" + owner + (group ? "." + group : "");
+      const size = Math.min(capacity, count - group * capacity);
+      const roster = Array.from({ length: size }, () => createShipFromDesign(ctx, owner, id, design));
+      state.ships.push(...roster);
+      const fleet = createFleet(ctx, owner, starId, roster.map((s) => s.id), id);
+      // Line abreast, centred on the same route as the single stack.
+      const offset = (group - (groups - 1) / 2) * 7;
+      const origin = owner ? getSystemStarbaseOrbitPosition(center) : { ...center, x: center.x + entry };
+      fleet.systemPosition = { ...origin, z: origin.z + offset };
+      fleet.combatSettings.engagementRule = "engageSystem";
+      fleet.combatSettings.retreatPreset = "fightOn";
+      if (kind === "defensePlatform") fleet.stationaryStarbaseId = state.starbases[0].id;
+      state.fleets.push(fleet);
+    }
   }
   ctx.syncFleetMembership();
   ctx.refreshDiscovery();
@@ -102,8 +114,8 @@ export function runBattle(template: GameCheckpoint, setup: BattleSetup, seed: nu
   const station = s.starbases[0];
   const winner = result.survivingOwners.length === 1 ? result.survivingOwners[0] : null;
   return { seed, winner, captured: station?.ownerId === 0,
-    attackers: s.ships.filter((m) => m.fleetId === "trial-0").length,
-    guards: s.ships.filter((m) => m.fleetId === "trial-1" && m.ownerId === 1).length,
+    attackers: s.ships.filter((m) => m.fleetId.startsWith("trial-0")).length,
+    guards: s.ships.filter((m) => m.fleetId.startsWith("trial-1") && m.ownerId === 1).length,
     hull: station?.hull ?? null, hours: result.elapsedHours, resolved: result.projectilesResolved,
     stream: s.determinism?.streams.combat };
 }
