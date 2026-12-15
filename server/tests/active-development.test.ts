@@ -93,6 +93,26 @@ test("cost funding covers intervening daily drains and cannot loop on one-unit p
   assert.deepEqual(financeDevelopment(view, project), project);
 });
 
+test("one sale funds two inputs that still cover the project after nine hours offline", () => {
+  const { view, economy, entry } = fixture();
+  const project = { type: "buildDistrict", planetId: entry.planetState.id, districtKind: "city" } as const;
+  const stock = economy.stockpiles;
+  Object.assign(economy.monthlyDelta, { minerals: -13, goods: -4, energy: -8 });
+  Object.assign(stock, { energy: 500, food: 300, goods: 90, minerals: 400, alloys: 26000 });
+  for (const side of ["sell", "buy", "buy"]) {
+    const order = financeDevelopment(view, project);
+    assert.ok(order?.type === "marketTrade" && order.tradeType === side);
+    if (side === "sell") assert.equal(order.resourceId, "alloys");
+    const direction = order.tradeType === "buy" ? 1 : -1;
+    stock.energy -= direction * marketCost(view, order.resourceId, order.amount, order.tradeType);
+    stock[order.resourceId] += direction * order.amount;
+    assert.ok(stock.energy >= 0 && stock[order.resourceId] >= 0);
+    for (const r of ["minerals", "goods", "energy"] as const) stock[r] += economy.monthlyDelta[r] / 30;
+  }
+  for (const r of ["minerals", "goods", "energy"] as const) stock[r] += economy.monthlyDelta[r] * 45;
+  assert.deepEqual(financeDevelopment(view, project), project);
+});
+
 test("an emergency farm can break the shortage cycle before storing six months of food", () => {
   const { view, economy, entry } = fixture();
   const project = { type: "buildDistrict", planetId: entry.planetState.id, districtKind: "agriculture" } as const;

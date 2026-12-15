@@ -21,6 +21,9 @@ const buffer: ResourceCounts = { food: 25, energy: 45, minerals: 65, goods: 10, 
 // A night offline lasts 40–50 game months. Use a little more than one visit
 // of growth, with a much shorter horizon for immediate cash constraints.
 const HORIZON = 36;
+// The longest regular gap is 9 real hours, or 45 months. A purchase can
+// consume the last order of a visit, before the project itself is placed.
+const PROCUREMENT_MONTHS = 46;
 const REVIEW_DAYS = 30;
 const PLAN_DAYS = 1800;
 const same = (a: GameAction | undefined, b: GameAction) => a && JSON.stringify(a) === JSON.stringify(b);
@@ -186,21 +189,29 @@ export function financeDevelopment(view: PlannerObservation, project?: GameActio
   // First fund the construction bill. In the absence of an investable plan
   // buy a bridge to the next visit, with food taking priority over industry.
   const shortage = (r: typeof goods[number]) => Math.max(0, floors[r] - stock[r] - income[r] * HORIZON);
-  const missing = MARKET_RESOURCE_KINDS.filter((r) => project ? cost[r] && need(r) > 0 : income[r] < 0 && shortage(r) > 0)
+  const inputs = MARKET_RESOURCE_KINDS.filter((r) => project ? cost[r] && need(r) > 0 : income[r] < 0 && shortage(r) > 0)
     .sort((a, b) => (a === "food" ? -1 : b === "food" ? 1 :
-      stock[a] / Math.max(1, -income[a]) - stock[b] / Math.max(1, -income[b])))[0];
-  // Further orders happen on later game days. Round up with one month of
-  // draw so that the next decision can actually commission the project.
+      stock[a] / Math.max(1, -income[a]) - stock[b] / Math.max(1, -income[b])));
+  const missing = inputs[0];
+  const orderSize = (r: typeof inputs[number]) => Math.ceil(project
+    ? need(r) + Math.max(0, -income[r]) * PROCUREMENT_MONTHS : shortage(r));
   const minimum = missing ? Math.ceil(project ? need(missing) : shortage(missing)) : 0;
-  const wanted = missing && project ? Math.ceil(minimum + Math.max(0, -income[missing])) : minimum;
+  const wanted = missing ? orderSize(missing) : 0;
   const energyTarget = project ? target.energy : Math.max(target.energy, floors.energy - income.energy * HORIZON);
   const budget = stock.energy - energyTarget;
   const amount = missing ? affordableImport(view, missing, budget, wanted) : 0;
-  if (missing && amount > 0 && (amount >= wanted || project && amount >= minimum + Math.ceil(Math.max(0, -income[missing]) / 10)
+  // Price the entire bill before liquidating inventory. Alternating a sale
+  // and a tiny purchase per ingredient can consume the whole visit without
+  // ever getting all the inputs into the warehouse at the same time.
+  const bill = project ? inputs.reduce((sum, r) => sum + marketCost(view, r, orderSize(r)), 0)
+    : missing ? marketCost(view, missing, wanted) : 0;
+  const lastPurchase = project && inputs.length === 1 && missing
+    && amount >= minimum + Math.ceil(Math.max(0, -income[missing]));
+  if (missing && amount > 0 && (bill <= budget || lastPurchase
     || amount >= Math.max(50, -income[missing] * 4) && !project)) {
     return { type: "marketTrade", resourceId: missing, tradeType: "buy", amount };
   }
-  const shortfall = Math.max(0, (missing ? marketCost(view, missing, wanted) : 0) - budget);
+  const shortfall = Math.max(0, bill - budget);
   if (shortfall < 1) return;
   const atWar = view.diplomacy.countries.some((country) => country.atWar);
   const sales = MARKET_RESOURCE_KINDS.filter((r) => r !== missing).map((r) => {
@@ -210,12 +221,12 @@ export function financeDevelopment(view: PlannerObservation, project?: GameActio
   }).filter((s) => s.max >= 50 && s.profit > 0).sort((a, b) => b.profit - a.profit);
   const sale = sales[0];
   if (sale) {
-    // Limit liquidation to enough for the purchase and one month's margin.
-    const desired = shortfall + Math.max(100, -income.energy);
+    // Leave enough energy to carry the materials through an overnight gap.
+    const desired = shortfall + Math.max(100, -income.energy * (project ? PROCUREMENT_MONTHS : 1));
     const amount = exportAmount(view, sale.r, sale.max, desired);
     if (amount > 0) return { type: "marketTrade", resourceId: sale.r, tradeType: "sell", amount };
   }
-  if (missing && !project && amount >= Math.max(25, -income[missing] / 2)) {
+  if (missing && amount >= (project ? minimum + Math.ceil(Math.max(0, -income[missing]) / 10) : Math.max(25, -income[missing] / 2))) {
     return { type: "marketTrade", resourceId: missing, tradeType: "buy", amount };
   }
 }
