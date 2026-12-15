@@ -5,6 +5,10 @@ import { createGameCore } from "../game-runtime";
 import { fireSituationThresholds, processEventTimeouts } from "../game/leaders-events";
 import { SHORTAGE_SITUATION_ID, situationInstanceId } from "../../src/data/Situations";
 import { SHORTAGE_CRISIS_EVENT_ID } from "../../src/data/Events";
+import { RECONSTRUCTION_ID, RECONSTRUCTION_YEARS } from "../../src/data/Reconstruction";
+import { deriveIndicators } from "../../src/data/Notifications";
+import { advanceReconstruction, coverOperatingLosses, reconstruction } from "../game/reconstruction";
+import { gameYearToHourIndex } from "../../src/game/GameTime";
 import { SHORTAGE_PROGRESS_RISE_PER_DAY } from "../game/constants";
 import { calculateFactionResourceFlow } from "../game/economy-market";
 import { computeShortageSeverity } from "../game/state-queries";
@@ -45,7 +49,7 @@ test("one declaration resolves all outstanding deficits of this empire only", ()
   assert.ok(result.ok, result.message);
   assert.equal(core.executeGameCommand(actor, order).ok, false);
   assert.equal(own().length, 0);
-  assert.deepEqual(state.situations.map((s) => s.factionId), [1]);
+  assert.deepEqual(state.situations.filter((s) => s.defId === SHORTAGE_SITUATION_ID).map((s) => s.factionId), [1]);
   assert.ok(state.events.some((event) => event.factionId === 1 && event.defId === SHORTAGE_CRISIS_EVENT_ID));
   situation(0, "energy");
   assert.equal(own().length, 1, "a separate failure still counts");
@@ -63,6 +67,8 @@ test("a legacy save with duplicate timeouts only loses ships once and retains no
   const before = ships();
   assert.ok(before >= 3);
   const event = own()[0];
+  // Old saves persist the original effects instead of looking them up.
+  event.choices = [{ id: "declare", label: "Legacy", effects: [{ type: "disbandShipsFraction", fraction: 0.7 }] }];
   event.expiresAtYear = state.clock.year;
   state.events.push({ ...event, id: "another-shortage" });
   assert.equal(processEventTimeouts(ctx), true);
@@ -73,6 +79,45 @@ test("a legacy save with duplicate timeouts only loses ships once and retains no
     assert.deepEqual(fleet.shipIds, state.ships.filter((s) => s.fleetId === fleet.id).map((s) => s.id));
   }
   assert.equal(processEventTimeouts(ctx), false);
+});
+
+test("reconstruction preserves support vessels, funds basic districts and never adds to a full store", () => {
+  const { ctx, state, own } = failure();
+  const econ = state.factionEconomies.find((row) => row.factionId === 0)!;
+  Object.assign(econ.stockpiles, { food: 5000, minerals: 0, energy: 0, goods: 0, alloys: 5 });
+  const ship = state.ships.find((s) => s.ownerId === 0)!;
+  const kinds = ["constructionShip", "scienceShip", "colonizationShip", "armyShip", "defensePlatform", "destroyer", "cruiser", "battleship"] as const;
+  for (const kind of kinds) state.ships.push({ ...structuredClone(ship), id: "test-" + kind, shipKind: kind });
+  const military = () => state.ships.filter((s) => s.ownerId === 0 && ["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"].includes(s.shipKind)).length;
+  const expected = Math.ceil(military() / 2);
+  own()[0].expiresAtYear = state.clock.year;
+  processEventTimeouts(ctx);
+  for (const kind of kinds.slice(0, 4)) assert.ok(state.ships.some((s) => s.id === "test-" + kind));
+  assert.equal(military(), expected);
+  assert.deepEqual(econ.stockpiles, { food: 5000, minerals: 2450, energy: 1150, goods: 100, alloys: 5, research: 0 });
+  const plan = reconstruction(state, 0)!;
+  const indicators = deriveIndicators({ situations: [plan], events: [], economy: econ });
+  assert.ok(indicators.some((i) => i.refId === plan.id && i.tooltip.includes("18h")));
+  assert.equal(reconstruction(state, 1), undefined);
+});
+
+test("operating aid prorates the last hour, allows surpluses and leaves alloy costs intact", () => {
+  const { ctx, state, own } = failure();
+  own()[0].expiresAtYear = state.clock.year;
+  processEventTimeouts(ctx);
+  const plan = reconstruction(state, 0)!;
+  const end = gameYearToHourIndex(state.clock.year + RECONSTRUCTION_YEARS);
+  const loss = () => ({ food: -100, energy: -20, minerals: 45, goods: -14, alloys: -12, research: 0 });
+  const covered = loss(), partial = loss(), after = loss();
+  coverOperatingLosses(plan, covered, end - 2, end);
+  coverOperatingLosses(plan, partial, end - 1, end + 1);
+  coverOperatingLosses(plan, after, end, end + 2);
+  assert.deepEqual(covered, { ...loss(), food: 0, energy: 0, goods: 0 });
+  assert.deepEqual(partial, { ...loss(), food: -50, energy: -10, goods: -7 });
+  assert.deepEqual(after, loss());
+  state.clock.year += RECONSTRUCTION_YEARS + 0.5;
+  assert.equal(advanceReconstruction(state, plan, 360), 180);
+  assert.ok(!state.situations.some((s) => s.defId === RECONSTRUCTION_ID));
 });
 
 test("the normal server tick passes a monthly deficit and monthly consumption in the same units", () => {

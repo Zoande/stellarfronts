@@ -216,6 +216,8 @@ import {
 import { systemCenterPosition, gameDaysToYears } from "./game/pure-helpers";
 import { expireFactionModifiers, fireSituationThresholds, processRandomEvents, resolveActiveEvent, processEventTimeouts } from "./game/leaders-events";
 import { removeShipsFromRoster } from "./game/ship-roster";
+import { advanceReconstruction, reconstruction } from "./game/reconstruction";
+import { RELIEF_RESOURCES } from "../src/data/Reconstruction";
 import {
   processPopulationPeriods,
 } from "./game/population";
@@ -2443,8 +2445,14 @@ function processSituations(elapsedGameDays: number): boolean {
     const factionId = faction.id;
     const flows = calculateFactionResourceFlow(ctx.state, factionId);
     const economy = ctx.state.factionEconomies.find((e) => e.factionId === factionId);
+    const plan = reconstruction(ctx.state, factionId);
+    const previousProgress = plan?.progress;
+    const covered = plan ? advanceReconstruction(ctx.state, plan, elapsedGameDays) : 0;
+    if (plan && (plan.progress !== previousProgress || !ctx.state.situations.includes(plan))) changed = true;
 
     for (const resource of SHORTAGE_SITUATION_RESOURCES) {
+      const exposedDays = elapsedGameDays - (covered && RELIEF_RESOURCES.some((r) => r === resource) ? covered : 0);
+      if (exposedDays < 1e-8) continue;
       const stockpile = economy?.stockpiles[resource] ?? 0;
       const production = flows.production[resource] ?? 0;
       const consumption = flows.consumption[resource] ?? 0;
@@ -2458,7 +2466,7 @@ function processSituations(elapsedGameDays: number): boolean {
       const existing = ctx.state.situations.find((candidate) => candidate.id === instanceId);
 
       if (severity > 0) {
-        const delta = SHORTAGE_PROGRESS_RISE_PER_DAY * elapsedGameDays * severity;
+        const delta = SHORTAGE_PROGRESS_RISE_PER_DAY * exposedDays * severity;
         if (existing) {
           const previous = existing.progress;
           existing.progress = Math.min(100, existing.progress + delta);

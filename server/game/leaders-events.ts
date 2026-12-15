@@ -5,7 +5,8 @@ import type { LeaderClass, LeaderState } from "../../src/data/Leaders";
 import type { GameEffect } from "../../src/data/GameEffects";
 import { getEventDefinition, LEADER_OFFER_EVENT_ID, LOST_IN_TRANSIT_EVENT_ID, SHORTAGE_CRISIS_EVENT_ID } from "../../src/data/Events";
 import type { ActiveEvent } from "../../src/data/Events";
-import { getSituationDefinition, SHORTAGE_SITUATION_ID } from "../../src/data/Situations";
+import { getSituationDefinition, SHORTAGE_SITUATION_ID, situationInstanceId } from "../../src/data/Situations";
+import { RECONSTRUCTION_ID } from "../../src/data/Reconstruction";
 import type { ActiveSituation } from "../../src/data/Situations";
 import {
   LOST_IN_TRANSIT_CHANCE_PER_DAY,
@@ -148,13 +149,20 @@ export function applyGameEffects(ctx: RuntimeContext, factionId: number, effects
       case "addResource": {
         const economy = ctx.state.factionEconomies.find((e) => e.factionId === factionId) ?? null;
         if (economy) {
-          economy.stockpiles[effect.resource] = Math.max(0, (economy.stockpiles[effect.resource] ?? 0) + effect.amount);
+          const current = economy.stockpiles[effect.resource] ?? 0;
+          economy.stockpiles[effect.resource] = effect.minimum ? Math.max(current, effect.amount) : Math.max(0, current + effect.amount);
           ctx.hasDirtyState = true;
         }
         break;
       }
       case "factionModifier":
         addFactionModifierState(ctx, factionId, effect.id, effect.label, effect.modifiers, effect.durationDays ?? null);
+        if (effect.id === RECONSTRUCTION_ID) {
+          const id = situationInstanceId(effect.id, factionId);
+          ctx.state.situations = ctx.state.situations.filter((s) => s.id !== id);
+          ctx.state.situations.push({ id, defId: effect.id, factionId, startedAtYear: ctx.state.clock.year,
+            progress: 0, lastThreshold: 0 });
+        }
         break;
       case "clearFactionModifier":
         ctx.state.factionModifiers = ctx.state.factionModifiers.filter((entry) => !(entry.factionId === factionId && entry.id === effect.id));
@@ -182,7 +190,8 @@ export function applyGameEffects(ctx: RuntimeContext, factionId: number, effects
         // Notifications are derived client-side from situations/events; nothing to persist.
         break;
       case "disbandShipsFraction": {
-        const factionShips = ctx.state.ships.filter((s) => s.ownerId === factionId);
+        const factionShips = ctx.state.ships.filter((s) => s.ownerId === factionId && (!effect.combatOnly ||
+          ["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"].includes(s.shipKind)));
         const toDisband = Math.floor(factionShips.length * effect.fraction);
         if (toDisband > 0) {
           const shuffled = [...factionShips];

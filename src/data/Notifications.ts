@@ -4,6 +4,7 @@ import type { ActiveEvent, EventCategory } from "./Events";
 import type { IndicatorSeverity } from "./GameEffects";
 import type { ActiveSituation } from "./Situations";
 import { getSituationDefinition } from "./Situations";
+import { RECONSTRUCTION_ID, RELIEF_RESOURCES, reconstructionTimeLabel } from "./Reconstruction";
 import type { MarketTradeAlert } from "./Market";
 import { gameHourToRealMinute } from "../game/ResourceRate";
 
@@ -77,7 +78,9 @@ export function deriveIndicators(input: {
       icon: def?.icon ?? "!",
       severity: situation.progress >= 100 ? "crisis" : def?.severity ?? "warn",
       label: title,
-      tooltip: `${title} — ${Math.round(situation.progress)}%`,
+      tooltip: situation.defId === RECONSTRUCTION_ID
+        ? `${title} · ${reconstructionTimeLabel(situation.progress)}`
+        : `${title} — ${Math.round(situation.progress)}%`,
       progress: situation.progress,
       refId: situation.id,
     });
@@ -93,14 +96,17 @@ export function deriveIndicators(input: {
       const delta = economy.monthlyDelta[resource] ?? 0;
       const stock = economy.stockpiles[resource] ?? 0;
       const alreadyShortage = input.situations.some((s) => s.subject === resource);
-      if (delta < 0 && stock > 0 && !alreadyShortage) {
+      const covered = RELIEF_RESOURCES.some((r) => r === resource) && input.situations.some((s) => s.defId === RECONSTRUCTION_ID);
+      if (delta < 0 && (stock > 0 || covered) && !alreadyShortage) {
         indicators.push({
           id: `alert:deficit:${resource}`,
           kind: "alert",
           icon: "▼",
           severity: "info",
           label: `${RESOURCE_LABELS[resource]} deficit`,
-          tooltip: `${RESOURCE_LABELS[resource]} income is negative; stockpile is being drawn down.`,
+          tooltip: covered
+            ? `Reconstruction covers the ${RESOURCE_LABELS[resource].toLowerCase()} operating deficit temporarily. Restore production before it ends.`
+            : `${RESOURCE_LABELS[resource]} income is negative and draws on the stockpile.`,
         });
       }
     }

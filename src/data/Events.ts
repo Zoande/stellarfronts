@@ -1,4 +1,5 @@
 import type { GameEffect } from "./GameEffects";
+import { RECONSTRUCTION_DAYS, RECONSTRUCTION_ID } from "./Reconstruction";
 
 export type EventCategory =
   | "economic"
@@ -97,7 +98,7 @@ export const EVENT_DEFINITIONS: Record<string, EventDefinition> = {
     id: SHORTAGE_CRISIS_EVENT_ID,
     category: "crisis",
     title: "Economic Bankruptcy",
-    body: "The chronic {resource} shortage has brought the empire to its knees. Creditors foreclose, supply chains collapse, and unrest sweeps the worlds. The government must declare bankruptcy: emergency reserves are distributed empire-wide, but 70% of the standing fleet will be decommissioned to fund the relief effort. The economy will eventually recover — but you are vulnerable now.",
+    body: "The {resource} shortage has forced a restructuring. Half of our warships and defensive platforms will be retired. Civilian ships and transports remain in service. Emergency supplies cover operating deficits in food, minerals, energy and goods for 18 hours at normal speed. Use the reserves to rebuild mines, farms and generators. Research jobs produce 25% less during reconstruction.",
     weight: 0,
     timeoutDays: 30,
     defaultChoiceId: "declare",
@@ -105,23 +106,23 @@ export const EVENT_DEFINITIONS: Record<string, EventDefinition> = {
       {
         id: "declare",
         label: "Declare Bankruptcy",
-        tooltip: "Receive emergency reserves, reset all current shortage meters and decommission 70% of the fleet. Ongoing deficits will build up again.",
+        tooltip: "Reset shortages and top up rebuilding supplies. Construction, trades and alloy costs still use your own resources.",
         effects: [
-          { type: "addResource", resource: "food", amount: 320 },
-          { type: "addResource", resource: "minerals", amount: 320 },
-          { type: "addResource", resource: "energy", amount: 320 },
-          { type: "addResource", resource: "goods", amount: 200 },
-          { type: "addResource", resource: "alloys", amount: 160 },
-          { type: "disbandShipsFraction", fraction: 0.7 },
+          // Enough for two mines, a farm and a generator even with no
+          // inventory. A solvent stockpile receives no windfall.
+          { type: "addResource", resource: "food", amount: 150, minimum: true },
+          { type: "addResource", resource: "minerals", amount: 2450, minimum: true },
+          { type: "addResource", resource: "energy", amount: 1150, minimum: true },
+          { type: "addResource", resource: "goods", amount: 100, minimum: true },
+          { type: "disbandShipsFraction", fraction: 0.5, combatOnly: true },
           {
             type: "factionModifier",
-            id: "bankruptcy_fallout",
-            label: "Bankruptcy Fallout",
+            id: RECONSTRUCTION_ID,
+            label: "Economic Reconstruction",
             modifiers: [
-              { id: "bkr_stability", label: "Bankruptcy Fallout", source: "effect:bankruptcy_fallout", target: "stability", operation: "add", value: -20 },
-              { id: "bkr_happiness", label: "Bankruptcy Fallout", source: "effect:bankruptcy_fallout", target: "happiness", operation: "add", value: -15 },
+              { id: "reconstruction_research", label: "Economic Reconstruction", source: "effect:" + RECONSTRUCTION_ID, target: "jobOutput:researcher:research", operation: "multiply", value: -0.25 },
             ],
-            durationDays: 180,
+            durationDays: RECONSTRUCTION_DAYS,
           },
           { type: "clearContextSituation" },
         ],

@@ -31,6 +31,7 @@ import {
 } from "../../src/data/Starbase";
 import type { StarbaseShipKind, StarbaseShipQueueItem } from "../../src/data/Starbase";
 import { registerCaretakerShipCompletion } from "./caretaker";
+import { coverOperatingLosses, reconstruction } from "./reconstruction";
 import { NEBULA_DEFINITIONS, buildNebulaByStarId } from "../../src/data/Nebula";
 import { applyPlanetStatesToStars } from "../../src/data/StarMap";
 import { getSystemStarbaseOrbitPosition } from "../../src/data/SystemCoordinates";
@@ -231,6 +232,8 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number, tra
       elapsedHours / GAME_HOURS_PER_MONTH,
     );
     resourceGain.research = 0;
+    const relief = reconstruction(ctx.state, economy.factionId);
+    if (relief) coverOperatingLosses(relief, resourceGain, processedHour, targetHour);
     economy.stockpiles = addResourceCounts(
       economy.stockpiles,
       resourceGain,

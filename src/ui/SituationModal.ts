@@ -1,5 +1,6 @@
 import type { ActiveSituation } from "../data/Situations";
 import { getSituationDefinition, SHORTAGE_SITUATION_ID } from "../data/Situations";
+import { RECONSTRUCTION_ID, reconstructionTimeLabel } from "../data/Reconstruction";
 import { RESOURCE_KINDS, RESOURCE_LABELS } from "../data/Economy";
 import type { ResourceKind } from "../data/Economy";
 import {
@@ -309,7 +310,7 @@ export class SituationModal {
     if (situation.progress < 100) {
       const crisis = document.createElement("div");
       crisis.className = "sfSituationCrisis";
-      crisis.innerHTML = "<strong>At 100%:</strong> a shortage crisis event fires, forcing a hard decision with lasting effects.";
+      crisis.innerHTML = "<strong>At 100%</strong> the empire faces bankruptcy. Rebuilding aid comes at the cost of military ships.";
       body.appendChild(crisis);
     }
 
@@ -330,7 +331,9 @@ export class SituationModal {
     const progress = Math.round(situation.progress);
     const max = Number(this.parts.meterValue.dataset.max ?? "100");
     this.parts.meterFill.style.width = `${Math.max(0, Math.min(100, (progress / max) * 100))}%`;
-    this.parts.meterValue.textContent = `${progress} / ${max}`;
+    this.parts.meterValue.textContent = situation.defId === RECONSTRUCTION_ID
+      ? reconstructionTimeLabel(situation.progress)
+      : `${progress} / ${max}`;
 
     const tier = getShortageTier(situation.progress);
     if (this.parts.tierBadge) this.parts.tierBadge.textContent = tier.label;
