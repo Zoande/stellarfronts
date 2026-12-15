@@ -15,7 +15,7 @@ import {
   weaponCanFireAtDistance,
   weaponCanFireAtRange,
 } from "../game/combat";
-import type { WeaponMountDefinition } from "../../src/data/Starbase";
+import { STARBASE_LEVEL_DEFINITIONS, type WeaponMountDefinition } from "../../src/data/Starbase";
 import { createSeededRandom } from "../game/combat-simulator";
 import { calculateShipDesignStats, createDefaultShipDesign, getShipModuleDefinition } from "../../src/data/ShipDesigns";
 import { computeWeaponSustainedOutput } from "../../src/game/combatPower";
@@ -268,4 +268,14 @@ test("specialized layer counters stay in the forty-to-sixty percent effectivenes
   assert.equal(rail.armorDamageMultiplier! >= 0.85, true);
   assert.equal(laser.shieldDamageMultiplier! >= 0.85, true);
   assert.equal(plasma.shieldDamageMultiplier! >= 0.85, true);
+});
+
+test("stations can respond to a distant or overlapping fleet with a fraction of their usual output", () => {
+  for (const { combat } of Object.values(STARBASE_LEVEL_DEFINITIONS)) {
+    const firing = (range: number) => combat.weaponMounts.filter(w => weaponCanFireAtDistance(w, range)).length;
+    assert.equal(firing(20), combat.weaponMounts.length);
+    assert.ok(firing(0) > 0 && firing(0) < firing(20));
+    assert.equal(firing(64), Math.round(firing(20) / 3));
+    assert.equal(firing(65), 0);
+  }
 });

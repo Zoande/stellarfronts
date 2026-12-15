@@ -62,3 +62,13 @@ test("the grouped trial preserves every ship while keeping both sides in command
     assert.equal(new Set(fleets.flatMap(f => f.shipIds)).size, 12);
   }
 });
+
+test("an early raid risks damage at either approach, with platforms adding protection", () => {
+  for (const entry of [-62, -38, 38, 62]) {
+    const small = runBattle(template, { ...raid, ships: 3, entry }, 1303);
+    assert.ok(small.attackers < 3, "a bare outpost can respond");
+    const larger = runBattle(template, { ...raid, ships: 8, entry }, 1303);
+    const protectedBase = runBattle(template, { ...raid, ships: 8, guards: 2, entry }, 1303);
+    assert.ok(larger.captured && protectedBase.attackers < larger.attackers);
+  }
+});
