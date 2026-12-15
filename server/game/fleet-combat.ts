@@ -1892,10 +1892,16 @@ export function updateFleetCombatMovement(
     destination = positionAtEffectiveRangeFromTarget(actor, target, FLEET_EVADE_DISTANCE);
   } else if (target && fleet.combatStance !== "holdPosition" && fleet.combatStance !== "passive") {
     const effectiveDistance = effectiveActorDistance(actor, target);
-    const desired = desiredEffectiveRangeForFleet(fleet);
-    if ((fleet.combatSettings.doctrine ?? fleet.combatSettings.behavior) === "artillery" && effectiveDistance < desired * 0.75) {
-      destination = positionAtEffectiveRangeFromTarget(actor, target, desired);
-    } else if (effectiveDistance < fleet.minWeaponRange || effectiveDistance > fleet.maxWeaponRange * 0.92) {
+    const preferred = desiredEffectiveRangeForFleet(fleet);
+    const doctrine = fleet.combatSettings.doctrine ?? fleet.combatSettings.behavior;
+    // The longest-ranged component is often only a small fraction of a
+    // fleet's firepower. Close to the output-weighted band. Leave a broad
+    // window so ships in that band do not constantly reverse course.
+    const inner = Math.max(fleet.minWeaponRange, preferred * (doctrine === "artillery" ? 0.75 : 0.4));
+    const outer = Math.min(fleet.maxWeaponRange, Math.max(inner + 1, preferred));
+    if (outer > 0 && (effectiveDistance < inner || effectiveDistance > outer)) {
+      // Aim just inside the window, clear of rounding and arrival tolerance.
+      const desired = effectiveDistance < inner ? inner + 0.1 * (outer - inner) : outer - 0.1 * (outer - inner);
       destination = positionAtEffectiveRangeFromTarget(actor, target, desired);
     }
   }

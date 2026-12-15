@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { battleContext, battleTemplate, runBattle, type BattleSetup } from "../balance/battles";
 import { simulateHeadlessCombat } from "../game/combat-simulator";
+import { buildContinuousCombatActors, effectiveActorDistance } from "../game/fleet-combat";
 
 const template = battleTemplate();
 const raid: BattleSetup = { attack: "corvette", ships: 4, station: "outpost", guard: "defensePlatform", guards: 0, entry: 38 };
@@ -26,4 +27,25 @@ test("station trials obey capacity and return the same results with full sensor 
   assert.throws(() => battleContext(template, { ...raid, guards: 3 }), /platform/);
   const defended = { ...raid, guards: 2, ships: 7 };
   assert.deepEqual(runBattle(template, defended, 81), runBattle(template, defended, 81, false));
+});
+
+test("line fleets converge on the preferred band from either side and honor a hold order", () => {
+  for (const entry of [0, 62, -62]) {
+    const ctx = battleContext(template, { ...raid, attack: "destroyer", ships: 1, entry });
+    simulateHeadlessCombat(ctx, { seed: 1, stepHours: 6, maxHours: 72 });
+    const actors = buildContinuousCombatActors(ctx, new Map(ctx.state.ships.map(s => [s.id, s])));
+    const distance = effectiveActorDistance(actors[0], actors[1]);
+    assert.ok(distance >= 16 && distance <= 46, `entry ${entry} reached ${distance}`);
+  }
+  const ctx = battleContext(template, { ...raid, attack: "destroyer", ships: 1, entry: 62 });
+  const ship = ctx.state.fleets[0];
+  const initial = { ...ship.systemPosition };
+  ship.combatStance = "holdPosition";
+  simulateHeadlessCombat(ctx, { seed: 1, stepHours: 6, maxHours: 72 });
+  assert.deepEqual(ship.systemPosition, initial);
+});
+
+test("destroyers approaching from afar finish a duel within the tactical trial", () => {
+  const battle = runBattle(template, { attack: "destroyer", guard: "destroyer", guards: 1, ships: 1, entry: 62 }, 3);
+  assert.ok(battle.hours < 24 * 75 && (battle.attackers === 0 || battle.guards === 0));
 });
