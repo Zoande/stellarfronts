@@ -16,7 +16,7 @@ import type { GameAction } from "./actions";
 import type { CaretakerDecision } from "./caretaker";
 import { affordableWithReserve, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./passive";
 import type { ActiveEpisode } from "./types";
-import { localWarOpportunities } from "./active-strategy";
+import { combatStrength, localWarOpportunities } from "./active-strategy";
 import { hasTradeLiquidity } from "./active-trade";
 import { activeRecoveryAction, protectDevelopmentWorkforce } from "./active-economy";
 import { activeAllocationAction, infrastructureProject, fundActiveProject, projectPlanningView } from "./active-investment";
@@ -43,7 +43,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     const ids = new Set(fleet.shipIds);
     let power = 0;
     for (const ship of fleets.ships) if (ids.has(ship.id) && MILITARY.has(ship.shipKind)) {
-      power = power + Math.max(0, ship.hull) + Math.max(0, ship.armor) + Math.max(0, ship.shield);
+      power += combatStrength(ship.shipKind, Math.max(0, ship.hull) + Math.max(0, ship.armor) + Math.max(0, ship.shield));
     }
     powers.set(fleet, power);
     return power;
@@ -213,9 +213,14 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
       continue;
     }
     if (!solvent) continue;
-    for (const action of assaultOrders(ready, strength, candidates.movement, wartimeTargets, orderLimit - decisions.length)) {
-      decisions.push({ action });
-      occupied.add(action.fleetId);
+    // Routine construction can wait until the next decision in a visit.
+    // Keep responses, repairs, urgent recovery and retreats ahead of attacks.
+    const elective = !recovery && !growth?.urgent
+      ? decisions.filter(d => spending.has(d.action.type) || d.action.type === "setActiveTechnology") : [];
+    const orders = assaultOrders(ready, strength, candidates.movement, wartimeTargets, orderLimit - decisions.length + elective.length);
+    if (orders.length) {
+      decisions = [...decisions.filter(d => !elective.includes(d)), ...orders.map(action => ({ action })), ...elective];
+      for (const action of orders) occupied.add(action.fleetId);
     }
   }
 
@@ -246,7 +251,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     };
     const assembled = groups[0].fleets.filter(fleet => !occupied.has(fleet.id))
       .slice(0, Math.min(MAX_ASSAULT_FLEETS, orderLimit)).reduce((sum, fleet) => sum + strength(fleet), 0);
-    const target = opportunities.find((opportunity) => (opportunity.reason === "border-outpost"
+    const target = opportunities.find((opportunity) => (opportunity.reason === "border-outpost" || opportunity.reason === "fortified-system"
         || opportunity.reason === "requires-invasion" && groundReady(opportunity.starId))
       && (episode.truceUntilYear?.[opportunity.targetFactionId] ?? 0) <= year
       && !diplomacy.proposals.some((proposal) => proposal.status === "pending" && proposal.toFactionId === opportunity.targetFactionId)

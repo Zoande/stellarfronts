@@ -1,4 +1,4 @@
-import { STARBASE_SHIP_DEFINITIONS } from "../../src/data/Starbase";
+import { STARBASE_LEVEL_DEFINITIONS, STARBASE_SHIP_DEFINITIONS, type StarbaseShipKind } from "../../src/data/Starbase";
 import type { PlannerObservation } from "./ai-observation";
 
 const MILITARY = new Set(["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"]);
@@ -44,6 +44,21 @@ export function hasPeaceExpansionGoal(observation: PlannerObservation, retryYear
   return false;
 }
 
+/** Approximate current fighting strength from visible condition and hull.
+ * See the station trials in docs/balance. These are estimates for planning,
+ * never bonuses to combat, and do not depend on a foreign design's fittings. */
+export function combatStrength(kind: StarbaseShipKind, durability: number) {
+  if (!MILITARY.has(kind)) return 0;
+  const weight = kind === "destroyer" ? 0.9 : kind === "cruiser" ? 1.1 : kind === "battleship" ? 1.2 : 1;
+  return Math.max(0, durability) * weight;
+}
+
+export function assaultRequirement(defense: number, uncertain: boolean) {
+  // Reserve one healthy starter escort. If reports are old or incomplete
+  // expect repairs and leave room for additional reinforcements.
+  return defense * (uncertain ? 1.25 : 1) + 354;
+}
+
 /** Local objectives use remembered public defenses, with a reserve for unseen
  * reinforcements. Missing observations never imply an undefended system. */
 export function localWarOpportunities(observation: PlannerObservation) {
@@ -60,15 +75,27 @@ export function localWarOpportunities(observation: PlannerObservation) {
     const localShips = fleets.ships.filter((ship) => localFleets.some((fleet) => fleet.shipIds.includes(ship.id)));
     const unknownShips = localFleets.reduce((sum, fleet) => sum + fleet.shipIds.filter((id) => !localShips.some((ship) => ship.id === id)).length, 0);
     const unknownPower = unknownShips * 2 * (STARBASE_SHIP_DEFINITIONS.corvette.combat.maxHull + STARBASE_SHIP_DEFINITIONS.corvette.combat.maxArmor + STARBASE_SHIP_DEFINITIONS.corvette.combat.maxShield);
-    const defense = bases.reduce((sum, base) => sum + Math.max(0, base.hull) + Math.max(0, base.armor) + Math.max(0, base.shield), 0)
-      + localShips.reduce((sum, ship) => {
-        const fallback = STARBASE_SHIP_DEFINITIONS[ship.shipKind].combat;
-        return sum + (ship.maxHull > 0 ? Math.max(0, ship.hull) + Math.max(0, ship.armor) + Math.max(0, ship.shield)
-          : (fallback.maxHull + fallback.maxArmor + fallback.maxShield) * 1.25);
-      }, 0) + unknownPower;
-    const stale = localFleets.some((fleet) => entityById.get(fleet.id)?.fields.currentStarId?.status !== "current");
+    const stationPower = bases.reduce((sum, base) => {
+      // The level can be fresher than the last detailed condition report.
+      // Use the published full strength of the observed tier after losing contact.
+      const current = entityById.get(base.id)?.fields.hull?.status === "current";
+      const tier = STARBASE_LEVEL_DEFINITIONS[base.level].combat;
+      return sum + (current ? Math.max(0, base.hull) + Math.max(0, base.armor) + Math.max(0, base.shield)
+        : tier.maxHull + tier.maxArmor + tier.maxShield);
+    }, 0);
+    const defense = stationPower + localShips.reduce((sum, ship) => {
+      const fallback = STARBASE_SHIP_DEFINITIONS[ship.shipKind].combat;
+      const current = entityById.get(ship.id)?.fields.telemetry?.status === "current";
+      const durability = ship.maxHull <= 0 ? (fallback.maxHull + fallback.maxArmor + fallback.maxShield) * 1.25
+        : current ? Math.max(0, ship.hull) + Math.max(0, ship.armor) + Math.max(0, ship.shield)
+        : ship.maxHull + ship.maxArmor + ship.maxShield;
+      return sum + combatStrength(ship.shipKind, durability);
+    }, 0) + unknownPower;
+    const uncertain = unknownShips > 0 || bases.some(base => entityById.get(base.id)?.fields.hull?.status !== "current")
+      || localFleets.some(fleet => entityById.get(fleet.id)?.fields.currentStarId?.status !== "current")
+      || localShips.some(ship => ship.maxHull <= 0 || entityById.get(ship.id)?.fields.telemetry?.status !== "current");
     const inhabited = snapshot.habitedPlanetSystemIds.includes(starId);
-    return { starId, targetFactionId, defense, requiredPower: defense * (stale ? 1.8 : 1.5) + 354,
+    return { starId, targetFactionId, defense, requiredPower: assaultRequirement(defense, uncertain),
       reason: !country ? "unknown-country" : country.activeTreatyCount ? "treaty" : !bases.length || bases.some((base) => base.maxHull <= 0) ? "unknown-defenses"
         : inhabited ? "requires-invasion" : bases.some((base) => base.level !== "outpost") ? "fortified-system" : "border-outpost" };
   });

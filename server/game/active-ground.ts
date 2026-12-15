@@ -9,7 +9,7 @@ import type { GameAction } from "./actions";
 import { isAiFleetReady, isAiOwnedStarbase, type AiCandidates } from "./ai-candidates";
 import { affordableWithReserve } from "./passive";
 import { hasTradeLiquidity } from "./active-trade";
-import { localWarOpportunities } from "./active-strategy";
+import { combatStrength, localWarOpportunities } from "./active-strategy";
 
 const ARMED = new Set(["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"]);
 function value<T>(entity: IntelEntityView, key: string, fallback: T): T {
@@ -23,7 +23,7 @@ export function groundAssessment(observation: PlannerObservation, prepareConques
   const { snapshot, factionId, fleets } = observation;
   const enemies = new Set(observation.diplomacy.countries.filter((country) => country.atWar).map((country) => country.faction.id));
   const navy = fleets.ships.filter((ship) => ship.ownerId === factionId && ARMED.has(ship.shipKind) && ship.shipKind !== "defensePlatform")
-    .reduce((sum, ship) => sum + ship.hull + ship.armor + ship.shield, 0);
+    .reduce((sum, ship) => sum + combatStrength(ship.shipKind, ship.hull + ship.armor + ship.shield), 0);
   // Prepare one achievable border expedition, rather than armies against every
   // peaceful neighbor. Treaty and unknown-defense targets are never candidates.
   const peacefulSystems = new Set(!enemies.size && prepareConquests ? localWarOpportunities(observation)

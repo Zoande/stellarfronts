@@ -4,6 +4,7 @@ import { assembleNavy, assaultOrders } from "../game/active-fleets";
 import { createActiveEpisode, decideActive } from "../game/active";
 import { decideCaretaker } from "../game/caretaker";
 import { createHeadlessGame } from "../game/headless-game";
+import { combatStrength, assaultRequirement, localWarOpportunities } from "../game/active-strategy";
 import type { GameAction } from "../game/actions";
 import type { ServerFleet } from "../../src/game/GameProtocol";
 
@@ -68,4 +69,34 @@ test("an inherited delivery does not bypass active assembly or override caretake
   full.shipIds.pop();
   assert.ok(decideActive(view, structuredClone(episode)).some(d => d.action.type === "mergeFleets"
     && d.action.targetFleetId === full.id && d.action.sourceFleetIds.includes(delivery.id)));
+});
+
+test("a newer station identification supersedes stale damage and an unknown defense still blocks a declaration", () => {
+  const { view } = formations();
+  const home = view.snapshot.starOwnership.find(([, owner]) => owner === 0)![0];
+  const star = home + 100;
+  const station = { ...view.fleets.starbases.find(b => b.ownerId === 0)!, id: "target", level: "outpost" as const,
+    ownerId: 1, starId: star, hull: 600, armor: 300, shield: 0 };
+  view.fleets.starbases.push(station);
+  view.snapshot.hyperlanes = [[home, star]];
+  view.snapshot.starOwnership = [[home, 0], [star, 1]];
+  const intel = { kind: "starbase" as const, id: station.id, fields: { hull: {
+    status: "stale" as "current" | "stale", observedAtYear: view.snapshot.clock.year, sourceIds: ["test"], value: station.hull,
+  } } };
+  view.snapshot.intelligence.entities.push(intel);
+  const target = () => localWarOpportunities(view)[0];
+  assert.equal(target().defense, 2800);
+  assert.equal(target().requiredPower, assaultRequirement(2800, true));
+  intel.fields.hull.status = "current";
+  assert.equal(target().requiredPower, assaultRequirement(900, false));
+  station.maxHull = 0;
+  assert.equal(target().reason, "unknown-defenses");
+});
+
+test("the fleet estimate permits viable late assaults and excludes transports and marginal attacks", () => {
+  assert.equal(combatStrength("armyShip", 5000), 0);
+  const need = assaultRequirement(24100, false);
+  assert.ok(4 * combatStrength("battleship", 4468) < need);
+  assert.ok(5 * combatStrength("battleship", 4468) > need);
+  assert.ok(5 * combatStrength("battleship", 4468) < assaultRequirement(24100, true));
 });
