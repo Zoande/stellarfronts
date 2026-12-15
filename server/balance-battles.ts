@@ -1,0 +1,81 @@
+import { mkdirSync } from "node:fs";
+import { dirname } from "node:path";
+import { gzipSync } from "node:zlib";
+import { parseArgs } from "node:util";
+import { atomicWrite, json } from "./balance/experiment";
+import { battleTemplate, hullValue, runBattle, stationValue, mobileHulls,
+  type BattleSetup, type TrialHull, type MobileHull } from "./balance/battles";
+import { sourceArchive } from "./game/active-lab";
+import { STARBASE_LEVEL_ORDER, type StarbaseLevel } from "../src/data/Starbase";
+
+const { values } = parseArgs({ options: {
+  out: { type: "string" }, suite: { type: "string", default: "opening" },
+  samples: { type: "string", default: "8" }, start: { type: "string", default: "1" },
+  full: { type: "boolean" }, help: { type: "boolean" },
+} });
+if (values.help) {
+  console.log("balance:battles --out new-directory [--suite opening|line|late|duels] [--samples 8] [--start 1] [--full]");
+  process.exit(0);
+}
+const { out, suite } = values;
+const samples = Number(values.samples), start = Number(values.start);
+if (!out || !Number.isSafeInteger(samples) || samples < 1 || !Number.isSafeInteger(start) || start < 0 ||
+    !Number.isSafeInteger(start + samples) || start + samples > 2 ** 32) throw new Error("Provide an output directory and valid trial range.");
+const setups: Omit<BattleSetup, "entry">[] = [];
+function line(station: StarbaseLevel | undefined, guard: TrialHull, guards: number, attack: MobileHull, counts: number[]) {
+  for (const ships of counts) setups.push({ station, guard, guards, attack, ships });
+}
+if (suite === "opening") {
+  for (const [guard, guards] of [["defensePlatform", 0], ["defensePlatform", 2], ["corvette", 4], ["destroyer", 2]] as const) {
+    line("outpost", guard, guards, "corvette", [4, 6, 8, 10, 12, 14, 16]);
+    line("outpost", guard, guards, "destroyer", [2, 3, 4, 5, 6, 8]);
+    line("outpost", guard, guards, "cruiser", [1, 2, 3, 4]);
+    line("outpost", guard, guards, "battleship", [1, 2]);
+  }
+} else if (suite === "line") {
+  for (const [guard, guards] of [["defensePlatform", 0], ["defensePlatform", 4], ["destroyer", 4], ["cruiser", 2]] as const) {
+    line("starbase", guard, guards, "corvette", [12, 18, 24, 30]);
+    line("starbase", guard, guards, "destroyer", [6, 8, 10, 12, 16]);
+    line("starbase", guard, guards, "cruiser", [3, 4, 5, 6, 8]);
+    line("starbase", guard, guards, "battleship", [1, 2, 3, 4]);
+  }
+} else if (suite === "late") {
+  for (const station of ["starhold", "starFortress"] as const) {
+    const count = station === "starhold" ? 8 : 12;
+    for (const [guard, guards] of [["defensePlatform", 0], ["defensePlatform", count], ["cruiser", count / 2]] as const) {
+      line(station, guard, guards, "cruiser", [5, 8, 10, 13, 16, 20]);
+      line(station, guard, guards, "battleship", [3, 4, 5, 6, 7, 9, 12]);
+    }
+  }
+} else if (suite === "duels") {
+  for (const [idx, guard] of mobileHulls.entries()) for (const attack of mobileHulls.slice(0, idx + 1)) {
+    const equal = hullValue(guard).value / hullValue(attack).value;
+    const nearby = [0.75, 1, 1.25, 1.5].map((r) => Math.max(1, Math.round(equal * r)));
+    line(undefined, guard, 1, attack, [...new Set(nearby)]);
+  }
+} else throw new Error("Unknown battle suite");
+
+mkdirSync(dirname(out), { recursive: true });
+mkdirSync(out, { recursive: false });
+const source = sourceArchive(out);
+const template = battleTemplate();
+const meta = { source, runtime: process.version, suite, start, samples, laboratory: !values.full,
+  hulls: Object.fromEntries([...mobileHulls, "defensePlatform" as const].map((h) => [h, hullValue(h)])),
+  stations: Object.fromEntries(STARBASE_LEVEL_ORDER.map((level) => [level, stationValue(level)])) };
+atomicWrite(out + "/settings.json", json(meta));
+const results = [];
+for (const setup of setups) {
+  const rows = Array.from({ length: samples }, (_, i) => {
+    // Interleave entry sides and distances. Every composition faces exactly
+    // the same list. Spread neighbouring trial numbers over the combat PRNG.
+    const entry = [38, -38, 62, -62][(start + i - 1 + 4) % 4];
+    const seed = Math.imul(start + i, 0x9e3779b9) >>> 0;
+    return { entry, ...runBattle(template, { ...setup, entry }, seed, !values.full) };
+  });
+  const offense = setup.ships * hullValue(setup.attack).value;
+  const defense = setup.guards * hullValue(setup.guard).value + (setup.station ? stationValue(setup.station) : 0);
+  results.push({ ...setup, offense, defense, wins: rows.filter((r) => r.winner === 0).length,
+    defends: rows.filter((r) => r.winner === 1).length, draws: rows.filter((r) => r.winner === null).length, rows });
+  atomicWrite(out + "/trials.json.gz", gzipSync(JSON.stringify(results)));
+}
+console.log(`${results.length * samples} battles, ${results.reduce((n, r) => n + r.draws, 0)} unresolved or mutual losses`);

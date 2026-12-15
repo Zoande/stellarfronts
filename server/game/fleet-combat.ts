@@ -2457,6 +2457,7 @@ function processContinuousFleetCombatStep(
   deferDamageIntel = false,
   shipsById = new Map(ctx.state.ships.map((ship) => [ship.id, ship])),
   profilesReady = false,
+  onProjectilesResolved?: (count: number) => void,
 ): {
   combatContactsChanged: boolean;
   shipsChanged: boolean;
@@ -2525,7 +2526,9 @@ function processContinuousFleetCombatStep(
     shipsChanged ||= result.shipsChanged;
     combatContactsChanged ||= result.contactsChanged;
   }
+  const pending = ctx.state.combatProjectiles.length;
   const projectileResult = processCombatProjectiles(ctx, shipsById);
+  onProjectilesResolved?.(pending - ctx.state.combatProjectiles.length);
   shipsChanged ||= projectileResult.shipsChanged;
   starbasesChanged ||= projectileResult.starbasesChanged;
   factionEconomiesChanged ||= projectileResult.factionEconomiesChanged;
@@ -2572,6 +2575,8 @@ function processContinuousFleetCombatStep(
 }
 
 interface CombatStepOptions {
+  /** Count actual impacts and expirations, including those fired in the same step. */
+  onProjectilesResolved?: (count: number) => void;
   /** A settled tactical order can wait until the next lab accounting boundary. */
   laboratory?: boolean;
   disableIdleSkip?: boolean;
@@ -2616,7 +2621,8 @@ function processContinuousFleetCombatSteps(
   visibilityChanged: boolean;
 } {
   const totalHours = Math.max(0, elapsedGameHours);
-  if (totalHours <= 0.100001) return processContinuousFleetCombatStep(ctx, totalHours, Math.max(0, elapsedGameDays));
+  if (totalHours <= 0.100001) return processContinuousFleetCombatStep(ctx, totalHours, Math.max(0, elapsedGameDays),
+    false, undefined, false, options.onProjectilesResolved);
   const endYear = ctx.state.clock.year;
   let cursorYear = endYear - totalHours / GAME_HOURS_PER_YEAR;
   const aggregate = {
@@ -2638,7 +2644,8 @@ function processContinuousFleetCombatSteps(
     const ships = ctx.state.ships;
     const fleetCount = ctx.state.fleets.length;
     const byId: Map<string, GameShip> = priorProfiles ?? new Map(ships.map((ship) => [ship.id, ship]));
-    const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory, byId, !!priorProfiles);
+    const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory, byId, !!priorProfiles,
+      options.onProjectilesResolved);
     // Rebuild after destruction (replaces ships), a retreat detachment
     // (adds a fleet), or capture (changes station and platform ownership).
     priorProfiles = !options.disableDesignCache && ships === ctx.state.ships && fleetCount === ctx.state.fleets.length
