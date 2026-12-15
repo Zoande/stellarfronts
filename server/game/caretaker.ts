@@ -109,7 +109,19 @@ function replacementAction(observation: PlannerObservation, episode: CaretakerEp
   const current = new Set(observation.fleets.ships.filter((ship) => ship.ownerId === observation.factionId && !confirmedLost.has(ship.id)).map((ship) => ship.id));
   // Queue receipts are authoritative. An owner's observed shipyard queue can lag
   // its accepted command, so absence from a view is not proof of cancellation.
-  for (const id of Object.keys(episode.reinforcements)) if (confirmedLost.has(id)) delete episode.reinforcements[id];
+  // Completed ships are no longer queue reservations. The owner sees its
+  // own roster even when every member of a fleet was lost and no survivor
+  // could produce a report. Allow a day for a new delivery to appear and
+  // keep it if either the individual ship or its fleet still lists it.
+  const roster = new Set(observation.fleets.fleets
+    .filter((fleet) => fleet.ownerId === observation.factionId).flatMap((fleet) => fleet.shipIds));
+  const year = observation.snapshot.clock.year;
+  for (const [id, delivery] of Object.entries(episode.reinforcements)) {
+    if (confirmedLost.has(id)) delete episode.reinforcements[id];
+    else if (current.has(id) || roster.has(id)) delete delivery.absentSinceYear;
+    else if (delivery.absentSinceYear === undefined) delivery.absentSinceYear = year;
+    else if ((year - delivery.absentSinceYear) * GAME_DAYS_PER_YEAR >= 1 - 1e-8) delete episode.reinforcements[id];
+  }
   for (const baseline of episode.fleets) {
     for (const template of baseline.ships) {
       if (template.shipKind === "armyShip" || current.has(template.shipId)) continue;

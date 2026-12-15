@@ -117,6 +117,29 @@ test("military reserve is capped by recurring production and includes queued shi
   assert.equal(decidePassive(observation, episode).some(({ action }) => action.type === "buildStarbaseShip"), false);
 });
 
+test("a wiped fleet cannot permanently fill the construction queue with past deliveries", () => {
+  const view = healthyObservation();
+  const episode = createPassiveEpisode(view, null, 0, 0);
+  const fleet = view.fleets.fleets.find((f) => f.ownerId === 0)!;
+  const entry = { fleetId: fleet.id, shipKind: "corvette" as const, designId: "design-0-corvette-default" };
+  episode.reinforcements.lostA = { ...entry };
+  episode.reinforcements.lostB = { ...entry };
+  const orders = () => decidePassive(view, episode).filter(({ action }) => action.type === "buildStarbaseShip");
+  assert.equal(orders().length, 0);
+  assert.equal(orders().length, 0, "a second review at the same time does not imply a loss");
+  view.snapshot.clock.year += 0.1;
+  assert.ok(orders().length > 0);
+  assert.deepEqual(episode.reinforcements, {});
+  episode.reinforcements.delayed = { ...entry };
+  episode.queuedShips.construction = { ...entry };
+  orders();
+  fleet.shipIds.push("delayed");
+  view.snapshot.clock.year += 1;
+  orders();
+  assert.deepEqual(episode.reinforcements.delayed, entry);
+  assert.deepEqual(episode.queuedShips.construction, entry);
+});
+
 test("mineral deficits with insufficient reserves also pause colony expansion", () => {
   const observation = healthyObservation();
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === 0)!;

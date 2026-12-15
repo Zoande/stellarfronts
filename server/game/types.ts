@@ -52,7 +52,7 @@ export interface CaretakerEpisode {
   /** Queue reservations are tied to one baseline fleet, even after a restart. */
   queuedShips: Record<string, { fleetId: string; shipKind: import("../../src/data/Starbase").StarbaseShipKind; designId: string | null }>;
   /** Completed replacements are assigned to their original fleet until merged. */
-  reinforcements: Record<string, { fleetId: string; shipKind: import("../../src/data/Starbase").StarbaseShipKind; designId: string | null }>;
+  reinforcements: Record<string, { fleetId: string; shipKind: import("../../src/data/Starbase").StarbaseShipKind; designId: string | null; absentSinceYear?: number }>;
   repairOrders?: Record<string, { targetFleetId: string; issuedAtYear: number }>;
 }
 
