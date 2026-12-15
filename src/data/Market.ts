@@ -153,6 +153,33 @@ export function calculateMarketPricingState(
   };
 }
 
+/** Integrate the same marginal price as the market panel. An average of
+ * endpoints lets a trader sell one large block and buy it back in pieces
+ * for a profit. These segment means avoid subtracting nearly equal roots. */
+function marketValueBetween(pricing: MarketPricingState, lower: number, upper: number): number {
+  const { baselineSupply: supply, baselineDemand: demand, basePrice, minimumPrice } = pricing;
+  const floorRatio = MARKET_MIN_PRICE_MULTIPLIER ** 2;
+  // Solve demand / supply = floorRatio on the relevant side of zero.
+  const floorEnd = demand >= supply * floorRatio ? supply - demand / floorRatio : supply * floorRatio - demand;
+  let value = minimumPrice * Math.max(0, Math.min(upper, floorEnd) - lower);
+  const start = Math.max(lower, floorEnd);
+  const endOfSurplus = Math.min(upper, 0);
+  if (endOfSurplus > start) {
+    // On the surplus side price is proportional to 1 / sqrt(supply - balance).
+    const mean = 2 * basePrice * Math.sqrt(demand) / (Math.sqrt(supply - start) + Math.sqrt(supply - endOfSurplus));
+    value += (endOfSurplus - start) * mean;
+  }
+  const startOfDeficit = Math.max(0, start);
+  if (upper > startOfDeficit) {
+    // On the demand side price is proportional to sqrt(demand + balance).
+    const a = Math.sqrt(demand + startOfDeficit);
+    const b = Math.sqrt(demand + upper);
+    const mean = 2 * basePrice * (a * a + a * b + b * b) / (3 * Math.sqrt(supply) * (a + b));
+    value += (upper - startOfDeficit) * mean;
+  }
+  return value;
+}
+
 export function calculateBulkMarketQuote(
   pricing: MarketPricingState,
   tradeType: "buy" | "sell",
@@ -166,8 +193,9 @@ export function calculateBulkMarketQuote(
     pricing.monthlyUpkeep,
     postTradeBalance,
   );
-  const averageUnitPrice = (pricing.currentPrice + postPricing.currentPrice) / 2;
-  const grossEnergy = amount * averageUnitPrice;
+  const grossEnergy = marketValueBetween(pricing, Math.min(pricing.tradeBalance, postTradeBalance),
+    Math.max(pricing.tradeBalance, postTradeBalance));
+  const averageUnitPrice = amount > 0 ? grossEnergy / amount : pricing.currentPrice;
   const feePaid = grossEnergy * MARKET_FEE_RATE;
   return {
     tradeType,

@@ -24,8 +24,9 @@ For each resource:
 - Price is `base × sqrt(effective demand / effective supply)`, floored at 25% of base with no ceiling.
 
 Base prices are 1.1 energy for food, 1.4 for minerals, 3.2 for goods, and 5.5 for alloys.
-Bulk orders use the average of the pre-trade and post-trade marginal prices, so the displayed total
-includes slippage. Buying adds the fee and selling subtracts it.
+Bulk orders integrate the marginal price over the change in trade balance, including the floor.
+Splitting an order produces the same total at fixed supply, demand and bloc membership when no
+other trading or bucket expiration intervenes. Buying adds the fee and selling subtracts it.
 
 ## Trading and persistence
 
