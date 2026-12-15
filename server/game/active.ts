@@ -1,3 +1,4 @@
+import { assembleNavy, assaultOrders, MAX_ASSAULT_FLEETS } from "./active-fleets";
 import { scoutRoute } from "./active-scouting";
 import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
@@ -30,7 +31,7 @@ export function createActiveEpisode(observation: PlannerObservation, accountId: 
     nextArmyYear: observation.snapshot.clock.year, exploredStarIds: [] };
 }
 
-export function decideActive(observation: PlannerObservation, episode: ActiveEpisode, allowWarDeclarations = false, allowPeace = true): CaretakerDecision[] {
+export function decideActive(observation: PlannerObservation, episode: ActiveEpisode, allowWarDeclarations = false, allowPeace = true, orderLimit = Infinity): CaretakerDecision[] {
   const { factionId, snapshot, fleets, diplomacy } = observation;
   // Estimate once per observed fleet. Keep the order of addition in the
   // visible ship list, including partially identified foreign fleets.
@@ -169,10 +170,10 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   // scouting hull. Closed borders may strand that scout indefinitely.
   groups.sort((a, b) => b.power - a.power || Number(owners.get(b.starId) === factionId) - Number(owners.get(a.starId) === factionId) || a.starId - b.starId);
   const main = groups[0]?.fleets[0];
-  for (const group of groups.filter((group) => group.fleets.length > 1)) {
-    const [target, ...sources] = group.fleets;
-    decisions.push({ action: { type: "mergeFleets", targetFleetId: target.id, sourceFleetIds: sources.map((fleet) => fleet.id) } });
-    for (const fleet of group.fleets) occupied.add(fleet.id);
+  for (const action of assembleNavy(observation, military)) {
+    decisions.push({ action });
+    occupied.add(action.targetFleetId);
+    for (const source of action.sourceFleetIds) occupied.add(source);
   }
   // A navy used for early scouting must not strand later reinforcements at its
   // shipyard. Regroup through observed legal routes; emergency defense and
@@ -190,26 +191,29 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   }
   const currentEntities = new Set(snapshot.intelligence.entities.filter((entity) => entity.fields.existence?.status === "current"
     && entity.fields.existence.value === true && entity.fields.currentStarId?.status === "current").map((entity) => entity.id));
-  for (const fleet of military.filter((entry) => !occupied.has(entry.id))) {
-    const enemiesHere = fleets.fleets.filter((enemy) => enemy.currentStarId === fleet.currentStarId && currentEntities.has(enemy.id)
+  const wartimeTargets = opportunities.filter(o => o.reason !== "unknown-defenses"
+    && wars.some(country => country.faction.id === o.targetFactionId));
+  for (const group of groups) {
+    const ready = group.fleets.filter(fleet => !occupied.has(fleet.id));
+    if (!ready.length || !wars.length) continue;
+    const enemiesHere = fleets.fleets.filter((enemy) => enemy.currentStarId === group.starId && currentEntities.has(enemy.id)
       && wars.some((country) => country.faction.id === enemy.ownerId));
     const enemyPower = enemiesHere.reduce((sum, enemy) => sum + strength(enemy), 0);
-    if (enemyPower > strength(fleet) * 1.5) {
-      const home = candidates.movement.find((action) => action.type === "moveFleet" && action.fleetId === fleet.id && owners.get(action.targetStarId) === factionId
-        && (episode.blockedScoutTargets?.[`retreat:${fleet.id}:${action.targetStarId}`] ?? 0) <= year);
-      if (home?.type === "moveFleet") {
-        decisions.push({ action: { type: "retreatFleetTo", fleetId: fleet.id, targetStarId: home.targetStarId } });
-        occupied.add(fleet.id);
+    if (enemyPower > group.power * 1.5) {
+      for (const fleet of ready) {
+        const home = candidates.movement.find((action) => action.type === "moveFleet" && action.fleetId === fleet.id && owners.get(action.targetStarId) === factionId
+          && (episode.blockedScoutTargets?.[`retreat:${fleet.id}:${action.targetStarId}`] ?? 0) <= year);
+        if (home?.type === "moveFleet") {
+          decisions.push({ action: { type: "retreatFleetTo", fleetId: fleet.id, targetStarId: home.targetStarId } });
+          occupied.add(fleet.id);
+        }
       }
       continue;
     }
-    const target = candidates.movement.find((action) => action.type === "moveFleet" && action.fleetId === fleet.id
-      && wars.some((country) => country.faction.id === owners.get(action.targetStarId))
-      && opportunities.some((opportunity) => opportunity.starId === action.targetStarId
-        && opportunity.reason !== "unknown-defenses" && opportunity.requiredPower <= strength(fleet)));
-    if (target?.type === "moveFleet" && solvent) {
-      decisions.push({ action: { type: "attackSystem", fleetId: fleet.id, targetStarId: target.targetStarId } });
-      occupied.add(fleet.id);
+    if (!solvent) continue;
+    for (const action of assaultOrders(ready, strength, candidates.movement, wartimeTargets, orderLimit - decisions.length)) {
+      decisions.push({ action });
+      occupied.add(action.fleetId);
     }
   }
 
@@ -238,11 +242,13 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
         }) && planets.every((planet) => ground.own.filter((army) => army.location.kind === "fleet" && army.location.fleetId === fleet.id)
           .reduce((sum, army) => sum + getArmyCurrentPower(army).attack, 0) * getArmyHabitabilityMultiplier(planet.habitability) >= planet.requiredAttack));
     };
+    const assembled = groups[0].fleets.filter(fleet => !occupied.has(fleet.id))
+      .slice(0, Math.min(MAX_ASSAULT_FLEETS, orderLimit)).reduce((sum, fleet) => sum + strength(fleet), 0);
     const target = opportunities.find((opportunity) => (opportunity.reason === "border-outpost"
         || opportunity.reason === "requires-invasion" && groundReady(opportunity.starId))
       && (episode.truceUntilYear?.[opportunity.targetFactionId] ?? 0) <= year
       && !diplomacy.proposals.some((proposal) => proposal.status === "pending" && proposal.toFactionId === opportunity.targetFactionId)
-      && strength(main) >= opportunity.requiredPower
+      && assembled >= opportunity.requiredPower
       && snapshot.hyperlanes.some(([a, b]) => {
         const staging = a === opportunity.starId ? b : b === opportunity.starId ? a : -1;
         return owners.get(staging) === factionId && (main.currentStarId === staging

@@ -3689,7 +3689,7 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
     episode.nextDecisionYear = ctx.state.clock.year + 1 / GAME_DAYS_PER_YEAR;
     ctx.hasDirtyState = true;
     const actor = issueActor({ kind: "ai" as const, factionId, controllerId: `${mode}-${factionId}` });
-    const decisions = mode === "active" ? decideActive(observation, activeEpisodes[factionId], ctx.state.aiSettings?.allowWarDeclarations === true, options.allowAiPeace !== false) : mode === "passive" ? decidePassive(observation, passiveEpisodes[factionId]) : decideCaretaker(observation, episode);
+    const decisions = mode === "active" ? decideActive(observation, activeEpisodes[factionId], ctx.state.aiSettings?.allowWarDeclarations === true, options.allowAiPeace !== false, limit) : mode === "passive" ? decidePassive(observation, passiveEpisodes[factionId]) : decideCaretaker(observation, episode);
     const attempts = decisions.length > limit ? decisions.slice(0, limit) : decisions;
     if (options.onAiDecision) options.onAiDecision(aiDecisionRecord(observation, mode, attempts.map(({ action }) => action), ctx.state.aiSettings?.allowWarDeclarations === true, episode));
     for (const decision of attempts) {
