@@ -129,3 +129,18 @@ Using the original 41 non-starting technologies, the [first science trial](runs/
 ## M9 movement correction
 
 A [day 11 position](benchmarks/m7-orbit-input/) from the habitability trial put an attacking fleet at the exact center of an enemy outpost. A normal tactical step of 0.034 fell inside the 0.05 arrival tolerance regardless of remaining distance. In [36 game days](benchmarks/m7-orbit-stuck/) the fleet registered no further contact and remained stuck. After [checking distance to destination](benchmarks/m7-orbit-mobile/) the same eight orders recaptured the base for seat 3, losing one ship. [Reusing stable profiles](benchmarks/m7-orbit-fast/) reduced the corrected replay from 4.27 to 3.00 seconds, matching the command and state hashes. Times on a shared machine are indicative. Discard pre-fix combat outcomes for cost tuning.
+
+## Trade and the cost of rebuilding
+
+The [market audit](benchmarks/market/) splits each side of an otherwise closed trade over different numbers of orders. At a 5% fee, **121 of 384** inventory-neutral round trips earned energy under the original endpoint estimate. Integrating across the sloped price curve and its bounds reduced this count to **zero**. It still costs more to buy a scarce commodity and there is still a fee on each side.
+
+[Mixed activity, 80 requested stars](runs/m7-maneuvers/) produced 11 declarations, ten settlements and one ongoing war over seeds 11 and 23 by day 14. All 12 countries held at least one inhabited world. This used the approximate sweep profile. In [regular activity, 48 stars](runs/m7-ledger/) four wars began and two were still in progress at day 14. These counts come from accepted orders and the final war list. Final war lists alone miss wars that ended.
+
+All eight regular players learned destroyer hulls, yet none ordered one. The automatic template required three additional optional unlocks. A [design survey](benchmarks/destroyer-designs/) checked starter equipment combinations before enabling a basic template at hull unlock. It leaves specialist designs available. [Repeating the regular campaigns](runs/m8-line/) produced destroyer orders from six of eight players. It also exposed a supply failure for one country on seed 53.
+
+Two separate losses impaired rebuilding.
+
+- In the [silent shipyards replay](benchmarks/m8-silent/) from seed 23, a country counted 16 destroyed hulls as incoming reinforcements. A first missing entry on the current roster starts a check. A second check after a game day releases an unreported loss while retaining actual construction queues. [Both affected countries](benchmarks/m8-rebuild/) ordered colony ships.
+- In the [lost shipyard replay](benchmarks/m8-yard-held/) from seed 53, country 0 had three colonies and no ships. Old station reports prevented it from looking for a new yard. [The first replacement](benchmarks/m8-yard-restored/) fell to another country. [The inland rule](benchmarks/m8-yard-inland/) still counted remembered neighbors as controlled. Using the current station roster for supply [restored construction](benchmarks/m8-yard-supplied/) on system 38, followed by a construction ship order.
+
+These are short replays from the same initial conditions within each comparison. They show that a recovery action is possible. Full campaigns are still needed to measure long-term success.
