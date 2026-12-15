@@ -262,7 +262,7 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
 /** Passive controllers only receive the same detached country information as players. */
 export function decidePassive(observation: PlannerObservation, episode: PassiveEpisode, active = false, candidates = getAiCandidates(observation), manageDevelopment = true): CaretakerDecision[] {
   const year = observation.snapshot.clock.year;
-  let decisions = decideCaretaker(observation, episode, candidates).filter(({ action }) =>
+  let decisions = decideCaretaker(observation, episode, candidates, !active).filter(({ action }) =>
     action.type !== "buildStarbase" && action.type !== "buildStarbaseShip" && action.type !== "buildPlanetShip"
     && (manageDevelopment || !["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type)));
   if (!active) {

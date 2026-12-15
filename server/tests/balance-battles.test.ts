@@ -72,3 +72,17 @@ test("an early raid risks damage at either approach, with platforms adding prote
     assert.ok(larger.captured && protectedBase.attackers < larger.attackers);
   }
 });
+
+test("a fleet under pursuit keeps one encounter open even while avoiding engagement", () => {
+  const ctx = battleContext(template, { attack: "corvette", ships: 1, guard: "corvette", guards: 1, entry: 110 });
+  const defender = ctx.state.fleets[1];
+  defender.combatSettings.engagementRule = "avoid";
+  simulateHeadlessCombat(ctx, { seed: 1, maxHours: 3, stepHours: 3 });
+  assert.equal(defender.currentTargetId, null);
+  assert.ok(defender.battleSnapshot);
+  assert.equal(ctx.state.combatReports.length, 0);
+  ctx.state.diplomacy.wars[0].endedAtYear = ctx.state.clock.year;
+  simulateHeadlessCombat(ctx, { seed: 1, maxHours: 64, stepHours: 8 });
+  assert.equal(ctx.state.combatReports.filter(r => r.ownerId === defender.ownerId).length, 1);
+  assert.equal(defender.battleSnapshot, null);
+});

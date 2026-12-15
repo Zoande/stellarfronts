@@ -1322,6 +1322,9 @@ export function getFleetHealthRatio(fleet: GameFleet, shipsById: Map<string, Gam
 }
 
 export function ensureFleetBattleSnapshot(ctx: RuntimeContext, fleet: GameFleet, shipsById: Map<string, GameShip>): void {
+  // An unarmed fleet under attack may never select its own target. Without
+  // this timestamp it closed and reopened a report every tactical substep.
+  fleet.lastCombatAtYear = ctx.state.clock.year;
   if (fleet.battleSnapshot) return;
   const ships = getFleetLivingShips(fleet, shipsById);
   fleet.battleSnapshot = {
@@ -2491,7 +2494,6 @@ function processContinuousFleetCombatStep(
     actor.fleet.currentTargetId = target?.id ?? null;
     actor.fleet.currentTargetKind = target?.kind ?? null;
     if (target) {
-      actor.fleet.lastCombatAtYear = ctx.state.clock.year;
       ensureFleetBattleSnapshot(ctx, actor.fleet, shipsById);
       if (target.kind === "fleet") ensureFleetBattleSnapshot(ctx, target.fleet, shipsById);
     }

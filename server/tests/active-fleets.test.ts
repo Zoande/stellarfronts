@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { assembleNavy, assaultOrders } from "../game/active-fleets";
+import { createActiveEpisode, decideActive } from "../game/active";
+import { decideCaretaker } from "../game/caretaker";
 import { createHeadlessGame } from "../game/headless-game";
 import type { GameAction } from "../game/actions";
 import type { ServerFleet } from "../../src/game/GameProtocol";
@@ -49,4 +51,21 @@ test("an attack uses enough co-located groups, waits for command room and requir
   assert.deepEqual(plan(3, movement.slice(1)), []);
   ready[1].currentStarId = 2;
   assert.deepEqual(plan(3), []);
+});
+
+test("an inherited delivery does not bypass active assembly or override caretaker handoff", () => {
+  const { view, group } = formations();
+  const home = view.snapshot.starOwnership.find(([, owner]) => owner === 0)![0];
+  const full = group("full", 20, home), delivery = group("delivery", 1, home);
+  view.fleets.fleets = [full];
+  const episode = createActiveEpisode(view, null, 0, 0);
+  view.fleets.fleets.push(delivery);
+  episode.reinforcements[delivery.shipIds[0]] = { fleetId: full.id, shipKind: "corvette", designId: "design-0-corvette-default" };
+  const oldOrders = decideCaretaker(view, structuredClone(episode));
+  assert.ok(oldOrders.some(d => d.action.type === "mergeFleets" && d.action.targetFleetId === full.id));
+  const orders = decideActive(view, structuredClone(episode));
+  assert.ok(!orders.some(d => d.action.type === "mergeFleets"));
+  full.shipIds.pop();
+  assert.ok(decideActive(view, structuredClone(episode)).some(d => d.action.type === "mergeFleets"
+    && d.action.targetFleetId === full.id && d.action.sourceFleetIds.includes(delivery.id)));
 });

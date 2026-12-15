@@ -168,7 +168,7 @@ function replacementAction(observation: PlannerObservation, episode: CaretakerEp
 export interface CaretakerDecision { action: GameAction; replacementForFleetId?: string }
 
 /** A deterministic, deliberately conservative policy over detached faction information. */
-export function decideCaretaker(observation: PlannerObservation, episode: CaretakerEpisode, candidates = getAiCandidates(observation)): CaretakerDecision[] {
+export function decideCaretaker(observation: PlannerObservation, episode: CaretakerEpisode, candidates = getAiCandidates(observation), regroupDeliveries = true): CaretakerDecision[] {
   const { factionId, snapshot, fleets } = observation;
   const shipsById = new Map(fleets.ships.map((ship) => [ship.id, ship]));
   const decisions: CaretakerDecision[] = [];
@@ -229,8 +229,10 @@ export function decideCaretaker(observation: PlannerObservation, episode: Careta
       busyFleetIds.add(repairShip.id);
     }
   }
-  // Completed replacements assemble with their original fleet in friendly space.
-  for (const baseline of episode.fleets) {
+  // Completed replacements assemble with the original fleet in friendly
+  // space. An active government instead organizes all ships together under
+  // the command limit, including new deliveries and inherited bookings.
+  if (regroupDeliveries) for (const baseline of episode.fleets) {
     const replacementFleetIds = new Set(Object.entries(episode.reinforcements)
       .filter(([, assignment]) => assignment.fleetId === baseline.fleetId)
       .map(([shipId]) => shipsById.get(shipId)?.fleetId)
