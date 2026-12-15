@@ -86,7 +86,8 @@ predicate has an explicit future override hook, but no unlocking technology exis
 colonies on restricted types remain valid.
 
 New colonies begin with 500M founding-species population, a tier-1 Colony Headquarters, and zero
-built districts. No rule forces a two-city minimum in planet state or mirrored star metadata.
+built districts. Headquarters supplies 250 amenities, covering the original population even if
+everyone takes a job in a new district. No rule forces a two-city minimum in planet state or mirrored star metadata.
 Homeworld starter infrastructure remains seeded, and existing saves retain districts already built.
 Planet abandonment and capture behavior are unchanged.
 

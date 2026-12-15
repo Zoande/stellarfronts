@@ -410,7 +410,8 @@ test("planet modifiers alter job output, capacity, and growth", () => {
   assert.ok(modified.economy.production.food > baseline.economy.production.food);
   assert.ok(modified.economy.populationGrowth.capacity > baseline.economy.populationGrowth.capacity);
   assert.ok(modified.economy.populationGrowth.netPerWeek > baseline.economy.populationGrowth.netPerWeek);
-  assert.equal(modified.economy.activeModifiers.length, 3);
+  assert.equal(modified.economy.activeModifiers.length, baseline.economy.activeModifiers.length + 3);
+  assert.deepEqual(modified.economy.activeModifiers.filter((m) => m.source === "test").map((m) => m.id), planet.modifiers.map((m) => m.id));
 });
 
 test("construction queue completes districts and buildings over time", () => {

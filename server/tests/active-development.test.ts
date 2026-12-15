@@ -15,7 +15,7 @@ function fixture() {
   return { view, episode, entry, economy: view.snapshot.factionEconomies.find((row) => row.factionId === 1)! };
 }
 
-test("the first city protects existing colony services before drawing workers into industry", () => {
+test("headquarters services let the first city recruit workers without imposing a job lock", () => {
   const { view, episode, entry, economy } = fixture();
   const { id, starId, planetIndex, speciesPopulations } = entry.planetState;
   const population = 500e6, speciesId = speciesPopulations[0].speciesId;
@@ -32,12 +32,13 @@ test("the first city protects existing colony services before drawing workers in
   const plan = planDevelopment(view, episode);
   const city = { type: "buildDistrict", planetId: id, districtKind: "city" } as const;
   assert.deepEqual(plan?.project, city);
-  const lock = { type: "setPlanetJobLock", planetId: id, job: "colonizer", locked: true } as const;
-  assert.deepEqual(plan?.action, lock);
-  recordActiveAcceptance(episode, lock, view.snapshot.clock.year);
+  assert.deepEqual(plan?.action, city);
+  const future = planetForecast(view, entry, 0, true).after(city)!;
+  assert.ok(future.amenities >= 250);
+  assert.ok(future.stability >= 45);
   p.jobLocks = [{ job: "colonizer", allocations: [{ speciesId, population: 499e6 }] }];
   assert.deepEqual(planDevelopment(view, episode)?.action, city);
-  assert.equal(episode.managedJobLocks?.length, 1);
+  assert.equal(episode.managedJobLocks?.length ?? 0, 0, "a player's lock stays under their control");
 });
 
 test("development reserves a real plan across decisions, then releases it on completion, rejection or loss of the planet", () => {

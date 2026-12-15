@@ -662,7 +662,7 @@ export const JOB_DEFINITIONS: Record<JobKind, JobDefinition> = {
     class: "lower",
     description: "Frontier settlers who maintain the first communal services and small local food plots while relying on the wider empire for development.",
     output: { food: 0.016 },
-    amenities: 0.75,
+    amenities: 0.25,
   },
   clerk: {
     kind: "clerk",
@@ -731,13 +731,15 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
   1: {
     level: 1,
     label: "Colony Headquarters",
-    description: "A prefabricated frontier hub that houses and organizes the first colonists while the settlement remains dependent on imperial supply.",
+    description: "A prefabricated frontier hub houses the founding population and supplies basic services even when colonizers take new jobs.",
     jobs: [
       { job: "colonizer", amount: 500_000_000 },
       { job: "sensorManager", amount: 1_000_000 },
     ],
     housing: 750_000_000,
-    modifiers: [],
+    // Cover the settlers' original needs even while the first factories,
+    // farms or mines recruit their workers. Full staffing still gives 375.
+    modifiers: [capitalTierModifier(1, "services", "Colony Headquarters", "amenities", "add", getAmenityNeed(NEW_COLONY_POPULATION))],
   },
   2: {
     level: 2,

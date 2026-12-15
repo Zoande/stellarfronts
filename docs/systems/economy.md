@@ -47,7 +47,7 @@ The capital uses five authored, non-cumulative tiers:
 
 | Level | Name | Total jobs / housing | Local modifiers | Migration intake |
 | --- | --- | --- | --- | --- |
-| 1 | Colony Headquarters | 500M Colonizers; 750M housing | none | 5M/month |
+| 1 | Colony Headquarters | 500M Colonizers, 750M housing | +250 amenities | 5M/month |
 | 2 | Planetary Administration | 500M Rulers; 100M Enforcers; 100M Entertainers | none | 10M/month |
 | 3 | Planetary Capital | 900M Rulers; 150M Enforcers; 150M Entertainers | +5 stability; +10% construction | 20M/month |
 | 4 | Planetary Directorate | 1.5B Rulers; 200M Enforcers; 200M Entertainers | +8 stability; +15% construction | 40M/month |
@@ -58,8 +58,10 @@ upkeep, build times, and technologies remain the authored per-level definitions.
 disabled, downgraded, or demolished. Fresh homeworlds use tier 2; fresh colonies use tier 1.
 
 Colonizers are lower-class workers filled after Technicians and before Clerks. Each 1M produces
-0.016 food and 0.75 amenities, with ordinary lower-class/population upkeep and no mineral or energy
-production.
+0.016 food and 0.25 amenities, with ordinary lower-class/population upkeep and no mineral or energy
+production. Headquarters supplies the 250 amenities needed by the first 500M settlers even if they
+all switch jobs. A full 500M colonizer workforce adds another 125. Later capital tiers replace this
+fixed service with jobs.
 
 ## Exact job locks
 

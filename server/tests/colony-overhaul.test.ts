@@ -105,7 +105,7 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "sensorManager", amount: 1_000_000 },
       ],
       housing: 750_000_000,
-      modifiers: [],
+      modifiers: [["amenities", "add", 250]],
       migration: 5_000_000,
     },
     {
@@ -216,7 +216,7 @@ test("homeworlds normalize to administration while ordinary new colonies remain 
 test("colonizers are lower-class frontier support workers in the intended fill position", () => {
   assert.equal(JOB_CLASS_BY_KIND.colonizer, "lower");
   assert.deepEqual(JOB_DEFINITIONS.colonizer.output, { food: 0.016 });
-  assert.equal(JOB_DEFINITIONS.colonizer.amenities, 0.75);
+  assert.equal(JOB_DEFINITIONS.colonizer.amenities, 0.25);
   assert.equal(Object.hasOwn(JOB_DEFINITIONS.colonizer.output ?? {}, "energy"), false);
   assert.equal(Object.hasOwn(JOB_DEFINITIONS.colonizer.output ?? {}, "minerals"), false);
   assert.equal(JOB_FILL_ORDER.indexOf("colonizer"), JOB_FILL_ORDER.indexOf("technician") + 1);
@@ -228,6 +228,18 @@ test("colonizers are lower-class frontier support workers in the intended fill p
   assert.equal(colony.economy.popGroups.find((group) => group.job === "colonizer")?.population, 499_000_000);
   assert.equal(colony.economy.production.energy, 0);
   assert.equal(colony.economy.production.minerals, 0);
+});
+
+test("headquarters provides basic services when the first district recruits the founding workers", () => {
+  const colony = makePlanet();
+  assert.ok(Math.abs(colony.economy.amenities - 374.75) < 0.01);
+  for (const district of ["city", "mining", "generator", "agriculture"]) {
+    const built = recalculatePlanetStateEconomy({
+      ...colony, builtDistricts: { ...colony.builtDistricts, [district]: 1 },
+    }, LIMITS);
+    assert.ok(built.economy.amenities >= 250, district);
+    assert.ok(built.economy.stability > 45, district + " " + built.economy.stability);
+  }
 });
 
 test("Frontier Settlement carries the complete authored effect set and expires at exactly ten years", () => {
