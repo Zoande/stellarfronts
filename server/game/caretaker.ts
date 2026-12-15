@@ -170,6 +170,7 @@ export interface CaretakerDecision { action: GameAction; replacementForFleetId?:
 /** A deterministic, deliberately conservative policy over detached faction information. */
 export function decideCaretaker(observation: PlannerObservation, episode: CaretakerEpisode, candidates = getAiCandidates(observation)): CaretakerDecision[] {
   const { factionId, snapshot, fleets } = observation;
+  const shipsById = new Map(fleets.ships.map((ship) => [ship.id, ship]));
   const decisions: CaretakerDecision[] = [];
   const owners = new Map(snapshot.starOwnership);
   const visibleEnemies = currentEnemyFleetIds(observation);
@@ -177,7 +178,10 @@ export function decideCaretaker(observation: PlannerObservation, episode: Careta
     && visibleEnemies.has(fleet.id) && owners.get(fleet.currentStarId) === factionId
     && observation.diplomacy.countries.some((country) => country.faction.id === fleet.ownerId && country.atWar));
   const ownMilitary = fleets.fleets.filter((fleet) => fleet.ownerId === factionId
-    && fleet.shipIds.some((id) => fleets.ships.some((ship) => ship.id === id && !["scienceShip", "constructionShip", "colonizationShip", "armyShip", "defensePlatform"].includes(ship.shipKind)))
+    && fleet.shipIds.some((id) => {
+      const ship = shipsById.get(id);
+      return ship && !["scienceShip", "constructionShip", "colonizationShip", "armyShip", "defensePlatform"].includes(ship.shipKind);
+    })
     && !fleet.retreatState && !fleet.stationaryPlanetId && !fleet.stationaryStarbaseId);
   for (const enemy of enemies) {
     const defender = ownMilitary.find((fleet) => fleet.currentStarId === enemy.currentStarId && isAiFleetReady(fleet) && fleet.combatStatus === "idle");
@@ -193,7 +197,7 @@ export function decideCaretaker(observation: PlannerObservation, episode: Careta
   for (const [constructionId, receipt] of Object.entries(repairReceipts)) {
     const target = fleets.fleets.find((fleet) => fleet.id === receipt.targetFleetId && fleet.ownerId === factionId);
     const damaged = target?.shipIds.some((id) => {
-      const ship = fleets.ships.find((entry) => entry.id === id);
+      const ship = shipsById.get(id);
       return !!ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.shield < ship.maxShield
         || ship.subsystemState?.engineDisabled || (ship.subsystemState?.disabledWeaponKeys.length ?? 0) > 0);
     });
@@ -212,13 +216,13 @@ export function decideCaretaker(observation: PlannerObservation, episode: Careta
   } else {
     const damaged = fleets.fleets.find((fleet) => fleet.ownerId === factionId && owners.get(fleet.currentStarId) === factionId
       && fleet.shipIds.some((id) => {
-        const ship = fleets.ships.find((entry) => entry.id === id);
+        const ship = shipsById.get(id);
         return !!ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.subsystemState?.engineDisabled);
       }));
     const repairShip = damaged && !enemies.some((enemy) => enemy.currentStarId === damaged.currentStarId)
       && fleets.fleets.find((fleet) => fleet.ownerId === factionId && fleet.id !== damaged.id && !busyFleetIds.has(fleet.id)
       && isAiFleetAvailable(fleet)
-      && fleet.shipIds.some((id) => fleets.ships.some((ship) => ship.id === id && ship.shipKind === "constructionShip"))
+      && fleet.shipIds.some((id) => shipsById.get(id)?.shipKind === "constructionShip")
       && candidates.movement.some((action) => action.type === "moveFleet" && action.fleetId === fleet.id && action.targetStarId === damaged.currentStarId));
     if (repairShip && damaged) {
       decisions.push({ action: { type: "moveFleet", fleetId: repairShip.id, targetStarId: damaged.currentStarId } });
@@ -228,8 +232,8 @@ export function decideCaretaker(observation: PlannerObservation, episode: Careta
   // Completed replacements assemble with their original fleet in friendly space.
   for (const baseline of episode.fleets) {
     const replacementFleetIds = new Set(Object.entries(episode.reinforcements)
-      .filter(([shipId, assignment]) => assignment.fleetId === baseline.fleetId && fleets.ships.some((ship) => ship.id === shipId))
-      .map(([shipId]) => fleets.ships.find((ship) => ship.id === shipId)?.fleetId)
+      .filter(([, assignment]) => assignment.fleetId === baseline.fleetId)
+      .map(([shipId]) => shipsById.get(shipId)?.fleetId)
       .filter((id): id is string => !!id));
     const original = fleets.fleets.find((fleet) => fleet.id === baseline.fleetId && fleet.ownerId === factionId);
     const target = original ?? fleets.fleets.find((fleet) => replacementFleetIds.has(fleet.id) && fleet.ownerId === factionId);

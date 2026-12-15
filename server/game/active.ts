@@ -30,14 +30,22 @@ export function createActiveEpisode(observation: PlannerObservation, accountId: 
     nextArmyYear: observation.snapshot.clock.year, exploredStarIds: [] };
 }
 
-/** A deliberately rough estimate from remembered hulls, never hidden rival designs or queues. */
-function strength(observation: PlannerObservation, fleet: ServerFleet): number {
-  return observation.fleets.ships.filter((ship) => fleet.shipIds.includes(ship.id) && MILITARY.has(ship.shipKind))
-    .reduce((sum, ship) => sum + Math.max(0, ship.hull) + Math.max(0, ship.armor) + Math.max(0, ship.shield), 0);
-}
-
 export function decideActive(observation: PlannerObservation, episode: ActiveEpisode, allowWarDeclarations = false, allowPeace = true): CaretakerDecision[] {
   const { factionId, snapshot, fleets, diplomacy } = observation;
+  // Estimate once per observed fleet. Keep the order of addition in the
+  // visible ship list, including partially identified foreign fleets.
+  const powers = new Map<ServerFleet, number>();
+  function strength(fleet: ServerFleet) {
+    const known = powers.get(fleet);
+    if (known !== undefined) return known;
+    const ids = new Set(fleet.shipIds);
+    let power = 0;
+    for (const ship of fleets.ships) if (ids.has(ship.id) && MILITARY.has(ship.shipKind)) {
+      power = power + Math.max(0, ship.hull) + Math.max(0, ship.armor) + Math.max(0, ship.shield);
+    }
+    powers.set(fleet, power);
+    return power;
+  }
   const year = snapshot.clock.year;
   const owners = new Map(snapshot.starOwnership);
   const candidates = getAiCandidates(observation, true);
@@ -123,9 +131,9 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     : action.type === "repairFleet" ? [action.constructionFleetId, action.targetFleetId] : []));
   const idle = fleets.fleets.filter((fleet) => fleet.ownerId === factionId && isAiFleetReady(fleet)
     && fleet.combatStatus === "idle" && !fleet.retreatState && !fleet.stationaryStarbaseId && !fleet.stationaryPlanetId && !fleet.repairOrder && !occupied.has(fleet.id));
-  const military = idle.filter((fleet) => strength(observation, fleet) > 0).sort((a, b) => strength(observation, b) - strength(observation, a) || a.id.localeCompare(b.id));
+  const military = idle.filter((fleet) => strength(fleet) > 0).sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id));
   const hasNavy = fleets.fleets.some((fleet) => fleet.ownerId === factionId && !fleet.stationaryStarbaseId
-    && !fleet.stationaryPlanetId && strength(observation, fleet) > 0);
+    && !fleet.stationaryPlanetId && strength(fleet) > 0);
   const wars = diplomacy.countries.filter((country) => country.atWar);
   rememberWarBorders(observation, episode);
 
@@ -156,7 +164,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   // caretaker defense/repair decisions take priority.
   const groups = [...new Set(military.map((fleet) => fleet.currentStarId))].map((starId) => ({ starId,
     fleets: military.filter((fleet) => fleet.currentStarId === starId),
-    power: military.filter((fleet) => fleet.currentStarId === starId).reduce((sum, fleet) => sum + strength(observation, fleet), 0) }));
+    power: military.filter((fleet) => fleet.currentStarId === starId).reduce((sum, fleet) => sum + strength(fleet), 0) }));
   // Select the strongest local group, rather than an arbitrary equal-strength
   // scouting hull. Closed borders may strand that scout indefinitely.
   groups.sort((a, b) => b.power - a.power || Number(owners.get(b.starId) === factionId) - Number(owners.get(a.starId) === factionId) || a.starId - b.starId);
@@ -185,8 +193,8 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   for (const fleet of military.filter((entry) => !occupied.has(entry.id))) {
     const enemiesHere = fleets.fleets.filter((enemy) => enemy.currentStarId === fleet.currentStarId && currentEntities.has(enemy.id)
       && wars.some((country) => country.faction.id === enemy.ownerId));
-    const enemyPower = enemiesHere.reduce((sum, enemy) => sum + strength(observation, enemy), 0);
-    if (enemyPower > strength(observation, fleet) * 1.5) {
+    const enemyPower = enemiesHere.reduce((sum, enemy) => sum + strength(enemy), 0);
+    if (enemyPower > strength(fleet) * 1.5) {
       const home = candidates.movement.find((action) => action.type === "moveFleet" && action.fleetId === fleet.id && owners.get(action.targetStarId) === factionId
         && (episode.blockedScoutTargets?.[`retreat:${fleet.id}:${action.targetStarId}`] ?? 0) <= year);
       if (home?.type === "moveFleet") {
@@ -198,7 +206,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     const target = candidates.movement.find((action) => action.type === "moveFleet" && action.fleetId === fleet.id
       && wars.some((country) => country.faction.id === owners.get(action.targetStarId))
       && opportunities.some((opportunity) => opportunity.starId === action.targetStarId
-        && opportunity.reason !== "unknown-defenses" && opportunity.requiredPower <= strength(observation, fleet)));
+        && opportunity.reason !== "unknown-defenses" && opportunity.requiredPower <= strength(fleet)));
     if (target?.type === "moveFleet" && solvent) {
       decisions.push({ action: { type: "attackSystem", fleetId: fleet.id, targetStarId: target.targetStarId } });
       occupied.add(fleet.id);
@@ -234,7 +242,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
         || opportunity.reason === "requires-invasion" && groundReady(opportunity.starId))
       && (episode.truceUntilYear?.[opportunity.targetFactionId] ?? 0) <= year
       && !diplomacy.proposals.some((proposal) => proposal.status === "pending" && proposal.toFactionId === opportunity.targetFactionId)
-      && strength(observation, main) >= opportunity.requiredPower
+      && strength(main) >= opportunity.requiredPower
       && snapshot.hyperlanes.some(([a, b]) => {
         const staging = a === opportunity.starId ? b : b === opportunity.starId ? a : -1;
         return owners.get(staging) === factionId && (main.currentStarId === staging

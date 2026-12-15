@@ -22,11 +22,32 @@ export function isAiFleetReady(fleet: ServerFleet): boolean {
     && !["build", "colonize", "merge", "retreat"].includes(fleet.orderType ?? "");
 }
 
+// Shared by the affordability, repair and strategy passes of one decision.
+// The runtime deep freezes the detached player view. Editable forecasts
+// and fixtures must continue to reflect changes made between calls.
+type Entities = PlannerObservation["snapshot"]["intelligence"]["entities"];
+const baseOwners = new WeakMap<Entities, Map<string, unknown>>();
+
 /** Actual owned bases have current owner intelligence. Remembered ownership
  * after losing sensors is useful enemy intel, but cannot authorize purchases. */
 export function isAiOwnedStarbase(observation: PlannerObservation, base: { id: string; ownerId: number }): boolean {
-  const owner = observation.snapshot.intelligence.entities.find((entity) => entity.kind === "starbase" && entity.id === base.id)?.fields.ownerId;
-  return base.ownerId === observation.factionId && owner?.status === "current" && owner.value === observation.factionId;
+  if (base.ownerId !== observation.factionId) return false;
+  const { entities } = observation.snapshot.intelligence;
+  if (!Object.isFrozen(entities)) {
+    const owner = entities.find((entity) => entity.kind === "starbase" && entity.id === base.id)?.fields.ownerId;
+    return owner?.status === "current" && owner.value === observation.factionId;
+  }
+  let owners = baseOwners.get(entities);
+  if (!owners) {
+    owners = new Map<string, unknown>();
+    for (const entity of entities) {
+      if (entity.kind === "starbase" && entity.fields.ownerId?.status === "current") {
+        owners.set(entity.id, entity.fields.ownerId.value);
+      }
+    }
+    baseOwners.set(entities, owners);
+  }
+  return owners.get(base.id) === observation.factionId;
 }
 
 export interface AiCandidates {
