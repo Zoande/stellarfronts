@@ -1575,10 +1575,9 @@ const DEFAULT_WEAPON_BY_SIZE: Record<WeaponSlotSize, string> = {
   large: "weapon_missile_rack_large",
 };
 
+// A line destroyer can enter service without any optional research.
 const DEFAULT_WEAPON_MODULES_BY_KIND: Partial<Record<StarbaseShipKind, string[]>> = {
-  // The baseline destroyer is deliberately an escort: useful direct kinetic
-  // output plus one high-throughput flak battery for missile screening.
-  destroyer: ["weapon_railgun_medium", "weapon_point_defense_medium", "weapon_phase_laser_small"],
+  destroyer: ["weapon_laser_cannon_medium", "weapon_laser_cannon_medium", "weapon_missile_rack_small"],
 };
 
 const DEFAULT_DEFENSE_MODULES = [
@@ -1779,6 +1778,8 @@ export function createDefaultShipDesign(
   );
   return {
     ...draftForLayout,
+    // The starter template must work with the hull's own prerequisites.
+    // More specialized designs can use optional technologies as they unlock.
     weaponModuleIds: normalizeComponentModuleIds(DEFAULT_WEAPON_MODULES_BY_KIND[hull.kind], hull.kind, layout.weaponSlots),
     defenseModuleIds: normalizeComponentModuleIds([], hull.kind, layout.defenseSlots),
     utilityModuleIds,

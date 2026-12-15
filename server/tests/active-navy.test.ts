@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TECHNOLOGY_DEFINITIONS } from "../../src/data/Technology";
+import { DEFAULT_COMPLETED_TECH_IDS, TECHNOLOGY_BY_ID, TECHNOLOGY_DEFINITIONS, getRequiredTechIdsForShipHull, type TechId } from "../../src/data/Technology";
+import { PLAYER_DESIGNABLE_SHIP_KINDS } from "../../src/data/Starbase";
+import { createDefaultShipDesign, normalizeShipDesign } from "../../src/data/ShipDesigns";
 import { getAiCandidates } from "../game/ai-candidates";
 import { createHeadlessGame } from "../game/headless-game";
 import { createActiveEpisode } from "../game/active";
@@ -17,6 +19,35 @@ function shipyard() {
   view.snapshot.starOwnership = [[base.starId, 0]];
   return { view, base, episode };
 }
+
+test("the first ship of each class can be ordered with only the hull and its prerequisites", () => {
+  const { view } = shipyard();
+  for (const kind of PLAYER_DESIGNABLE_SHIP_KINDS) {
+    const completed = new Set(DEFAULT_COMPLETED_TECH_IDS);
+    function unlock(id: TechId) {
+      if (completed.has(id)) return;
+      completed.add(id);
+      TECHNOLOGY_BY_ID[id].prerequisites.forEach(unlock);
+    }
+    getRequiredTechIdsForShipHull(kind).forEach(unlock);
+    view.snapshot.technologies.find((row) => row.factionId === 0)!.completedTechIds = [...completed];
+    assert.ok(getAiCandidates(view, true).ships.some((action) => "shipKind" in action && action.shipKind === kind), kind);
+  }
+});
+
+test("saved escorts retain advanced components and still require their research", () => {
+  const { view } = shipyard();
+  const design = createDefaultShipDesign(0, "destroyer");
+  design.weaponModuleIds = ["weapon_railgun_medium", "weapon_point_defense_medium", "weapon_phase_laser_small"];
+  const saved = normalizeShipDesign(design, 0, 2100);
+  assert.deepEqual(saved.weaponModuleIds, design.weaponModuleIds);
+  view.fleets.shipDesigns = [saved];
+  const completed = view.snapshot.technologies.find((row) => row.factionId === 0)!.completedTechIds;
+  completed.push("destroyer_hulls");
+  assert.equal(getAiCandidates(view).ships.length, 0);
+  completed.push("kinetic_accelerators", "point_defense_networks", "phase_lens_arrays");
+  assert.ok(getAiCandidates(view).ships.length > 0);
+});
 
 test("active defense protects developed systems without double counting a queued platform", () => {
   const { view, base, episode } = shipyard();
