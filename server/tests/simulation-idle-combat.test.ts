@@ -6,6 +6,8 @@ import { createHeadlessGame, createMemoryAuth, stateDigest } from "../game/headl
 import { buildContinuousCombatActors, fireFleetWeaponsAtTarget, fireStarbaseWeaponsAtTarget, processContinuousFleetCombat, applyFleetSoftSeparation } from "../game/fleet-combat";
 import { GAME_HOURS_PER_YEAR } from "../../src/game/GameTime";
 import { prepareScenario } from "../game/simulation-scenarios";
+import { createFleet, createShipFromDesign } from "../game/fleet-factory";
+import { resolveShipDesign } from "../game/ship-designs";
 
 test("idle combat shortcut matches every authoritative field and RNG counter of full substeps", () => {
   const saved = createHeadlessGame({ worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
@@ -122,6 +124,38 @@ test("returning after years without contact grants exactly the same turn as a fr
     return stateDigest(ctx.state);
   };
   assert.equal(run(0), run(30));
+});
+
+test("equal-speed cruisers sharing an orbit separate and engage without drifting out of the system", () => {
+  const saved = createHeadlessGame({ worldSeed: 11, simulationSeed: 43, initialWorld: {
+    starCount: 12, factionCount: 2,
+  } }).exportCheckpoint();
+  for (const owners of [[0, 1], [1, 0]]) {
+    const { context: ctx } = createGameCore(saved.game, createMemoryAuth(), { initialState: structuredClone(saved.state) });
+    const s = ctx.state;
+    s.fleets = [];
+    s.ships = [];
+    s.starbases = [];
+    for (const owner of owners) {
+      const design = resolveShipDesign(s.shipDesigns, owner, "cruiser");
+      const id = "lead-" + owner;
+      const ship = createShipFromDesign(ctx, owner, id, design);
+      s.ships.push(ship);
+      const fleet = createFleet(ctx, owner, 1, [ship.id], id);
+      fleet.systemPosition = { x: 10.7, y: 4.8, z: -10.5 };
+      fleet.orbitTarget = null;
+      fleet.combatSettings.retreatPreset = "fightOn";
+      s.fleets.push(fleet);
+    }
+    s.diplomacy.wars.push({ id: "disputed-orbit", attackerFactionId: 0, defenderFactionId: 1,
+      startedAtYear: s.clock.year, endedAtYear: null, preWarOwnership: [] });
+    ctx.refreshDiscovery();
+    s.clock.year += 24 / GAME_HOURS_PER_YEAR;
+    processContinuousFleetCombat(ctx, 24, 1);
+    assert.ok(s.fleets.find((f) => f.ownerId === 0)!.systemPosition.x < 10.7);
+    assert.ok(s.fleets.find((f) => f.ownerId === 1)!.systemPosition.x > 10.7);
+    assert.ok(s.combatProjectiles.length || s.recentCombatContacts.length);
+  }
 });
 
 test("two opposing neighbors cannot hold the combat loop open with zero net displacement", () => {

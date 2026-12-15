@@ -1575,12 +1575,13 @@ export function positionAtRangeFromTarget(
   currentPosition: { x: number; y: number; z: number },
   targetPosition: { x: number; y: number; z: number },
   desiredCenterDistance: number,
+  overlapDirection: 1 | -1 = 1,
 ): { x: number; y: number; z: number } {
   const dx = currentPosition.x - targetPosition.x;
   const dz = currentPosition.z - targetPosition.z;
   const distance = Math.hypot(dx, dz);
   if (distance <= 0.0001) {
-    return { x: targetPosition.x + desiredCenterDistance, y: SYSTEM_FLEET_Y, z: targetPosition.z };
+    return { x: targetPosition.x + overlapDirection * desiredCenterDistance, y: SYSTEM_FLEET_Y, z: targetPosition.z };
   }
   const scale = desiredCenterDistance / distance;
   return { x: targetPosition.x + dx * scale, y: SYSTEM_FLEET_Y, z: targetPosition.z + dz * scale };
@@ -1591,7 +1592,11 @@ export function positionAtEffectiveRangeFromTarget(
   target: ContinuousCombatActor,
   desiredEffectiveDistance: number,
 ): { x: number; y: number; z: number } {
-  return positionAtRangeFromTarget(source.position, target.position, desiredEffectiveDistance + source.radius + target.radius);
+  // An orbit can place two fleets at precisely the same point. Equal-speed
+  // ships choosing the same bearing never separate. Break this tie in
+  // opposite directions, independent of array order.
+  return positionAtRangeFromTarget(source.position, target.position, desiredEffectiveDistance + source.radius + target.radius,
+    target.kind === "fleet" && source.id < target.id ? -1 : 1);
 }
 
 export function findNearestFriendlyStarbase(ctx: RuntimeContext, fleet: GameFleet): ServerStarbase | null {
@@ -1883,7 +1888,7 @@ export function updateFleetCombatMovement(
   if ((order?.type === "move" || order?.type === "guard") && order.targetPosition) {
     destination = cloneSystemPosition(order.targetPosition);
   } else if ((fleet.combatSettings.engagementRule === "avoid" || fleet.combatStance === "evade") && target) {
-    destination = positionAtRangeFromTarget(actor.position, target.position, FLEET_EVADE_DISTANCE + actor.radius + target.radius);
+    destination = positionAtEffectiveRangeFromTarget(actor, target, FLEET_EVADE_DISTANCE);
   } else if (target && fleet.combatStance !== "holdPosition" && fleet.combatStance !== "passive") {
     const effectiveDistance = effectiveActorDistance(actor, target);
     const desired = desiredEffectiveRangeForFleet(fleet);
