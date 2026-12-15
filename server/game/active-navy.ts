@@ -15,6 +15,35 @@ export function navalBudget(view: PlannerObservation, episode: ActiveEpisode) {
   return BUDGET[strategyOf(episode)] + (view.diplomacy.countries.some((country) => country.atWar) ? 0.06 : 0);
 }
 
+/** Rate replacement yards using the owner's known network. Prefer the
+ * cheaper station on an otherwise equal site, and protect the last yard
+ * from a repeat capture on a contested border. */
+export function chooseReplacementYard(view: PlannerObservation, affordable: GameAction[]): GameAction | undefined {
+  const { snapshot, fleets, planets, factionId } = view;
+  const enemies = new Set(view.diplomacy.countries.filter((c) => c.atWar).map((c) => c.faction.id));
+  const owners = new Map(snapshot.starOwnership);
+  const settled = new Set(planets.planets.filter((p) => p.planetState.ownerId === factionId &&
+    p.planetState.isHabited).map((p) => p.starId));
+  const contested = new Set<number>();
+  for (const [a, b] of snapshot.hyperlanes) {
+    if (enemies.has(owners.get(a) ?? -1)) contested.add(b);
+    if (enemies.has(owners.get(b) ?? -1)) contested.add(a);
+  }
+  const danger = new Set(fleets.fleets.filter((f) => enemies.has(f.ownerId)).map((f) => f.currentStarId));
+  let choice: GameAction | undefined, best = -Infinity;
+  for (const action of affordable) {
+    const star = action.type === "buildStarbaseBuilding" && action.buildingKind === "shipyard"
+      ? fleets.starbases.find((b) => b.id === action.starbaseId)?.starId
+      : action.type === "buildPlanetDefenseBuilding" && action.buildingKind === "orbitalShipyard"
+        ? planets.planets.find((p) => p.planetState.id === action.planetId)?.starId : undefined;
+    if (star === undefined) continue;
+    const score = (settled.has(star) ? 4 : 0) + (action.type === "buildStarbaseBuilding" ? 1 : 0)
+      - (contested.has(star) ? 8 : 0) - (enemies.has(owners.get(star) ?? -1) || danger.has(star) ? 16 : 0);
+    if (score > best) { best = score; choice = action; }
+  }
+  return choice;
+}
+
 /** Yard capacity and priority use the same local build queues and stationary
  * fleets as the human controls. No enemy production or hidden borders. */
 function platformPriority(view: PlannerObservation, action: ShipOrder, establishedNavy: boolean, security: boolean) {

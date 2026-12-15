@@ -1,4 +1,4 @@
-import { navalBudget, rankNavalOrders } from "./active-navy";
+import { chooseReplacementYard, navalBudget, rankNavalOrders } from "./active-navy";
 import { researchPriority } from "./active-policy";
 import { chooseSettlement, settlementChoices, frontierScore } from "./active-expansion";
 import { countPlanetShipyards, DISTRICT_COSTS, RESOURCE_KINDS, PLANET_DEFENSE_BUILDING_DEFINITIONS, getBuildingCost, getBuildingUpgradeCost, getPlanetBuildingKind, getPlanetBuildingLevel, getEffectivePlanetDistrictLimits, getQueuedDistrictCount } from "../../src/data/Economy";
@@ -301,7 +301,8 @@ export function decidePassive(observation: PlannerObservation, episode: PassiveE
       || worlds.some((entry) => countPlanetShipyards(entry.planetState) > 0);
     const queuedYard = bases.some((base) => base.constructionQueue.some((item) => item.buildingKind === "shipyard"))
       || worlds.some((entry) => entry.planetState.constructionQueue.some((item) => item.defenseBuildingKind === "orbitalShipyard"));
-    const yard = !hasYard && !queuedYard && candidates.infrastructure.find((action) => affordableWithReserve(observation, action, active));
+    const yard = !hasYard && !queuedYard && chooseReplacementYard(observation,
+      candidates.infrastructure.filter((action) => affordableWithReserve(observation, action, active)));
     if (yard) return [...decisions, { action: yard }];
   }
   if (atWar) return decisions;

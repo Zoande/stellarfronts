@@ -6,7 +6,7 @@ import { createDefaultShipDesign, normalizeShipDesign } from "../../src/data/Shi
 import { getAiCandidates } from "../game/ai-candidates";
 import { createHeadlessGame } from "../game/headless-game";
 import { createActiveEpisode } from "../game/active";
-import { navalBudget, rankNavalOrders } from "../game/active-navy";
+import { chooseReplacementYard, navalBudget, rankNavalOrders } from "../game/active-navy";
 
 function shipyard() {
   const view = structuredClone(createHeadlessGame({ worldSeed: 39, initialWorld: { starCount: 9, factionCount: 2 } }).observe(0));
@@ -47,6 +47,23 @@ test("saved escorts retain advanced components and still require their research"
   assert.equal(getAiCandidates(view).ships.length, 0);
   completed.push("kinetic_accelerators", "point_defense_networks", "phase_lens_arrays");
   assert.ok(getAiCandidates(view).ships.length > 0);
+});
+
+test("rebuild beside a colony unless known enemy borders put the site at risk", () => {
+  const { view, base } = shipyard();
+  const other = { ...base, id: "inland", starId: base.starId + 1 };
+  view.fleets.starbases.push(other);
+  const foe = view.diplomacy.countries.find((c) => c.faction.id !== 0)!;
+  const neighbor = base.starId + 2;
+  view.snapshot.starOwnership = [[base.starId, 0], [other.starId, 0], [neighbor, foe.faction.id]];
+  view.snapshot.hyperlanes = [[base.starId, neighbor]];
+  view.fleets.fleets = [];
+  const yard = (id: string) => ({ type: "buildStarbaseBuilding", starbaseId: id, slotIndex: 1, buildingKind: "shipyard" } as const);
+  const options = [yard(other.id), yard(base.id)];
+  assert.deepEqual(chooseReplacementYard(view, options), yard(base.id));
+  foe.atWar = true;
+  assert.deepEqual(chooseReplacementYard(view, options), yard(other.id));
+  assert.equal(chooseReplacementYard(view, []), undefined);
 });
 
 test("active defense protects developed systems without double counting a queued platform", () => {
