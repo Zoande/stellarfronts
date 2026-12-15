@@ -5,7 +5,7 @@ import { countPlanetShipyards, DISTRICT_COSTS, RESOURCE_KINDS, PLANET_DEFENSE_BU
 import { ARMY_TYPE_DEFINITIONS } from "../../src/data/Armies";
 import type { ResourceCounts } from "../../src/data/Economy";
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
-import { OUTPOST_CONSTRUCTION_COST, STARBASE_BUILDING_DEFINITIONS } from "../../src/data/Starbase";
+import { OUTPOST_CONSTRUCTION_COST, STARBASE_BUILDING_DEFINITIONS, STARBASE_LEVEL_DEFINITIONS } from "../../src/data/Starbase";
 import { TECHNOLOGY_BY_ID } from "../../src/data/Technology";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { PlannerObservation } from "./ai-observation";
@@ -40,6 +40,10 @@ export function aiActionCost(observation: PlannerObservation, action: GameAction
   if (action.type === "queueArmyRecruitment") return ARMY_TYPE_DEFINITIONS[action.armyTypeId].cost;
   if (action.type === "buildPlanetBuilding") return getBuildingCost(action.buildingKind);
   if (action.type === "buildStarbase") return OUTPOST_CONSTRUCTION_COST;
+  if (action.type === "upgradeStarbase") {
+    const base = observation.fleets.starbases.find(s => s.id === action.starbaseId && isAiOwnedStarbase(observation, s));
+    return base && STARBASE_LEVEL_DEFINITIONS[base.level].upgrade?.cost || { energy: Infinity };
+  }
   if (action.type === "buildStarbaseBuilding") return STARBASE_BUILDING_DEFINITIONS[action.buildingKind].cost;
   if (action.type === "buildStarbaseShip" || action.type === "buildPlanetShip") {
     const design = observation.fleets.shipDesigns.find((design) => design.id === action.designId && design.ownerId === observation.factionId);

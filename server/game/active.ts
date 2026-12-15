@@ -1,5 +1,6 @@
 import { assembleNavy, assaultOrders, MAX_ASSAULT_FLEETS } from "./active-fleets";
 import { reviewFrontiers, scoutRoute, surveyApproaches } from "./active-scouting";
+import { stationProject } from "./active-stations";
 import { councilOrder } from "./active-council";
 import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
@@ -68,7 +69,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     : emergency && emergency.type !== "marketTrade" ? protectDevelopmentWorkforce(observation, emergency) ?? emergency
     : low ? financeDevelopment(observation) ?? emergency : undefined;
   const spending = new Set(["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding",
-    "buildPlanetDefenseBuilding", "buildStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip", "colonizePlanet"]);
+    "buildPlanetDefenseBuilding", "buildStarbase", "upgradeStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip", "colonizePlanet"]);
   const spend = (action: GameAction) => [...decisions.filter((d) => !spending.has(d.action.type)), { action }];
   if (recovery) decisions = spend(recovery);
   // A pending procurement order must not lose funding to discretionary ships.
@@ -227,12 +228,20 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   decisions.push(...activeGroundOrders(observation, candidates, occupied, allowWarDeclarations, episode.blockedScoutTargets).map((action) => ({ action })));
   if (!recovery && solvent) {
     const recruitment = activeArmyRecruitment(observation, episode, allowWarDeclarations);
-    const spending = new Set(["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding", "buildPlanetDefenseBuilding", "buildStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip"]);
+    const spending = new Set(["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding", "buildPlanetDefenseBuilding", "buildStarbase", "upgradeStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip"]);
     // Give troops a separate, slower cadence and share shipyards with the navy.
     // Urgent economy recovery and development still retain their spending turn.
     const expense = decisions.find(({ action }) => spending.has(action.type));
     const navalExpense = expense && (expense.action.type === "buildStarbaseShip" || expense.action.type === "buildPlanetShip") && MILITARY.has(expense.action.shipKind);
     if (recruitment && (!expense || navalExpense)) decisions = [...decisions.filter((decision) => decision !== expense), { action: recruitment }];
+  }
+
+  if (!recovery && !growth?.urgent && solvent && !decisions.some(d => d.action.type === "queueArmyRecruitment")) {
+    const order = decisions.find(d => spending.has(d.action.type))?.action;
+    if (!order || (order.type === "buildStarbaseShip" || order.type === "buildPlanetShip") && MILITARY.has(order.shipKind)) {
+      const project = stationProject(observation, episode);
+      if (project) decisions = spend(project);
+    }
   }
 
   if (!incoming && !recovery && allowWarDeclarations && !wars.length && solvent && main && !occupied.has(main.id) && year >= episode.nextWarYear) {
@@ -304,6 +313,7 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
   if (action.type === "colonizePlanet") episode.nextColonyYear = year + 30 / GAME_DAYS_PER_YEAR;
   if (["buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding", "buildPlanetDefenseBuilding", "buildStarbaseBuilding"].includes(action.type)) episode.nextDevelopmentYear = year + 7 / GAME_DAYS_PER_YEAR;
   if (["buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type)) episode.nextInvestmentYear = year + 90 / GAME_DAYS_PER_YEAR;
+  if (action.type === "upgradeStarbase" || action.type === "buildStarbaseBuilding") episode.nextStationYear = year + 2;
   if (action.type === "queueArmyRecruitment") episode.nextArmyYear = year + 14 / GAME_DAYS_PER_YEAR;
   // Let a player-sized visit use the second queue slot after a fresh
   // observation. shipAction accounts for both orders before spending.

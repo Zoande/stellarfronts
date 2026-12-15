@@ -100,6 +100,7 @@ export interface ActiveEpisode extends PassiveEpisode {
   nextInvestmentYear?: number;
   nextArmyYear?: number;
   nextCouncilYear?: number;
+  nextStationYear?: number;
 }
 
 export interface GameState {

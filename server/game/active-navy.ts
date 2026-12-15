@@ -76,7 +76,7 @@ function platformPriority(view: PlannerObservation, action: ShipOrder, establish
   const residents = planets.planets.filter((p) => p.starId === star && p.planetState.ownerId === factionId)
     .reduce((total, p) => total + p.planetState.population, 0);
   if (!border && (residents < 5e9 || establishedNavy)) return 0;
-  const goal = border && security ? 2 : 1;
+  const goal = border && residents >= 1e9 ? (security ? 4 : 2) : border && security ? 2 : 1;
   if (built + queued >= goal) return 0;
   return 5 + (border ? 2 : 0) + (residents >= 5e9 ? 1 : 0) - built;
 }
