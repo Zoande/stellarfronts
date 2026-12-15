@@ -33,6 +33,26 @@ export type CombatTrackQuality = "none" | "rough" | "identified" | "precise";
 
 export type RangeBand = "pointBlank" | "close" | "medium" | "long" | "extreme" | "outOfRange";
 
+export const STARBASE_TACTICAL_RADIUS = 7;
+
+export const RANGE_BAND_SYSTEM_DISTANCE: Record<RangeBand, number> = {
+  pointBlank: 6,
+  close: 16,
+  medium: 30,
+  long: 46,
+  extreme: 64,
+  outOfRange: Number.POSITIVE_INFINITY,
+};
+
+export const RANGE_BAND_MIN_SYSTEM_DISTANCE: Record<RangeBand, number> = {
+  pointBlank: 0,
+  close: RANGE_BAND_SYSTEM_DISTANCE.pointBlank,
+  medium: RANGE_BAND_SYSTEM_DISTANCE.close,
+  long: RANGE_BAND_SYSTEM_DISTANCE.medium,
+  extreme: RANGE_BAND_SYSTEM_DISTANCE.long,
+  outOfRange: RANGE_BAND_SYSTEM_DISTANCE.extreme,
+};
+
 export const RANGE_BANDS: RangeBand[] = ["pointBlank", "close", "medium", "long", "extreme", "outOfRange"];
 
 export const RANGE_BAND_INDEX: Record<RangeBand, number> = {

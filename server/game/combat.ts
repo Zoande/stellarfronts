@@ -1,5 +1,7 @@
 import {
   RANGE_BAND_INDEX,
+  RANGE_BAND_SYSTEM_DISTANCE,
+  RANGE_BAND_MIN_SYSTEM_DISTANCE,
   rangeBandFromIndex,
   type RangeBand,
   type CombatAttackClass,
@@ -117,23 +119,7 @@ export function weaponCanFireAtRange(mount: WeaponMountDefinition, rangeBand: Ra
   return range >= RANGE_BAND_INDEX[getWeaponMinRangeBand(mount)] && range <= RANGE_BAND_INDEX[getWeaponMaxRangeBand(mount)];
 }
 
-export const RANGE_BAND_SYSTEM_DISTANCE: Record<RangeBand, number> = {
-  pointBlank: 6,
-  close: 16,
-  medium: 30,
-  long: 46,
-  extreme: 64,
-  outOfRange: Number.POSITIVE_INFINITY,
-};
-
-export const RANGE_BAND_MIN_SYSTEM_DISTANCE: Record<RangeBand, number> = {
-  pointBlank: 0,
-  close: RANGE_BAND_SYSTEM_DISTANCE.pointBlank,
-  medium: RANGE_BAND_SYSTEM_DISTANCE.close,
-  long: RANGE_BAND_SYSTEM_DISTANCE.medium,
-  extreme: RANGE_BAND_SYSTEM_DISTANCE.long,
-  outOfRange: RANGE_BAND_SYSTEM_DISTANCE.extreme,
-};
+export { RANGE_BAND_SYSTEM_DISTANCE, RANGE_BAND_MIN_SYSTEM_DISTANCE } from "../../src/game/CombatTypes";
 
 export function getWeaponMinSystemRange(mount: WeaponMountDefinition): number {
   return RANGE_BAND_MIN_SYSTEM_DISTANCE[getWeaponMinRangeBand(mount)] ?? 0;

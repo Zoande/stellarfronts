@@ -27,7 +27,7 @@ import type { LeaderState } from "../data/Leaders";
 import type { SpeciesState } from "../data/Species";
 import type { ArmyUnit, GroundBattleState } from "../data/Armies";
 import type { FactionInfo } from "../data/Factions";
-import { OUTPOST_CONSTRUCTION_COST, STARBASE_LEVEL_DEFINITIONS } from "../data/Starbase";
+import { OUTPOST_CONSTRUCTION_COST, STARBASE_LEVEL_DEFINITIONS, stationRanges } from "../data/Starbase";
 import { SHIP_HULL_DEFINITIONS } from "../data/ShipDesigns";
 import type { ShipDesign } from "../data/ShipDesigns";
 import type {
@@ -47,6 +47,7 @@ import { SelectionPanel } from "../ui/SelectionPanel";
 import type { FleetPanelState, FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
 import { StarbasePanel } from "../ui/StarbasePanel";
 import { computeFleetPower, computeStarbasePower } from "../game/combatPower";
+import { STARBASE_TACTICAL_RADIUS } from "../game/CombatTypes";
 import type { FleetDoctrine, FleetEngagementRule, FleetRetreatPreset } from "../game/CombatTypes";
 import { getClientIntelField } from "../game/ClientIntelligence";
 import { SystemViewStore } from "./system/SystemViewStore";
@@ -234,9 +235,13 @@ export class SystemScene {
     const alpha = smooth(6, 51, f.camera.radius) * mix;
     if (alpha > .01 && this.rangesVisible) {
       for (const base of this.starbases) {
-        const radius = this.getStarbaseMaxWeaponRange(base);
         const point = this.index.get("starbase", base.id);
-        if (point && radius > 0) f.circle(point.position, radius, [.36, .7, .95], .88, .21 * alpha, true);
+        if (!point || !STARBASE_LEVEL_DEFINITIONS[base.level]) continue;
+        const { fullFrom, fullTo, farthest } = stationRanges(base.level);
+        for (const radius of [fullFrom, fullTo, farthest]) {
+          f.circle(point.position, STARBASE_TACTICAL_RADIUS + radius, [.36, .7, .95], .88,
+            (radius === fullTo ? .42 : .2) * alpha, true);
+        }
       }
     }
     for (const fleet of this.serverFleets) {
@@ -1225,31 +1230,6 @@ export class SystemScene {
       hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
     }
     return hash;
-  }
-
-  private getStarbaseMaxWeaponRange(starbase: ServerStarbaseSummary): number {
-    const mounts = STARBASE_LEVEL_DEFINITIONS[starbase.level]?.combat.weaponMounts ?? [];
-    return mounts.reduce((max, mount) => {
-      const range = this.rangeBandToSystemDistance(mount.maxRangeBand ?? "close");
-      return Math.max(max, Number.isFinite(range) ? range : 0);
-    }, 0);
-  }
-
-  private rangeBandToSystemDistance(rangeBand: string): number {
-    switch (rangeBand) {
-      case "pointBlank":
-        return 6;
-      case "close":
-        return 16;
-      case "medium":
-        return 30;
-      case "long":
-        return 46;
-      case "extreme":
-        return 64;
-      default:
-        return 16;
-    }
   }
 
   private resolvePointerTarget(ev: PointerEvent): PointerTarget {

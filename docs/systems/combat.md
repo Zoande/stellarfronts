@@ -17,6 +17,12 @@ kinds (`WeaponKind`: `laser`, `missile`, `pointDefense`, `railgun`, `plasma`,
 `WEAPON_KIND_DEFINITIONS` in [`src/data/Starbase.ts`](../../src/data/Starbase.ts)) are effective in
 different bands and have different penetration vs. shields/armor — a soft rock-paper-scissors.
 
+The shared range table is in `src/game/CombatTypes.ts`. Combat measures separation
+between the edges of tactical volumes. Unmodified stations apply full output from
+6 to 30 units beyond their surface. Roughly one third of the mounts also cover
+closer targets and reach 64 units. The station range overlay marks these boundaries.
+Platforms have separate designs and positions.
+
 ## Damage model
 
 Ships and starbases share a shield/armor/hull layout (`CombatStats`). Damage applies to shields

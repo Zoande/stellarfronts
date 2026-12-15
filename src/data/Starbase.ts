@@ -1,5 +1,6 @@
 import { createEmptyResourceCounts, RESOURCE_KINDS } from "./Economy";
 import type { ResourceCounts } from "./Economy";
+import { RANGE_BAND_MIN_SYSTEM_DISTANCE, RANGE_BAND_SYSTEM_DISTANCE } from "../game/CombatTypes";
 import type { CombatAttackClass, CombatCounterClass, RangeBand } from "../game/CombatTypes";
 
 export type StarbaseLevel = "outpost" | "starbase" | "starhold" | "starFortress";
@@ -341,6 +342,17 @@ export const STARBASE_LEVEL_DEFINITIONS: Record<StarbaseLevel, StarbaseLevelDefi
     },
   },
 };
+
+/** Coverage is measured from the station surface to the opposing fleet's edge,
+ * just like effectiveActorDistance on the server. */
+export function stationRanges(level: StarbaseLevel) {
+  const mounts = STARBASE_LEVEL_DEFINITIONS[level].combat.weaponMounts;
+  const min = mounts.map(m => RANGE_BAND_MIN_SYSTEM_DISTANCE[m.minRangeBand ?? WEAPON_KIND_DEFINITIONS[m.kind].minRangeBand]);
+  const max = mounts.map(m => RANGE_BAND_SYSTEM_DISTANCE[m.maxRangeBand ?? WEAPON_KIND_DEFINITIONS[m.kind].maxRangeBand]);
+  const farthest = Math.max(...max);
+  return { fullFrom: Math.max(...min), fullTo: Math.min(...max), farthest,
+    distant: max.filter(n => n === farthest).length, total: max.length };
+}
 
 export const STARBASE_BUILDING_KINDS: StarbaseBuildingKind[] = [
   "listeningStation",
