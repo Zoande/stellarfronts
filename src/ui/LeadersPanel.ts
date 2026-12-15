@@ -6,6 +6,7 @@ import {
   getLeaderBackgroundUrl,
   getLeaderTraitDefinition,
   leaderXpForLevel,
+  nextLeaderPoolMinutes,
 } from "../data/Leaders";
 import { getGovernmentPositionDefinition } from "../data/Government";
 import type { GovernmentPositionId } from "../data/Government";
@@ -231,6 +232,8 @@ export class LeadersPanel {
   private render(data: LeadersPanelData): string {
     const selected = this.getSelectedLeader(data);
     const recruited = this.getVisibleLeaders(data).filter((leader) => leader.status === "recruited");
+    const minutes = nextLeaderPoolMinutes(data.clockYear);
+    const refresh = (minutes >= 60 ? Math.floor(minutes / 60) + "h " : "") + minutes % 60 + "m";
     const recruitable = this.getVisibleLeaders(data).filter((leader) => leader.status === "pool");
     const civilianCount = recruited.filter((leader) => leader.class === "civilian").length;
     const militaryCount = recruited.filter((leader) => leader.class === "military").length;
@@ -257,6 +260,7 @@ export class LeadersPanel {
           <section class="leadersListPane">
             ${this.renderSection("Your Leaders", recruited, data)}
             ${this.renderSection("Recruitable Leaders", recruitable, data)}
+            <div class="leadersPoolTime">New candidates in ${refresh} at normal speed</div>
           </section>
           <aside class="leaderDetailPane">
             ${selected ? this.renderDetail(selected, data) : '<div class="leaderEmptyDetail">No leader selected</div>'}
@@ -538,6 +542,11 @@ export class LeadersPanel {
   scrollbar-color: rgba(73, 214, 164, 0.6) rgba(0, 0, 0, 0.28);
 }
 
+.leadersPoolTime {
+  margin: 8px 0 0;
+  color: #a4bbcf;
+  font-size: 12px;
+}
 .leadersSection + .leadersSection {
   margin-top: 11px;
 }

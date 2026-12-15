@@ -1,6 +1,6 @@
 import { random } from "./determinism";
 import {
-  LEADER_POOL_PER_CLASS,
+  leaderPoolStartDay,
   calculateLeaderLevel,
   getLeaderArchetypesByFaction,
   refreshLeaderPool,
@@ -24,17 +24,8 @@ export function processLeaderDays(ctx: RuntimeContext, targetDay: number): {
 } {
   const previousDay = ctx.state.clock.lastProcessedLeaderDay ?? targetDay;
   const days = Math.max(0, targetDay - previousDay);
-  const factionIds = ctx.state.factions.map((faction) => faction.id);
-  const archetypesByFaction = getLeaderArchetypesByFaction(ctx.state.factions, ctx.state.species);
   if (days <= 0) {
-    const expectedPoolCount = factionIds.length * LEADER_POOL_PER_CLASS * 2;
-    if (ctx.state.leaders.filter((leader) => leader.status === "pool").length >= expectedPoolCount) {
-      return { leadersChanged: false, planetEconomiesChanged: false, fleetEffectsChanged: false, governmentEffectsChanged: false };
-    }
-    ctx.state.leaders = refreshLeaderPool(ctx.state.leaders, factionIds, targetDay, ctx.state.clock.year, archetypesByFaction);
-    ctx.state.clock.lastProcessedLeaderDay = targetDay;
-    ctx.hasDirtyState = true;
-    return { leadersChanged: true, planetEconomiesChanged: false, fleetEffectsChanged: false, governmentEffectsChanged: false };
+    return { leadersChanged: false, planetEconomiesChanged: false, fleetEffectsChanged: false, governmentEffectsChanged: false };
   }
 
   let leadersChanged = false;
@@ -71,9 +62,13 @@ export function processLeaderDays(ctx: RuntimeContext, targetDay: number): {
     if (oldAssignment?.kind === "government") governmentEffectsChanged = true;
   }
 
-  ctx.state.leaders = refreshLeaderPool(ctx.state.leaders, factionIds, targetDay, ctx.state.clock.year, archetypesByFaction);
+  if (leaderPoolStartDay(previousDay) !== leaderPoolStartDay(targetDay)) {
+    const factionIds = ctx.state.factions.map((faction) => faction.id);
+    const archetypes = getLeaderArchetypesByFaction(ctx.state.factions, ctx.state.species);
+    ctx.state.leaders = refreshLeaderPool(ctx.state.leaders, factionIds, targetDay, ctx.state.clock.year, archetypes);
+    leadersChanged = true;
+  }
   ctx.state.clock.lastProcessedLeaderDay = targetDay;
-  leadersChanged = true;
   ctx.hasDirtyState = true;
   if (planetEconomiesChanged || governmentEffectsChanged) {
     ctx.recalculatePlanetEconomies();

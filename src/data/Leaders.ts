@@ -1,3 +1,4 @@
+import { GAME_DAYS_PER_YEAR, REAL_MS_PER_GAME_DAY } from "../game/GameTime";
 import type { PlanetModifierOperation, PlanetModifierTarget } from "./Economy";
 import type { GovernmentLeaderTraitEffect } from "./Government";
 import type { SpeciesArchetypeId, SpeciesState } from "./Species";
@@ -87,6 +88,17 @@ export interface LeaderState {
 export const LEADER_MAX_LEVEL = 100;
 export const LEADER_XP_LEVEL_FACTOR = 220;
 export const LEADER_POOL_PER_CLASS = 3;
+// Four cohorts per real day at normal speed. Use the game clock so pausing,
+// time scaling and restoring a save work like other galactic timers.
+export const LEADER_POOL_DAYS = 6 * 60 * 60_000 / REAL_MS_PER_GAME_DAY;
+export function leaderPoolStartDay(day: number): number {
+  return Math.floor(day / LEADER_POOL_DAYS) * LEADER_POOL_DAYS;
+}
+
+export function nextLeaderPoolMinutes(year: number): number {
+  const day = year * GAME_DAYS_PER_YEAR;
+  return Math.ceil((leaderPoolStartDay(day) + LEADER_POOL_DAYS - day) * REAL_MS_PER_GAME_DAY / 60_000);
+}
 
 export const LEADER_TRAIT_DEFINITIONS: Record<LeaderTraitId, LeaderTraitDefinition> = {
   popular: {
@@ -705,13 +717,19 @@ export function refreshLeaderPool(
   preserveExisting = false,
 ): LeaderState[] {
   const retained = leaders.filter((leader) => leader.status !== "pool");
+  const taken = new Set(retained.map((leader) => leader.id));
+  const cohortDay = leaderPoolStartDay(dayIndex);
+  const createdAtYear = Math.min(year, cohortDay / GAME_DAYS_PER_YEAR);
   const next = retained.slice();
   const existing = new Map(leaders.filter((leader) => leader.status === "pool").map((leader) => [leader.id, leader]));
   for (const factionId of factionIds) {
     const archetypeId = archetypesByFaction.get(factionId) ?? "humanoid";
     for (let index = 0; index < LEADER_POOL_PER_CLASS; index += 1) {
       for (const leaderClass of ["civilian", "military"] as const) {
-        const candidate = createLeaderCandidate(factionId, leaderClass, dayIndex, index, year, "pool", archetypeId);
+        const candidate = createLeaderCandidate(factionId, leaderClass, cohortDay, index, createdAtYear, "pool", archetypeId);
+        // Hired and dismissed candidates retain their IDs. Neither action
+        // rerolls an offer or makes that candidate available a second time.
+        if (taken.has(candidate.id)) continue;
         next.push(preserveExisting ? existing.get(candidate.id) ?? candidate : candidate);
       }
     }
@@ -807,14 +825,16 @@ export function normalizeLeadersForFactions(
     normalized.push(leader);
   }
 
-  const factionHasRecruited = new Set(
+  // Supply starters only for a class with no history in a legacy save.
+  // Losing the last official must not grant a replacement on reload.
+  const factionHasHistory = new Set(
     normalized
-      .filter((leader) => leader.status === "recruited")
+      .filter((leader) => leader.status !== "pool")
       .map((leader) => `${leader.factionId}:${leader.class}`),
   );
   for (const factionId of factionIds) {
     for (const leaderClass of ["civilian", "military"] as const) {
-      if (factionHasRecruited.has(`${factionId}:${leaderClass}`)) continue;
+      if (factionHasHistory.has(`${factionId}:${leaderClass}`)) continue;
       normalized.push(createLeaderCandidate(
         factionId,
         leaderClass,
