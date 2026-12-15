@@ -162,3 +162,35 @@ On [one peaceful 60-day map](runs/m8-civic/) the median shares of the 41 non-sta
 - [Four visits per day before the lock](runs/m7-payback/) saw 26 of 32 new colonies old enough for a seven-day observation receive construction. Four of 56 new colonies had repaid their costs by day 21.
 - [After the lock](runs/m7-staffing/), 65 of 68 such colonies received construction. Thirteen of 91 repaid costs, while two of eight countries encountered shortages. The denominator grew because expansion was faster.
 - [After permitting two funded ship orders](runs/m10-queued/), all 73 new colonies old enough for a seven-day observation received construction. Eight had covered costs by age seven days. The fleet median reached 79 mobile combat hulls, up from 48.5. Three of eight countries had a shortage. These two maps are useful for diagnosis, with too few observations to estimate typical player outcomes.
+
+## Visit frequency and new colonies
+
+The [capacity comparison](reports/m10-capacity/report.md) uses seeds 67 and 79 with peace enforced. At day 21 the median country had 57, 79 and 162.5 mobile combat ships at three, four and eight visits per day respectively. Median populations were 59, 70 and 127 billion. Technology counts including starters were 34.5, 32.5 and 34. Frequent visitors still have a large material advantage. A [mixed war check](runs/m10-queue-mixed/) had 12 declarations and ten settlements over 14 days. All 12 retained worlds.
+
+The [founder survey](benchmarks/founders/) varied staffing, habitability and how much of a settlement's service capacity comes from headquarters. On a world with 500 million inhabitants and 80% habitability, a first city could take stability from 56.4 to 5.6. Providing 250 of the existing 375 service units directly through headquarters kept it at 53.3 with the same full-staff budget. In the [matched 21-day rerun](runs/m7-prefab/) the median seven-day balance improved from −50,013 to −28,550 in reference market value. Nineteen of 77 new worlds repaid their founding costs by day 21. None of the eight countries had a shortage.
+
+Two [held-out maps](runs/m7-fresh/) with 48 stars, four regular visitors each, peace and sweep steps ran for 30 days. All eight settled within 2.2 days and avoided shortages. Median research completion excluding starters reached 32.9%, 53.7%, 69.5% and 87.8% at days 7, 14, 21 and 30. All eight reached battleships between days 19.3 and 22.9. Only 11 of 96 eligible new colonies were in the black at age seven days. The two maps had 4,200 accepted orders and 155 rejections, all from unavailable routes or already occupied outpost sites. At day 30, 68 of 115 worlds were above local support. They had recorded 39.2 billion moves away from crowded worlds, including repeat moves. There were no international moves in this peace-only test.
+
+[Before](benchmarks/m10-prefab-profile/) and [after](benchmarks/m10-indexed/) indexing the ship roster, a 702-ship checkpoint took 37.1 and 32.6 seconds over 3,600 game days with 114 identical orders and matching final states. Shared machine timings vary.
+
+## Bankruptcy and recovery
+
+The [recovery fixtures](benchmarks/recovery/) reproduce a collapse in seed 53 and test countries left unattended after multiple shortages. In the historical replay two defaults cut the roster from 24 to eight and then to three, leaving four empty fleets. Processing simultaneous defaults once retained eight ships and cleared the empty fleets. The subsequent design preserves civilian and transport ships, removes half the military and supplies a minimum operating inventory. An 18-hour reconstruction situation at normal speed covers net operating deficits in food, energy, minerals and goods. Project installments, trades and alloys remain the player's responsibility. Research job output is reduced by 25% during reconstruction. Controllers see the same timer as players.
+
+The 72-hour tests check for no active shortages or famine and enough inventory for nine hours at the final rates. The additional column checks the same condition every hour over the final 12 samples.
+
+| Version | At hour 72 | All final 12 samples |
+| --- | ---: | ---: |
+| [Original overnight cases](benchmarks/recovery/before.json.gz) | 6/12 | 5/12 |
+| [Relief alone](benchmarks/recovery/relief.json.gz) | 9/12 | 6/12 |
+| [Relief and investment in missing industries](benchmarks/recovery/projects.json.gz) | 12/12 | 11/12 |
+| [Six new maps](benchmarks/recovery/holdout.json.gz) | 24/24 | 23/24 |
+
+These are scripted stress cases. The final hour alone can conceal temporary trouble. Test recurrence during natural campaigns too.
+
+## Tactical trials
+
+Run `npm run balance:battles -- --out ../trial --suite opening --samples 8 --start 1`. The other suites are `duels`, `line` and `late`. Use `--wings` to split both mobile forces within the unled command limit. Use `--full` for intermediate sensor refreshes. Each archive in [battles](battles/) records the source, seed sequence, materials, crew, upkeep and per-fight results. Reference values use market prices with no upkeep, labor or travel added. Four approaches alternate at +38, −38, +62 and −62 relative to station center. Both sides fight on for up to 75 game days using the production combat resolver. There are no commanders, running repairs, relief forces, landings or strategic retreats. A mutual loss and a timeout both count as draws. Compare captures, losses and time separately.
+
+- The 2,024 `m9-stock` trials are the control. At distance 62 a destroyer could stay outside the range of its primary equipment for the entire encounter. In `m9-range`, movement uses the fleet's sustained output to set its approach. Draws in 608 opening cases fell from 53 to zero. Total draws across all four suites fell from 129 to 15.
+- In the `m9-groups` suites the same unled ships form multiple fleets as needed. Five battleships facing a fortress and 12 platforms won four of eight fights as one fleet and eight as three fleets. Differences include entry geometry as well as over-capacity penalties. Treat these small samples as diagnostics.
