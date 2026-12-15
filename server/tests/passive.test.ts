@@ -3,6 +3,7 @@ import test from "node:test";
 import { createHeadlessGame, createMemoryAuth, type GameCheckpoint } from "../game/headless-game";
 import { createGameCore } from "../game-runtime";
 import { CARETAKER_AFK_MS } from "../game/caretaker";
+import { createActiveEpisode, recordActiveAcceptance } from "../game/active";
 import { PASSIVE_AFK_MS, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "../game/passive";
 import { getAiCandidates } from "../game/ai-candidates";
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
@@ -115,6 +116,30 @@ test("military reserve is capped by recurring production and includes queued shi
   episode.queuedShips.a = { fleetId: episode.fleets[0].fleetId, shipKind: "corvette", designId: design.id };
   episode.queuedShips.b = { fleetId: episode.fleets[0].fleetId, shipKind: "corvette", designId: design.id };
   assert.equal(decidePassive(observation, episode).some(({ action }) => action.type === "buildStarbaseShip"), false);
+});
+
+test("a short active visit can fill two slots only with an overnight reserve", () => {
+  const view = healthyObservation();
+  const episode = createActiveEpisode(view, null, 0, 0);
+  const economy = view.snapshot.factionEconomies.find((row) => row.factionId === 0)!;
+  const candidates = getAiCandidates(view);
+  candidates.expansion = [];
+  view.snapshot.hyperlanes = [];
+  const build = () => decidePassive(view, episode, true, candidates, false).find(({ action }) => action.type === "buildStarbaseShip")?.action;
+  const first = build();
+  assert.ok(first?.type === "buildStarbaseShip");
+  recordActiveAcceptance(episode, first, view.snapshot.clock.year);
+  episode.queuedShips.a = { fleetId: episode.fleets[0].fleetId, shipKind: first.shipKind, designId: first.designId! };
+  assert.equal(build(), undefined);
+  view.snapshot.clock.year += 1 / GAME_DAYS_PER_YEAR;
+  assert.ok(build());
+  economy.monthlyDelta.food = -20;
+  economy.stockpiles.food = 800;
+  assert.equal(build(), undefined);
+  economy.stockpiles.food = 2000;
+  assert.ok(build());
+  episode.queuedShips.b = { ...episode.queuedShips.a };
+  assert.equal(build(), undefined);
 });
 
 test("a wiped fleet cannot permanently fill the construction queue with past deliveries", () => {

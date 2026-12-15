@@ -276,7 +276,9 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
   if (["buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding", "buildPlanetDefenseBuilding", "buildStarbaseBuilding"].includes(action.type)) episode.nextDevelopmentYear = year + 7 / GAME_DAYS_PER_YEAR;
   if (["buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding"].includes(action.type)) episode.nextInvestmentYear = year + 90 / GAME_DAYS_PER_YEAR;
   if (action.type === "queueArmyRecruitment") episode.nextArmyYear = year + 14 / GAME_DAYS_PER_YEAR;
-  if (["buildStarbaseShip", "buildPlanetShip"].includes(action.type)) episode.nextShipYear = year + 7 / GAME_DAYS_PER_YEAR;
+  // Let a player-sized visit use the second queue slot after a fresh
+  // observation. shipAction accounts for both orders before spending.
+  if (["buildStarbaseShip", "buildPlanetShip"].includes(action.type)) episode.nextShipYear = year + 1 / GAME_DAYS_PER_YEAR;
   if (action.type === "declareWar" || action.type === "proposePeace" || action.type === "respondDiplomacyProposal") episode.nextWarYear = year + 5;
   if (action.type === "proposeTreaty") {
     (episode.offerAfterYear ??= {})[action.targetFactionId] = year + 50;

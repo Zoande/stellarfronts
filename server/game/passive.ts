@@ -219,6 +219,11 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
     military.energy += upkeep.energy * multiplier; military.alloys += upkeep.alloys * multiplier;
   }
   const budget = active ? navalBudget(observation, episode as ActiveEpisode) : PASSIVE_MILITARY_UPKEEP_SHARE;
+  const secondMilitary = active && !supportKind && pending.length === 1;
+  const committed = secondMilitary && observation.fleets.shipDesigns.find((d) =>
+    d.ownerId === observation.factionId && d.id === pending[0].designId);
+  if (secondMilitary && !committed) return;
+  const futureUpkeep = committed && calculateShipDesignStats(committed).upkeep;
   const choices = active && !supportKind
     ? rankNavalOrders(observation, episode as ActiveEpisode, candidates.ships, inventory) : candidates.ships;
   for (const action of choices) {
@@ -229,6 +234,16 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
     const upkeepMultiplier = Math.max(observation.newShipUpkeepMultiplier, ...Object.values(observation.fleetUpkeepMultipliers));
     const economy = economyOf(observation)!;
     const extra = Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, stats.upkeep[resource] * upkeepMultiplier])) as ResourceCounts;
+    if (futureUpkeep) {
+      // The first order is still under construction, so its future upkeep
+      // isn't in monthlyDelta yet. Keep construction funds and an entire
+      // night (nine hours = 45 months) of net draw before adding another.
+      const reserved = aiResourceReserve(observation, action, true);
+      if (RESOURCE_KINDS.some((r) => {
+        const deficit = futureUpkeep[r] * upkeepMultiplier + extra[r] - economy.monthlyDelta[r];
+        return economy.stockpiles[r] - stats.cost[r] - reserved[r] < Math.max(0, deficit * 45);
+      })) continue;
+    }
     if (RESOURCE_KINDS.some((resource) => stats.upkeep[resource] > 0 && (economy.monthlyDelta[resource] - extra[resource] < 0
       || economy.stockpiles[resource] - stats.cost[resource] < extra[resource] * 6))
       && !(active && hasTradeLiquidity(observation, extra, stats.cost))) continue;
