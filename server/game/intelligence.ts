@@ -570,13 +570,18 @@ function grantEntityBundles(
 }
 
 function sameGrants(a: Disclosure[], b: Disclosure[]): boolean {
-  return a.length === b.length && a.every((grant, i) => {
-    const other = b[i];
-    return grant.sourceId === other.sourceId && grant.bundles.size === other.bundles.size
-      && [...grant.bundles].every((id) => other.bundles.has(id))
-      && !grant.explicitFields.some((id) => id.includes("."))
-      && sameObservedValue(grant.explicitFields, other.explicitFields);
-  });
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    const grant = a[i], other = b[i];
+    if (grant.sourceId !== other.sourceId || grant.bundles.size !== other.bundles.size
+      || grant.explicitFields.length !== other.explicitFields.length) return false;
+    for (const id of grant.bundles) if (!other.bundles.has(id)) return false;
+    for (let j = 0; j < grant.explicitFields.length; j++) {
+      const id = grant.explicitFields[j];
+      if (id !== other.explicitFields[j] || id.includes(".")) return false;
+    }
+  }
+  return true;
 }
 
 function resolveDisclosures(state: GameState, evaluation: FactionEvaluation): void {
@@ -588,12 +593,14 @@ function resolveDisclosures(state: GameState, evaluation: FactionEvaluation): vo
     const previousGrants = previous?.disclosures?.get(key);
     const previousFields = previous?.fieldSources.get(key);
     const observed = store.entities[key]?.fields;
-    // Recompute coverage every time. Only skip expansion when both disclosure
-    // and all disclosed values match the preceding recording for this faction.
+    // Recompute coverage every time. A full record has indexed leaves, so
+    // changed values can also change the set of fields. In root-only labs
+    // the field map is independent of the contents of those roots. Reuse
+    // permissions there and refresh each value separately when recording.
     if (previousFields && previousGrants && observed && sameGrants(grants, previousGrants)
       && sameObservedValue(entity.rootIds, previous?.truth.get(key)?.rootIds)
-      && entity.rootIds!.every((id) => !previousFields.has(id)
-        || sameObservedValue(entity.fields[id].value, observed[id]?.value))) {
+      && (evaluation.rootsOnly || entity.rootIds!.every((id) => !previousFields.has(id)
+        || sameObservedValue(entity.fields[id].value, observed[id]?.value)))) {
       evaluation.fieldSources.set(key, previousFields);
       evaluation.reused!.add(key);
       continue;
@@ -925,7 +932,11 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
       if (!entity) continue;
       if (evaluation.reused?.has(entityKey)) {
         const fields = store.entities[entityKey].fields;
-        for (const fieldId of fieldMap.keys()) fields[fieldId].observedAtYear = state.clock.year;
+        for (const [fieldId, sources] of fieldMap) {
+          if (evaluation.rootsOnly && !sameObservedValue(entity.fields[fieldId].value, fields[fieldId]?.value)) {
+            rememberObservation(store, entity, fieldId, entity.fields[fieldId].value, state.clock.year, sources, copies, true);
+          } else fields[fieldId].observedAtYear = state.clock.year;
+        }
         continue;
       }
       for (const [fieldId, sources] of fieldMap) {

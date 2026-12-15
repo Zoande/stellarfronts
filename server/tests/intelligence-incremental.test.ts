@@ -2,14 +2,19 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHeadlessGame, stateDigest } from "../game/headless-game";
 import type { GameState } from "../game/types";
-import { refreshIntelligence, getGalaxyIntelligenceView, grantOneShotIntelReport, revokeIntelReport } from "../game/intelligence";
+import { refreshIntelligence, getGalaxyIntelligenceView, grantOneShotIntelReport, revokeIntelReport, useLaboratoryIntelRoots } from "../game/intelligence";
 
-test("incremental sensors match full disclosure through contact changes, in-place updates and lost sight", () => {
+for (const mode of ["full", "roots"]) test(`incremental sensors match fresh disclosure through contact changes, in-place updates and lost sight (${mode})`, () => {
   const fast = createHeadlessGame({ worldSeed: 11, initialWorld: { starCount: 12, factionCount: 3 } }).exportCheckpoint().state;
   const full = structuredClone(fast);
+  if (mode === "roots") for (const state of [fast, full]) useLaboratoryIntelRoots(state);
   const changes: Array<(state: GameState) => void> = [
     () => {},
     () => {}, // unchanged values must still get new observation timestamps
+    (state) => {
+      state.planetStates.find((p) => p.ownerId === 0)!.economy.production.energy -= 10;
+      state.ships[0].hull -= 1;
+    },
     (state) => {
       const home = state.planetStates.find((p) => p.ownerId === 0)!;
       home.economy.production.food += 2;
