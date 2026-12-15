@@ -9,7 +9,7 @@ import { getRequiredTechIdsForPlanetDefenseBuilding } from "../../src/data/Techn
 import { activeArmyRecruitment, activeGroundOrders, groundAssessment } from "./active-ground";
 import { ARMY_TOTAL_CREW_DEMAND, getArmyCurrentPower, getArmyHabitabilityMultiplier } from "../../src/data/Armies";
 import type { PlannerObservation } from "./ai-observation";
-import { getAiCandidates, isAiFleetReady } from "./ai-candidates";
+import { getAiCandidates, isAiFleetReady, isAiOwnedStarbase } from "./ai-candidates";
 import type { GameAction } from "./actions";
 import type { CaretakerDecision } from "./caretaker";
 import { affordableWithReserve, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./passive";
@@ -41,6 +41,11 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   const year = snapshot.clock.year;
   const owners = new Map(snapshot.starOwnership);
   const candidates = getAiCandidates(observation, true);
+  // The same route may be proposed by a scout, a reinforcement, a repair
+  // order or a ground convoy. Honor short-lived failures across those roles
+  // without guessing which system, if any, has a closed border.
+  if (episode.blockedScoutTargets) candidates.movement = candidates.movement.filter((action) =>
+    action.type !== "moveFleet" || (episode.blockedScoutTargets?.[`${action.fleetId}:${action.targetStarId}`] ?? 0) <= year);
   const opportunities = localWarOpportunities(observation);
   let decisions = decidePassive(observation, episode, true, candidates, false);
   const economy = snapshot.factionEconomies.find((entry) => entry.factionId === factionId);
@@ -167,7 +172,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   if (main && !occupied.has(main.id) && (military.length > 1 || wars.length
     || fleets.ships.some((ship) => ship.ownerId === factionId && ship.shipKind === "scienceShip"))) {
     const rally = owners.get(main.currentStarId) === factionId || wars.some((country) => country.faction.id === owners.get(main.currentStarId)) ? main.currentStarId
-      : fleets.starbases.find((base) => base.ownerId === factionId && base.status === "online"
+      : fleets.starbases.find((base) => isAiOwnedStarbase(observation, base) && base.status === "online"
         && candidates.movement.some((action) => action.type === "moveFleet" && action.fleetId === main.id && action.targetStarId === base.starId))?.starId
         ?? groups.find((group) => owners.get(group.starId) === factionId)?.starId;
     if (rally !== undefined) for (const fleet of military.filter((fleet) => !occupied.has(fleet.id) && fleet.currentStarId !== rally)) {
@@ -285,7 +290,7 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
 export function recordActiveRejection(episode: ActiveEpisode, action: GameAction, year: number, message: string): void {
   recordDevelopment(episode, action, year, false);
   if (action.type === "declareWar") delete episode.warBaselineSystems?.[`pending:${action.targetFactionId}`];
-  if (action.type === "moveFleet" && message.includes("route")) {
+  if ((action.type === "moveFleet" || action.type === "attackSystem") && message.includes("route")) {
     (episode.blockedScoutTargets ??= {})[`${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
     // A player's next regular visit can be several game years away. Keep
     // longer scouting memory without delaying urgent relief or retreats.

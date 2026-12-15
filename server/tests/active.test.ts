@@ -137,8 +137,15 @@ test("idle reinforcements regroup with the navy through a known safe route", () 
   ship.hull = ship.maxHull = 5000;
   observation.fleets.fleets.push({ ...structuredClone(main), id: "reinforcements", currentStarId: starId, shipIds: ["reinforcement"] });
   observation.fleets.ships.push({ ...structuredClone(ship), id: "reinforcement", fleetId: "reinforcements", hull: 100, maxHull: 100 });
-  const decisions = decideActive(observation, createActiveEpisode(observation, null, 0, 0));
-  assert.ok(decisions.some(({ action }) => action.type === "moveFleet" && action.fleetId === "reinforcements" && action.targetStarId === main.currentStarId));
+  const episode = createActiveEpisode(observation, null, 0, 0);
+  const rally = () => decideActive(observation, episode).find(({ action }) =>
+    action.type === "moveFleet" && action.fleetId === "reinforcements" && action.targetStarId === main.currentStarId)?.action;
+  const order = rally();
+  assert.ok(order);
+  recordActiveRejection(episode, order, observation.snapshot.clock.year, "No discovered safe route to target.");
+  assert.equal(rally(), undefined);
+  observation.snapshot.clock.year += 0.3;
+  assert.deepEqual(rally(), order, "a reinforcement can retry sooner than an ordinary exploration order");
 });
 
 test("a newly claimed active country cannot take another turn between membership polls", () => {
