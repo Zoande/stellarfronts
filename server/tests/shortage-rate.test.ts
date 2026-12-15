@@ -8,6 +8,9 @@ import { SHORTAGE_CRISIS_EVENT_ID } from "../../src/data/Events";
 import { RECONSTRUCTION_ID, RECONSTRUCTION_YEARS } from "../../src/data/Reconstruction";
 import { deriveIndicators } from "../../src/data/Notifications";
 import { advanceReconstruction, coverOperatingLosses, reconstruction } from "../game/reconstruction";
+import { createPlannerObservation } from "../game/ai-observation";
+import { createActiveEpisode } from "../game/active";
+import { planDevelopment } from "../game/active-development";
 import { gameYearToHourIndex } from "../../src/game/GameTime";
 import { SHORTAGE_PROGRESS_RISE_PER_DAY } from "../game/constants";
 import { calculateFactionResourceFlow } from "../game/economy-market";
@@ -99,6 +102,35 @@ test("reconstruction preserves support vessels, funds basic districts and never 
   const indicators = deriveIndicators({ situations: [plan], events: [], economy: econ });
   assert.ok(indicators.some((i) => i.refId === plan.id && i.tooltip.includes("18h")));
   assert.equal(reconstruction(state, 1), undefined);
+});
+
+test("the public recovery timer lets a short visit fund basic production including a mine", () => {
+  const { ctx, core, state, own } = failure();
+  const home = state.planetStates.find((p) => p.ownerId === 0 && p.isHabited)!;
+  for (const kind of ["mining", "generator", "agriculture"] as const) {
+    home.builtDistricts[kind] = 0;
+    home.buildings[kind].fill(null);
+  }
+  const econ = state.factionEconomies.find((row) => row.factionId === 0)!;
+  Object.assign(econ.stockpiles, { food: 0, minerals: 0, energy: 0, goods: 0, alloys: 0 });
+  const actor = core.createAiActor(0);
+  const result = core.executeGameCommand(actor, { type: "resolveEvent", eventId: own()[0].id, choiceId: "declare" });
+  assert.ok(result.ok, result.message);
+  const view = createPlannerObservation(ctx, 0);
+  assert.equal(view.snapshot.situations.length, 1);
+  assert.equal(view.snapshot.situations[0].defId, RECONSTRUCTION_ID);
+  assert.ok(!createPlannerObservation(ctx, 1).snapshot.situations.some((s) => s.defId === RECONSTRUCTION_ID));
+  const episode = createActiveEpisode(view, null, 0, 0);
+  const districts = [];
+  for (let i = 0; i < 3; i++) {
+    const action = planDevelopment(createPlannerObservation(ctx, 0), episode)?.action;
+    assert.ok(action?.type === "buildDistrict");
+    const outcome = core.executeGameCommand(actor, action);
+    assert.ok(outcome.ok, outcome.message);
+    districts.push(action.districtKind);
+  }
+  assert.ok(districts.includes("mining"));
+  assert.ok(districts.includes("agriculture"), JSON.stringify(districts));
 });
 
 test("operating aid prorates the last hour, allows surpluses and leaves alloy costs intact", () => {

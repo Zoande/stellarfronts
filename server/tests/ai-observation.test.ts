@@ -59,12 +59,12 @@ test("every planning value comes from the human view, including stale contacts",
       const view = createPlannerObservation(ctx, id);
       const full = createAiObservation(ctx, id);
       const { clock, factionEconomies, starOwnership, knownStarIds, hyperlanes, habitedPlanetSystemIds,
-        technologies, armies, groundBattles, intelligence } = full.snapshot;
+        technologies, armies, groundBattles, situations, intelligence } = full.snapshot;
       const { fleets, ships, shipDesigns, combatReports, starbases } = full.fleets;
       assert.deepEqual(view, {
         factionId: id, fleetUpkeepMultipliers: full.fleetUpkeepMultipliers, newShipUpkeepMultiplier: full.newShipUpkeepMultiplier,
         snapshot: { clock, factionEconomies, starOwnership, knownStarIds, hyperlanes, habitedPlanetSystemIds,
-          technologies, armies, groundBattles, intelligence: { entities: intelligence.entities } },
+          technologies, armies, groundBattles, situations, intelligence: { entities: intelligence.entities } },
         planets: { planets: full.planets.planets }, fleets: { fleets, ships, shipDesigns, combatReports, starbases },
         society: { species: full.society.species, rights: full.society.rights, legalOptions: full.society.legalOptions },
         market: { marketFee: full.market.marketFee, resources: full.market.resources.map(({ resourceId, buyPrice, sellPrice, ownedAmount, monthlyProduction, monthlyUpkeep, tradeBalance }) =>

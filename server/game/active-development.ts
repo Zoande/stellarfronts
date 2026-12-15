@@ -3,6 +3,7 @@ import {
   type PlanetEconomySummary, type PlanetState, type ResourceCounts,
 } from "../../src/data/Economy";
 import { MARKET_RESOURCE_KINDS } from "../../src/data/Market";
+import { RECONSTRUCTION_ID } from "../../src/data/Reconstruction";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import { aiActionCost, aiResourceReserve } from "./passive";
 import { exportAmount, marketCost, affordableImport } from "./active-trade";
@@ -248,10 +249,57 @@ export function financeDevelopment(view: PlannerObservation, project?: GameActio
   }
 }
 
+/** Rebuild the supply chain with the protected inventory. Buying food now
+ * cannot help a covered food deficit, and can spend the last mining budget.
+ * Include paid projects in the forecast so one visit can fund several
+ * complementary districts without duplicating them at each decision. */
+function reconstructionProject(view: PlannerObservation): GameAction | undefined {
+  const { snapshot, factionId } = view;
+  const plan = snapshot.situations.find((s) => s.factionId === factionId && s.defId === RECONSTRUCTION_ID);
+  const economy = snapshot.factionEconomies.find((row) => row.factionId === factionId);
+  if (!plan || !economy) return;
+  const projects = getAiCandidates(view).economy;
+  let net = economy.monthlyDelta;
+  const worlds = view.planets.planets.filter(({ planetState: p }) => p.isHabited && p.ownerId === factionId).map((entry) => {
+    const forecast = planetForecast(view, entry, 6, true);
+    net = adjusted(net, productionChange(entry.planetState.economy, forecast.before));
+    return { planet: entry.planetState, forecast };
+  });
+  const { stockpiles } = economy;
+  const urgent = (["minerals", "food", "energy"] as const).some((r) =>
+    net[r] < 0 && stockpiles[r] < -net[r] * PROCUREMENT_MONTHS);
+  if (!urgent) return;
+  let best: GameAction | undefined, bestScore = 0;
+  for (const project of projects) {
+    if (project.type !== "buildDistrict" || project.districtKind === "city") continue;
+    const world = worlds.find(({ planet }) => planet.id === project.planetId);
+    if (!world || world.planet.constructionQueue.length >= 3) continue;
+    const after = world.forecast.after(project);
+    if (!after) continue;
+    const change = productionChange(world.forecast.before, after);
+    const r = project.districtKind === "agriculture" ? "food" : project.districtKind === "mining" ? "minerals" : "energy";
+    if (change[r] <= 0) continue;
+    // Mines finance further repairs even if the primary difficulty is food.
+    const bootstrap = r === "minerals" && net.minerals < 20 && stockpiles.minerals < 3000 &&
+      worlds.every(({ forecast }) => forecast.before.production.minerals < 20);
+    const missing = net[r] < 0 && worlds.every(({ forecast }) => forecast.before.production[r] < 1);
+    const unmet = Math.max(0, -net[r] - stockpiles[r] / PROCUREMENT_MONTHS);
+    const score = ((bootstrap ? 300 : 0) + (missing ? 120 : 0) + Math.min(change[r], unmet) * value[r])
+      / (1 + world.planet.constructionQueue.length * 0.1);
+    if (score > bestScore) { best = project; bestScore = score; }
+  }
+  return best;
+}
+
 /** Persistent intentions are never executable instructions. Re-score their
  * benefit and re-check eligibility at each review, including after reload. */
 export function planDevelopment(view: PlannerObservation, episode: ActiveEpisode) {
   const year = view.snapshot.clock.year;
+  const emergency = reconstructionProject(view);
+  if (emergency) {
+    delete episode.economicPlan;
+    return { action: emergency, project: emergency, urgent: true };
+  }
   const old = episode.economicPlan;
   const target = old && "planetId" in old.project ? old.project.planetId : undefined;
   if (old && (old.expiresYear <= year || !target
