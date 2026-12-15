@@ -16,7 +16,7 @@ const safe = (s: string) => s.replace(/[|\n\r<>]/g, " ");
 export function markdown(report: Analysis) {
   const lines = [
     "# Galaxy balance measurements", "",
-    "Time is in real days at default speed. Each row gives the median across all starting countries, including those that lost their last colony. Wars are cumulative counts across galaxies. Exposure is the share of elapsed time through that row.", "",
+    "Time is in real days at default speed. Each row gives the median across all starting countries, including those that lost their last colony. The last column counts wars started, ended and still active across all galaxies. Exposure is the share of elapsed time through that row.", "",
     "Countries in the same game interact. Treat galaxies as the independent experiments. Check the sample sizes before drawing conclusions. A visit profile simulates opportunities to issue orders. It cannot measure enjoyment.", "",
   ];
   for (const group of report.cohorts) {
@@ -24,11 +24,11 @@ export function markdown(report: Analysis) {
     const final = timeSeries.at(-1)!;
     lines.push("## " + safe(group.label), "",
       `Revision \`${group.source.slice(0, 10)}\` · ${s.profile} · ${s.activity} · rotation ${s.rotation} · strategy ${s.strategy ?? "original"} (rotation ${s.strategyRotation ?? 0}) · wars ${s.wars ? "on" : "off"} · ${s.stars} requested systems · ${s.countries} countries per galaxy. Seeds ${seeds.join(", ")}.`, "",
-      "| Day | Systems | Colonies | Population (B) | Tech | Warships | Shortage | Famine | Wars |",
+      "| Day | Systems | Colonies | Population (B) | Tech | Warships | Shortage | Famine | Wars started / ended / active |",
       "| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |");
     for (const row of timeSeries) {
       const m = row.stats;
-      lines.push(`| ${number(row.realDays)} | ${number(m.systems.median)} | ${number(m.colonies.median)} | ${number(m.billions.median)} | ${number(m.tech.median)} | ${number(m.navy.median)} | ${pct(m.shortagePct.median)} | ${pct(m.faminePct.median)} | ${row.warsStarted} |`);
+      lines.push(`| ${number(row.realDays)} | ${number(m.systems.median)} | ${number(m.colonies.median)} | ${number(m.billions.median)} | ${number(m.tech.median)} | ${number(m.navy.median)} | ${pct(m.shortagePct.median)} | ${pct(m.faminePct.median)} | ${row.warsStarted} / ${row.warsEnded} / ${row.activeWars} |`);
     }
     const reached = (item: typeof group.firstColony) => item.realDaysAmongReaching
       ? `${item.reached}/${item.of} (median ${number(item.realDaysAmongReaching.median)} days among those reaching it)` : `0/${item.of}`;

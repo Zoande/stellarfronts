@@ -62,12 +62,12 @@ function parse() {
 }
 
 function brief(summary: RunSummary) {
-  const { experiment, runtimeMs, steps, accepted, rejected, actualStars, digest } = summary;
-  return { seed: experiment.seed, runtimeMs, steps, actualStars, accepted, rejected, digest };
+  const { experiment, runtimeMs, steps, accepted, rejected, actualStars, digest, warCounts } = summary;
+  return { seed: experiment.seed, runtimeMs, steps, actualStars, accepted, rejected, warCounts, digest };
 }
 function execute(request: RunRequest) {
   const result = runExperiment(request);
-  console.log(`Seed ${result.experiment.seed}: ${result.day} game days in ${(result.runtimeMs / 1000).toFixed(2)}s, ${result.steps} steps, ${result.accepted} accepted, ${result.rejected} rejected.`);
+  console.log(`Seed ${result.experiment.seed}: ${result.day} game days in ${(result.runtimeMs / 1000).toFixed(2)}s, ${result.steps} steps, ${result.accepted} accepted, ${result.rejected} rejected. Wars: ${result.warCounts.started} started, ${result.warCounts.ended} ended, ${result.warCounts.active} active.`);
   return brief(result);
 }
 async function batch() {

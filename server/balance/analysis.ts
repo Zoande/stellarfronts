@@ -134,14 +134,15 @@ export function cohort(runs: RecordedRun[]) {
       const group = samples.filter((_, i) => seats[i].activity === activity);
       return { activity, seats: group.length, stats: distribution(group) };
     });
+    const activeWars = galaxies.reduce((n, s) => n + s.wars.length, 0);
+    const warsStarted = runs.reduce((n, r) => n + r.warStarts.filter((d) => d <= day).length, 0);
     return {
       realDays: day / GAME_DAYS_PER_REAL_DAY, gameDays: day, countries: seats.length,
       anyFamine: seats.filter((s) => s.famineDays > 0).length,
       inFamine: seats.filter((s) => s.famine).length,
       noNavy: samples.filter((s) => s.navy === 0).length,
       sovereign: seats.filter((s) => s.colonies > 0).length,
-      activeWars: galaxies.reduce((n, s) => n + s.wars.length, 0),
-      warsStarted: runs.reduce((n, r) => n + r.warStarts.filter((d) => d <= day).length, 0),
+      activeWars, warsStarted, warsEnded: warsStarted - activeWars,
       claimedPct: spread(galaxies.map((s) => percent(s.owners.filter((id) => id >= 0).length, s.owners.length))),
       stats: distribution(samples), byStrategy, byActivity: byActivity.length > 1 ? byActivity : [],
     };

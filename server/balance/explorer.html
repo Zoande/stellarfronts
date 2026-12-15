@@ -101,7 +101,7 @@ function render(){
  el("gameTime").textContent=fmt(f.day)+" game days";
  for(const button of el("milestones").children) button.classList.toggle("current",+button.value===f.realDays);
  el("totals").replaceChildren();
- for(const [label,value] of [["Claimed systems",f.owners.filter(o=>o>=0).length+" / "+f.owners.length],["Population",fmt(f.countries.reduce((n,c)=>n+c.billions,0))+" B"],["Active wars",f.wars.length],["In famine now",f.countries.filter(c=>c.inFamine).length+" / "+f.countries.length]]){
+ for(const [label,value] of [["Claimed systems",f.owners.filter(o=>o>=0).length+" / "+f.owners.length],["Population",fmt(f.countries.reduce((n,c)=>n+c.billions,0))+" B"],["Wars · started / ended / active",f.warsStarted+" / "+(f.warsStarted-f.wars.length)+" / "+f.wars.length],["In famine now",f.countries.filter(c=>c.inFamine).length+" / "+f.countries.length]]){
   const card=tag("div");card.className="summary";card.append(tag("span",label),tag("strong",value));el("totals").append(card)
  }
  drawMap(f);drawChart();

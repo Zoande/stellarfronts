@@ -290,7 +290,9 @@ export function runExperiment(request: RunRequest, onCheckpoint?: (day: number) 
     }
   }
   const { previousOwners, previousWarState, priorReportIds, ...metrics } = stats;
+  const activeWars = state.diplomacy.wars.filter((w) => w.endedAtYear == null).length;
   const summary = {
+    warCounts: { started: state.diplomacy.wars.length, ended: state.diplomacy.wars.length - activeWars, active: activeWars },
     format: FORMAT, source, node: process.version, experiment: ex, actualStars: state.stars.length,
     day, realDays: day / GAME_DAYS_PER_REAL_DAY, runtimeMs: elapsed(), digest: game.digest(),
     gameplayDigest: createHash("sha256").update(JSON.stringify({ ...state, intelligenceByFaction: {} })).digest("hex"),
