@@ -63,6 +63,11 @@ test("rebuild beside a colony unless known enemy borders put the site at risk", 
   assert.deepEqual(chooseReplacementYard(view, options), yard(base.id));
   foe.atWar = true;
   assert.deepEqual(chooseReplacementYard(view, options), yard(other.id));
+  const remote = { ...base, id: "remote", starId: neighbor + 1 };
+  view.fleets.starbases.push(remote);
+  view.snapshot.hyperlanes = [[base.starId, other.starId], [remote.starId, neighbor]];
+  view.snapshot.starOwnership = [[base.starId, 0], [other.starId, 0], [remote.starId, 0], [neighbor, 0]];
+  assert.deepEqual(chooseReplacementYard(view, [yard(remote.id), yard(other.id)]), yard(other.id));
   assert.equal(chooseReplacementYard(view, []), undefined);
 });
 

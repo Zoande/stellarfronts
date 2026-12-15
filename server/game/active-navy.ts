@@ -24,10 +24,18 @@ export function chooseReplacementYard(view: PlannerObservation, affordable: Game
   const owners = new Map(snapshot.starOwnership);
   const settled = new Set(planets.planets.filter((p) => p.planetState.ownerId === factionId &&
     p.planetState.isHabited).map((p) => p.starId));
+  // An old map color can outlive a capture. Give support credit only for
+  // routes to stations that still confirm ownership.
+  const confirmed = new Set(snapshot.intelligence.entities.filter((e) => e.kind === "starbase"
+    && e.fields.ownerId?.status === "current" && e.fields.ownerId.value === factionId).map((e) => e.id));
+  const support = new Set(fleets.starbases.filter((b) => confirmed.has(b.id) && b.status === "online").map((b) => b.starId));
+  const friendlyExits = new Map<number, number>();
   const contested = new Set<number>();
   for (const [a, b] of snapshot.hyperlanes) {
     if (enemies.has(owners.get(a) ?? -1)) contested.add(b);
     if (enemies.has(owners.get(b) ?? -1)) contested.add(a);
+    if (support.has(a)) friendlyExits.set(b, (friendlyExits.get(b) ?? 0) + 1);
+    if (support.has(b)) friendlyExits.set(a, (friendlyExits.get(a) ?? 0) + 1);
   }
   const danger = new Set(fleets.fleets.filter((f) => enemies.has(f.ownerId)).map((f) => f.currentStarId));
   let choice: GameAction | undefined, best = -Infinity;
@@ -37,7 +45,7 @@ export function chooseReplacementYard(view: PlannerObservation, affordable: Game
       : action.type === "buildPlanetDefenseBuilding" && action.buildingKind === "orbitalShipyard"
         ? planets.planets.find((p) => p.planetState.id === action.planetId)?.starId : undefined;
     if (star === undefined) continue;
-    const score = (settled.has(star) ? 4 : 0) + (action.type === "buildStarbaseBuilding" ? 1 : 0)
+    const score = (settled.has(star) ? 4 : 0) + (action.type === "buildStarbaseBuilding" ? 1 : 0) + (friendlyExits.get(star) ?? 0)
       - (contested.has(star) ? 8 : 0) - (enemies.has(owners.get(star) ?? -1) || danger.has(star) ? 16 : 0);
     if (score > best) { best = score; choice = action; }
   }
