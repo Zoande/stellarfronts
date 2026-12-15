@@ -1,5 +1,6 @@
 import { assembleNavy, assaultOrders, MAX_ASSAULT_FLEETS } from "./active-fleets";
 import { scoutRoute } from "./active-scouting";
+import { councilOrder } from "./active-council";
 import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
 import { rememberWarBorders, peaceAssessment, acceptsTreaty, commercialOffer, migrationRightsOrder } from "./active-diplomacy";
@@ -275,6 +276,10 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     const action = scoutRoute(observation, episode, scout, candidates);
     if (action) decisions.push({ action });
   }
+  if (!recovery && decisions.length < orderLimit) {
+    const appointment = councilOrder(observation, episode, occupied);
+    if (appointment) decisions.push({ action: appointment });
+  }
   return decisions;
 }
 
@@ -282,6 +287,7 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
   recordPassiveAcceptance(episode, action, year);
   if (action.type === "moveFleet" && episode.scoutFailuresByStar) delete episode.scoutFailuresByStar[action.targetStarId];
   if (action.type === "setActiveTechnology") episode.chosenTechId = action.techId;
+  if (action.type === "assignLeader" || action.type === "setGovernmentLaw") episode.nextCouncilYear = year + 150 / GAME_DAYS_PER_YEAR;
   recordDevelopment(episode, action, year, true);
   if ((action.type === "buildStarbaseShip" || action.type === "buildPlanetShip") && MILITARY.has(action.shipKind)) episode.militaryOrdersSinceOutpost = (episode.militaryOrdersSinceOutpost ?? 0) + 1;
   if (action.type === "buildStarbase") episode.militaryOrdersSinceOutpost = 0;

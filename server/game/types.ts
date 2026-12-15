@@ -97,6 +97,7 @@ export interface ActiveEpisode extends PassiveEpisode {
   warBaselineSystems?: Record<string, number[]>;
   nextInvestmentYear?: number;
   nextArmyYear?: number;
+  nextCouncilYear?: number;
 }
 
 export interface GameState {

@@ -67,7 +67,8 @@ export interface PlannerObservation extends Pick<AiObservation, "factionId" | "d
   readonly planets: Pick<PlanetManagerDetailPayload, "planets">;
   readonly fleets: Pick<FleetManagerDetailPayload, "fleets" | "ships" | "starbases" | "shipDesigns" | "combatReports">;
   readonly snapshot: Pick<GameSnapshot, "clock" | "factionEconomies" | "starOwnership" | "knownStarIds"
-    | "hyperlanes" | "habitedPlanetSystemIds" | "technologies" | "armies" | "groundBattles" | "situations">
+    | "hyperlanes" | "habitedPlanetSystemIds" | "technologies" | "armies" | "groundBattles" | "situations"
+    | "leaders" | "governments">
     & { intelligence: Pick<GameSnapshot["intelligence"], "entities"> };
   readonly society: Pick<SocietyDetailPayload, "species" | "rights" | "legalOptions">;
   readonly market: {
@@ -109,6 +110,8 @@ export function createPlannerObservation(ctx: RuntimeContext, factionId: number)
       snapshot: {
         clock: createVisibleClock(ctx),
         factionEconomies: createVisibleFactionEconomies(ctx, perspective),
+        leaders: state.leaders.filter((leader) => leader.factionId === factionId && leader.status !== "dead"),
+        governments: state.governments.filter((government) => government.factionId === factionId),
         situations: state.situations.filter((s) => s.factionId === factionId),
         starOwnership: toOwnershipEntries(state.stars.map((star) => getKnownSystemOwner(state, factionId, star.id))),
         hyperlanes: getKnownLanePairs(state, factionId),
