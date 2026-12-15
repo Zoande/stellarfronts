@@ -315,3 +315,24 @@ test("passive observes no hidden truth, consumes no randomness on queries, and d
   const known = new Set(observation.snapshot.knownStarIds ?? []);
   for (const { action } of actions) if (action.type === "moveFleet" || action.type === "buildStarbase") assert.ok(known.has(action.targetStarId));
 });
+
+test("a remembered yard cannot block rebuilding at a surviving base or an orbital foundry", () => {
+  const view = healthyObservation();
+  const home = view.fleets.starbases.find((b) => b.ownerId === 0)!;
+  const lost = { ...structuredClone(home), id: "remembered" };
+  view.fleets.starbases.push(lost);
+  home.level = "outpost";
+  home.buildingSlots.fill(null);
+  home.buildingSlots[0] = "listeningStation";
+  const planet = view.planets.planets.find((p) => p.planetState.ownerId === 0 && p.planetState.isHabited)!.planetState;
+  planet.buildings.city[0] = createPlanetBuildingState("alloyFoundries");
+  const episode = createPassiveEpisode(view, null, 0, 0);
+  const replace = () => decidePassive(view, episode, false, getAiCandidates(view), false)
+    .find(({ action }) => action.type === "buildStarbaseBuilding" || action.type === "buildPlanetDefenseBuilding")?.action;
+  assert.deepEqual(replace(), { type: "buildStarbaseBuilding", starbaseId: home.id, slotIndex: 1, buildingKind: "shipyard" });
+  home.buildingSlots[1] = "logisticsDepot";
+  assert.deepEqual(replace(), { type: "buildPlanetDefenseBuilding", planetId: planet.id,
+    section: "shipyard", slotIndex: 0, buildingKind: "orbitalShipyard" });
+  planet.constructionQueue.push({ defenseBuildingKind: "orbitalShipyard" } as typeof planet.constructionQueue[number]);
+  assert.equal(replace(), undefined);
+});

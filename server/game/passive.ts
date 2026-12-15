@@ -295,9 +295,12 @@ export function decidePassive(observation: PlannerObservation, episode: PassiveE
   if (year + 1e-9 >= episode.nextShipYear) {
     const ship = shipAction(observation, episode, candidates, active);
     if (ship) return [...decisions, ship];
-    const hasYard = candidates.ships.length > 0 || observation.fleets.starbases.some((base) => base.ownerId === observation.factionId && base.buildingSlots.includes("shipyard"))
-      || observation.planets.planets.some((entry) => entry.planetState.ownerId === observation.factionId && countPlanetShipyards(entry.planetState) > 0);
-    const queuedYard = observation.fleets.starbases.some((base) => base.ownerId === observation.factionId && base.constructionQueue.some((item) => item.buildingKind === "shipyard"));
+    const bases = observation.fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base));
+    const worlds = observation.planets.planets.filter((entry) => entry.planetState.ownerId === observation.factionId);
+    const hasYard = candidates.ships.length > 0 || bases.some((base) => base.status === "online" && base.buildingSlots.includes("shipyard"))
+      || worlds.some((entry) => countPlanetShipyards(entry.planetState) > 0);
+    const queuedYard = bases.some((base) => base.constructionQueue.some((item) => item.buildingKind === "shipyard"))
+      || worlds.some((entry) => entry.planetState.constructionQueue.some((item) => item.defenseBuildingKind === "orbitalShipyard"));
     const yard = !hasYard && !queuedYard && candidates.infrastructure.find((action) => affordableWithReserve(observation, action, active));
     if (yard) return [...decisions, { action: yard }];
   }

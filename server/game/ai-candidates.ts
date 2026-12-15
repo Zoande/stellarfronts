@@ -1,7 +1,7 @@
-import { countPlanetShipyards, BUILDING_DEFINITIONS, BUILDING_KINDS, DISTRICT_COSTS, RESOURCE_KINDS, getEffectivePlanetDistrictLimits, getQueuedDistrictCount, getBuildingCost, isBuildingCompatible, hasQueuedBuildingTarget, getPlanetBuildingKind, getPlanetBuildingLevel, getBuildingUpgradeTargetLevel, getBuildingUpgradeCost, meetsCapitalUpgradePopulation, isPlanetBuildingEnabled } from "../../src/data/Economy";
+import { getUnlockedPlanetShipyardSlots, hasQueuedDefenseBuildingTarget, PLANET_DEFENSE_BUILDING_DEFINITIONS, countPlanetShipyards, BUILDING_DEFINITIONS, BUILDING_KINDS, DISTRICT_COSTS, RESOURCE_KINDS, getEffectivePlanetDistrictLimits, getQueuedDistrictCount, getBuildingCost, isBuildingCompatible, hasQueuedBuildingTarget, getPlanetBuildingKind, getPlanetBuildingLevel, getBuildingUpgradeTargetLevel, getBuildingUpgradeCost, meetsCapitalUpgradePopulation, isPlanetBuildingEnabled } from "../../src/data/Economy";
 import type { BuildingSlotArea, PlanetState, ResourceCounts, DistrictKind } from "../../src/data/Economy";
-import { getRequiredTechIdsForBuilding, getRequiredTechIdsForBuildingLevel, getRequiredTechIdsForShipHull, getRequiredTechIdsForShipModule, getRequiredTechIdsForShipSection, getRequiredTechIdsForStarbaseBuilding } from "../../src/data/Technology";
-import { OUTPOST_CONSTRUCTION_COST, countStarbaseShipyards, getStarbaseShipConstructionCostMultiplier, STARBASE_BUILDING_DEFINITIONS } from "../../src/data/Starbase";
+import { getRequiredTechIdsForPlanetDefenseBuilding, getRequiredTechIdsForBuilding, getRequiredTechIdsForBuildingLevel, getRequiredTechIdsForShipHull, getRequiredTechIdsForShipModule, getRequiredTechIdsForShipSection, getRequiredTechIdsForStarbaseBuilding } from "../../src/data/Technology";
+import { STARBASE_LEVEL_DEFINITIONS, OUTPOST_CONSTRUCTION_COST, countStarbaseShipyards, getStarbaseShipConstructionCostMultiplier, STARBASE_BUILDING_DEFINITIONS } from "../../src/data/Starbase";
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
 import type { GameAction } from "./actions";
 import type { PlannerObservation } from "./ai-observation";
@@ -55,7 +55,7 @@ export function getAiCandidates(observation: PlannerObservation, includePlatform
     && [...design.weaponModuleIds, ...design.defenseModuleIds, ...design.utilityModuleIds].every((id) => unlocked(getRequiredTechIdsForShipModule(id))));
   for (const base of fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base) && base.status === "online")) {
     if (unlocked(getRequiredTechIdsForStarbaseBuilding("shipyard")) && affordable(STARBASE_BUILDING_DEFINITIONS.shipyard.cost)) {
-      const slotIndex = base.buildingSlots.findIndex((slot, index) => !slot && !base.constructionQueue.some((item) => item.kind === "building" && item.slotIndex === index));
+      const slotIndex = base.buildingSlots.findIndex((slot, index) => index < STARBASE_LEVEL_DEFINITIONS[base.level].buildingSlots && !slot && !base.constructionQueue.some((item) => item.kind === "building" && item.slotIndex === index));
       if (slotIndex >= 0) result.infrastructure.push({ type: "buildStarbaseBuilding", starbaseId: base.id, slotIndex, buildingKind: "shipyard" });
     }
     if (countStarbaseShipyards(base.buildingSlots) <= 0) continue;
@@ -92,6 +92,14 @@ export function getAiCandidates(observation: PlannerObservation, includePlatform
   for (const entry of planets.planets) {
     const planet = entry.planetState;
     if (planet.ownerId !== factionId || !planet.isHabited) continue;
+    if (unlocked(getRequiredTechIdsForPlanetDefenseBuilding("orbitalShipyard"))
+      && affordable(PLANET_DEFENSE_BUILDING_DEFINITIONS.orbitalShipyard.levels[1].cost)) {
+      const room = getUnlockedPlanetShipyardSlots(planet);
+      const slotIndex = planet.defense.shipyardSlots.findIndex((slot, i) =>
+        i < room && !slot && !hasQueuedDefenseBuildingTarget(planet, "shipyard", i));
+      if (slotIndex >= 0) result.infrastructure.push({ type: "buildPlanetDefenseBuilding", planetId: planet.id,
+        section: "shipyard", slotIndex, buildingKind: "orbitalShipyard" });
+    }
     if (countPlanetShipyards(planet) > 0) {
       for (const design of shipDesigns) {
         const stats = calculateShipDesignStats(design);

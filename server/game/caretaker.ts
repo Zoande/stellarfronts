@@ -6,7 +6,7 @@ import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { GameAction } from "./actions";
 import type { PlannerObservation } from "./ai-observation";
-import { getAiCandidates, isAiFleetAvailable, isAiFleetReady } from "./ai-candidates";
+import { getAiCandidates, isAiOwnedStarbase, isAiFleetAvailable, isAiFleetReady } from "./ai-candidates";
 import type { CaretakerEpisode, RuntimeContext } from "./types";
 
 export const CARETAKER_AFK_MS = 48 * 60 * 60 * 1000;
@@ -138,7 +138,7 @@ function replacementAction(observation: PlannerObservation, episode: CaretakerEp
         + Object.entries(episode.reinforcements).filter(([id, assignment]) => !current.has(id)
           && assignment.shipKind === template.shipKind && assignment.designId === template.designId).length;
       const countryQueues = new Set([
-        ...observation.fleets.starbases.filter((base) => base.ownerId === observation.factionId).flatMap((base) => base.shipQueue),
+        ...observation.fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base)).flatMap((base) => base.shipQueue),
         ...observation.planets.planets.filter((entry) => entry.planetState.ownerId === observation.factionId).flatMap((entry) => entry.planetState.defense.shipQueue),
       ].filter((item) => item.kind === "build" && item.shipKind === template.shipKind && (item.designId ?? null) === template.designId).map((item) => item.id));
       for (const [id, item] of Object.entries(episode.queuedShips)) {
@@ -151,7 +151,7 @@ function replacementAction(observation: PlannerObservation, episode: CaretakerEp
       const stats = calculateShipDesignStats(design);
       const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId);
       if (!economy || economy.crewStockpile < stats.crewDemand) continue;
-      const yard = observation.fleets.starbases.find((base) => base.ownerId === observation.factionId && countStarbaseShipyards(base.buildingSlots) > 0);
+      const yard = observation.fleets.starbases.find((base) => isAiOwnedStarbase(observation, base) && base.status === "online" && countStarbaseShipyards(base.buildingSlots) > 0);
       if (yard && RESOURCE_KINDS.every((resource) => economy.stockpiles[resource] >= stats.cost[resource] * getStarbaseShipConstructionCostMultiplier(yard.buildingSlots) * 0.05)) {
         return { action: { type: "buildStarbaseShip", starbaseId: yard.id, shipKind: template.shipKind, designId: template.designId }, fleetId: baseline.fleetId };
       }
