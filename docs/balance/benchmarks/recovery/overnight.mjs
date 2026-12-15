@@ -31,9 +31,9 @@ function stress(seed, loss, activity) {
     state.situations.push(row);
     fireSituationThresholds(context, row, row.progress - 1);
   }
-  // 22:12 local time, just after the evening visit. The next check is
-  // 07:00, one hour later for the three-visit schedule relative to its last visit.
-  const offset = 15.2 * hour;
+  // Keep the original three-case comparison synchronized at 22:12.
+  // For new three-visit cases start just after the 21:00 final visit.
+  const offset = (holdout && activity === "three" ? 14.2 : 15.2) * hour;
   const samples = [], orders = [];
   const game = createHeadlessGame({ checkpoint, stepMs: REAL_DAY_MS, enableActiveAi: true, activeFactionIds: [0],
     laboratory: { profile, orderLimit: (id, ms) => id === 0 ? decisionAt(activity, ms - EPOCH_MS + offset)?.commands ?? 0 : 0 },
@@ -51,7 +51,7 @@ function stress(seed, loss, activity) {
       famine: worlds.filter(p => p.economy.populationDecline.active).length,
       problems: s.situations.filter(r => r.factionId === 0 && r.defId === SHORTAGE_SITUATION_ID).map(r => [r.subject,r.progress]),
       events: s.events.filter(e => e.factionId === 0).map(e => e.defId),
-      districts: worlds[0]?.builtDistricts }));
+      districts: worlds.find(p => p.id === home.id)?.builtDistricts }));
   }
   sample();
   for (let h = 1; h <= 72; h++) {
@@ -61,13 +61,16 @@ function stress(seed, loss, activity) {
     }
     sample();
   }
-  if (!orders.length || orders[0].hour < 8.79) throw new Error("Invalid schedule");
+  if (!orders.length || orders[0].hour < 24 - offset / hour - 1e-6) throw new Error("Invalid schedule");
   return { seed, loss, activity, input, output: game.digest(), samples, orders };
 }
-const cases = [];
-for (const [seed, activity] of [[152, "regular"], [184, "three"], [279, "regular"]]) {
+const cases = [], holdout = process.argv.includes("--holdout");
+const schedules = holdout
+  ? [[629, "regular"], [638, "three"], [655, "regular"], [731, "three"], [782, "regular"], [791, "three"]]
+  : [[152, "regular"], [184, "three"], [279, "regular"]];
+for (const [seed, activity] of schedules) {
   for (const loss of [[], ["agriculture"], ["agriculture", "mining"], ["agriculture", "mining", "generator"]]) {
     cases.push(stress(seed, loss, activity));
   }
 }
-console.log(JSON.stringify({ source, profile, cases }));
+console.log(JSON.stringify({ source, profile, holdout, cases }));
