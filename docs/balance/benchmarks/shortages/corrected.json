@@ -1,0 +1,245 @@
+{
+  "source": "308fb1135014588afad281b83ac5240c825d63d0",
+  "records": [
+    {
+      "seed": 100,
+      "id": 0,
+      "production": 62.16899999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 100,
+      "id": 1,
+      "production": 54.70875040875,
+      "consumption": 63.61779199999999,
+      "fraction": 0.14004009430647937,
+      "severity": 0.14004009430647935
+    },
+    {
+      "seed": 100,
+      "id": 2,
+      "production": 62.34494999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 100,
+      "id": 3,
+      "production": 62.16899999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 100,
+      "id": 4,
+      "production": 60.69228464062499,
+      "consumption": 55.05020200000001,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 100,
+      "id": 5,
+      "production": 62.16899999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 101,
+      "id": 0,
+      "production": 62.16899999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 101,
+      "id": 1,
+      "production": 61.289249999999996,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 101,
+      "id": 2,
+      "production": 56.067497827500006,
+      "consumption": 63.61779199999999,
+      "fraction": 0.11868211604231695,
+      "severity": 0.11868211604231695
+    },
+    {
+      "seed": 101,
+      "id": 3,
+      "production": 68.82137625,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 101,
+      "id": 4,
+      "production": 62.11214615625,
+      "consumption": 55.05020200000001,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 101,
+      "id": 5,
+      "production": 60.70274999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 109,
+      "id": 0,
+      "production": 69.353625,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 109,
+      "id": 1,
+      "production": 62.16899999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 109,
+      "id": 2,
+      "production": 56.793256706250006,
+      "consumption": 63.617791999999994,
+      "fraction": 0.10727400431863447,
+      "severity": 0.10727400431863446
+    },
+    {
+      "seed": 109,
+      "id": 3,
+      "production": 62.16899999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 109,
+      "id": 4,
+      "production": 61.57203464062499,
+      "consumption": 55.05020200000001,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 109,
+      "id": 5,
+      "production": 61.096242731249994,
+      "consumption": 58.68153199999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 116,
+      "id": 0,
+      "production": 66.77302499999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 116,
+      "id": 1,
+      "production": 61.289249999999996,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 116,
+      "id": 2,
+      "production": 61.12662149962502,
+      "consumption": 63.61779199999999,
+      "fraction": 0.03915839299130298,
+      "severity": 0.03915839299130298
+    },
+    {
+      "seed": 116,
+      "id": 3,
+      "production": 59.82299999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 116,
+      "id": 4,
+      "production": 60.64589615625,
+      "consumption": 55.05020200000001,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 116,
+      "id": 5,
+      "production": 60.70274999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 121,
+      "id": 0,
+      "production": 62.16899999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 121,
+      "id": 1,
+      "production": 55.8703815525,
+      "consumption": 63.61779199999999,
+      "fraction": 0.12178056175700014,
+      "severity": 0.12178056175700012
+    },
+    {
+      "seed": 121,
+      "id": 2,
+      "production": 54.21815590875,
+      "consumption": 63.61779199999999,
+      "fraction": 0.14775168700054836,
+      "severity": 0.14775168700054833
+    },
+    {
+      "seed": 121,
+      "id": 3,
+      "production": 62.432925,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 121,
+      "id": 4,
+      "production": 61.932108984375006,
+      "consumption": 55.05020200000002,
+      "fraction": 0,
+      "severity": 0
+    },
+    {
+      "seed": 121,
+      "id": 5,
+      "production": 62.16899999999999,
+      "consumption": 57.69427999999999,
+      "fraction": 0,
+      "severity": 0
+    }
+  ]
+}
