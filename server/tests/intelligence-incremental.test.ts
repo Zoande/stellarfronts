@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createHeadlessGame, stateDigest } from "../game/headless-game";
 import type { GameState } from "../game/types";
-import { refreshIntelligence, getGalaxyIntelligenceView, grantOneShotIntelReport, revokeIntelReport, useLaboratoryIntelRoots } from "../game/intelligence";
+import { refreshIntelligence, firstObservedStatus, getIntelEntityView, getGalaxyIntelligenceView, grantOneShotIntelReport, revokeIntelReport, useLaboratoryIntelRoots } from "../game/intelligence";
 
 for (const mode of ["full", "roots"]) test(`incremental sensors match fresh disclosure through contact changes, in-place updates and lost sight (${mode})`, () => {
   const fast = createHeadlessGame({ worldSeed: 11, initialWorld: { starCount: 12, factionCount: 3 } }).exportCheckpoint().state;
@@ -48,6 +48,13 @@ for (const mode of ["full", "roots"]) test(`incremental sensors match fresh disc
     for (const { id } of fast.factions) {
       const perspective = { mode: "faction" as const, factionId: id };
       assert.deepEqual(getGalaxyIntelligenceView(fast, perspective), getGalaxyIntelligenceView(full, perspective));
+      for (const fleet of fast.fleets) {
+        const view = getIntelEntityView(full, id, "fleet", fleet.id);
+        for (const ids of [["existence"], ["systemPosition", "combatStatus", "shipIds"], ["ownerId", "formation"]]) {
+          const expected = ids.map((key) => view?.fields[key]).find(Boolean)?.status ?? "unknown";
+          assert.equal(firstObservedStatus(fast, id, "fleet", fleet.id, ids), expected);
+        }
+      }
     }
   }
 });

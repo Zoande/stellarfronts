@@ -86,7 +86,7 @@ import { getKnownOwnership } from "./visibility";
 import {
   getKnownLanePairs,
   getKnownStarIds,
-  getIntelEntityView,
+  firstObservedStatus,
 } from "./intelligence";
 import {
   DEPART_DURATION_MS,
@@ -1373,19 +1373,18 @@ export function computeStarbaseScreeningChance(platformStrength: number, levelCa
 
 export function getCombatTrackQuality(ctx: RuntimeContext, observerId: number, target: ContinuousCombatActor): CombatTrackQuality {
   if (observerId === target.ownerId) return "precise";
-  const view = getIntelEntityView(ctx.state, observerId, target.kind, target.id);
-  const existence = view?.fields.existence;
-  if (!existence || existence.status === "unknown") {
+  const existence = firstObservedStatus(ctx.state, observerId, target.kind, target.id, ["existence"]);
+  if (existence === "unknown") {
     const hasLocalStarbase = ctx.state.starbases.some((starbase) => starbase.ownerId === observerId && starbase.starId === target.starId && starbase.status === "online");
     if (hasLocalStarbase) return "precise";
     const hasLocalFleet = ctx.state.fleets.some((fleet) => fleet.ownerId === observerId && fleet.currentStarId === target.starId);
     return hasLocalFleet ? "rough" : "none";
   }
-  if (existence.status === "stale") return "rough";
-  const telemetry = view?.fields.systemPosition ?? view?.fields.combatStatus ?? view?.fields.shipIds;
-  if (telemetry?.status === "current") return "precise";
-  const classification = view?.fields.ownerId ?? view?.fields.formation;
-  return classification?.status === "current" ? "identified" : "rough";
+  if (existence === "stale") return "rough";
+  const telemetry = firstObservedStatus(ctx.state, observerId, target.kind, target.id, ["systemPosition", "combatStatus", "shipIds"]);
+  if (telemetry === "current") return "precise";
+  const classification = firstObservedStatus(ctx.state, observerId, target.kind, target.id, ["ownerId", "formation"]);
+  return classification === "current" ? "identified" : "rough";
 }
 
 export function getCombatTrackAccuracyMultiplier(quality: CombatTrackQuality): number {

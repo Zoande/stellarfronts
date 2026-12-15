@@ -965,6 +965,22 @@ function ensureEvaluation(state: GameState, factionId: number): FactionEvaluatio
   return evaluation;
 }
 
+/** First observed field in priority order, with the same freshness as its
+ * sparse player view. A stale primary field still beats a current fallback.
+ * Combat only needs the status and should never clone full fleet records. */
+export function firstObservedStatus(
+  state: GameState, factionId: number, kind: IntelEntityKind, id: string | number,
+  fieldIds: readonly IntelFieldId[],
+): "unknown" | "stale" | "current" {
+  const evaluation = ensureEvaluation(state, factionId);
+  const key = intelEntityKey(kind, id);
+  const fields = getStore(state, factionId).entities[key]?.fields;
+  if (fields) for (const fieldId of fieldIds) {
+    if (Object.hasOwn(fields, fieldId)) return evaluation.fieldSources.get(key)?.get(fieldId)?.size ? "current" : "stale";
+  }
+  return "unknown";
+}
+
 export function getIntelEntityView(
   state: GameState,
   factionId: number,
