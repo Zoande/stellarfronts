@@ -2452,7 +2452,10 @@ function processSituations(elapsedGameDays: number): boolean {
       const stockpile = economy?.stockpiles[resource] ?? 0;
       const production = flows.production[resource] ?? 0;
       const consumption = flows.consumption[resource] ?? 0;
-      const monthlyDelta = (production - consumption) * 30;
+      // Resource flow and upkeep are both per game month. Multiplying only
+      // the deficit by days per month made a 1/30 shortfall as severe as
+      // producing nothing at all.
+      const monthlyDelta = production - consumption;
       const severity = computeShortageSeverity(stockpile, monthlyDelta, consumption);
 
       const instanceId = situationInstanceId(SHORTAGE_SITUATION_ID, factionId, resource);
