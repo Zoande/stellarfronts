@@ -64,6 +64,9 @@ export function activeAllocationAction(observation: PlannerObservation, episode:
   const atWar = observation.diplomacy.countries.some((country) => country.atWar);
   for (const { planetState } of observation.planets.planets.filter(({ planetState }) => planetState.ownerId === observation.factionId)) {
     for (const lock of planetState.jobLocks) {
+      // Development ranks release of colony services with a full stability
+      // forecast. Resource abundance alone cannot justify an early release.
+      if (lock.job === "colonizer") continue;
       const action = { type: "setPlanetJobLock", planetId: planetState.id, job: lock.job, locked: false } as const;
       if (!episode.managedJobLocks?.includes(jobLockKey(action))) continue;
       const change = workforceForecast(observation, action);

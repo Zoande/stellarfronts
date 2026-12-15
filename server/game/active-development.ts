@@ -27,7 +27,7 @@ const PROCUREMENT_MONTHS = 46;
 const REVIEW_DAYS = 30;
 const PLAN_DAYS = 1800;
 const same = (a: GameAction | undefined, b: GameAction) => a && JSON.stringify(a) === JSON.stringify(b);
-type Plan = { project: GameAction; purpose: EconomicPlan["purpose"]; score: number; urgent: boolean };
+type Plan = { project: GameAction; preparation?: GameAction; purpose: EconomicPlan["purpose"]; score: number; urgent: boolean };
 
 function pressure(production: ResourceCounts, balance: ResourceCounts, stocks: ResourceCounts) {
   let penalty = 0;
@@ -131,20 +131,37 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
   let best: Plan | undefined;
   for (const { planet, near, future, local } of models) {
     for (const project of optionsFor(planet, projects, episode, year, atWar)) {
-      const later = future.after(project);
+      let later = future.after(project);
       if (!later) continue;
+      // On an undeveloped colony a first city can draw every colonizer
+      // into factory jobs. Forecast the ordinary, optional job lock as a
+      // separate order. New arrivals can still take all the new jobs.
+      const firstCity = project.type === "buildDistrict" && project.districtKind === "city"
+        && !planet.builtDistricts.city && !planet.constructionQueue.some((item) => item.districtKind === "city")
+        && planet.population < 1e9;
+      let preparation: GameAction | undefined;
+      if (firstCity && !planet.jobLocks.some((lock) => lock.job === "colonizer")
+        && planet.economy.popGroups.some((group) => group.job === "colonizer" && group.population > 0)) {
+        const lock = { type: "setPlanetJobLock", planetId: planet.id, job: "colonizer", locked: true } as const;
+        const staffed = future.after(lock, project);
+        if (staffed && staffed.stability >= later.stability + 10) {
+          preparation = lock;
+          later = staffed;
+        }
+      }
       const change = productionChange(future.before, later);
       const cost = aiActionCost(view, project);
       const next = adjusted(futureNet, change);
       const stocks = adjusted(stockpiles, cost, -1);
       const relief = futurePenalty - pressure(totals, next, stocks);
       const housing = local - localPressure(later, future.population);
-      const room = developmentRoom(future.before, future.population) - developmentRoom(later, future.population);
+      const room = developmentRoom(future.before, future.population) - developmentRoom(later, future.population)
+        + (firstCity && later.populationGrowth.capacity > future.before.populationGrowth.capacity ? 20 : 0);
       const science = research ? change.research * 0.75 : 0;
       const restart = project.type === "setPlanetBuildingEnabled" ? 9 : 0;
       const keeping = same(episode.economicPlan?.project, project);
       if (relief + housing + room + science + restart < 3 && !keeping) continue;
-      const immediate = near.after(project);
+      const immediate = preparation ? near.after(preparation, project) : near.after(project);
       if (!immediate) continue;
       const shortNet = adjusted(soon, productionChange(near.before, immediate));
       const shortRelief = nearPenalty - pressure(totals, shortNet, stocks);
@@ -159,7 +176,7 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
       const score = keeping ? raw * 1.18 + 5 : raw;
       if (score <= (best?.score ?? 5)) continue;
       const purpose = housing > Math.max(10, relief) ? "housing" : urgent ? "supply" : "investment";
-      best = { project, purpose, score, urgent };
+      best = { project, purpose, score, urgent, preparation };
     }
   }
   return best;
@@ -250,7 +267,8 @@ export function planDevelopment(view: PlannerObservation, episode: ActiveEpisode
   const { project, purpose, urgent } = choice;
   const sinceYear = same(episode.economicPlan?.project, project) ? episode.economicPlan!.sinceYear : year;
   episode.economicPlan = { project, purpose, reserve: aiActionCost(view, project), sinceYear, expiresYear: sinceYear + PLAN_DAYS / GAME_DAYS_PER_YEAR };
-  const action = financeDevelopment(view, project, urgent);
+  const funded = financeDevelopment(view, project, urgent);
+  const action = funded === project && choice.preparation ? choice.preparation : funded;
   if (!action) episode.nextReviewYear = year + REVIEW_DAYS / GAME_DAYS_PER_YEAR;
   return { action, urgent, project };
 }

@@ -30,10 +30,11 @@ Food supply is 1 without an empire food shortage, tapers linearly to 0 at shorta
 and stays 0 throughout famine. It recovers as shortage progress falls. This prevents births from
 indefinitely offsetting famine deaths. A planet's local food deficit does not affect this factor:
 other colonies and market imports can feed specialist worlds. The population panel shows the
-factor; older snapshots without it display 1 until the next authoritative economy refresh.
+factor. Older snapshots without it display 1 until the next authoritative economy refresh.
 
-Population pressure is 1.30 through 50% occupancy, 1.00 at 75%, 0.70 at 90% and zero
-at or above 100%, with linear interpolation between anchors. Quality of life equally weights
+Population pressure is 1.30 through 50% occupancy, 1.00 at 75%, 0.70 at 90% and 0.25
+at 100%, with linear interpolation between anchors. Above capacity the multiplier follows a
+cubic taper to zero at 115%. Quality of life equally weights
 housing satisfaction, amenity satisfaction, stability, and safety and maps the result to
 0.70–1.30. Breeder traits, living standards, leaders, technology and nebula effects affect
 births. The population panel identifies the current limit.
@@ -46,8 +47,10 @@ The lower of two figures determines developed capacity.
   and unemployment create no capacity.
 
 Apply `planetCapacity` modifiers after taking the lower figure. The technical floor is 1M.
-Each weekly update and each laboratory growth step is bounded by the remaining capacity.
-Losing jobs or housing can halt growth. Existing residents remain and can migrate elsewhere.
+Each weekly update and each laboratory growth step allows natural growth up to 115% of
+current capacity. Losing jobs or housing can halt growth without removing existing residents.
+Crowding adds two points of emigration pressure per percentage point over capacity, up to 30.
+This helps people relocate to worlds with vacancies, including eligible foreign destinations.
 Famine losses are handled separately.
 
 ## Migration

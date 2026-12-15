@@ -6,7 +6,7 @@ import { financeDevelopment, planDevelopment, rankDevelopment } from "../game/ac
 import { marketCost } from "../game/active-trade";
 import { aiActionCost, aiResourceReserve } from "../game/passive";
 import { planetForecast } from "../game/ai-forecast";
-import { createPlanetBuildingState, DISTRICT_COSTS } from "../../src/data/Economy";
+import { createPlanetBuildingState, createPlanetStateFromSeed, DISTRICT_COSTS } from "../../src/data/Economy";
 
 const game = createHeadlessGame({ worldSeed: 41, initialWorld: { starCount: 48, factionCount: 4 } });
 function fixture() {
@@ -14,6 +14,31 @@ function fixture() {
   const entry = view.planets.planets.find(({ planetState: p }) => p.ownerId === 1 && p.isHabited)!;
   return { view, episode, entry, economy: view.snapshot.factionEconomies.find((row) => row.factionId === 1)! };
 }
+
+test("the first city protects existing colony services before drawing workers into industry", () => {
+  const { view, episode, entry, economy } = fixture();
+  const { id, starId, planetIndex, speciesPopulations } = entry.planetState;
+  const population = 500e6, speciesId = speciesPopulations[0].speciesId;
+  const builtDistricts = { city: 0, agriculture: 0, mining: 0, generator: 0 };
+  const p = entry.planetState = createPlanetStateFromSeed({
+    id, starId, planetIndex, isHabited: true, habitability: 80, builtDistricts,
+    districtLimits: entry.planet.objectDetails.districtLimits, starterInfrastructure: false, startingPopulation: population,
+  }, {
+    ownerId: 1, isHabited: true, population, speciesPopulations: [{ speciesId, population }], builtDistricts,
+    buildings: { city: [createPlanetBuildingState("planetaryCapital", 1), null, null, null, null, null],
+      agriculture: [null, null, null], mining: [null, null, null], generator: [null, null, null] },
+  });
+  Object.assign(economy.stockpiles, { food: 1e5, minerals: 1e5, alloys: 1e5, goods: 1e5, energy: 1e5 });
+  const plan = planDevelopment(view, episode);
+  const city = { type: "buildDistrict", planetId: id, districtKind: "city" } as const;
+  assert.deepEqual(plan?.project, city);
+  const lock = { type: "setPlanetJobLock", planetId: id, job: "colonizer", locked: true } as const;
+  assert.deepEqual(plan?.action, lock);
+  recordActiveAcceptance(episode, lock, view.snapshot.clock.year);
+  p.jobLocks = [{ job: "colonizer", allocations: [{ speciesId, population: 499e6 }] }];
+  assert.deepEqual(planDevelopment(view, episode)?.action, city);
+  assert.equal(episode.managedJobLocks?.length, 1);
+});
 
 test("development reserves a real plan across decisions, then releases it on completion, rejection or loss of the planet", () => {
   const { view, episode, entry, economy } = fixture();
