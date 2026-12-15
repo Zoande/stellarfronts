@@ -32,6 +32,9 @@ test("analysis rejects missing seeds, pairs identical starts and retains non-com
   assert.equal(group.timeSeries[0].countries, 3);
   assert.deepEqual(a[0].summary.warCounts, { started: 0, ended: 0, active: 0 });
   const historical = structuredClone(a);
+  assert.equal(group.settlements?.founded, 0);
+  Reflect.deleteProperty(historical[0].summary, "settlements");
+  assert.equal(cohort(historical).settlements, null);
   historical[0].warStarts.push(0, 1, 1);
   const end = cohort(historical).timeSeries.at(-1)!;
   assert.deepEqual([end.warsStarted, end.warsEnded, end.activeWars], [3, 3, 0]);

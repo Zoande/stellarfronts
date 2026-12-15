@@ -24,6 +24,7 @@ test("interruption, partial journal write and continuation reproduce a complete 
   appendFileSync(journal(request.directory), "a partial write");
   const actual = runExperiment({ ...request, resume: true });
   assert.equal(actual.digest, reference.digest);
+  assert.deepEqual(actual.settlements, reference.settlements);
   assert.deepEqual(actual.seats, reference.seats);
   assert.deepEqual(gunzipSync(readFileSync(journal(clean.directory))), gunzipSync(readFileSync(journal(request.directory))));
   assert.equal(actual.accepted + actual.rejected, actual.seats.reduce((n, s) => n + s.accepted + s.rejected, 0));

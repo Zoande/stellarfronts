@@ -35,6 +35,16 @@ export function markdown(report: Analysis) {
     lines.push("", `At the end, ${final.sovereign}/${final.countries} countries retained a colony, ${final.noNavy} had no mobile warships and ${final.inFamine} had an active famine. The typical galaxy had ${pct(final.claimedPct.median)} of its systems claimed.`,
       "", `Second controlled system reached by ${reached(group.firstOutpost)}. Second colony reached by ${reached(group.firstColony)}.`,
       "", `The lab recorded ${number(totals.accepted)} accepted orders, ${number(totals.rejected)} rejected attempts and ${number(totals.reports)} country combat reports. Each battle can produce multiple reports.`, "");
+    if (group.settlements?.founded) {
+      const colonies = group.settlements;
+      lines.push(`Of ${colonies.founded} new colonies, ${colonies.lost} changed hands or were abandoned. First monthly surplus reached by ${reached(colonies.firstSurplus)}. First material payback reached by ${reached(colonies.firstPayback)}.`,
+        "", "| Colony age | Old enough | Still held | Repaid at this age | Median net material value if held |",
+        "| --- | ---: | ---: | ---: | ---: |");
+      for (const [age, value] of [[3, colonies.three], [7, colonies.seven]] as const) {
+        lines.push(`| ${age} days | ${value.mature} | ${value.held} | ${value.positive} | ${value.materials ? number(value.materials.median) : "—"} |`);
+      }
+      lines.push("", "Local production less consumption at base market prices, minus one standard colony ship and local construction. Research, migrants, shared outposts, travel and strategic benefits are unpriced. Ages use the first simulation step at or after the threshold. Additional construction can reverse a first payback.", "");
+    }
     if (final.byActivity.length) {
       lines.push("| Activity | Countries | Systems | Tech | Warships | Shortage | Famine |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: |");

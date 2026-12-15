@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { RESOURCE_KINDS } from "../../src/data/Economy";
 import { REAL_MS_PER_GAME_DAY } from "../../src/game/GameTime";
 import { campaignSample } from "../game/active-lab";
+import { measureSettlements, type SettlementHistory } from "./settlements";
 import { createHeadlessGame, stateDigest, type GameCheckpoint } from "../game/headless-game";
 import type { GameState } from "../game/types";
 import { decisionAt, nextStep, seatActivity, GAME_DAYS_PER_REAL_DAY, REAL_DAY_MS,
@@ -45,6 +46,7 @@ function initializeStats(activities: SeatActivity[], strategies: Strategy[]) {
   return {
     steps: 0, accepted: 0, rejected: 0, systemsChanged: 0, previousOwners: [] as number[],
     previousWarState: "", priorReportIds: [] as string[],
+    settlements: {} as SettlementHistory,
     intervals: {} as Record<string, { steps: number; days: number; ms: number }>,
     seats: activities.map((activity, id) => ({
       id, activity, strategy: strategies[id], decisions: 0, visits: 0, accepted: 0, rejected: 0,
@@ -78,6 +80,7 @@ export function sampleState(state: Readonly<GameState>, stats: Stats, day: numbe
           [kind, ships.filter((s) => s.shipKind === kind).length])),
         worlds: planets.map((p) => ({
           id: p.id, population: p.population, stability: p.economy.stability, housing: p.economy.housing,
+          habitability: p.habitability, net: p.economy.net, crime: p.economy.crime,
           employed: p.economy.employedPopulation, unemployed: p.economy.unemployedPopulation,
           capacity: p.economy.populationGrowth.capacity, species: p.speciesPopulations,
           jobs: p.economy.jobCapacity, netGrowth: p.economy.populationGrowth.netPerWeek,
@@ -187,6 +190,7 @@ export function runExperiment(request: RunRequest, onCheckpoint?: (day: number) 
   if (restored && restored.digest !== game.digest()) throw new Error("Restoring a checkpoint changed its contents.");
 
   function measure(delta: number) {
+    measureSettlements(stats.settlements, state.planetStates, day, delta);
     const hungry = new Set(state.planetStates.filter((p) => p.isHabited && p.economy.populationDecline.active
       && p.economy.populationDecline.cause === "famine").map((p) => p.ownerId));
     for (const economy of state.factionEconomies) {

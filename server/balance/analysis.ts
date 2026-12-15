@@ -157,7 +157,20 @@ export function cohort(runs: RecordedRun[]) {
   const ships = [...new Set(seats.flatMap((s) => Object.keys(s.firstHull)))].sort();
   const rejected: Record<string, number> = {};
   for (const seat of seats) for (const [message, count] of Object.entries(seat.rejections)) rejected[message] = (rejected[message] ?? 0) + count;
+  const colonies = runs.flatMap((run) => Object.values(run.summary.settlements ?? {})).filter((row) => row.founded > 0);
+  function settlementBalance(key: "atThreeDays" | "atSevenDays", days: number) {
+    const mature = colonies.filter((row) => row.founded + days * GAME_DAYS_PER_REAL_DAY <= settings.gameDays);
+    const balances = mature.flatMap((row) => row[key] === undefined ? [] : [row[key]]);
+    return { mature: mature.length, held: balances.length, positive: balances.filter((v) => v >= 0).length,
+      materials: balances.length ? spread(balances) : null };
+  }
   return {
+    settlements: runs.every((run) => run.summary.settlements) ? {
+      founded: colonies.length, lost: colonies.filter((row) => row.lost !== undefined).length,
+      firstSurplus: milestone(colonies.map((row) => row.firstSurplus === undefined ? null : row.firstSurplus - row.founded)),
+      firstPayback: milestone(colonies.map((row) => row.firstPayback === undefined ? null : row.firstPayback - row.founded)),
+      three: settlementBalance("atThreeDays", 3), seven: settlementBalance("atSevenDays", 7),
+    } : null,
     label: first.label, source: first.summary.source, seeds: runs.map((r) => r.summary.experiment.seed), settings, timeSeries,
     totals: { accepted: runs.reduce((n, r) => n + r.summary.accepted, 0), rejected: runs.reduce((n, r) => n + r.summary.rejected, 0),
       reports: runs.reduce((n, r) => n + r.battles, 0) },
