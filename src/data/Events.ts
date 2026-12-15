@@ -105,7 +105,7 @@ export const EVENT_DEFINITIONS: Record<string, EventDefinition> = {
       {
         id: "declare",
         label: "Declare Bankruptcy",
-        tooltip: "Receive emergency reserves and reset the shortage — but lose 70% of your fleet.",
+        tooltip: "Receive emergency reserves, reset all current shortage meters and decommission 70% of the fleet. Ongoing deficits will build up again.",
         effects: [
           { type: "addResource", resource: "food", amount: 320 },
           { type: "addResource", resource: "minerals", amount: 320 },

@@ -105,6 +105,7 @@ import {
   FORMATION_EVASION_BONUS,
 } from "./constants";
 import { queueFactionEvent } from "./leaders-events";
+import { removeShipsFromRoster } from "./ship-roster";
 
 // ---------------------------------------------------------------------------
 // Local types
@@ -2531,10 +2532,7 @@ function processContinuousFleetCombatStep(
   combatContactsChanged ||= projectileResult.contactsChanged;
   const destroyedShipIds = new Set(ctx.state.ships.filter((ship) => ship.hull <= 0).map((ship) => ship.id));
   if (destroyedShipIds.size > 0) {
-    const destroyedArmyIds = new Set(ctx.state.ships.filter((ship) => destroyedShipIds.has(ship.id) && ship.armyUnitId).map((ship) => ship.armyUnitId!));
-    if (destroyedArmyIds.size > 0) ctx.state.armies = ctx.state.armies.filter((army) => !destroyedArmyIds.has(army.id));
-    ctx.state.ships = ctx.state.ships.filter((ship) => !destroyedShipIds.has(ship.id));
-    if (ctx.syncFleetMembership()) fleetsChanged = true;
+    if (removeShipsFromRoster(ctx, destroyedShipIds)) fleetsChanged = true;
     shipsChanged = true;
   }
   if (starbasesChanged && (!deferDamageIntel || factionEconomiesChanged)) {
@@ -2679,10 +2677,7 @@ function processContinuousFleetCombatSteps(
 export function removeDestroyedShips(ctx: RuntimeContext): boolean {
   const destroyed = new Set(ctx.state.ships.filter((ship) => ship.hull <= 0).map((ship) => ship.id));
   if (destroyed.size === 0) return false;
-  const destroyedArmyIds = new Set(ctx.state.ships.filter((ship) => destroyed.has(ship.id) && ship.armyUnitId).map((ship) => ship.armyUnitId!));
-  if (destroyedArmyIds.size > 0) ctx.state.armies = ctx.state.armies.filter((army) => !destroyedArmyIds.has(army.id));
-  ctx.state.ships = ctx.state.ships.filter((ship) => !destroyed.has(ship.id));
-  ctx.syncFleetMembership();
+  removeShipsFromRoster(ctx, destroyed);
   return true;
 }
 

@@ -1,12 +1,11 @@
 import { random } from "./determinism";
-import { RESOURCE_KINDS } from "../../src/data/Economy";
-import type { PlanetModifier, ResourceCounts } from "../../src/data/Economy";
+import type { PlanetModifier } from "../../src/data/Economy";
 import { createLegendaryLeaderCandidate, formatLeaderClass, getLeaderArchetypesByFaction } from "../../src/data/Leaders";
 import type { LeaderClass, LeaderState } from "../../src/data/Leaders";
 import type { GameEffect } from "../../src/data/GameEffects";
-import { getEventDefinition, LEADER_OFFER_EVENT_ID, LOST_IN_TRANSIT_EVENT_ID } from "../../src/data/Events";
+import { getEventDefinition, LEADER_OFFER_EVENT_ID, LOST_IN_TRANSIT_EVENT_ID, SHORTAGE_CRISIS_EVENT_ID } from "../../src/data/Events";
 import type { ActiveEvent } from "../../src/data/Events";
-import { getSituationDefinition } from "../../src/data/Situations";
+import { getSituationDefinition, SHORTAGE_SITUATION_ID } from "../../src/data/Situations";
 import type { ActiveSituation } from "../../src/data/Situations";
 import {
   LOST_IN_TRANSIT_CHANCE_PER_DAY,
@@ -15,10 +14,9 @@ import {
   LEADER_OFFER_CHANCE_PER_DAY,
 } from "./constants";
 import { clamp, gameDaysToYears } from "./pure-helpers";
-import { computeShortageSeverity, getLeaderDayIndex, getActiveFactionPlanetModifiers } from "./state-queries";
-import { SHORTAGE_SITUATION_ID, situationInstanceId } from "../../src/data/Situations";
-import { SHORTAGE_PROGRESS_RISE_PER_DAY, SHORTAGE_PROGRESS_FALL_PER_DAY } from "./constants";
-import type { GameFleet, GameState, RuntimeContext } from "./types";
+import { getLeaderDayIndex } from "./state-queries";
+import { removeShipsFromRoster } from "./ship-roster";
+import type { GameFleet, RuntimeContext } from "./types";
 
 export function nextEventInstanceId(ctx: RuntimeContext): string {
   return ctx.createRuntimeId("evt");
@@ -43,6 +41,10 @@ export function fleetDisplayName(fleet: GameFleet): string {
 export function queueFactionEvent(ctx: RuntimeContext, factionId: number, defId: string, context?: Record<string, unknown>): ActiveEvent | null {
   const definition = getEventDefinition(defId);
   if (!definition) return null;
+  if (defId === SHORTAGE_CRISIS_EVENT_ID) {
+    const pending = ctx.state.events.find((event) => event.factionId === factionId && event.defId === defId);
+    if (pending) return pending;
+  }
   const event: ActiveEvent = {
     id: nextEventInstanceId(ctx),
     defId,
@@ -189,11 +191,8 @@ export function applyGameEffects(ctx: RuntimeContext, factionId: number, effects
             [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
           }
           const disbanded = new Set(shuffled.slice(0, toDisband).map((s) => s.id));
-          ctx.state.ships = ctx.state.ships.filter((s) => !disbanded.has(s.id));
-          for (const fleet of ctx.state.fleets) {
-            if (fleet.ownerId !== factionId) continue;
-            fleet.shipIds = fleet.shipIds.filter((id) => !disbanded.has(id));
-          }
+          removeShipsFromRoster(ctx, disbanded);
+          ctx.refreshDiscovery();
           ctx.hasDirtyState = true;
         }
         break;
@@ -252,9 +251,18 @@ export function processRandomEvents(ctx: RuntimeContext, elapsedGameDays: number
 }
 
 export function resolveActiveEvent(ctx: RuntimeContext, event: ActiveEvent, choiceId: string): void {
+  // Timeouts iterate a snapshot. Older saves can have another copy of a
+  // declaration that was already resolved earlier in this same pass.
+  if (!ctx.state.events.some((candidate) => candidate.id === event.id)) return;
   const choice = event.choices.find((candidate) => candidate.id === choiceId)
     ?? event.choices.find((candidate) => candidate.id === event.defaultChoiceId);
   ctx.state.events = ctx.state.events.filter((candidate) => candidate.id !== event.id);
+  if (event.defId === SHORTAGE_CRISIS_EVENT_ID) {
+    // One empire-wide restructuring covers every outstanding resource.
+    // Continuing deficits start to accrue again on the very next tick.
+    ctx.state.events = ctx.state.events.filter((other) => other.factionId !== event.factionId || other.defId !== event.defId);
+    ctx.state.situations = ctx.state.situations.filter((s) => s.factionId !== event.factionId || s.defId !== SHORTAGE_SITUATION_ID);
+  }
   if (choice) applyGameEffects(ctx, event.factionId, choice.effects, event.context);
   ctx.hasDirtyState = true;
 }

@@ -215,6 +215,7 @@ import {
 } from "./game/diplomacy-handlers";
 import { systemCenterPosition, gameDaysToYears } from "./game/pure-helpers";
 import { expireFactionModifiers, fireSituationThresholds, processRandomEvents, resolveActiveEvent, processEventTimeouts } from "./game/leaders-events";
+import { removeShipsFromRoster } from "./game/ship-roster";
 import {
   processPopulationPeriods,
 } from "./game/population";
@@ -757,12 +758,7 @@ function handleEmergencyRetreatFleetTo(
   }
 
   const lostCount = lostShipIds.size;
-  if (lostCount > 0) {
-    const lostArmyIds = new Set(ctx.state.ships.filter((ship) => lostShipIds.has(ship.id) && ship.armyUnitId).map((ship) => ship.armyUnitId!));
-    if (lostArmyIds.size > 0) ctx.state.armies = ctx.state.armies.filter((army) => !lostArmyIds.has(army.id));
-    ctx.state.ships = ctx.state.ships.filter((ship) => !lostShipIds.has(ship.id));
-    syncFleetMembership(ctx, ctx.state);
-  }
+  if (lostCount > 0) removeShipsFromRoster(ctx, lostShipIds);
 
   const miaDays = estimateEmergencyMiaDays(fleet, targetStarId);
   fleet.retreatState = {
@@ -2847,7 +2843,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
     {
       name: "event-timeouts",
       run: () => processEventTimeouts(ctx)
-        ? { changed: ["events", "factionEconomies", "leaders"] }
+        ? { changed: ["events", "factionEconomies", "leaders", "situations", "ships", "fleets", "armies", "visibility"] }
         : {},
     },
   ]);
@@ -2981,7 +2977,7 @@ function handleResolveEvent(
   // grant resources, adjust a situation, lose a fleet, ...). Broadcast every scope
   // those can touch so the change reaches ctx.clients live â€” otherwise the resolved
   // event's notification lingers until a full reload (the leader-offer bug).
-  broadcastUpdates(["events", "leaders", "situations", "fleets", "factionEconomies", "planetStates"]);
+  broadcastUpdates(["events", "leaders", "situations", "ships", "fleets", "armies", "visibility", "factionEconomies", "planetStates"]);
   accept(reply, "Decision recorded.");
 }
 
