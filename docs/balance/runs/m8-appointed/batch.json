@@ -1,0 +1,36 @@
+{
+  "format": 1,
+  "source": "5c06178246aa27129c5b9a84ac953dff16031888+source:76435ba927c6b1b92d6072d1a43c8085f8ff06085736a4f3222d8de4cfb053b8",
+  "node": "v24.22.3",
+  "workers": 1,
+  "experiments": [
+    {
+      "seed": 139,
+      "stars": 48,
+      "countries": 4,
+      "gameDays": 108000,
+      "profile": "sweep",
+      "activity": "regular",
+      "strategy": "mixed",
+      "strategyRotation": 0,
+      "wars": false,
+      "rotation": 0,
+      "sampleGameDays": 360,
+      "checkpointGameDays": 3600
+    },
+    {
+      "seed": 157,
+      "stars": 48,
+      "countries": 4,
+      "gameDays": 108000,
+      "profile": "sweep",
+      "activity": "regular",
+      "strategy": "mixed",
+      "strategyRotation": 0,
+      "wars": false,
+      "rotation": 0,
+      "sampleGameDays": 360,
+      "checkpointGameDays": 3600
+    }
+  ]
+}

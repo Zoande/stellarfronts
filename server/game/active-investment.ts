@@ -39,9 +39,9 @@ function projectUpkeep(observation: PlannerObservation, project: GameAction): Pa
 
 /** Relative to ordinary consumption and protected stocks, not resource units
  * alone. A large mineral stock still has value when it funds the next outpost. */
-export function resourceAllocation(observation: PlannerObservation) {
+export function resourceAllocation(observation: PlannerObservation, retryYears?: Record<string, number>) {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId)!;
-  const expansion = hasPeaceExpansionGoal(observation);
+  const expansion = hasPeaceExpansionGoal(observation, retryYears);
   const pending = aiResourceReserve(observation, undefined, true);
   return Object.fromEntries(RESOURCE_KINDS.filter((resource) => resource !== "research").map((resource) => {
     const consumption = observation.planets.planets.filter(({ planetState }) => planetState.ownerId === observation.factionId)
@@ -59,7 +59,7 @@ export function resourceAllocation(observation: PlannerObservation) {
  * stockpiles, so require a useful worker transfer and sustainable trade. */
 export function activeAllocationAction(observation: PlannerObservation, episode: ActiveEpisode): GameAction | undefined {
   if (!episode.managedJobLocks?.length) return;
-  const allocation = resourceAllocation(observation);
+  const allocation = resourceAllocation(observation, episode.outpostRetryYearByStar);
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId)!;
   const atWar = observation.diplomacy.countries.some((country) => country.atWar);
   for (const { planetState } of observation.planets.planets.filter(({ planetState }) => planetState.ownerId === observation.factionId)) {
@@ -93,12 +93,12 @@ export function infrastructureProject(observation: PlannerObservation, episode: 
 /** Convert genuinely available surplus into the selected project. Reserve its
  * inputs, existing queues, six months of forecast deficits and peace expansion
  * funds before selling. A single real trade is issued per decision. */
-export function fundActiveProject(observation: PlannerObservation, project: GameAction): GameAction | undefined {
+export function fundActiveProject(observation: PlannerObservation, project: GameAction, retryYears?: Record<string, number>): GameAction | undefined {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId)!;
   const extra = projectUpkeep(observation, project);
   if (!tradeBudget(observation, extra).sustainable) return;
   const cost = aiActionCost(observation, project), reserve = aiResourceReserve(observation, project, true);
-  const expansion = project.type !== "buildStarbase" && hasPeaceExpansionGoal(observation);
+  const expansion = project.type !== "buildStarbase" && hasPeaceExpansionGoal(observation, retryYears);
   const targets = Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, (cost[resource] ?? 0) + Math.max(reserve[resource], FLOORS[resource],
     -(economy.monthlyDelta[resource] - (extra[resource] ?? 0)) * 6) + (expansion ? OUTPOST_CONSTRUCTION_COST[resource] : 0)])) as ResourceCounts;
   const missing = COMMODITIES.filter((resource) => economy.stockpiles[resource] + 1e-6 < targets[resource]);
@@ -109,7 +109,7 @@ export function fundActiveProject(observation: PlannerObservation, project: Game
     return { type: "marketTrade", resourceId: resource, tradeType: "buy", amount: Math.ceil(targets[resource] - economy.stockpiles[resource]) };
   }
   const atWar = observation.diplomacy.countries.some((country) => country.atWar);
-  const allocation = resourceAllocation(observation);
+  const allocation = resourceAllocation(observation, retryYears);
   const sales = COMMODITIES.filter((resource) => economy.monthlyDelta[resource] > 0).map((resource) => {
     const threshold = Math.max(targets[resource], allocation[resource].threshold, FLOORS[resource] * (atWar && resource === "alloys" ? 4 : 2));
     const available = Math.min(1_000_000, Math.floor(economy.stockpiles[resource] - threshold));

@@ -6,6 +6,45 @@ import type { ServerFleet } from "../../src/game/GameProtocol";
 
 type Move = Extract<GameAction, { type: "moveFleet" | "moveShip" }>;
 
+/** Record only the player's map and diplomatic permissions. No hidden
+ * intermediate system, owner or server-side path is available on rejection. */
+export function surveyApproaches(view: PlannerObservation) {
+  const known = new Set(view.snapshot.knownStarIds);
+  const borders = view.diplomacy.countries.filter(c => c.theirBorderPolicy === "open" || c.atWar)
+    .map(c => c.faction.id).sort((a, b) => a - b);
+  const owners = new Map(view.snapshot.starOwnership);
+  const entries = new Map<number, number[]>();
+  for (const [a, b] of view.snapshot.hyperlanes) {
+    if (known.has(a)) entries.set(b, [...entries.get(b) ?? [], a]);
+    if (known.has(b)) entries.set(a, [...entries.get(a) ?? [], b]);
+  }
+  return (id: number) => JSON.stringify([known.has(id), owners.get(id), borders, entries.get(id)?.sort((a, b) => a - b)]);
+}
+
+export function reviewFrontiers(view: PlannerObservation, episode: ActiveEpisode) {
+  const year = view.snapshot.clock.year;
+  const rejected = episode.rejectedSurveyByStar;
+  const approaches = rejected && Object.keys(rejected).length ? surveyApproaches(view) : undefined;
+  for (const [id, until] of Object.entries(episode.scoutRetryYearByStar ?? {})) {
+    const changed = rejected?.[id] && approaches && rejected[id] !== approaches(Number(id));
+    if (until > year && !changed) continue;
+    if (changed) delete episode.scoutFailuresByStar?.[id];
+    delete rejected?.[id];
+    delete episode.scoutRetryYearByStar![id];
+  }
+  for (const [id, until] of Object.entries(episode.outpostRetryYearByStar ?? {})) {
+    const occupiedAt = episode.occupiedSiteYearByStar?.[id];
+    if (until > year) {
+      if (occupiedAt === undefined) continue;
+      const owner = view.snapshot.intelligence.entities.find(e => e.kind === "system" && e.id === id)?.fields.ownerId;
+      if (owner?.status !== "current" || owner.value !== -1 || owner.observedAtYear <= occupiedAt
+        || view.fleets.starbases.some(s => s.starId === Number(id))) continue;
+    }
+    delete episode.occupiedSiteYearByStar?.[id];
+    delete episode.outpostRetryYearByStar![id];
+  }
+}
+
 /** Rank the observed frontier by the number of uncharted exits and distance.
  * A failed attempt can mean any intermediate hop was closed. Do not treat it
  * as intelligence about who owns a system. Try other paths for a while. */

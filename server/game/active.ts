@@ -1,5 +1,5 @@
 import { assembleNavy, assaultOrders, MAX_ASSAULT_FLEETS } from "./active-fleets";
-import { scoutRoute } from "./active-scouting";
+import { reviewFrontiers, scoutRoute, surveyApproaches } from "./active-scouting";
 import { councilOrder } from "./active-council";
 import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
@@ -50,6 +50,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   }
   const year = snapshot.clock.year;
   const owners = new Map(snapshot.starOwnership);
+  reviewFrontiers(observation, episode);
   const candidates = getAiCandidates(observation, true);
   // The same route may be proposed by a scout, a reinforcement, a repair
   // order or a ground convoy. Honor short-lived failures across those roles
@@ -106,7 +107,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
       }
     }
     if (prerequisite) {
-      const action = affordableWithReserve(observation, prerequisite, true) ? protectDevelopmentWorkforce(observation, prerequisite) ?? prerequisite : fundActiveProject(observation, prerequisite);
+      const action = affordableWithReserve(observation, prerequisite, true) ? protectDevelopmentWorkforce(observation, prerequisite) ?? prerequisite : fundActiveProject(observation, prerequisite, episode.outpostRetryYearByStar);
       if (action) decisions = spend(action);
     }
   }
@@ -118,7 +119,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
       const project = infrastructureProject(observation, episode);
       // The ordinary ship decision carries the reinforcement receipt.
       if (project && JSON.stringify(project) !== JSON.stringify(expense)) {
-        const action = fundActiveProject(observation, project);
+        const action = fundActiveProject(observation, project, episode.outpostRetryYearByStar);
         if (action) decisions = spend(action);
       }
     }
@@ -267,7 +268,6 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     if (offer) decisions.push({ action: offer });
   }
 
-  for (const [id, until] of Object.entries(episode.scoutRetryYearByStar ?? {})) if (until <= year) delete episode.scoutRetryYearByStar![id];
   for (const [key, until] of Object.entries(episode.blockedScoutTargets ?? {})) if (until <= year) delete episode.blockedScoutTargets![key];
   const scienceExists = fleets.ships.some((ship) => ship.ownerId === factionId && ship.shipKind === "scienceShip");
   for (const scout of idle.filter((fleet) => !occupied.has(fleet.id) && (fleet.shipIds.some((id) => fleets.ships.some((ship) => ship.id === id && ship.shipKind === "scienceShip"))
@@ -285,7 +285,11 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
 
 export function recordActiveAcceptance(episode: ActiveEpisode, action: GameAction, year: number): void {
   recordPassiveAcceptance(episode, action, year);
-  if (action.type === "moveFleet" && episode.scoutFailuresByStar) delete episode.scoutFailuresByStar[action.targetStarId];
+  if (action.type === "moveFleet") {
+    delete episode.scoutFailuresByStar?.[action.targetStarId];
+    delete episode.scoutRetryYearByStar?.[action.targetStarId];
+    delete episode.rejectedSurveyByStar?.[action.targetStarId];
+  }
   if (action.type === "setActiveTechnology") episode.chosenTechId = action.techId;
   if (action.type === "assignLeader" || action.type === "setGovernmentLaw") episode.nextCouncilYear = year + 150 / GAME_DAYS_PER_YEAR;
   recordDevelopment(episode, action, year, true);
@@ -309,7 +313,7 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
 
 /** A failed route is ordinary player-visible feedback, not a reveal of hidden
  * borders. Try other scouting destinations before revisiting the same failure. */
-export function recordActiveRejection(episode: ActiveEpisode, action: GameAction, year: number, message: string): void {
+export function recordActiveRejection(episode: ActiveEpisode, action: GameAction, year: number, message: string, view?: PlannerObservation): void {
   recordDevelopment(episode, action, year, false);
   if (action.type === "declareWar") delete episode.warBaselineSystems?.[`pending:${action.targetFactionId}`];
   if ((action.type === "moveFleet" || action.type === "attackSystem") && message.includes("route")) {
@@ -318,12 +322,17 @@ export function recordActiveRejection(episode: ActiveEpisode, action: GameAction
     // longer scouting memory without delaying urgent relief or retreats.
     const previous = episode.scoutFailuresByStar?.[action.targetStarId] ?? 0;
     (episode.scoutFailuresByStar ??= {})[action.targetStarId] = Math.min(previous + 1, 4);
-    (episode.scoutRetryYearByStar ??= {})[action.targetStarId] = year + 10 * (2 ** Math.min(previous, 3));
+    // Give a transient closure a second chance next day. After two failed
+    // attempts look for new evidence, with a monthly fallback for unseen changes.
+    (episode.scoutRetryYearByStar ??= {})[action.targetStarId] = year + (previous ? 300 : 10);
+    if (view) (episode.rejectedSurveyByStar ??= {})[action.targetStarId] = surveyApproaches(view)(action.targetStarId);
   }
   if (action.type === "buildStarbase" && (message.includes("already has a starbase") || message.includes("route"))) {
     // A rival may have settled behind the fog since our last survey. The
     // rejection tells us to stop reserving money, never who got there first.
-    (episode.outpostRetryYearByStar ??= {})[action.targetStarId] = year + (message.includes("route") ? 10 : 100);
+    const occupied = message.includes("already has a starbase");
+    (episode.outpostRetryYearByStar ??= {})[action.targetStarId] = year + (occupied ? 600 : 10);
+    if (occupied) (episode.occupiedSiteYearByStar ??= {})[action.targetStarId] = year;
   }
   if (action.type === "retreatFleetTo" && message.includes("route")) (episode.blockedScoutTargets ??= {})[`retreat:${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
 }

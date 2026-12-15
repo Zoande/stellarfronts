@@ -3697,7 +3697,7 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
       const result = executeGameCommand(actor, decision.action);
       records.push({ factionId, mode, action: decision.action, outcome: result });
       if (result.ok && mode === "active") recordActiveAcceptance(activeEpisodes[factionId], decision.action, ctx.state.clock.year);
-      if (!result.ok && mode === "active") recordActiveRejection(activeEpisodes[factionId], decision.action, ctx.state.clock.year, result.message);
+      if (!result.ok && mode === "active") recordActiveRejection(activeEpisodes[factionId], decision.action, ctx.state.clock.year, result.message, observation);
       if (result.ok && mode === "passive") recordPassiveAcceptance(passiveEpisodes[factionId], decision.action, ctx.state.clock.year);
       if (result.ok && decision.action.type === "repairFleet") {
         (episode.repairOrders ??= {})[decision.action.constructionFleetId] = {

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHeadlessGame } from "../game/headless-game";
 import { createActiveEpisode, recordActiveAcceptance, recordActiveRejection } from "../game/active";
+import { reviewFrontiers } from "../game/active-scouting";
 import { decidePassive } from "../game/passive";
 import { getAiCandidates } from "../game/ai-candidates";
 import { hasPeaceExpansionGoal, hasVisibleMilitaryThreat } from "../game/active-strategy";
@@ -99,5 +100,45 @@ test("failed claims no longer consume the next visit or keep the navy saving for
   assert.ok(!decidePassive(observation, saved, true).some((d) => d.action.type === "buildStarbase"));
   assert.equal(hasPeaceExpansionGoal(observation, saved.outpostRetryYearByStar), false);
   observation.snapshot.clock.year += 100;
+  // The last report of an empty frontier predates the rejected claim.
+  reviewFrontiers(observation, saved);
+  assert.equal(hasPeaceExpansionGoal(observation, saved.outpostRetryYearByStar), false);
+  const owners = new Map(observation.snapshot.starOwnership);
+  const target = claims.find(c => observation.snapshot.hyperlanes.some(([a, b]) =>
+    a === c.targetStarId && owners.get(b) === 0 || b === c.targetStarId && owners.get(a) === 0))!.targetStarId;
+  const intelligence = observation.snapshot.intelligence;
+  intelligence.entities = intelligence.entities.filter(e => e.kind !== "system" || e.id !== String(target));
+  const fresh = { status: "current" as const, value: -1, observedAtYear: observation.snapshot.clock.year, sourceIds: ["survey"] };
+  intelligence.entities.push({ kind: "system", id: String(target), fields: { ownerId: fresh } });
+  reviewFrontiers(observation, saved);
+  assert.equal(saved.outpostRetryYearByStar?.[target], undefined);
   assert.equal(hasPeaceExpansionGoal(observation, saved.outpostRetryYearByStar), true);
+});
+
+test("repeated survey refusals wait for fresh access and never reveal hidden owners", () => {
+  const { observation, episode } = fixture();
+  const year = observation.snapshot.clock.year;
+  const survey = { type: "moveFleet" as const, fleetId: "science-1", targetStarId: 1000 };
+  const fail = () => recordActiveRejection(episode, survey, observation.snapshot.clock.year,
+    "No discovered safe route to target.", observation);
+  const owners = structuredClone(observation.snapshot.starOwnership);
+  fail();
+  observation.snapshot.clock.year += 11;
+  reviewFrontiers(observation, episode);
+  assert.equal(episode.scoutRetryYearByStar?.[1000], undefined);
+  fail();
+  const saved = JSON.parse(JSON.stringify(episode));
+  observation.snapshot.clock.year = year + 200;
+  reviewFrontiers(observation, saved);
+  assert.ok(saved.scoutRetryYearByStar[1000] > year + 200);
+  observation.snapshot.hyperlanes.push([observation.snapshot.knownStarIds![0], 1000]);
+  reviewFrontiers(observation, saved);
+  assert.equal(saved.scoutRetryYearByStar[1000], undefined);
+  assert.deepEqual(observation.snapshot.starOwnership, owners);
+  observation.diplomacy.countries[0].theirBorderPolicy = "closed";
+  observation.diplomacy.countries[0].atWar = false;
+  fail();
+  observation.diplomacy.countries[0].theirBorderPolicy = "open";
+  reviewFrontiers(observation, episode);
+  assert.equal(episode.scoutRetryYearByStar?.[1000], undefined);
 });

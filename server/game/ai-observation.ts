@@ -77,7 +77,7 @@ export interface PlannerObservation extends Pick<AiObservation, "factionId" | "d
   };
 }
 
-const PLANNER_KINDS = new Set<IntelEntityKind>(["fleet", "ship", "starbase", "planet"]);
+const PLANNER_KINDS = new Set<IntelEntityKind>(["fleet", "ship", "starbase", "planet", "system"]);
 function compactMetadata(entity: IntelEntityView): IntelEntityView {
   const keys = entity.kind === "planet" ? ["existence", "ownerId", "starId", "isHabited", "type", "features", "habitability", "buildings", "urbanSubDistricts"]
     : ["existence", "ownerId", "currentStarId"];
