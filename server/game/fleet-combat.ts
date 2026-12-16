@@ -1338,6 +1338,36 @@ export function getFleetLivingShips(fleet: GameFleet, shipsById: Map<string, Gam
     .filter((ship): ship is GameShip => !!ship && ship.hull > 0);
 }
 
+/** Flush while the fleet and its owner still exist. A wipe or capture
+ * removes the opportunity to finish the report after the quiet period. */
+function closeFleetBattleReport(ctx: RuntimeContext, fleet: GameFleet): void {
+  if (!fleet.battleSnapshot) return;
+  const existingIds = new Set(ctx.state.ships.filter(ship => ship.hull > 0).map(ship => ship.id));
+  const participantFleetIds = (ctx.state.fleets as GameFleet[])
+    .filter((participant) => participant.currentStarId === fleet.currentStarId && participant.battleSnapshot)
+    .filter((participant) => Math.abs(participant.battleSnapshot!.startedAtYear - fleet.battleSnapshot!.startedAtYear) * GAME_HOURS_PER_YEAR <= 60)
+    .filter(participant => participant.ownerId === fleet.ownerId
+      || firstObservedStatus(ctx.state, fleet.ownerId, "fleet", participant.id, ["existence"]) === "current")
+    .map((participant) => participant.id);
+  ctx.state.combatReports.push({
+    id: ctx.createRuntimeId("combat-report", [fleet.ownerId, fleet.battleSnapshot.battleId]),
+    ownerId: fleet.ownerId,
+    starId: fleet.currentStarId,
+    startedAtYear: fleet.battleSnapshot.startedAtYear,
+    endedAtYear: ctx.state.clock.year,
+    participantFleetIds,
+    shipsLost: fleet.battleSnapshot.initialShipIds.filter((id) => !existingIds.has(id)),
+    projectilesIntercepted: fleet.battleSnapshot.projectilesIntercepted ?? 0,
+    strayHits: fleet.battleSnapshot.strayHits ?? 0,
+    subsystemCriticals: fleet.battleSnapshot.subsystemCriticals ?? 0,
+    capturedStarbaseIds: [...(fleet.battleSnapshot.capturedStarbaseIds ?? [])],
+    retreatedFleetIds: fleet.battleSnapshot.retreated ? [fleet.id] : [],
+    repairSpending: { ...(fleet.battleSnapshot.repairSpending ?? {}) },
+  });
+  ctx.state.combatReports = ctx.state.combatReports.slice(-200);
+  fleet.battleSnapshot = null;
+}
+
 export function getFleetHealthRatio(fleet: GameFleet, shipsById: Map<string, GameShip>): number {
   const ships = getFleetLivingShips(fleet, shipsById);
   const current = ships.reduce((total, ship) => total + ship.shield + ship.armor + ship.hull, 0);
@@ -1866,6 +1896,7 @@ export function captureStarbase(ctx: RuntimeContext, starbase: ServerStarbase, o
     }
   }
   for (const platformFleet of ctx.state.fleets.filter((fleet) => platformFleetIds.has(fleet.id))) {
+    closeFleetBattleReport(ctx, platformFleet);
     platformFleet.ownerId = ownerId;
     platformFleet.currentTargetId = null;
     platformFleet.currentTargetKind = null;
@@ -2416,7 +2447,6 @@ export function processCombatProjectiles(
         targetStarbase = null;
         targetShip = alternate.ship;
         stray = true;
-        incrementFleetBattleMetric(ctx, alternate.fleet.id, "strayHits");
       } else {
         projectile.status = "expired";
         continue;
@@ -2429,6 +2459,14 @@ export function processCombatProjectiles(
       continue;
     }
     const targetOwnerBeforeImpact = targetShip?.ownerId ?? targetStarbase?.ownerId ?? -1;
+    // Starbase fire, reacquired projectiles and stray hits can reach a
+    // support ship that never selected or was selected by a hostile fleet.
+    if (targetShip) {
+      const victimId = targetShip.fleetId;
+      const victim = targetFleet?.id === victimId ? targetFleet : ctx.state.fleets.find(f => f.id === victimId);
+      if (victim) ensureFleetBattleSnapshot(ctx, victim, shipsById);
+      if (stray) incrementFleetBattleMetric(ctx, victimId, "strayHits");
+    }
     const result = applyWeaponHit(createProjectileMount(projectile), layer as CombatLayerState);
     let destroyed = result.destroyed;
     if (targetShip) {
@@ -2579,6 +2617,11 @@ function processContinuousFleetCombatStep(
   combatContactsChanged ||= projectileResult.contactsChanged;
   const destroyedShipIds = new Set(ctx.state.ships.filter((ship) => ship.hull <= 0).map((ship) => ship.id));
   if (destroyedShipIds.size > 0) {
+    for (const fleet of ctx.state.fleets) {
+      if (fleet.battleSnapshot && fleet.shipIds.length && fleet.shipIds.every(id => destroyedShipIds.has(id))) {
+        closeFleetBattleReport(ctx, fleet);
+      }
+    }
     if (removeShipsFromRoster(ctx, destroyedShipIds)) fleetsChanged = true;
     shipsChanged = true;
   }
@@ -2591,28 +2634,7 @@ function processContinuousFleetCombatStep(
     const hasProjectile = ctx.state.combatProjectiles.some((projectile) => projectile.status === "inFlight" && (projectile.sourceActorId === fleet.id || projectile.targetActorId === fleet.id));
     const quietHours = Number.isFinite(fleet.lastCombatAtYear) ? (ctx.state.clock.year - Number(fleet.lastCombatAtYear)) * GAME_HOURS_PER_YEAR : Number.POSITIVE_INFINITY;
     if (hasProjectile || quietHours < 60) continue;
-    const existingIds = new Set(ctx.state.ships.map((ship) => ship.id));
-    const participantFleetIds = (ctx.state.fleets as GameFleet[])
-      .filter((participant) => participant.currentStarId === fleet.currentStarId && participant.battleSnapshot)
-      .filter((participant) => Math.abs(participant.battleSnapshot!.startedAtYear - fleet.battleSnapshot!.startedAtYear) * GAME_HOURS_PER_YEAR <= 60)
-      .map((participant) => participant.id);
-    ctx.state.combatReports.push({
-      id: ctx.createRuntimeId("combat-report", [fleet.ownerId, fleet.battleSnapshot.battleId]),
-      ownerId: fleet.ownerId,
-      starId: fleet.currentStarId,
-      startedAtYear: fleet.battleSnapshot.startedAtYear,
-      endedAtYear: ctx.state.clock.year,
-      participantFleetIds,
-      shipsLost: fleet.battleSnapshot.initialShipIds.filter((id) => !existingIds.has(id)),
-      projectilesIntercepted: fleet.battleSnapshot.projectilesIntercepted ?? 0,
-      strayHits: fleet.battleSnapshot.strayHits ?? 0,
-      subsystemCriticals: fleet.battleSnapshot.subsystemCriticals ?? 0,
-      capturedStarbaseIds: [...(fleet.battleSnapshot.capturedStarbaseIds ?? [])],
-      retreatedFleetIds: fleet.battleSnapshot.retreated ? [fleet.id] : [],
-      repairSpending: { ...(fleet.battleSnapshot.repairSpending ?? {}) },
-    });
-    ctx.state.combatReports = ctx.state.combatReports.slice(-200);
-    fleet.battleSnapshot = null;
+    closeFleetBattleReport(ctx, fleet);
     fleetsChanged = true;
   }
   return { combatContactsChanged, shipsChanged, fleetsChanged, starbasesChanged, factionEconomiesChanged, visibilityChanged };
