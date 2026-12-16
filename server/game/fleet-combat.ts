@@ -1967,10 +1967,18 @@ export function applyFleetSoftSeparation(
       }
     }
   }
-  return fleets.some(({ systemPosition: after }, i) => {
-    const prior = before[i];
-    return prior.x !== after.x || prior.y !== after.y || prior.z !== after.z;
-  });
+  let moved = false;
+  for (let i = 0; i < fleets.length; i++) {
+    const prior = before[i], after = fleets[i].systemPosition;
+    if (prior === after || prior.x === after.x && prior.y === after.y && prior.z === after.z) continue;
+    // Opposing pushes at equilibrium can alternate over a few last bits.
+    // Restore the exact previous position so an idle update is idempotent.
+    // Only separation uses this tolerance. Real movement is already in prior.
+    if (prior.y === after.y && Math.abs(prior.x - after.x) <= 1e-12 && Math.abs(prior.z - after.z) <= 1e-12) {
+      fleets[i].systemPosition = prior;
+    } else moved = true;
+  }
+  return moved;
 }
 
 function shipHullTier(ship: GameShip): number {

@@ -1,0 +1,82 @@
+{
+  "orders": 57,
+  "sameOrders": true,
+  "sameStart": true,
+  "sameDigest": false,
+  "before": {
+    "wallMs": 119998.408957,
+    "cpuMs": 82223.01499999998
+  },
+  "after": {
+    "wallMs": 25214.35458,
+    "cpuMs": 19013.565
+  },
+  "differences": 77,
+  "counts": {
+    "fleets": 48,
+    "intelligenceByFaction": 29
+  },
+  "maxAbsolute": 3.2660096849213005e-11,
+  "samples": [
+    {
+      "path": "checkpoint.state.fleets.17.systemPosition.x",
+      "before": 11.599287446534605,
+      "after": 11.599287446533182
+    },
+    {
+      "path": "checkpoint.state.fleets.17.systemPosition.z",
+      "before": -31.072353926775197,
+      "after": -31.072353926742537
+    },
+    {
+      "path": "checkpoint.state.fleets.18.systemPosition.x",
+      "before": 0.41070723966208295,
+      "after": 0.41070723966205647
+    },
+    {
+      "path": "checkpoint.state.fleets.18.systemPosition.z",
+      "before": -10.525932349186322,
+      "after": -10.525932349186858
+    },
+    {
+      "path": "checkpoint.state.fleets.22.systemPosition.x",
+      "before": 9.607629845183174,
+      "after": 9.607629845185516
+    },
+    {
+      "path": "checkpoint.state.fleets.22.systemPosition.z",
+      "before": 12.343471584567888,
+      "after": 12.343471584553013
+    },
+    {
+      "path": "checkpoint.state.fleets.24.systemPosition.x",
+      "before": 12.292865867201222,
+      "after": 12.292865867196529
+    },
+    {
+      "path": "checkpoint.state.fleets.24.systemPosition.z",
+      "before": -20.940996199424134,
+      "after": -20.940996199410915
+    },
+    {
+      "path": "checkpoint.state.fleets.25.systemPosition.x",
+      "before": 11.30906302429483,
+      "after": 11.30906302429405
+    },
+    {
+      "path": "checkpoint.state.fleets.25.systemPosition.z",
+      "before": -24.43309424329124,
+      "after": -24.43309424326392
+    },
+    {
+      "path": "checkpoint.state.fleets.28.systemPosition.x",
+      "before": 10.634446687220859,
+      "after": 10.634446687209467
+    },
+    {
+      "path": "checkpoint.state.fleets.28.systemPosition.z",
+      "before": 5.848740463658594,
+      "after": 5.848740463647201
+    }
+  ]
+}

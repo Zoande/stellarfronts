@@ -180,6 +180,12 @@ test("two opposing neighbors cannot hold the combat loop open with zero net disp
   assert.equal(applyFleetSoftSeparation(ctx, ships), false);
   assert.notEqual(middle.systemPosition, before);
   assert.deepEqual(middle.systemPosition, before);
+  // A tiny x residual used to oscillate indefinitely at this equilibrium.
+  right.systemPosition.x += 1e-14;
+  for (let i = 0; i < 10; ++i) {
+    assert.equal(applyFleetSoftSeparation(ctx, ships), false);
+    assert.deepEqual(middle.systemPosition, before);
+  }
   right.systemPosition.x += 0.25;
   assert.equal(applyFleetSoftSeparation(ctx, ships), true);
   assert.ok(middle.systemPosition.x > 0);
