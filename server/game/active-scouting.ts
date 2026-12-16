@@ -10,15 +10,33 @@ type Move = Extract<GameAction, { type: "moveFleet" | "moveShip" }>;
  * intermediate system, owner or server-side path is available on rejection. */
 export function surveyApproaches(view: PlannerObservation) {
   const known = new Set(view.snapshot.knownStarIds);
-  const borders = view.diplomacy.countries.filter(c => c.theirBorderPolicy === "open" || c.atWar)
-    .map(c => c.faction.id).sort((a, b) => a - b);
+  const access = new Set(view.diplomacy.countries.filter(c => c.theirBorderPolicy === "open" || c.atWar)
+    .map(c => c.faction.id));
   const owners = new Map(view.snapshot.starOwnership);
-  const entries = new Map<number, number[]>();
-  for (const [a, b] of view.snapshot.hyperlanes) {
-    if (known.has(a)) entries.set(b, [...entries.get(b) ?? [], a]);
-    if (known.has(b)) entries.set(a, [...entries.get(a) ?? [], b]);
+  function open(id: number) {
+    const owner = owners.get(id) ?? -1;
+    return owner < 0 || owner === view.factionId || access.has(owner);
   }
-  return (id: number) => JSON.stringify([known.has(id), owners.get(id), borders, entries.get(id)?.sort((a, b) => a - b)]);
+  // An unrelated declaration or truce does not establish a new route.
+  // Compute reachable approaches using only charted space, never relay
+  // through an unknown signal. A source may be in an isolated pocket.
+  const neighbors = new Map<number, number[]>();
+  for (const [a, b] of view.snapshot.hyperlanes) {
+    if (!neighbors.has(a)) neighbors.set(a, []);
+    if (!neighbors.has(b)) neighbors.set(b, []);
+    neighbors.get(a)!.push(b);
+    neighbors.get(b)!.push(a);
+  }
+  const sources = [...owners].filter(([,owner]) => owner === view.factionId).map(([id]) => id);
+  const reachable = new Set(sources);
+  for (const fleet of view.fleets.fleets) if (fleet.ownerId === view.factionId && known.has(fleet.currentStarId)) {
+    reachable.add(fleet.currentStarId);
+  }
+  for (const id of reachable) {
+    for (const next of neighbors.get(id) ?? []) if (known.has(next) && open(next)) reachable.add(next);
+  }
+  return (id: number) => JSON.stringify([known.has(id), owners.get(id), open(id),
+    (neighbors.get(id) ?? []).filter(next => reachable.has(next)).sort((a, b) => a - b)]);
 }
 
 export function reviewFrontiers(view: PlannerObservation, episode: ActiveEpisode) {
