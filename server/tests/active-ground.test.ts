@@ -53,7 +53,10 @@ test("three-country war fixture has matched colonies, ordinary defenses and thre
 
 test("ordinary recruitment, transport merging, fortified invasion, recovery and re-embarkation preserve persistent armies", (t) => {
   const saved = fixture();
-  const core = createGameCore(saved.game, createMemoryAuth(), { initialState: saved.state, now: () => saved.nowMs });
+  const stages: string[] = [];
+  const onGroundBattle: import("../game/ground-combat").GroundBattleObserver = (_, stage) => { stages.push(stage); };
+  const core = createGameCore(saved.game, createMemoryAuth(), { initialState: saved.state, now: () => saved.nowMs,
+    laboratory: { profile: "tick", orderLimit: () => 0, onGroundBattle } });
   const ctx = core.context, actor = core.createAiActor(0);
   const initialCrew = ctx.state.factionEconomies[0].crewStockpile;
   for (let index = 0; index < 34; index++) {
@@ -101,8 +104,9 @@ test("ordinary recruitment, transport merging, fortified invasion, recovery and 
   let battleDays = 0;
   while (ctx.state.groundBattles.length && battleDays++ < 1000) {
     ctx.state.clock.year = ++day / GAME_DAYS_PER_YEAR;
-    processGroundBattles(ctx);
+    processGroundBattles(ctx, onGroundBattle);
   }
+  assert.deepEqual(stages, ["landing", "captured"]);
   assert.ok(battleDays > 1 && battleDays < 1000);
   assert.equal(ctx.state.planetStates.find((entry) => entry.id === planet.id)!.ownerId, 0);
   assert.deepEqual(ctx.state.planetStates.find((entry) => entry.id === planet.id)!.defense.shipQueue, inherited, "planet conquest keeps queues exactly");

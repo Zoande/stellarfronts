@@ -1,3 +1,4 @@
+import { invasionTotals } from "./invasions";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -165,6 +166,7 @@ export function cohort(runs: RecordedRun[]) {
       materials: balances.length ? spread(balances) : null };
   }
   return {
+    invasions: runs.every(run => run.summary.invasions) ? invasionTotals(runs.map(run => run.summary.invasions)) : null,
     settlements: runs.every((run) => run.summary.settlements) ? {
       founded: colonies.length, lost: colonies.filter((row) => row.lost !== undefined).length,
       firstSurplus: milestone(colonies.map((row) => row.firstSurplus === undefined ? null : row.firstSurplus - row.founded)),

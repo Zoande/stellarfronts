@@ -1749,11 +1749,13 @@ function handleBeginPlanetInvasion(reply: CommandReply, perspective: GalaxyPersp
   if (!fleet) return;
   const planet = ctx.state.planetStates.find((candidate) => candidate.id === planetId);
   if (!planet) return reject(reply, "Planet not found.");
+  let battle;
   try {
-    beginPlanetInvasion(ctx, fleet, planet);
+    battle = beginPlanetInvasion(ctx, fleet, planet);
   } catch (error) {
     return reject(reply, error instanceof Error ? error.message : "Invasion failed.");
   }
+  options.laboratory?.onGroundBattle?.(battle, "landing");
   ctx.hasDirtyState = true;
   ctx.queuePlanetDetailRefresh(planet.id);
   accept(reply, "Planetary invasion begun.");
@@ -2821,7 +2823,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
     changed.add("habitedPlanetSystems");
   }
 
-  if (processGroundBattles(ctx)) {
+  if (processGroundBattles(ctx, options.laboratory?.onGroundBattle)) {
     ctx.hasDirtyState = true;
     refreshFactionEconomyDeltas();
     for (const field of ["armies", "groundBattles", "planetStates", "factionEconomies", "leaders", "fleets", "ships"] as ServerUpdateField[]) changed.add(field);

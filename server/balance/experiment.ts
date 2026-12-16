@@ -1,3 +1,4 @@
+import { invasionObserver, type InvasionHistory } from "./invasions";
 import { seatStrategy, type StrategyChoice, type Strategy } from "../game/active-policy";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, truncateSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -47,6 +48,7 @@ function initializeStats(activities: SeatActivity[], strategies: Strategy[]) {
     steps: 0, accepted: 0, rejected: 0, systemsChanged: 0, previousOwners: [] as number[],
     previousWarState: "", priorReportIds: [] as string[],
     settlements: {} as SettlementHistory,
+    invasions: {} as InvasionHistory,
     intervals: {} as Record<string, { steps: number; days: number; ms: number }>,
     seats: activities.map((activity, id) => ({
       id, activity, strategy: strategies[id], decisions: 0, visits: 0, accepted: 0, rejected: 0,
@@ -158,6 +160,7 @@ export function runExperiment(request: RunRequest, onCheckpoint?: (day: number) 
     checkpoint: initial, stepMs: REAL_DAY_MS, enableActiveAi: true, activeFactionIds: stats.seats.map(({ id }) => id),
     laboratory: {
       profile: ex.profile, resume: !!restored, strategies,
+      onGroundBattle: invasionObserver(stats.invasions, () => day, (event) => record("invasion", event)),
       onMigration: (from, to, people, crowded) => {
         const source = stats.seats[from].migration;
         if (from === to) source.internal += people;

@@ -35,6 +35,10 @@ export function markdown(report: Analysis) {
     lines.push("", `At the end, ${final.sovereign}/${final.countries} countries retained a colony, ${final.noNavy} had no mobile warships and ${final.inFamine} had an active famine. The typical galaxy had ${pct(final.claimedPct.median)} of its systems claimed.`,
       "", `Second controlled system reached by ${reached(group.firstOutpost)}. Second colony reached by ${reached(group.firstColony)}.`,
       "", `The lab recorded ${number(totals.accepted)} accepted orders, ${number(totals.rejected)} rejected attempts and ${number(totals.reports)} country combat reports. Each battle can produce multiple reports.`, "");
+    if (group.invasions && s.wars) {
+      const i = group.invasions;
+      lines.push(`The ${i.started} distinct invasions included ${i.reinforcements} additional landings. ${i.captured} captures affected ${i.distinct} planets, including ${i.recaptured} recaptures by a previous owner. Defenders held ${i.defended} times, invaders withdrew ${i.withdrawn} times, peace halted ${i.peace}, ${i.cancelled} were cancelled and ${i.active} remained active.`, "");
+    }
     if (group.settlements?.founded) {
       const colonies = group.settlements;
       lines.push(`Of ${colonies.founded} new colonies, ${colonies.lost} changed hands or were abandoned. First monthly surplus reached by ${reached(colonies.firstSurplus)}. First material payback reached by ${reached(colonies.firstPayback)}.`,

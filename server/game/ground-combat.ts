@@ -459,15 +459,24 @@ function resolveAttackerVictory(ctx: RuntimeContext, battle: GroundBattleState, 
   removeBattle(ctx, battle);
 }
 
-function processBattleDay(ctx: RuntimeContext, battle: GroundBattleState): void {
+export type GroundOutcome = "captured" | "defended" | "withdrawn" | "peace" | "cancelled";
+export type GroundBattleObserver = (battle: Readonly<GroundBattleState>, event: "landing" | GroundOutcome) => void;
+
+function processBattleDay(ctx: RuntimeContext, battle: GroundBattleState): GroundOutcome | undefined {
   const planet = ctx.state.planetStates.find((candidate) => candidate.id === battle.planetId);
-  if (!planet) return removeBattle(ctx, battle);
-  if (!areFactionsAtWar(ctx.state.diplomacy, battle.attackerFactionId, battle.defenderFactionId)) return immediateEmbarkAttackers(ctx, battle, planet);
-  if (battle.withdrawalDueYear && ctx.state.clock.year + EPSILON >= battle.withdrawalDueYear) return immediateEmbarkAttackers(ctx, battle, planet);
+  if (!planet) { removeBattle(ctx, battle); return "cancelled"; }
+  if (!areFactionsAtWar(ctx.state.diplomacy, battle.attackerFactionId, battle.defenderFactionId)) {
+    immediateEmbarkAttackers(ctx, battle, planet);
+    return "peace";
+  }
+  if (battle.withdrawalDueYear && ctx.state.clock.year + EPSILON >= battle.withdrawalDueYear) {
+    immediateEmbarkAttackers(ctx, battle, planet);
+    return "withdrawn";
+  }
   const attackers = activeBattleArmies(ctx, battle.attackerArmyIds);
   const defenders = activeBattleArmies(ctx, battle.defenderArmyIds);
-  if (attackers.length === 0) return removeBattle(ctx, battle);
-  if (defenders.length === 0) return resolveAttackerVictory(ctx, battle, planet);
+  if (attackers.length === 0) { removeBattle(ctx, battle); return "defended"; }
+  if (defenders.length === 0) { resolveAttackerVictory(ctx, battle, planet); return "captured"; }
   const planetType = ctx.state.stars[planet.starId]?.system.planets[planet.planetIndex]?.type;
   const width = getPlanetCombatWidth(planetType ?? "Barren", planet.features);
   const attackPower = new Map(attackers.map((army) => [army.id, getEffectiveArmyPower(ctx.state, planet, army, true, battle)]));
@@ -493,16 +502,19 @@ function processBattleDay(ctx: RuntimeContext, battle: GroundBattleState): void 
   for (const { army } of pending) if (army.hp <= EPSILON || army.manpower <= EPSILON) destroyArmy(ctx, army, planet);
   const remainingAttackers = activeBattleArmies(ctx, battle.attackerArmyIds);
   const remainingDefenders = activeBattleArmies(ctx, battle.defenderArmyIds);
-  if (remainingAttackers.length === 0) removeBattle(ctx, battle);
-  else if (remainingDefenders.length === 0) resolveAttackerVictory(ctx, battle, planet);
+  if (remainingAttackers.length === 0) { removeBattle(ctx, battle); return "defended"; }
+  if (remainingDefenders.length === 0) { resolveAttackerVictory(ctx, battle, planet); return "captured"; }
 }
 
-export function processGroundBattles(ctx: RuntimeContext): boolean {
+export function processGroundBattles(ctx: RuntimeContext, observe?: GroundBattleObserver): boolean {
   let changed = syncPlanetGarrisons(ctx);
   const currentDay = Math.floor(ctx.state.clock.year * GAME_DAYS_PER_YEAR);
   for (const battle of [...ctx.state.groundBattles]) {
     const days = Math.max(0, currentDay - battle.lastProcessedDay);
-    for (let day = 0; day < days && ctx.state.groundBattles.includes(battle); day += 1) processBattleDay(ctx, battle);
+    for (let day = 0; day < days && ctx.state.groundBattles.includes(battle); day += 1) {
+      const outcome = processBattleDay(ctx, battle);
+      if (outcome) observe?.(battle, outcome);
+    }
     if (days > 0) {
       battle.lastProcessedDay = currentDay;
       changed = true;

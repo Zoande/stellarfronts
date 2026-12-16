@@ -60,6 +60,7 @@ export interface GameCheckpoint {
 }
 /** Optional batch-only execution policy. The network server never sets it. */
 export interface LaboratoryPolicy {
+  onGroundBattle?: import("./ground-combat").GroundBattleObserver;
   /** Aggregate actual flows even when a step spans several monthly ledgers. */
   onMigration?: import("./population-migration").MigrationObserver;
   strategies?: readonly import("./active-policy").Strategy[];
