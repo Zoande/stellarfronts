@@ -99,3 +99,35 @@ export function getShipDesignForShip(
     ctx.state?.clock?.year ?? GAME_START_YEAR,
   );
 }
+
+/** Ships and yard orders resolve their paid equipment by ID, including after a
+ * reload. Keep that ID stable until the ship is actually refitted at a yard. */
+export function needsShipDesignRevision(ctx: RuntimeContext, current: ShipDesign, next: ShipDesign): boolean {
+  const slots = ["weaponSectionModuleIds", "defenseSectionModuleIds", "weaponModuleIds",
+    "defenseModuleIds", "utilityModuleIds"] as const;
+  const changed = slots.some((key) => current[key].length !== next[key].length
+    || current[key].some((id, i) => id !== next[key][i]));
+  if (!changed) return false;
+  const state = ctx.state;
+  const used = (item: { designId?: string | null; targetDesignId?: string | null }) =>
+    item.designId === current.id || item.targetDesignId === current.id;
+  return state.ships.some(used)
+    || state.starbases.some((base) => base.shipQueue.some(used))
+    || state.planetStates.some((planet) => planet.defense.shipQueue.some(used));
+}
+
+/** Retire a template for new purchases. Existing orders finish on their
+ * original terms. A suggested refit does not change a ship's current stats. */
+export function retireShipDesign(ctx: RuntimeContext, design: ShipDesign, target: ShipDesign): boolean {
+  design.status = "decommissioned";
+  design.updatedAtYear = ctx.state.clock.year;
+  let changed = false;
+  for (const ship of ctx.state.ships) {
+    if (ship.ownerId !== design.ownerId || ship.shipKind !== design.shipKind) continue;
+    if (ship.targetDesignId === design.id || (ship.designId === design.id && !ship.targetDesignId)) {
+      ship.targetDesignId = target.id === ship.designId ? null : target.id;
+      changed = true;
+    }
+  }
+  return changed;
+}

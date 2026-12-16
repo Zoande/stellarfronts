@@ -171,7 +171,7 @@ import { normalizeCombatStance, isDistrictKind, isValidSlotIndex } from "./game/
 import { computeSpeedMultiplier } from "./game/clock";
 import { saveState, acquireOwnership, releaseOwnership } from "./game/persistence";
 import { computeShortageSeverity, getLeaderDayIndex, getSpeciesRightsForFaction, getPlanetSpeciesContext, getPlanetDistrictLimitsFromState, getFactionSpeciesRightsState, getFactionTechnology, getPlanetTechnologyModifiers, getSpeciesLawSelections, getManageableSpeciesIds, getPlanetState, getPlanetConfig, canAccessStar, canAccessPlanet, validateCommandPerspective } from "./game/state-queries";
-import { findShipDesign, findShipDesignById, getNewestActiveShipDesign } from "./game/ship-designs";
+import { findShipDesign, findShipDesignById, getNewestActiveShipDesign, needsShipDesignRevision, retireShipDesign } from "./game/ship-designs";
 import { calculateFactionResourceFlow, calculateTradeQuote, refreshFactionEconomyDeltas as applyFactionEconomyDeltas, recalculatePlanetEconomies as applyRecalculatePlanetEconomies, getMarketPlayerStats, recordMarketTransaction, recordMarketTradeVolume } from "./game/economy-market";
 import { refreshDiscovery as applyRefreshDiscovery } from "./game/visibility";
 import { getKnownStarIds } from "./game/intelligence";
@@ -190,7 +190,7 @@ import {
   processPlanetShipQueues,
   processStarbaseShipQueues,
 } from "./game/economy-tick";
-import { normalizeResourceCounts, normalizeStarbase, syncFleetMembership, syncSystemOwnershipFromStarbases, fleetHasConstructionShip, getFleetColonizationShip, syncShipsForDesign, normalizeSpeciesRightsForFactions, assignFoundingSpeciesToOwnedPops, getFactionFoundingSpeciesId } from "./game/state-normalization";
+import { normalizeResourceCounts, normalizeStarbase, syncFleetMembership, syncSystemOwnershipFromStarbases, fleetHasConstructionShip, getFleetColonizationShip, normalizeSpeciesRightsForFactions, assignFoundingSpeciesToOwnedPops, getFactionFoundingSpeciesId } from "./game/state-normalization";
 import { decodeClientCommand } from "./game/client-command-codec";
 import { createAiObservation, createPlannerObservation } from "./game/ai-observation";
 import { CARETAKER_AFK_MS, createCaretakerEpisode, decideCaretaker } from "./game/caretaker";
@@ -1469,7 +1469,7 @@ function handleBuildStarbaseShip(
     if (built + queued >= capacity) return reject(reply, "Defense platform capacity reached.");
   }
   const design = findShipDesign(ctx.state.shipDesigns, starbase.ownerId, shipKind, designId, false);
-  if (!design) return reject(reply, "Ship design is unavailable.");
+  if (!design || (designId && design.id !== designId)) return reject(reply, "Ship design is unavailable.");
   if (!isShipDesignUnlockedForFaction(ctx, starbase.ownerId, design)) {
     return reject(reply, `Requires ${getShipDesignMissingTechnologyName(ctx, starbase.ownerId, design) ?? "required technology"}.`);
   }
@@ -1525,7 +1525,7 @@ function handleBuildPlanetShip(
   }
 
   const design = findShipDesign(ctx.state.shipDesigns, planet.ownerId, shipKind, designId, false);
-  if (!design) return reject(reply, "Ship design is unavailable.");
+  if (!design || (designId && design.id !== designId)) return reject(reply, "Ship design is unavailable.");
   if (!isShipDesignUnlockedForFaction(ctx, planet.ownerId, design)) {
     return reject(reply, `Requires ${getShipDesignMissingTechnologyName(ctx, planet.ownerId, design) ?? "required technology"}.`);
   }
@@ -1854,15 +1854,18 @@ function handleUpgradeShip(
     return reject(reply, "Ship is already using the newest available design.");
   }
 
-  const upgrade = isPlatformReactivation
-    ? (() => {
-      const stats = calculateShipDesignStats(currentDesign);
-      const cost = createEmptyResourceCounts();
-      for (const resource of RESOURCE_KINDS) cost[resource] = stats.cost[resource] * 0.15;
-      const totalDays = Math.max(1, Math.ceil(stats.buildDays * 0.25));
-      return { cost, totalDays, alloyUpkeepPerDay: cost.alloys / totalDays };
-    })()
-    : calculateShipUpgradePlan(currentDesign, targetDesign);
+  const upgrade = calculateShipUpgradePlan(currentDesign, targetDesign);
+  if (isPlatformReactivation) {
+    // Bringing a disabled platform back online cannot substitute for fitting a
+    // different loadout. Charge both when the submitted order does both jobs.
+    const stats = calculateShipDesignStats(currentDesign);
+    const refit = targetDesign.id !== currentDesign.id;
+    for (const resource of RESOURCE_KINDS) {
+      upgrade.cost[resource] = (refit ? upgrade.cost[resource] : 0) + stats.cost[resource] * 0.15;
+    }
+    upgrade.totalDays = (refit ? upgrade.totalDays : 0) + Math.max(1, Math.ceil(stats.buildDays * 0.25));
+    upgrade.alloyUpkeepPerDay = upgrade.cost.alloys / upgrade.totalDays;
+  }
   const targetCrewCapacity = Math.max(0, Math.round(calculateShipDesignStats(targetDesign).crewDemand));
   const reservedCrewGrowth = Math.max(0, targetCrewCapacity - ship.crewCapacity);
   const item = createStarbaseShipQueueItem(ship.shipKind, {
@@ -1913,7 +1916,8 @@ function handleSaveShipDesign(
   const current = command.designId
     ? ctx.state.shipDesigns.find((design) => design.id === command.designId && design.ownerId === factionId)
     : null;
-  if (command.designId && !current) return reject(reply, "Ship design not found.");
+  if (command.designId && (!current || current.status !== "active")) return reject(reply, "Ship design is no longer available.");
+  if (current && command.shipKind !== current.shipKind) return reject(reply, "Save a different hull as a new ship design.");
 
   const raw: Partial<ShipDesign> = {
     id: current?.id ?? createRuntimeId("design", [factionId, command.shipKind]),
@@ -1944,15 +1948,20 @@ function handleSaveShipDesign(
   ) {
     return reject(reply, "Ship design slots are invalid.");
   }
-  if (current) {
-    ctx.state.shipDesigns = ctx.state.shipDesigns.map((design) => (design.id === current.id ? nextDesign : design));
+  let shipsChanged = false;
+  if (current && needsShipDesignRevision(ctx, current, nextDesign)) {
+    nextDesign.id = createRuntimeId("design", [factionId, command.shipKind]);
+    nextDesign.createdAtYear = ctx.state.clock.year;
+    shipsChanged = retireShipDesign(ctx, current, nextDesign);
+    ctx.state.shipDesigns.push(nextDesign);
+  } else if (current) {
+    Object.assign(current, nextDesign);
   } else {
     ctx.state.shipDesigns.push(nextDesign);
   }
-  const shipsChanged = syncShipsForDesign(ctx, ctx.state, nextDesign);
   ctx.hasDirtyState = true;
   accept(reply, "Ship design saved.");
-  broadcastUpdates(shipsChanged ? ["shipDesigns", "ships", "fleets"] : ["shipDesigns"]);
+  broadcastUpdates(shipsChanged ? ["shipDesigns", "ships"] : ["shipDesigns"]);
 }
 
 function handleDecommissionShipDesign(
@@ -1965,68 +1974,12 @@ function handleDecommissionShipDesign(
   const design = ctx.state.shipDesigns.find((candidate) => candidate.id === designId && candidate.ownerId === factionId);
   if (!design) return reject(reply, "Ship design not found.");
   if (design.status === "decommissioned") return reject(reply, "Ship design is already decommissioned.");
-  const activeCount = ctx.state.shipDesigns.filter((candidate) => (
-    candidate.ownerId === factionId
-    && candidate.shipKind === design.shipKind
-    && candidate.status === "active"
-  )).length;
-  if (activeCount <= 1) return reject(reply, "At least one active design is required.");
-  design.status = "decommissioned";
-  design.updatedAtYear = ctx.state.clock.year;
-  const targetDesign = getNewestActiveShipDesign(ctx.state.shipDesigns, factionId, design.shipKind);
-  let shipsChanged = false;
-  let starbasesChanged = false;
-  if (targetDesign) {
-    for (const ship of ctx.state.ships) {
-      if (
-        ship.ownerId !== factionId
-        || ship.shipKind !== design.shipKind
-        || (ship.designId !== design.id && ship.targetDesignId !== design.id)
-      ) {
-        continue;
-      }
-      ship.targetDesignId = targetDesign.id;
-      shipsChanged = true;
-    }
-    ctx.state.starbases = ctx.state.starbases.map((starbase) => {
-      let queueChanged = false;
-      const shipQueue = starbase.shipQueue.map((item) => {
-        if (item.kind !== "upgrade" || item.targetDesignId !== design.id) return item;
-        const ship = item.shipId ? ctx.state.ships.find((candidate) => candidate.id === item.shipId) : null;
-        const currentDesign = ship
-          ? findShipDesignById(ctx.state.shipDesigns, ship.ownerId, ship.shipKind, ship.designId, true)
-          : design;
-        const upgrade = currentDesign ? calculateShipUpgradePlan(currentDesign, targetDesign) : null;
-        const replacement = upgrade ? createStarbaseShipQueueItem(item.shipKind, {
-          ...item,
-          cost: upgrade.cost,
-          totalDays: upgrade.totalDays,
-          remainingDays: Math.min(item.remainingDays, upgrade.totalDays),
-          alloyUpkeepPerDay: upgrade.alloyUpkeepPerDay,
-        }, item.id) : null;
-        queueChanged = true;
-        return {
-          ...item,
-          targetDesignId: targetDesign.id,
-          cost: upgrade?.cost ?? item.cost,
-          upfrontCost: replacement?.upfrontCost ?? item.upfrontCost,
-          resourceUpkeepPerDay: replacement?.resourceUpkeepPerDay ?? item.resourceUpkeepPerDay,
-          totalDays: upgrade?.totalDays ?? item.totalDays,
-          remainingDays: Math.min(item.remainingDays, upgrade?.totalDays ?? item.remainingDays),
-          alloyUpkeepPerDay: upgrade?.alloyUpkeepPerDay ?? item.alloyUpkeepPerDay,
-        };
-      });
-      if (!queueChanged) return starbase;
-      starbasesChanged = true;
-      return normalizeStarbase({ ...starbase, shipQueue });
-    });
-  }
+  const target = getNewestActiveShipDesign(ctx.state.shipDesigns.filter((other) => other !== design), factionId, design.shipKind);
+  if (!target) return reject(reply, "At least one active design is required.");
+  const shipsChanged = retireShipDesign(ctx, design, target);
   ctx.hasDirtyState = true;
   accept(reply, "Ship design decommissioned.");
-  const changed: ServerUpdateField[] = ["shipDesigns"];
-  if (shipsChanged) changed.push("ships");
-  if (starbasesChanged) changed.push("starbases");
-  broadcastUpdates(changed);
+  broadcastUpdates(shipsChanged ? ["shipDesigns", "ships"] : ["shipDesigns"]);
 }
 
 function handleBuildDistrict(
