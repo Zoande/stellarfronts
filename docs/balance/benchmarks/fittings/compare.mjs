@@ -12,13 +12,16 @@ import { getRequiredTechIdsForShipModule } from "../../../../src/data/Technology
 
 const label = process.argv[2];
 const start = Number(process.argv[3] ?? 501), samples = Number(process.argv[4] ?? 8);
-const pairwise = process.argv.includes("--pairs");
+const models = process.argv.includes("--models");
+const defenses = process.argv.includes("--defenses");
+const pairwise = process.argv.includes("--pairs") || models || defenses;
+const { navalTemplate } = models ? await import("../../../../server/game/active-designs.ts") : {};
 assert.match(label, /^[a-z0-9-]+$/);
 assert.ok(Number.isInteger(start) && start > 0 && Number.isInteger(samples) && samples > 0);
 const target = process.env.FITTINGS_OUT ? resolve(process.env.FITTINGS_OUT, label + ".json.gz") : new URL(label + ".json.gz", import.meta.url);
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const patch = git("diff", "HEAD", "--", "server", "src");
-const results = { source: git("rev-parse", "HEAD"), ...(patch && {patch: patch + "\n"}), node: process.version, start, samples, ...(pairwise && { pairwise }), trials: [] };
+const results = { source: git("rev-parse", "HEAD"), ...(patch && {patch: patch + "\n"}), node: process.version, start, samples, ...(pairwise && { pairwise }), ...(models && { models }), ...(defenses && { defenses }), trials: [] };
 if (existsSync(target)) {
   const saved = JSON.parse(gunzipSync(readFileSync(target)));
   assert.deepEqual({ ...saved, trials: [] }, results);
@@ -37,7 +40,16 @@ const families = {
 };
 function designFor(kind, family) {
   const design = createDefaultShipDesign(0, kind);
-  const preferred = families[family];
+  const [fit, tank] = family.split("/");
+  if (tank) design.defenseModuleIds.fill("defense_" + tank);
+  if (family === "Patrol" || family === "Guard") {
+    const command = navalTemplate(kind, family);
+    const normalized = normalizeShipDesign(command, 0);
+    assert.deepEqual(normalized.weaponModuleIds, command.weaponModuleIds);
+    assert.deepEqual(normalized.defenseModuleIds, command.defenseModuleIds);
+    return normalized;
+  }
+  const preferred = families[fit];
   if (preferred.length) {
     design.weaponModuleIds = getShipDesignLayout(design).weaponSlots.map(({size}, i) => {
       const name = preferred[i % preferred.length];
@@ -51,10 +63,15 @@ function designFor(kind, family) {
   }
   // Skip whole families with equipment incompatible with this hull.
   if (normalizeShipDesign(design, 0).weaponModuleIds.some((id, i) => id !== design.weaponModuleIds[i])) return;
+  assert.deepEqual(normalizeShipDesign(design, 0).defenseModuleIds, design.defenseModuleIds);
   return design;
 }
 
-const pairs = [
+const pairs = defenses ? ["composite_armor", "phase_shield", "reactive_hull"].flatMap((tank) =>
+  [["fusion", "phase"], ["fusion", "gauss"], ["phase", "gauss"]].map((pair) => pair.map((id) => id + "/" + tank))) : models ? [
+  ["Patrol", "stock"], ["Patrol", "missiles"], ["Patrol", "rail"],
+  ["Guard", "Patrol"], ["Guard", "phase"], ["Guard", "gauss"], ["Guard", "missiles"],
+] : [
   ["picket", "stock"], ["picket", "phase"], ["picket", "gauss"], ["picket", "mixed"],
   ["picket", "missiles"], ["mixed", "phase"], ["mixed", "gauss"], ["mixed", "missiles"],
   ["fusion", "phase"], ["rail", "missiles"], ["phase", "gauss"],
@@ -65,7 +82,7 @@ for (const kind of mobileHulls) for (const [family, opponent] of pairwise ? pair
   if (!design || !rival || results.trials.some((g) => g.kind === kind && g.family === family && (g.opponent ?? "stock") === opponent)) continue;
   const template = battleTemplate();
   const stats = calculateShipDesignStats(design);
-  const group = { kind, family, design, tech: [...new Set(design.weaponModuleIds.flatMap(getRequiredTechIdsForShipModule))],
+  const group = { kind, family, design, tech: [...new Set([...design.weaponModuleIds, ...design.defenseModuleIds].flatMap(getRequiredTechIdsForShipModule))],
     ...(pairwise && { opponent, rival, rivalValue: materialValue(calculateShipDesignStats(rival).cost) }),
     value: materialValue(stats.cost), upkeep: materialValue(stats.upkeep), days: stats.buildDays, battles: [] };
   // The same hull on each side controls for raw durability. The first screen

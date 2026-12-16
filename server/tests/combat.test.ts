@@ -105,6 +105,18 @@ test("accuracy miss and evasion dodge are separate rolls", () => {
   });
 });
 
+test("a point-defense screen covers a line ship without forcing the whole group to close", () => {
+  const screen = getShipModuleDefinition("weapon_point_defense")!.weaponMount!;
+  const line = getShipModuleDefinition("weapon_laser_cannon_medium")!.weaponMount!;
+  assert.equal(getPreferredRangeBand([screen]), "close");
+  assert.equal(getPreferredRangeBand([screen, line]), "medium");
+  assert.equal(screen.counterClass, "pointDefense");
+  assert.deepEqual(screen.intercepts, ["missile", "torpedo"]);
+  assert.equal(screen.damage, 0.8);
+  assert.equal(getWeaponCooldownHours(screen), 0.5);
+  assert.ok(computeWeaponSustainedOutput([screen]) < computeWeaponSustainedOutput([line]));
+});
+
 test("range bands gate weapon fire and preferred range", () => {
   const short = weapon({ minRangeBand: "pointBlank", maxRangeBand: "close", optimalRangeBand: "close" });
   const long = weapon({ minRangeBand: "medium", maxRangeBand: "extreme", optimalRangeBand: "long" });

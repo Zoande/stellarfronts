@@ -180,7 +180,9 @@ function createMount(
         ? { attackClass: "plasma", travelSpeed: 16, tracking: 0.05, shieldDamageMultiplier: 0.9, armorDamageMultiplier: 1.45, hullDamageMultiplier: 1.2 }
         : kind === "missile"
           ? { attackClass: torpedo ? "torpedo" : "missile", travelSpeed: torpedo ? 6 : 9, tracking: 0.35, shieldDamageMultiplier: 1, armorDamageMultiplier: 1, hullDamageMultiplier: 1.1, interceptableBy: ["pointDefense"], projectileHp: torpedo ? 5 + ordnanceSize * 2 : 2 + ordnanceSize, projectileEvasion: (torpedo ? 0.62 : 0.78) - ordnanceSize * 0.04, guided: true }
-          : { attackClass: "pointDefense", travelSpeed: 720, tracking: 0.7, shieldDamageMultiplier: 0.25, armorDamageMultiplier: 0.25, hullDamageMultiplier: 0.2, counterClass: "pointDefense", intercepts: ["missile", "torpedo"] };
+          // Interception uses the full per-shot damage. Only direct hits on
+          // combatants use these lower multipliers for the rapid-fire mounts.
+          : { attackClass: "pointDefense", travelSpeed: 720, tracking: 0.7, shieldDamageMultiplier: 0.07, armorDamageMultiplier: 0.07, hullDamageMultiplier: 0.055, counterClass: "pointDefense", intercepts: ["missile", "torpedo"] };
   return {
     ...attackDefaults,
     ...mount,
@@ -839,7 +841,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
   weapon_point_defense: {
     id: "weapon_point_defense",
     label: "S Point Defense",
-    description: "Small short-range rapid-fire weapon with excellent accuracy.",
+    description: "Intercepts missiles and torpedoes. Deals light damage to ships at close range.",
     slotType: "weapon",
     weaponKind: "pointDefense",
     weaponSize: "small",
@@ -859,7 +861,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
   weapon_point_defense_medium: {
     id: "weapon_point_defense_medium",
     label: "M Flak Battery",
-    description: "Medium rapid-fire flak system with broad defensive coverage.",
+    description: "Rapidly intercepts missiles and torpedoes. Deals light damage to ships at close range.",
     slotType: "weapon",
     weaponKind: "pointDefense",
     weaponSize: "medium",
@@ -879,7 +881,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
   weapon_point_defense_large: {
     id: "weapon_point_defense_large",
     label: "L Flak Array",
-    description: "Large rapid-fire array that saturates close range targets.",
+    description: "Heavy interception against missiles and torpedoes. Deals light damage to ships at close range.",
     slotType: "weapon",
     weaponKind: "pointDefense",
     weaponSize: "large",

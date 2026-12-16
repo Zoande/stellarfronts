@@ -164,7 +164,13 @@ export function getLegacyWeaponRange(mount: WeaponMountDefinition): number {
 
 export function getPreferredRangeBand(mounts: WeaponMountDefinition[]): RangeBand {
   if (mounts.length === 0) return "close";
-  const weights = mounts.map((mount) => Math.max(0.001, mount.damage * mount.barrels * clamp(mount.accuracy, 0, 1) / getWeaponCooldownHours(mount)));
+  const weights = mounts.map((mount) => {
+    // Interception is useful at any engagement distance. Weight a screen's
+    // contribution to closing range by its direct damage against ships.
+    const direct = mount.kind === "pointDefense" ? ((mount.shieldDamageMultiplier ?? 1)
+      + (mount.armorDamageMultiplier ?? 1) + (mount.hullDamageMultiplier ?? 1)) / 3 : 1;
+    return Math.max(0.001, mount.damage * mount.barrels * direct * clamp(mount.accuracy, 0, 1) / getWeaponCooldownHours(mount));
+  });
   const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
   const average = mounts.reduce((total, mount, index) => total + RANGE_BAND_INDEX[getWeaponOptimalRangeBand(mount)] * weights[index], 0) / weightTotal;
   return rangeBandFromIndex(average);
