@@ -7,6 +7,8 @@ import { getAiCandidates } from "../game/ai-candidates";
 import { createHeadlessGame } from "../game/headless-game";
 import { createActiveEpisode } from "../game/active";
 import { chooseReplacementYard, navalBudget, rankNavalOrders } from "../game/active-navy";
+import { navalTemplate, prepareNavalDesign } from "../game/active-designs";
+import { completeTechnology } from "../game/research";
 
 function shipyard() {
   const view = structuredClone(createHeadlessGame({ worldSeed: 39, initialWorld: { starCount: 9, factionCount: 2 } }).observe(0));
@@ -19,6 +21,55 @@ function shipyard() {
   view.snapshot.starOwnership = [[base.starId, 0]];
   return { view, base, episode };
 }
+
+test("active ship plans use unlocked equipment, stay bounded and leave player designs alone", () => {
+  const game = createHeadlessGame({ worldSeed: 39, initialWorld: { starCount: 9, factionCount: 2 } });
+  const actor = game.createAiActor(0);
+  const episode = createActiveEpisode(game.observe(0), null, 0, 0);
+  const afk = createActiveEpisode(game.observe(0), 22, 0, 0);
+  const tech = game.diagnosticState().factionTechnologies.find((row) => row.factionId === 0)!;
+  const initial = structuredClone(game.observe(0).fleets.shipDesigns);
+  assert.equal(prepareNavalDesign(game.observe(0), episode), undefined);
+  assert.equal(game.act(actor, navalTemplate("corvette", "Patrol")).ok, false);
+  for (const id of ["kinetic_accelerators", "point_defense_networks"] as const) completeTechnology(tech, id);
+  const patrol = prepareNavalDesign(game.observe(0), episode)!;
+  assert.equal(patrol.shipKind, "corvette");
+  assert.equal(patrol.designId, undefined);
+  assert.equal(game.act(actor, patrol).ok, true);
+  assert.equal(prepareNavalDesign(game.observe(0), afk), undefined);
+  for (const t of TECHNOLOGY_DEFINITIONS) completeTechnology(tech, t.id);
+  for (let i = 0; i < 5; i++) {
+    const design = prepareNavalDesign(game.observe(0), episode)!;
+    assert.ok(design.name.startsWith("Guard "));
+    assert.equal(design.designId, undefined);
+    assert.equal(game.act(actor, design).ok, true);
+    const saved = game.observe(0).fleets.shipDesigns.find((d) => d.ownerId === 0 && d.name === design.name)!;
+    assert.deepEqual(saved.weaponModuleIds, design.weaponModuleIds);
+    assert.deepEqual(saved.defenseModuleIds, design.defenseModuleIds);
+  }
+  const after = game.observe(0);
+  assert.equal(prepareNavalDesign(after, episode), undefined);
+  assert.equal(prepareNavalDesign(after, afk), undefined);
+  assert.deepEqual(after.fleets.shipDesigns.slice(0, initial.length), initial);
+  assert.equal(after.fleets.shipDesigns.length, initial.length + 6);
+});
+
+test("the fleet buyer prefers available new models and preserves a cheap fallback order", () => {
+  const { view, episode } = shipyard();
+  const full = TECHNOLOGY_DEFINITIONS.map((entry) => entry.id);
+  view.snapshot.technologies.find((r) => r.factionId === 0)!.completedTechIds = full;
+  for (const model of ["Patrol", "Guard"] as const) {
+    const command = navalTemplate("corvette", model);
+    view.fleets.shipDesigns.push(normalizeShipDesign({ ...command, id: model }, 0));
+  }
+  const ships = getAiCandidates(view, true).ships;
+  const ranked = rankNavalOrders(view, episode, ships, []).filter((order) => order.shipKind === "corvette");
+  assert.equal(ranked[0].designId, "Guard");
+  assert.ok(ranked.findIndex((a) => a.designId === "Patrol") > 0);
+  assert.equal(ranked.at(-1)?.designId, createDefaultShipDesign(0, "corvette").id);
+  const afk = rankNavalOrders(view, { ...episode, source: "afk" }, ships, []);
+  assert.equal(afk[0].designId, createDefaultShipDesign(0, "corvette").id);
+});
 
 test("the first ship of each class can be ordered with only the hull and its prerequisites", () => {
   const { view } = shipyard();

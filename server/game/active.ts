@@ -2,6 +2,7 @@ import { assembleNavy, assaultOrders, MAX_ASSAULT_FLEETS } from "./active-fleets
 import { reviewFrontiers, scoutRoute, surveyApproaches } from "./active-scouting";
 import { stationProject } from "./active-stations";
 import { councilOrder } from "./active-council";
+import { prepareNavalDesign } from "./active-designs";
 import { seatStrategy } from "./active-policy";
 import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
 import { rememberWarBorders, peaceAssessment, acceptsTreaty, commercialOffer, migrationRightsOrder } from "./active-diplomacy";
@@ -294,6 +295,10 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   if (!recovery && decisions.length < orderLimit) {
     const appointment = councilOrder(observation, episode, occupied);
     if (appointment) decisions.push({ action: appointment });
+  }
+  if (!recovery && solvent && decisions.length < orderLimit) {
+    const design = prepareNavalDesign(observation, episode);
+    if (design) decisions.push({ action: design });
   }
   return decisions;
 }

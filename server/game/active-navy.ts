@@ -4,6 +4,7 @@ import type { GameAction } from "./actions";
 import type { PlannerObservation } from "./ai-observation";
 import { strategyOf, type Strategy } from "./active-policy";
 import type { ActiveEpisode } from "./types";
+import { modelPriority } from "./active-designs";
 
 type ShipOrder = Extract<GameAction, { type: "buildStarbaseShip" | "buildPlanetShip" }>;
 const HULLS = ["corvette", "destroyer", "cruiser", "battleship"] as const;
@@ -104,10 +105,13 @@ export function rankNavalOrders(
   }
   const platforms = inventory.filter((ship) => ship.shipKind === "defensePlatform").length;
   const staticRoom = mobile >= 2 && platforms < Math.max(1, Math.floor(mobile / (security ? 3 : 6)));
+  const models = new Map(episode.source === "unclaimed" ? view.fleets.shipDesigns
+    .filter((d) => d.ownerId === view.factionId && d.status === "active").map((d) => [d.id, modelPriority(d)]) : []);
+  const priority = (order: ShipOrder) => models.get(order.designId ?? "") ?? 0;
   return orders.map((action) => {
     if (action.shipKind !== "defensePlatform") return { action, score: scores.get(action.shipKind) };
     const priority = staticRoom && platformPriority(view, action, available.has("cruiser"), security);
     return { action, score: priority || undefined };
   }).filter((entry) => entry.score !== undefined)
-    .sort((a, b) => b.score! - a.score!).map((entry) => entry.action);
+    .sort((a, b) => b.score! - a.score! || priority(b.action) - priority(a.action)).map((entry) => entry.action);
 }
