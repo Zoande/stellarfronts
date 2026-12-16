@@ -145,7 +145,7 @@ export const DEFAULT_PASSIVE_RESEARCH_CAP_FRACTION = 0.8;
 export const MIN_TECH_RESEARCH_MULTIPLIER = 1;
 export const MAX_TECH_RESEARCH_MULTIPLIER = 2;
 export const BASELINE_RESEARCH_PER_HOUR = 0.01;
-export const RESEARCH_SCALE_PER_MONTH = 7;
+export const RESEARCH_SCALE_PER_MONTH = 5.25;
 
 /** Overlapping work reduces the marginal contribution of a second lab.
  * Every positive increase still helps. Apply empire-wide speed bonuses
@@ -358,7 +358,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Crop chemistry and soil microbiome management improve agricultural throughput.",
     category: "agriculture",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 0 },
     passiveResearchRules: passive(0.15),
@@ -446,7 +446,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Standardized mining tools and plant automation increase mineral output.",
     category: "industry",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 1 },
     passiveResearchRules: passive(0.15),
@@ -494,7 +494,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Power routing algorithms stabilize and improve technician output.",
     category: "energy",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 4 },
     passiveResearchRules: passive(0.15),
@@ -510,7 +510,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Repeatable lab protocols increase researcher throughput.",
     category: "computing",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 5 },
     passiveResearchRules: passive(0.15),
@@ -556,7 +556,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Factory planning models improve advanced goods production.",
     category: "industry",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 1.7 },
     passiveResearchRules: passive(0.12),
@@ -572,7 +572,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Shared construction ledgers reduce waste and idle time in planetary projects.",
     category: "logistics",
     tier: 1,
-    cost: 1300,
+    cost: 975,
     prerequisites: ["orbital_operations"],
     positionInTree: { x: 1, y: 3.2 },
     passiveResearchRules: passive(0.1),
@@ -1175,16 +1175,17 @@ export function normalizeFactionTechState(
   for (const tech of TECHNOLOGY_DEFINITIONS) {
     const progress = rawProgress[tech.id];
     const isCompleted = completed.has(tech.id) || progress?.completed === true || tech.cost <= 0;
-    progressByTechId[tech.id] = {
-      totalProgress: isCompleted ? tech.cost : Math.max(0, Math.min(tech.cost, Number(progress?.totalProgress) || 0)),
-      activeProgress: Math.max(0, Math.min(tech.cost, Number(progress?.activeProgress) || 0)),
-      passiveProgress: Math.max(0, Math.min(getPassiveProgressCap(tech), Number(progress?.passiveProgress) || 0)),
-      completed: isCompleted,
-    };
-    if (isCompleted) {
-      progressByTechId[tech.id].totalProgress = tech.cost;
-      completed.add(tech.id);
-    }
+    // Earlier prices may have allowed more passive funding. Keep active
+    // investment first and never turn passive overflow into a free completion.
+    // A legacy ledger with only a total still retains its progress.
+    const activeProgress = Math.max(0, Math.min(tech.cost, Number(progress?.activeProgress) || 0));
+    const priorPassive = Math.max(0, Number(progress?.passiveProgress) || 0);
+    const passiveProgress = Math.min(getPassiveProgressCap(tech), priorPassive, tech.cost - activeProgress);
+    const savedTotal = Math.max(0, Number(progress?.totalProgress) || 0);
+    const limit = priorPassive > getPassiveProgressCap(tech) ? activeProgress + passiveProgress : tech.cost;
+    const totalProgress = isCompleted ? tech.cost : Math.min(limit, savedTotal);
+    progressByTechId[tech.id] = { totalProgress, activeProgress, passiveProgress, completed: isCompleted };
+    if (isCompleted) completed.add(tech.id);
   }
 
   const activeTechId = raw?.activeTechId && validTechIds.has(raw.activeTechId)

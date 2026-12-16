@@ -84,6 +84,26 @@ test("a saved full but incomplete project completes once on active funding with 
   assert.ok(saved.progressByTechId[saved.activeTechId!].activeProgress > 0);
 });
 
+test("lower opening costs keep prior active work, respect the passive cap and preserve completed projects", () => {
+  const ctx = freshContext();
+  const prior = structuredClone(ctx.state);
+  const ledger = prior.factionTechnologies[0];
+  ledger.progressByTechId.field_biochemistry = { activeProgress: 0, passiveProgress: 960, totalProgress: 960, completed: false };
+  ledger.progressByTechId.industrial_tooling = { activeProgress: 820, passiveProgress: 250, totalProgress: 1070, completed: false };
+  ledger.progressByTechId.grid_harmonics = { activeProgress: 1200, passiveProgress: 0, totalProgress: 1200, completed: true };
+  const loaded = restoreState(ctx, prior).factionTechnologies[0];
+  const cap = getPassiveProgressCap(TECHNOLOGY_BY_ID.field_biochemistry);
+  assert.equal(loaded.progressByTechId.field_biochemistry.totalProgress, cap);
+  assert.equal(loaded.progressByTechId.field_biochemistry.passiveProgress, cap);
+  assert.equal(loaded.progressByTechId.field_biochemistry.completed, false);
+  const active = loaded.progressByTechId.industrial_tooling;
+  assert.equal(active.activeProgress, 820);
+  assert.equal(active.totalProgress, TECHNOLOGY_BY_ID.industrial_tooling.cost);
+  assert.equal(active.totalProgress, active.activeProgress + active.passiveProgress);
+  assert.ok(loaded.completedTechIds.includes("grid_harmonics"));
+  assert.equal(loaded.progressByTechId.grid_harmonics.totalProgress, TECHNOLOGY_BY_ID.grid_harmonics.cost);
+});
+
 test("researching the entire catalog respects passive caps and needs no manual rescue", () => {
   const ctx = freshContext();
   const tech = ctx.state.factionTechnologies[0];
