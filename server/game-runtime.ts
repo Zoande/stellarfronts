@@ -225,7 +225,7 @@ import { processLeaderDays } from "./game/leader-lifecycle";
 import { isShipDesignUnlockedForFaction, getShipDesignMissingTechnologyName } from "./game/research";
 import { getFactionPlanetColonizationEligibility } from "./game/colonization";
 import { isStationaryFleet } from "../src/game/FleetMovement";
-import { canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, rescaleFleetMovementPlan } from "./game/fleet-combat";
+import { onlyInterpolatingFleets, canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, rescaleFleetMovementPlan } from "./game/fleet-combat";
 import { runSimulationPipeline } from "./game/simulation-pipeline";
 import { ACTIVE_AFK_MS, ACTIVE_UNCLAIMED_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
 import { PASSIVE_AFK_MS, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./game/passive";
@@ -2652,7 +2652,11 @@ function advanceState(now: number): Set<ServerUpdateField> {
 
   // Batch experiments still refresh on travel, command effects and before
   // a decision. A quiet accounting interval has no client requesting a map.
-  if (!coarseLab || ctx.state.diplomacy.wars.some((war) => !war.endedAtYear)) refreshDiscovery();
+  // A second refresh always follows active travel. When every moving
+  // fleet merely updates interpolation in its existing segment, coverage
+  // at targetYear is identical on both sides. Preserve all transitions.
+  if (!coarseLab || (ctx.state.diplomacy.wars.some((war) => !war.endedAtYear)
+    && !onlyInterpolatingFleets(ctx.state.fleets, targetYear))) refreshDiscovery();
 
   // Resting orbits do not advance in advanceFleet. Counting them as movement
   // rebuilt every faction's field-level intelligence twice on every tick,

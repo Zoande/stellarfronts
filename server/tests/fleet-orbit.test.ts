@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createGameCore } from "../game-runtime";
 import { BUILD_DURATION_MS } from "../game/constants";
-import { advanceFleet, createStarbaseOrbitTarget, phaseDuration } from "../game/fleet-combat";
+import { advanceFleet, createStarbaseOrbitTarget, onlyInterpolatingFleets, phaseDuration, startMoveOrder } from "../game/fleet-combat";
 import { createHeadlessGame, createMemoryAuth } from "../game/headless-game";
 
 test("finishing an outpost consumes no further movement steps in a stable orbit", () => {
@@ -55,4 +55,34 @@ test("finishing an arrival at an existing starbase leaves its orbit unadvanced",
   assert.equal(fleet.phaseProgress, 0);
   assert.equal(fleet.phaseElapsedMs, 0);
   assert.equal(fleet.orbitTarget.starbaseId, port.id);
+});
+
+test("only uninterrupted travel can coalesce a lab refresh at the new clock time", () => {
+  const saved = createHeadlessGame({
+    worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 },
+  }).exportCheckpoint();
+  const run = (both: boolean) => {
+    const { context: ctx } = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: structuredClone(saved.state) });
+    const { fleets, clock } = ctx.state;
+    const fleet = fleets[0];
+    assert.equal(onlyInterpolatingFleets(fleets, clock.year), false, "no later refresh without travel");
+    startMoveOrder(ctx, fleet, fleet.currentStarId, { ...fleet.systemPosition, x: fleet.systemPosition.x + 30 });
+    const plan = fleet.movementPlan!;
+    const mid = (clock.year + plan.endsAtYear) / 2;
+    assert.equal(onlyInterpolatingFleets(fleets, mid), true);
+    assert.equal(onlyInterpolatingFleets(fleets, plan.endsAtYear), false);
+    for (const other of [
+      { ...fleets[1], orderType: "merge" as const },
+      { ...fleets[1], phase: "missingInAction" as const },
+      { ...fleets[1], phase: "buildingStarbase" as const },
+      { ...fleet, phase: "jumpingHyperlane" as const },
+      { ...fleet, currentStarId: fleet.currentStarId + 1 },
+    ]) assert.equal(onlyInterpolatingFleets([fleet, other], mid), false);
+    clock.year = mid;
+    if (both) ctx.refreshDiscovery();
+    advanceFleet(ctx, fleet, 100);
+    ctx.refreshDiscovery();
+    return ctx.state.intelligenceByFaction;
+  };
+  assert.deepEqual(run(false), run(true));
 });

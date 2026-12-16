@@ -1,0 +1,80 @@
+diff --git a/server/balance-replay.ts b/server/balance-replay.ts
+index d4b04d0..9ee3a5a 100644
+--- a/server/balance-replay.ts
++++ b/server/balance-replay.ts
+@@ -47,6 +47,7 @@ const steps: Array<[number, string, number]> = [];
+ const counts = () => ({ countries: state.factions.length, stars: state.stars.length, ships: state.ships.length,
+   fleets: state.fleets.length, planets: state.planetStates.filter((p) => p.isHabited).length });
+ const initial = counts();
++const cpuStart = process.cpuUsage();
+ const begin = performance.now();
+ while (game.now() - EPOCH_MS < stopMs) {
+   const cursor = game.now() - EPOCH_MS;
+@@ -58,7 +59,9 @@ while (game.now() - EPOCH_MS < stopMs) {
+   steps.push([ms, reason, performance.now() - start]);
+ }
+ const runtimeMs = performance.now() - begin;
++const cpu = process.cpuUsage(cpuStart);
+ const result = {
++  cpuMs: (cpu.user + cpu.system) / 1000,
+   source, runtime: process.version, sourceHash: fixture.sourceHash, seed: ex.seed, profile: ex.profile, activity: ex.activity,
+   startDay: startMs / REAL_MS_PER_GAME_DAY, days, initial, final: counts(), orderCount: orders.length,
+   orderDigest: createHash("sha256").update(JSON.stringify(orders)).digest("hex"),
+diff --git a/server/game-runtime.ts b/server/game-runtime.ts
+index ff39580..a8ea438 100644
+--- a/server/game-runtime.ts
++++ b/server/game-runtime.ts
+@@ -225,7 +225,7 @@ import { processLeaderDays } from "./game/leader-lifecycle";
+ import { isShipDesignUnlockedForFaction, getShipDesignMissingTechnologyName } from "./game/research";
+ import { getFactionPlanetColonizationEligibility } from "./game/colonization";
+ import { isStationaryFleet } from "../src/game/FleetMovement";
+-import { canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, rescaleFleetMovementPlan } from "./game/fleet-combat";
++import { onlyInterpolatingFleets, canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, rescaleFleetMovementPlan } from "./game/fleet-combat";
+ import { runSimulationPipeline } from "./game/simulation-pipeline";
+ import { ACTIVE_AFK_MS, ACTIVE_UNCLAIMED_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
+ import { PASSIVE_AFK_MS, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./game/passive";
+@@ -2652,7 +2652,11 @@ function advanceState(now: number): Set<ServerUpdateField> {
+ 
+   // Batch experiments still refresh on travel, command effects and before
+   // a decision. A quiet accounting interval has no client requesting a map.
+-  if (!coarseLab || ctx.state.diplomacy.wars.some((war) => !war.endedAtYear)) refreshDiscovery();
++  // A second refresh always follows active travel. When every moving
++  // fleet merely updates interpolation in its existing segment, coverage
++  // at targetYear is identical on both sides. Preserve all transitions.
++  if (!coarseLab || (ctx.state.diplomacy.wars.some((war) => !war.endedAtYear)
++    && !onlyInterpolatingFleets(ctx.state.fleets, targetYear))) refreshDiscovery();
+ 
+   // Resting orbits do not advance in advanceFleet. Counting them as movement
+   // rebuilt every faction's field-level intelligence twice on every tick,
+diff --git a/server/game/fleet-combat.ts b/server/game/fleet-combat.ts
+index f87f097..bfa4a80 100644
+--- a/server/game/fleet-combat.ts
++++ b/server/game/fleet-combat.ts
+@@ -1059,6 +1059,27 @@ function leaveTransitForTactics(ctx: RuntimeContext, fleet: GameFleet): void {
+   if (fleet.phase !== "idle") ctx.setFleetPhase(fleet, "idle");
+ }
+ 
++/** Sensor positions already interpolate from a route at the new clock
++ * time. Updating its progress in the same segment changes no coverage.
++ * Merge logic, transitions and arrivals may read intel or lose contacts. */
++export function onlyInterpolatingFleets(fleets: readonly GameFleet[], year: number): boolean {
++  let moving = false;
++  for (const fleet of fleets) {
++    if (fleet.orderType === "merge" || fleet.phase === "missingInAction") return false;
++    if (isFleetAvailableForOrders(fleet)) continue;
++    const plan = fleet.movementPlan;
++    if (!plan || year >= plan.endsAtYear) return false;
++    const segment = plan.segments.find(s => year >= s.startYear && year < s.endYear);
++    if (!segment) return false;
++    if (segment.kind === "hyperlane") {
++      if (fleet.phase !== "jumpingHyperlane" || !fleet.hyperlanePosition || fleet.currentStarId !== segment.fromStarId
++        || fleet.hyperlanePosition.fromStarId !== segment.fromStarId || fleet.hyperlanePosition.toStarId !== segment.toStarId) return false;
++    } else if (fleet.phase !== "movingSystem" || fleet.hyperlanePosition || fleet.currentStarId !== segment.toStarId) return false;
++    moving = true;
++  }
++  return moving;
++}
++
+ export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: number): boolean {
+   if (fleet.phase === "missingInAction") {
+     return false;

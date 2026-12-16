@@ -1059,6 +1059,27 @@ function leaveTransitForTactics(ctx: RuntimeContext, fleet: GameFleet): void {
   if (fleet.phase !== "idle") ctx.setFleetPhase(fleet, "idle");
 }
 
+/** Sensor positions already interpolate from a route at the new clock
+ * time. Updating its progress in the same segment changes no coverage.
+ * Merge logic, transitions and arrivals may read intel or lose contacts. */
+export function onlyInterpolatingFleets(fleets: readonly GameFleet[], year: number): boolean {
+  let moving = false;
+  for (const fleet of fleets) {
+    if (fleet.orderType === "merge" || fleet.phase === "missingInAction") return false;
+    if (isFleetAvailableForOrders(fleet)) continue;
+    const plan = fleet.movementPlan;
+    if (!plan || year >= plan.endsAtYear) return false;
+    const segment = plan.segments.find(s => year >= s.startYear && year < s.endYear);
+    if (!segment) return false;
+    if (segment.kind === "hyperlane") {
+      if (fleet.phase !== "jumpingHyperlane" || !fleet.hyperlanePosition || fleet.currentStarId !== segment.fromStarId
+        || fleet.hyperlanePosition.fromStarId !== segment.fromStarId || fleet.hyperlanePosition.toStarId !== segment.toStarId) return false;
+    } else if (fleet.phase !== "movingSystem" || fleet.hyperlanePosition || fleet.currentStarId !== segment.toStarId) return false;
+    moving = true;
+  }
+  return moving;
+}
+
 export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: number): boolean {
   if (fleet.phase === "missingInAction") {
     return false;
