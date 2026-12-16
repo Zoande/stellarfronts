@@ -99,6 +99,8 @@ export interface ActiveEpisode extends PassiveEpisode {
   warBaselineSystems?: Record<string, number[]>;
   nextInvestmentYear?: number;
   nextArmyYear?: number;
+  /** Strongest defense seen while participating in a recent ground battle. */
+  groundReports?: Record<string, { ownerId: number; defense: number; expires: number }>;
   nextCouncilYear?: number;
   nextStationYear?: number;
 }

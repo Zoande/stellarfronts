@@ -24,8 +24,8 @@ function soonArmyPower(queue: StarbaseShipQueueItem[], slots: number): number {
   return power;
 }
 
-function promisingInvasion(observation: PlannerObservation, rival: number): boolean {
-  const ground = groundAssessment(observation), owners = new Map(observation.snapshot.starOwnership);
+function promisingInvasion(observation: PlannerObservation, rival: number, episode: ActiveEpisode): boolean {
+  const ground = groundAssessment(observation, false, episode.groundReports), owners = new Map(observation.snapshot.starOwnership);
   const targets = ground.targets.filter((target) => target.ownerId === rival && owners.get(target.starId) === observation.factionId);
   if (!targets.length) return false;
   const readyByStar = new Map<number, number>();
@@ -87,7 +87,7 @@ export function peaceAssessment(observation: PlannerObservation, episode: Active
     .reduce((sum, ship) => sum + ship.hull + ship.armor + ship.shield, 0);
   const exhausted = !solvent || !hasNavy || power(rival) > power(observation.factionId) * 1.25;
   const prolonged = !!war && observation.snapshot.clock.year - war.startedAtYear >= 3;
-  const deferForInvasion = !!war && !exhausted && losses === 0 && !strandedColony && !hasVisibleMilitaryThreat(observation) && promisingInvasion(observation, rival);
+  const deferForInvasion = !!war && !exhausted && losses === 0 && !strandedColony && !hasVisibleMilitaryThreat(observation) && promisingInvasion(observation, rival, episode);
   return { gains, losses, exhausted, prolonged, deferForInvasion,
     acceptStatusQuo: !!war && !deferForInvasion && !strandedColony && (gains >= losses || exhausted),
     acceptWhitePeace: !!war && !deferForInvasion && (gains <= losses || exhausted),

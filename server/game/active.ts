@@ -9,7 +9,7 @@ import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { ServerFleet } from "../../src/game/GameProtocol";
 import { getPlanetBuildingKind, getUnlockedPlanetDefenseSlots } from "../../src/data/Economy";
 import { getRequiredTechIdsForPlanetDefenseBuilding } from "../../src/data/Technology";
-import { activeArmyRecruitment, activeGroundOrders, groundAssessment } from "./active-ground";
+import { activeArmyRecruitment, activeGroundOrders, groundAssessment, rememberGroundDefenses } from "./active-ground";
 import { ARMY_TOTAL_CREW_DEMAND, getArmyCurrentPower, getArmyHabitabilityMultiplier } from "../../src/data/Armies";
 import type { PlannerObservation } from "./ai-observation";
 import { getAiCandidates, isAiFleetReady, isAiOwnedStarbase } from "./ai-candidates";
@@ -52,6 +52,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   const year = snapshot.clock.year;
   const owners = new Map(snapshot.starOwnership);
   reviewFrontiers(observation, episode);
+  rememberGroundDefenses(observation, episode);
   const candidates = getAiCandidates(observation, true);
   // The same route may be proposed by a scout, a reinforcement, a repair
   // order or a ground convoy. Honor short-lived failures across those roles
@@ -82,7 +83,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     || planet.constructionQueue.some((item) => item.buildingKind === kind));
   const hasTraining = ownedPlanets.some(({ planetState: planet }) => planet.defense.defenseSlots.some((slot) => slot?.kind === "barracks" && slot.enabled !== false)
     || planet.constructionQueue.some((item) => item.defenseBuildingKind === "barracks"));
-  const armyGoal = groundAssessment(observation, allowWarDeclarations);
+  const armyGoal = groundAssessment(observation, allowWarDeclarations, episode.groundReports);
   const needsArmyCrew = armyGoal.requiredAttack > (armyGoal.mobileAttack + armyGoal.pendingAttack)
     * getArmyHabitabilityMultiplier(armyGoal.targets[0]?.habitability ?? 40);
   const technologies = snapshot.technologies.find((row) => row.factionId === factionId)?.completedTechIds;
@@ -225,7 +226,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     }
   }
 
-  decisions.push(...activeGroundOrders(observation, candidates, occupied, allowWarDeclarations, episode.blockedScoutTargets).map((action) => ({ action })));
+  decisions.push(...activeGroundOrders(observation, candidates, occupied, allowWarDeclarations, episode.blockedScoutTargets, episode.groundReports).map((action) => ({ action })));
   if (!recovery && solvent) {
     const recruitment = activeArmyRecruitment(observation, episode, allowWarDeclarations);
     const spending = new Set(["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding", "buildPlanetDefenseBuilding", "buildStarbase", "upgradeStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip"]);
@@ -245,7 +246,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   }
 
   if (!incoming && !recovery && allowWarDeclarations && !wars.length && solvent && main && !occupied.has(main.id) && year >= episode.nextWarYear) {
-    const ground = groundAssessment(observation, true);
+    const ground = groundAssessment(observation, true, episode.groundReports);
     const groundReady = (starId: number) => {
       const planets = ground.targets.filter((target) => target.starId === starId);
       return planets.length > 0 && fleets.fleets.some((fleet) => fleet.ownerId === factionId && isAiFleetReady(fleet)

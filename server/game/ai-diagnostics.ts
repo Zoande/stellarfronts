@@ -44,7 +44,7 @@ export function aiDecisionRecord(observation: PlannerObservation, mode: AiDecisi
   const bases = observation.fleets.starbases.filter((base) => base.ownerId === observation.factionId);
   const ownPlanets = observation.planets.planets.filter(({ planetState }) => planetState.ownerId === observation.factionId);
   const memory = episode as Partial<import("./types").ActiveEpisode>;
-  const ground = groundAssessment(observation, mode === "active" && warTag);
+  const ground = groundAssessment(observation, mode === "active" && warTag, memory.groundReports);
   return { factionId: observation.factionId, mode, year: observation.snapshot.clock.year, selected,
     stockpiles: economy.stockpiles, income: economy.monthlyDelta,
     allocation: resourceAllocation(observation),
