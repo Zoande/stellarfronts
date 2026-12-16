@@ -47,6 +47,7 @@ const steps: Array<[number, string, number]> = [];
 const counts = () => ({ countries: state.factions.length, stars: state.stars.length, ships: state.ships.length,
   fleets: state.fleets.length, planets: state.planetStates.filter((p) => p.isHabited).length });
 const initial = counts();
+const cpuStart = process.cpuUsage();
 const begin = performance.now();
 while (game.now() - EPOCH_MS < stopMs) {
   const cursor = game.now() - EPOCH_MS;
@@ -58,7 +59,9 @@ while (game.now() - EPOCH_MS < stopMs) {
   steps.push([ms, reason, performance.now() - start]);
 }
 const runtimeMs = performance.now() - begin;
+const cpu = process.cpuUsage(cpuStart);
 const result = {
+  cpuMs: (cpu.user + cpu.system) / 1000,
   source, runtime: process.version, sourceHash: fixture.sourceHash, seed: ex.seed, profile: ex.profile, activity: ex.activity,
   startDay: startMs / REAL_MS_PER_GAME_DAY, days, initial, final: counts(), orderCount: orders.length,
   orderDigest: createHash("sha256").update(JSON.stringify(orders)).digest("hex"),

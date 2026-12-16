@@ -152,3 +152,22 @@ test("repeated survey refusals wait for fresh access and never reveal hidden own
   reviewFrontiers(observation, episode);
   assert.equal(episode.scoutRetryYearByStar?.[1000], undefined, "a known owner's permission unlocks the route");
 });
+
+test("waiting for a builder reserves the next outpost without leaving substantial naval funds idle", () => {
+  const { observation, economy, episode } = fixture();
+  episode.militaryOrdersSinceOutpost = 1;
+  episode.nextOutpostYear = observation.snapshot.clock.year + 2;
+  const decide = () => decidePassive(observation, structuredClone(episode), true);
+  assert.ok(hasPeaceExpansionGoal(observation));
+  assert.ok(decide().some(({ action }) => military(action)), "surplus can fund a ship while construction waits");
+  // Reserving just the 2,000 minerals is insufficient. Leave the 550
+  // mineral working balance intact too, plus the ship's entire cost.
+  economy.stockpiles.minerals = 2550;
+  assert.ok(!decide().some(({ action }) => military(action)));
+  economy.stockpiles.minerals = 10000;
+  economy.stockpiles.alloys = 700;
+  assert.ok(!decide().some(({ action }) => military(action)));
+  economy.stockpiles.alloys = 10000;
+  episode.nextOutpostYear = observation.snapshot.clock.year;
+  assert.ok(decide().some(({ action }) => action.type === "buildStarbase"), "funded outposts still get priority");
+});

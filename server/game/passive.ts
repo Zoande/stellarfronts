@@ -200,9 +200,11 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
   const supportKind = !ownShips.some((ship) => ship.shipKind === "constructionShip") && !pending.some((ship) => ship.shipKind === "constructionShip") ? "constructionShip"
     : knownColony && !ownShips.some((ship) => ship.shipKind === "colonizationShip") && !pending.some((ship) => ship.shipKind === "colonizationShip") ? "colonizationShip"
     : active && !ownShips.some((ship) => ship.shipKind === "scienceShip") && !pending.some((ship) => ship.shipKind === "scienceShip") ? "scienceShip" : null;
-  // One peacetime military order between outposts still grows the navy, then
-  // protects savings from an endless sequence of individually affordable ships.
-  if (active && !supportKind && hasPeaceExpansionGoal(observation, (episode as ActiveEpisode).outpostRetryYearByStar) && ((episode as ActiveEpisode).militaryOrdersSinceOutpost ?? 0) >= 1) return;
+  // Allow the first escort while saving. A builder can spend several
+  // visits repairing ships or waiting for a viable approach. Preserve the
+  // complete outpost cost on later orders without freezing a rich navy.
+  const saveForOutpost = active && !supportKind && ((episode as ActiveEpisode).militaryOrdersSinceOutpost ?? 0) >= 1
+    && hasPeaceExpansionGoal(observation, (episode as ActiveEpisode).outpostRetryYearByStar);
   const recurring = { energy: 0, alloys: 0 };
   const military = { energy: 0, alloys: 0 };
   for (const entry of observation.planets.planets.filter((entry) => entry.planetState.ownerId === observation.factionId && entry.planetState.isHabited)) {
@@ -238,14 +240,15 @@ function shipAction(observation: PlannerObservation, episode: PassiveEpisode, ca
     const upkeepMultiplier = Math.max(observation.newShipUpkeepMultiplier, ...Object.values(observation.fleetUpkeepMultipliers));
     const economy = economyOf(observation)!;
     const extra = Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, stats.upkeep[resource] * upkeepMultiplier])) as ResourceCounts;
-    if (futureUpkeep) {
+    if (futureUpkeep || saveForOutpost) {
       // The first order is still under construction, so its future upkeep
       // isn't in monthlyDelta yet. Keep construction funds and an entire
       // night (nine hours = 45 months) of net draw before adding another.
       const reserved = aiResourceReserve(observation, action, true);
       if (RESOURCE_KINDS.some((r) => {
-        const deficit = futureUpkeep[r] * upkeepMultiplier + extra[r] - economy.monthlyDelta[r];
-        return economy.stockpiles[r] - stats.cost[r] - reserved[r] < Math.max(0, deficit * 45);
+        const overnight = futureUpkeep ? Math.max(0, futureUpkeep[r] * upkeepMultiplier + extra[r] - economy.monthlyDelta[r]) * 45 : 0;
+        const outpost = saveForOutpost ? OUTPOST_CONSTRUCTION_COST[r] : 0;
+        return economy.stockpiles[r] - stats.cost[r] - reserved[r] < overnight + outpost;
       })) continue;
     }
     if (RESOURCE_KINDS.some((resource) => stats.upkeep[resource] > 0 && (economy.monthlyDelta[resource] - extra[resource] < 0
