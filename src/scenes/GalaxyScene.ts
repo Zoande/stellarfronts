@@ -1,3 +1,4 @@
+import { isStationaryFleet } from "../game/FleetMovement";
 import { GALAXY_MAP } from "../data/GalaxyMap";
 import {
   FOG_OF_WAR_MAX_JUMPS,
@@ -573,7 +574,7 @@ export class GalaxyScene {
   }
 
   private getFleetActions(fleet: ServerFleet | null | undefined): ShipAction[] {
-    if (fleet?.stationaryStarbaseId) return [];
+    if (isStationaryFleet(fleet)) return [];
     const actions: ShipAction[] = ["move"];
     if (this.fleetCanBuildStarbase(fleet)) actions.push("build");
     if (this.fleetCanColonize(fleet)) actions.push("colonize");
@@ -1103,7 +1104,7 @@ export class GalaxyScene {
 
   private createFleetSelectionData(fleet: ServerFleet): SelectionData {
     const owner = this.factions.find((faction) => faction.id === fleet.ownerId) ?? null;
-    const canCommand = this.isOwnShipOwner(owner?.id ?? null) && !fleet.stationaryStarbaseId;
+    const canCommand = this.isOwnShipOwner(owner?.id ?? null) && !isStationaryFleet(fleet);
     const fleetShips = this.getShipsForFleet(fleet.id);
     const fleetSize = fleet.shipIds.length || fleetShips.length || 1;
     const defense = this.getFleetDefense(fleet.id);
@@ -1113,7 +1114,7 @@ export class GalaxyScene {
       type: "fleet",
       id: fleet.id,
       readoutId: this.formatFleetReadoutId(fleet),
-      name: fleet.stationaryStarbaseId
+      name: isStationaryFleet(fleet)
         ? `${owner?.name ?? "Unidentified"} Defense Platforms`
         : owner ? `${owner.name} Fleet` : "Unidentified Fleet",
       hp: defense.hull,
@@ -1126,9 +1127,11 @@ export class GalaxyScene {
       maxHull: defense.maxHull,
       shipCount: fleetSize,
       ships: this.createSelectionShipRows(fleet, owner),
-      class: fleet.stationaryStarbaseId ? `${fleetSize} Stationary Platform${fleetSize === 1 ? "" : "s"}` : fleetSize === 1 ? "Single-Ship Fleet" : `${fleetSize} Ships`,
+      class: isStationaryFleet(fleet) ? `${fleetSize} Stationary Platform${fleetSize === 1 ? "" : "s"}` : fleetSize === 1 ? "Single-Ship Fleet" : `${fleetSize} Ships`,
       status: engaged ? fleet.combatStatus : this.formatSelectionFleetStatus(fleet),
-      detail: canCommand
+      detail: isStationaryFleet(fleet)
+        ? "Stationary platforms engage hostile contacts automatically."
+        : canCommand
         ? this.formatFleetNavigationDetail(fleet)
         : "Foreign fleet. Command controls unavailable.",
       movement: this.createFleetMovementSelectionData(fleet),
@@ -1314,7 +1317,7 @@ export class GalaxyScene {
       ? this.factions.find((faction) => faction.id === serverFleet.ownerId) ?? null
       : this.getShipOwnerForStarId(shipStarId);
     const ownerId = owner?.id ?? null;
-    const canCommand = this.isOwnShipOwner(ownerId) && !serverFleet?.stationaryStarbaseId;
+    const canCommand = this.isOwnShipOwner(ownerId) && !isStationaryFleet(serverFleet);
     const fleetShips = this.getShipsForFleet(serverFleet?.id ?? null);
     const fleetSize = serverFleet?.shipIds.length ?? (fleetShips.length || 1);
     const defense = this.getFleetDefense(serverFleet?.id ?? null);
@@ -1341,7 +1344,7 @@ export class GalaxyScene {
         type: "fleet",
         id: serverFleet?.id ?? String(shipStarId),
         readoutId: serverFleet ? this.formatFleetReadoutId(serverFleet) : `SYS-${String(shipStarId).padStart(3, "0")}`,
-        name: serverFleet?.stationaryStarbaseId
+        name: isStationaryFleet(serverFleet)
           ? `${owner?.name ?? "Unidentified"} Defense Platforms`
           : owner ? `${owner.name} Fleet` : "Unidentified Fleet",
         hp: defense.hull,
@@ -1354,14 +1357,14 @@ export class GalaxyScene {
         maxHull: defense.maxHull,
         shipCount: fleetSize,
         ships: serverFleet ? this.createSelectionShipRows(serverFleet, owner) : [],
-        class: serverFleet?.stationaryStarbaseId ? `${fleetSize} Stationary Platform${fleetSize === 1 ? "" : "s"}` : fleetSize === 1 ? "Single-Ship Fleet" : `${fleetSize} Ships`,
+        class: isStationaryFleet(serverFleet) ? `${fleetSize} Stationary Platform${fleetSize === 1 ? "" : "s"}` : fleetSize === 1 ? "Single-Ship Fleet" : `${fleetSize} Ships`,
         status: engaged
           ? serverFleet?.combatStatus ?? "engaged"
           : serverFleet
             ? this.formatSelectionFleetStatus(serverFleet)
             : this.playerShipTransit && shipStarId === this.playerShipStarId ? "Moving" : "Operational",
-        detail: serverFleet?.stationaryStarbaseId
-          ? "Anchored starbase defense group. Platforms engage hostile contacts automatically."
+        detail: isStationaryFleet(serverFleet)
+          ? "Stationary platforms engage hostile contacts automatically."
           : canCommand
           ? this.formatFleetNavigationDetail(serverFleet)
           : "Foreign fleet. Command controls unavailable.",

@@ -224,7 +224,8 @@ import {
 import { processLeaderDays } from "./game/leader-lifecycle";
 import { isShipDesignUnlockedForFaction, getShipDesignMissingTechnologyName } from "./game/research";
 import { getFactionPlanetColonizationEligibility } from "./game/colonization";
-import { phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, rescaleFleetMovementPlan } from "./game/fleet-combat";
+import { isStationaryFleet } from "../src/game/FleetMovement";
+import { canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, rescaleFleetMovementPlan } from "./game/fleet-combat";
 import { runSimulationPipeline } from "./game/simulation-pipeline";
 import { ACTIVE_AFK_MS, ACTIVE_UNCLAIMED_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
 import { PASSIVE_AFK_MS, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./game/passive";
@@ -384,16 +385,6 @@ function broadcastAccountDarkMatter(accountId: number, darkMatter: number): void
 
 
 
-function isFleetAvailableForOrders(fleet: GameFleet): boolean {
-  return fleet.phase === "idle" || fleet.phase === "orbitingPlanet" || fleet.phase === "orbiting";
-}
-
-function canFleetAcceptReplacementOrder(fleet: GameFleet): boolean {
-  return !fleet.stationaryStarbaseId
-    && fleet.phase !== "missingInAction"
-    && fleet.combatStatus !== "destroyed"
-    && fleet.shipIds.length > 0;
-}
 
 
 
@@ -558,6 +549,7 @@ function handleMergeFleets(
   const targetFleet = ctx.state.fleets.find((fleet) => fleet.id === targetFleetId);
   if (!targetFleet) return reject(reply, "Target fleet not found.");
   if (targetFleet.ownerId !== factionId) return reject(reply, "You do not own that fleet.");
+  if (isStationaryFleet(targetFleet)) return reject(reply, "Defense platforms cannot merge with mobile fleets.");
   const targetIsArmy = isArmyFleet(ctx.state, targetFleet);
 
   const uniqueSourceIds = Array.from(new Set(sourceFleetIds)).filter((id) => id !== targetFleetId);
@@ -601,6 +593,7 @@ function handleStopFleet(reply: CommandReply, perspective: GalaxyPerspective, fl
   if (!fleet) return reject(reply, "Fleet not found.");
   if (fleet.ownerId !== factionId) return reject(reply, "You do not own that fleet.");
   if (fleet.phase === "missingInAction") return reject(reply, "Fleet is missing in action.");
+  if (isStationaryFleet(fleet)) return reject(reply, "Defense platforms are stationary.");
 
   clearFleetMovementNow(ctx, fleet);
   ctx.hasDirtyState = true;
@@ -633,6 +626,7 @@ function handleSetFleetDarkMatterBoost(
   }
 
   if (fleet.darkMatterBoostActive) return reject(session.reply, "Dark Matter boost is already active.");
+  if (isStationaryFleet(fleet)) return reject(session.reply, "Defense platforms are stationary.");
   if (!fleet.movementPlan || ctx.state.clock.year >= fleet.movementPlan.endsAtYear) {
     return reject(session.reply, "The fleet must be moving to activate a Dark Matter boost.");
   }
@@ -659,6 +653,10 @@ function handleRetreatFleet(reply: CommandReply, perspective: GalaxyPerspective,
 }
 
 function validateRetreatTarget(reply: CommandReply, perspective: GalaxyPerspective, fleet: GameFleet, targetStarId: number, requireRoute: boolean): boolean {
+  if (isStationaryFleet(fleet)) {
+    reject(reply, "Defense platforms cannot retreat.");
+    return false;
+  }
   if (!Number.isInteger(targetStarId) || targetStarId < 0 || targetStarId >= ctx.state.stars.length) {
     reject(reply, "Invalid retreat target.");
     return false;
@@ -896,6 +894,7 @@ function handleIssueFleetTacticalOrder(
 ): void {
   const fleet = getOwnedFleetForCombatCommand(reply, perspective, command.fleetId);
   if (!fleet) return;
+  if (isStationaryFleet(fleet)) return reject(reply, "Defense platforms are stationary.");
   const order = normalizeFleetTacticalOrder({
     ...command.order,
     issuedAtYear: ctx.state.clock.year,

@@ -1,3 +1,4 @@
+import { isStationaryFleet } from "../game/FleetMovement";
 import { STARBASE_MODEL_DEFINITIONS } from "../data/Starbase";
 import { applyPlanetStatesToStars, type PlanetConfig, type StarData } from "../data/StarMap";
 import type { NebulaRegion } from "../data/Nebula";
@@ -915,7 +916,7 @@ export class SystemScene {
   }
 
   private getFleetActions(fleet: ServerFleet): ShipAction[] {
-    if (fleet.stationaryStarbaseId) return [];
+    if (isStationaryFleet(fleet)) return [];
     const actions: ShipAction[] = ["move"];
     if (this.fleetCanBuildStarbase(fleet)) actions.push("build");
     if (this.fleetCanColonize(fleet)) actions.push("colonize");
@@ -937,7 +938,7 @@ export class SystemScene {
       type: "fleet",
       id: fleet.id,
       readoutId: this.formatFleetReadoutId(fleet),
-      name: fleet.stationaryStarbaseId
+      name: isStationaryFleet(fleet)
         ? `${owner?.name ?? "Unidentified"} Defense Platforms`
         : owner ? `${owner.name} Fleet` : "Unidentified Fleet",
       hp: defense.hull,
@@ -950,7 +951,7 @@ export class SystemScene {
       maxHull: defense.maxHull,
       shipCount,
       ships: this.createSelectionShipRows(fleet, owner),
-      class: fleet.stationaryStarbaseId ? `${shipCount} Stationary Platform${shipCount === 1 ? "" : "s"}` : shipCount === 1 ? "Single-Ship Fleet" : `${shipCount} Ships`,
+      class: isStationaryFleet(fleet) ? `${shipCount} Stationary Platform${shipCount === 1 ? "" : "s"}` : shipCount === 1 ? "Single-Ship Fleet" : `${shipCount} Ships`,
       status: fleet.combatStatus && fleet.combatStatus !== "idle" ? fleet.combatStatus : this.formatFleetStatus(fleet),
       detail: fleet.ownerId === this.playerFactionId
         ? doctrine
@@ -958,8 +959,8 @@ export class SystemScene {
       movement: this.createFleetMovementSelectionData(fleet),
       ownerName: owner?.name ?? "Unknown",
       ownerColor: owner?.color,
-      canCommand: fleet.ownerId === this.playerFactionId && !fleet.stationaryStarbaseId,
-      actions: fleet.ownerId === this.playerFactionId && !fleet.stationaryStarbaseId ? actions : undefined,
+      canCommand: fleet.ownerId === this.playerFactionId && !isStationaryFleet(fleet),
+      actions: fleet.ownerId === this.playerFactionId && !isStationaryFleet(fleet) ? actions : undefined,
       engagementRule: fleet.combatSettings.engagementRule ?? "defendSystem",
       doctrine: fleet.combatSettings.doctrine ?? "line",
       retreatPreset: fleet.combatSettings.retreatPreset ?? "preserveFleet",

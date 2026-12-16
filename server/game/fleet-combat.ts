@@ -1,4 +1,5 @@
 import { normalizeFleetTacticalOrder } from "./fleet-factory";
+import { isStationaryFleet } from "../../src/game/FleetMovement";
 import { random } from "./determinism";
 // =============================================================================
 // Fleet routing, movement, and combat engine — extracted from server/index.ts
@@ -462,15 +463,14 @@ export function isFleetAvailableForOrders(fleet: GameFleet): boolean {
 }
 
 export function canFleetAcceptReplacementOrder(fleet: GameFleet): boolean {
-  return !fleet.stationaryStarbaseId
+  return !isStationaryFleet(fleet)
     && fleet.phase !== "missingInAction"
     && fleet.combatStatus !== "destroyed"
     && fleet.shipIds.length > 0;
 }
 
 export function isMergeSourceEligible(fleet: GameFleet): boolean {
-  return !fleet.stationaryStarbaseId
-    && !fleet.stationaryPlanetId
+  return !isStationaryFleet(fleet)
     && fleet.phase !== "missingInAction"
     && fleet.phase !== "buildingStarbase"
     && fleet.retreatState === null;
@@ -824,6 +824,11 @@ export function startOrbitOrder(ctx: RuntimeContext, fleet: GameFleet, planetId:
     planetId,
     position: orbitPosition,
   };
+  // The planet built this platform in situ. Don't send it from the
+  // system centre at the minimum speed reserved for damaged ships.
+  if (fleet.stationaryPlanetId === planetId && fleet.currentStarId === target.star.id) {
+    fleet.systemPosition = cloneSystemPosition(orbitPosition);
+  }
   startPositionOrder(ctx, fleet, target.star.id, "orbit", orbitPosition, orbitTarget, route);
 }
 
@@ -1752,7 +1757,7 @@ export function resetFleetTacticalMovement(ctx: RuntimeContext, fleet: GameFleet
 }
 
 export function retreatFleetByDoctrine(ctx: RuntimeContext, fleet: GameFleet): boolean {
-  if (fleet.retreatState) return false;
+  if (fleet.retreatState || isStationaryFleet(fleet)) return false;
   const destination = resolveFleetRetreatDestination(ctx, fleet);
   fleet.retreatState = {
     mode: "system",
@@ -1871,7 +1876,7 @@ export function updateFleetCombatMovement(
   shipsById: Map<string, GameShip>,
 ): boolean {
   const fleet = actor.fleet;
-  if (fleet.stationaryStarbaseId) {
+  if (isStationaryFleet(fleet)) {
     fleet.currentTacticalOrder = null;
     fleet.combatStatus = target && actorIsInFleetWeaponRange(actor, target) ? "firing" : "idle";
     return false;
@@ -1941,11 +1946,15 @@ export function applyFleetSoftSeparation(
   // Each nudge replaces the position object. Compare the net displacement
   // after all pairs, as two neighbors can exactly cancel each other.
   const before = fleets.map((fleet) => fleet.systemPosition);
+  // A plan or a planet orbit supplies the live position independently of
+  // systemPosition. Pushing that stored fallback would accumulate invisible
+  // drift on every substep. Nudge only the free neighbor in such a pair.
+  const anchored = fleets.map((fleet) => isStationaryFleet(fleet) || !!fleet.movementPlan || !!fleet.orbitTargetPlanetId);
   for (let i = 0; i < fleets.length; i += 1) {
     for (let j = i + 1; j < fleets.length; j += 1) {
       const left = fleets[i];
       const right = fleets[j];
-      if (left.currentStarId !== right.currentStarId) continue;
+      if (left.currentStarId !== right.currentStarId || (anchored[i] && anchored[j])) continue;
       const leftPos = getFleetAuthoritativeSystemPosition(ctx, left);
       const rightPos = getFleetAuthoritativeSystemPosition(ctx, right);
       const dx = rightPos.x - leftPos.x;
@@ -1953,16 +1962,15 @@ export function applyFleetSoftSeparation(
       const distance = Math.hypot(dx, dz);
       const minimum = (left.tacticalRadius + right.tacticalRadius) * 0.78;
       if (distance <= 0.001 || distance >= minimum) continue;
-      if (left.stationaryStarbaseId && right.stationaryStarbaseId) continue;
       const push = (minimum - distance) * FLEET_SOFT_SEPARATION_FACTOR;
       const ux = dx / distance;
       const uz = dz / distance;
-      if (!left.stationaryStarbaseId) {
-        const amount = right.stationaryStarbaseId ? push : push / 2;
+      if (!anchored[i]) {
+        const amount = anchored[j] ? push : push / 2;
         left.systemPosition = { x: left.systemPosition.x - ux * amount, y: SYSTEM_FLEET_Y, z: left.systemPosition.z - uz * amount };
       }
-      if (!right.stationaryStarbaseId) {
-        const amount = left.stationaryStarbaseId ? push : push / 2;
+      if (!anchored[j]) {
+        const amount = anchored[i] ? push : push / 2;
         right.systemPosition = { x: right.systemPosition.x + ux * amount, y: SYSTEM_FLEET_Y, z: right.systemPosition.z + uz * amount };
       }
     }
