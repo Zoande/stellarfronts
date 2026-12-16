@@ -194,3 +194,40 @@ Run `npm run balance:battles -- --out ../trial --suite opening --samples 8 --sta
 
 - The 2,024 `m9-stock` trials are the control. At distance 62 a destroyer could stay outside the range of its primary equipment for the entire encounter. In `m9-range`, movement uses the fleet's sustained output to set its approach. Draws in 608 opening cases fell from 53 to zero. Total draws across all four suites fell from 129 to 15.
 - In the `m9-groups` suites the same unled ships form multiple fleets as needed. Five battleships facing a fortress and 12 platforms won four of eight fights as one fleet and eight as three fleets. Differences include entry geometry as well as over-capacity penalties. Treat these small samples as diagnostics.
+
+## Defense, task forces and captures
+
+We compared two station coverage settings in the `m9-cover1` and `m9-cover2` archives. The chosen setting gives the station one third of the extra coverage. Keep the matching controls and [12 new trials per configuration](battles/m9-holdout-opening/) separate. These fights include the cost of the station and its upgrades. They exclude leaders, yard repairs, ground troops, account spending and the strategic utility of owning the system.
+
+| Defender | Attacking fleet | Attacker wins out of 12 |
+| --- | --- | ---: |
+| Outpost and two platforms | 8 corvettes | 0 |
+| Same | 10 corvettes | 6 |
+| Same | 12 corvettes | 9 |
+| Same | 14 corvettes | 12 |
+| Same | 2 cruisers | 6 |
+| Same | 1 battleship | 12 |
+| [Star fortress with 12 platforms](battles/m9-holdout-late/) | 5 battleships | 6 |
+| Same | 7 battleships | 12 |
+
+On the tested grid, reaching at least six wins against the opening position cost 1.72 times the defense in corvettes. Against the late fortress the corresponding battleship fleet cost 0.76 times the defense. The entry direction and distance matter. These are discrete thresholds on fixed designs. Neither is an interpolated probability of winning a campaign.
+
+The AI groups its ships within command limits, keeps reinforcements from forcing them back into a single fleet, and can send up to three orders together within a visit budget. The [calibration](benchmarks/assault/calibration.json) on 784 eligible trials was followed by [2,352 fresh trials](benchmarks/assault/holdout.json). The prior estimate approved 252 attacks, all wins. The revised estimate approved 828, with 824 wins. Considering only the smallest approved group per matchup gave 428 wins out of 432. These share designs and test geometry, and excess caution remains possible. Visibility, other fleets, changing ownership, hidden defenders, planning time and counterattacks can all change the result.
+
+The regular four-country wars on seeds 41 and 53 ran to day 14 with sweep steps. Each version kept all eight countries in play. [Recreate the comparison](benchmarks/naval-investment/compare.mjs) using the command in the script. Its [data](benchmarks/naval-investment/14.json) includes individual seats, accepted orders, deployed classes and changes of planet owner.
+
+| Run | Wars started / ended | Mobile orders | Cruiser orders | Final mobile ships, median | Observed planet transfers / retakes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Cautious](runs/m9-cautious/) | 7 / 3 | 330 | 52 | 27 | 5 / 0 |
+| [Revised estimate](runs/m9-assault/) | 10 / 8 | 280 | 40 | 23 | 2 / 0 |
+| [Frontier station spending](runs/m9-fortified/) | 8 / 7 | 256 | 20 | 9 | 4 / 2 |
+
+The station version ordered 12 upgrades and 27 station buildings. Median remaining mobile hull, armor and shields fell from 14,585 to 7,737. Summed decreases between samples by hull class rose from 65 to 101. Production can mask losses between samples. These early reports also missed fleets that lost their last ship. Use these numbers to investigate fleet budgets, without attributing the difference entirely to spending.
+
+From `9c7836f` the campaign journal distinguishes an invasion from additional landings into that same battle. It records the actual outcome at the simulation step when combat ends, including withdrawals and ceasefires. Historical reports omit these counts. From `cc031cc`, an attacker remembers the strongest defenders it saw while participating in a battle for two real days. It can revise its troop target without access to the opponent's private roster.
+
+## Timing notes for crowded galaxies
+
+- The [four paired sensor replays](benchmarks/fog/matched/timings.json) have identical orders and final state. Their CPU times overlap. Avoid inferring a large speedup from one trial.
+- On the [day-20 convoy fixture](benchmarks/fleet-roundoff/delta.json), restoring positions when net separation was within 1e-12 reduced CPU from 82 to 19 seconds and wall time from 120 to 25 seconds. All 57 orders matched. The state hashes differ. The [checker](benchmarks/fleet-roundoff/check.mjs) restricts differences to positions, interpolated travel endpoints and their sightings. The largest difference was 3.27e-11 map units.
+- [Seed 11 at day 11](benchmarks/m9-invasion-input/) has 80 systems, six countries, 161 ships and 43 inhabited worlds. Its [next-day replay](benchmarks/m9-invasion-day12/) needed 990 outer steps including 511 engagement steps. Under parallel load, wall time was 239 seconds. The CPU profile attributes about 53% of samples to refreshing observations and 12% to tactical simulation. This is a deliberately difficult interval.
