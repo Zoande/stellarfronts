@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "source": "790a698fb81428b7919539b9030035fc6c35b427+source:d24e2b80e607ef27163efb0131d77164973d28aafd5afcb2115b24563c155460",
+  "node": "v24.22.3",
+  "workers": 1,
+  "experiments": [
+    {
+      "seed": 139,
+      "stars": 48,
+      "countries": 4,
+      "gameDays": 108000,
+      "profile": "sweep",
+      "activity": "regular",
+      "strategy": "mixed",
+      "strategyRotation": 0,
+      "wars": false,
+      "rotation": 0,
+      "sampleGameDays": 360,
+      "checkpointGameDays": 3600
+    }
+  ]
+}

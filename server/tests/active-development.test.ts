@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createHeadlessGame } from "../game/headless-game";
 import { createActiveEpisode, recordActiveAcceptance, recordActiveRejection } from "../game/active";
-import { financeDevelopment, planDevelopment, rankDevelopment } from "../game/active-development";
+import { financeDevelopment, labProjectValue, planDevelopment, rankDevelopment } from "../game/active-development";
 import { marketCost } from "../game/active-trade";
 import { aiActionCost, aiResourceReserve } from "../game/passive";
 import { planetForecast } from "../game/ai-forecast";
@@ -146,4 +146,16 @@ test("an emergency farm can break the shortage cycle before storing six months o
   Object.assign(economy.stockpiles, { energy: 4_000, minerals: 2500, food: 300 });
   assert.deepEqual(financeDevelopment(view, project, true), project);
   assert.notDeepEqual(financeDevelopment(view, project, false), project);
+});
+
+test("lab projects reflect empire-wide diminishing returns and the cost of displacing existing research", () => {
+  const { episode } = fixture();
+  episode.strategy = "balanced";
+  const first = labProjectValue(40, 60, episode);
+  const later = labProjectValue(400, 420, episode);
+  assert.ok(first > 0 && later > 0 && first > 5 * later);
+  assert.equal(labProjectValue(60, 40, episode), -first);
+  assert.equal(labProjectValue(40, 40, episode), 0);
+  episode.strategy = "science";
+  assert.ok(labProjectValue(40, 60, episode) > first);
 });

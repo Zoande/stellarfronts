@@ -4,6 +4,8 @@ import {
 } from "../../src/data/Economy";
 import { MARKET_RESOURCE_KINDS } from "../../src/data/Market";
 import { RECONSTRUCTION_ID } from "../../src/data/Reconstruction";
+import { effectiveLabResearch } from "../../src/data/Technology";
+import { strategyOf } from "./active-policy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import { aiActionCost, aiResourceReserve } from "./passive";
 import { exportAmount, marketCost, affordableImport } from "./active-trade";
@@ -109,6 +111,14 @@ function adjusted(base: ResourceCounts, change: Partial<ResourceCounts>, factor 
   return result;
 }
 
+/** Price the change in usable monthly research across all worlds.
+ * Around the opening output, eight points per effective unit gives a
+ * small new lab roughly its previous priority. A specialist values it more. */
+export function labProjectValue(before: number, after: number, episode: ActiveEpisode) {
+  const change = effectiveLabResearch(after) - effectiveLabResearch(before);
+  return change * (strategyOf(episode) === "science" ? 12 : 8);
+}
+
 export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode): Plan | undefined {
   const economy = view.snapshot.factionEconomies.find((row) => row.factionId === view.factionId);
   if (!economy) return;
@@ -158,7 +168,7 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
       const housing = local - localPressure(later, future.population);
       const room = developmentRoom(future.before, future.population) - developmentRoom(later, future.population)
         + (firstCity && later.populationGrowth.capacity > future.before.populationGrowth.capacity ? 20 : 0);
-      const science = research ? change.research * 0.75 : 0;
+      const science = research ? labProjectValue(futureNet.research, next.research, episode) : 0;
       const restart = project.type === "setPlanetBuildingEnabled" ? 9 : 0;
       const keeping = same(episode.economicPlan?.project, project);
       if (relief + housing + room + science + restart < 3 && !keeping) continue;
