@@ -1,0 +1,6879 @@
+{
+  "warCounts": {
+    "started": 0,
+    "ended": 0,
+    "active": 0
+  },
+  "format": 1,
+  "source": "13f81fade3ddcc785ddb4d49c29688e12c213a48+source:c9b62375a7f0b0fbd0a2af0cccad14f5046de3931e9d67683cfdd52f4d3be1bc",
+  "node": "v24.22.3",
+  "experiment": {
+    "seed": 271,
+    "stars": 48,
+    "countries": 4,
+    "gameDays": 75600,
+    "profile": "sweep",
+    "activity": "absent",
+    "strategy": "mixed",
+    "strategyRotation": 0,
+    "wars": false,
+    "rotation": 0,
+    "sampleGameDays": 360,
+    "checkpointGameDays": 3600
+  },
+  "actualStars": 48,
+  "day": 75600,
+  "realDays": 21,
+  "runtimeMs": 794208.302697,
+  "digest": "2c7689d4a77ff7c4e56807ad3e324e5586870f2d7aacde5e07a3d4838ed5c56b",
+  "gameplayDigest": "e5ec5326cc73c72395582939b50169c88f9c2247ea23ffe644aa53607f9787b6",
+  "steps": 1010,
+  "accepted": 1349,
+  "rejected": 27,
+  "systemsChanged": 44,
+  "settlements": {
+    "star-22-planet-0": {
+      "owner": 3,
+      "founded": 0,
+      "habitability": 80,
+      "ship": 0,
+      "construction": 0,
+      "output": 0,
+      "science": 0,
+      "monthly": 0,
+      "research": 0,
+      "queue": []
+    },
+    "star-32-planet-1": {
+      "owner": 1,
+      "founded": 0,
+      "habitability": 80,
+      "ship": 0,
+      "construction": 0,
+      "output": 0,
+      "science": 0,
+      "monthly": 0,
+      "research": 0,
+      "queue": []
+    },
+    "star-37-planet-1": {
+      "owner": 2,
+      "founded": 0,
+      "habitability": 80,
+      "ship": 0,
+      "construction": 0,
+      "output": 0,
+      "science": 0,
+      "monthly": 0,
+      "research": 0,
+      "queue": []
+    },
+    "star-45-planet-4": {
+      "owner": 0,
+      "founded": 0,
+      "habitability": 80,
+      "ship": 0,
+      "construction": 0,
+      "output": 0,
+      "science": 0,
+      "monthly": 0,
+      "research": 0,
+      "queue": []
+    },
+    "star-33-planet-2": {
+      "owner": 1,
+      "founded": 2340,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 10074,
+      "output": -297313.91816741595,
+      "science": 61224.539019288255,
+      "monthly": -13.639542774429117,
+      "research": 31.865460579047706,
+      "queue": [],
+      "atThreeDays": -13043.562356237322,
+      "atSevenDays": -76145.59361754518,
+      "firstSurplus": 70050
+    },
+    "star-45-planet-3": {
+      "owner": 0,
+      "founded": 2340,
+      "habitability": 80,
+      "ship": 3058.8,
+      "construction": 8305,
+      "output": 17907.759988796264,
+      "science": 0,
+      "monthly": -7.241844532218629,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 3780,
+      "atThreeDays": -7031.988101959132,
+      "firstPayback": 22500,
+      "atSevenDays": 3007.2186198698946
+    },
+    "star-7-planet-1": {
+      "owner": 2,
+      "founded": 5310,
+      "habitability": 80,
+      "ship": 3058.8,
+      "construction": 13703,
+      "output": -152016.57477059297,
+      "science": 80316.19519931775,
+      "monthly": 27.640081989274847,
+      "research": 41.014943370355006,
+      "queue": [],
+      "atThreeDays": -35587.00333924405,
+      "atSevenDays": -93810.63137109367,
+      "firstSurplus": 54990
+    },
+    "star-45-planet-1": {
+      "owner": 0,
+      "founded": 5310,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 1480,
+      "output": -21396.769125532544,
+      "science": 0,
+      "monthly": -25.802773287452894,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 6030,
+      "atThreeDays": -5267.618393162209,
+      "atSevenDays": -6825.9550006663485
+    },
+    "star-12-planet-0": {
+      "owner": 3,
+      "founded": 7380,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 22788,
+      "output": 51163.14728289826,
+      "science": 80765.90037004167,
+      "monthly": 80.03255752221702,
+      "research": 33.506779787058285,
+      "queue": [],
+      "firstSurplus": 8100,
+      "atThreeDays": -12941.238306800644,
+      "atSevenDays": -4412.432872977315,
+      "firstPayback": 71640
+    },
+    "star-29-planet-0": {
+      "owner": 0,
+      "founded": 8280,
+      "habitability": 65,
+      "ship": 3058.8,
+      "construction": 2960,
+      "output": -80027.84679325229,
+      "science": 0,
+      "monthly": -98.98399416743399,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -11024.759139341462,
+      "atSevenDays": -23748.25348754593
+    },
+    "star-37-planet-0": {
+      "owner": 2,
+      "founded": 9540,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 1938,
+      "output": -43252.13423404529,
+      "science": 0,
+      "monthly": -22.314244248307716,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -6723.477461753281,
+      "atSevenDays": -15273.909669627577
+    },
+    "star-25-planet-0": {
+      "owner": 0,
+      "founded": 11790,
+      "habitability": 65,
+      "ship": 3058.8,
+      "construction": 3285,
+      "output": 229055.5934299963,
+      "science": 0,
+      "monthly": 121.66535004324899,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 12600,
+      "firstPayback": 15030,
+      "atThreeDays": 8840.331560618295,
+      "atSevenDays": 50640.18304197422
+    },
+    "star-38-planet-3": {
+      "owner": 3,
+      "founded": 14670,
+      "habitability": 80,
+      "ship": 3058.8,
+      "construction": 7218,
+      "output": 89144.42664102507,
+      "science": 111974.21119409439,
+      "monthly": 58.88661444761132,
+      "research": 55.94155237327453,
+      "queue": [],
+      "atThreeDays": -46741.28359636101,
+      "firstSurplus": 27450,
+      "atSevenDays": -24948.370215768664,
+      "firstPayback": 45180
+    },
+    "star-6-planet-3": {
+      "owner": 0,
+      "founded": 16110,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 1496,
+      "output": -191458.34917467757,
+      "science": 0,
+      "monthly": -109.76133626884244,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -24612.41531684387,
+      "atSevenDays": -72661.74522623002
+    },
+    "star-38-planet-0": {
+      "owner": 3,
+      "founded": 18002,
+      "habitability": 80,
+      "ship": 3058.8,
+      "construction": 2396,
+      "output": -61647.71465907821,
+      "science": 0,
+      "monthly": -43.374821943336045,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -15263.693113558653,
+      "atSevenDays": -27522.864398687412
+    },
+    "star-7-planet-0": {
+      "owner": 2,
+      "founded": 18090,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 3093,
+      "output": 97806.16249796204,
+      "science": 0,
+      "monthly": 25.75260750539769,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 18900,
+      "firstPayback": 21600,
+      "atThreeDays": 9533.717838266963,
+      "atSevenDays": 46489.20143799035
+    },
+    "star-6-planet-2": {
+      "owner": 0,
+      "founded": 18990,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 6937,
+      "output": 11168.85786652411,
+      "science": 0,
+      "monthly": 82.90098724378147,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -25909.891151795822,
+      "firstSurplus": 34200,
+      "atSevenDays": -40924.16015134037,
+      "firstPayback": 75240
+    },
+    "star-43-planet-2": {
+      "owner": 3,
+      "founded": 25290,
+      "habitability": 80,
+      "ship": 3058.8,
+      "construction": 4449,
+      "output": 67850.84709293161,
+      "science": 0,
+      "monthly": 94.32433442239534,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 34920,
+      "atThreeDays": -6786.079703062737,
+      "atSevenDays": -28388.588237223066,
+      "firstPayback": 58950
+    },
+    "star-13-planet-0": {
+      "owner": 1,
+      "founded": 26100,
+      "habitability": 80,
+      "ship": 3058.8,
+      "construction": 3370,
+      "output": -59018.9887800411,
+      "science": 69897.1606613998,
+      "monthly": -33.372467637782236,
+      "research": 44.11786115478251,
+      "queue": [],
+      "atThreeDays": -27314.637459329275,
+      "atSevenDays": -39579.4853578388
+    },
+    "star-6-planet-0": {
+      "owner": 0,
+      "founded": 26190,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 6012,
+      "output": 25835.730059000347,
+      "science": 0,
+      "monthly": 17.65969742720462,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 36180,
+      "atThreeDays": -22625.65553879092,
+      "atSevenDays": -25630.23591524846,
+      "firstPayback": 67590
+    },
+    "star-31-planet-3": {
+      "owner": 2,
+      "founded": 26460,
+      "habitability": 80,
+      "ship": 3058.8,
+      "construction": 7738,
+      "output": 141252.92754731674,
+      "science": 53798.31909366342,
+      "monthly": 176.16708487148875,
+      "research": 48.6623650206734,
+      "queue": [],
+      "firstSurplus": 30600,
+      "firstPayback": 35190,
+      "atThreeDays": 2913.5385259055965,
+      "atSevenDays": 22493.322781295745
+    },
+    "star-28-planet-1": {
+      "owner": 3,
+      "founded": 28080,
+      "habitability": 65,
+      "ship": 3058.8,
+      "construction": 826,
+      "output": -39666.40026442593,
+      "science": 0,
+      "monthly": -30.292838398378514,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -9179.983876116712,
+      "atSevenDays": -22466.023288784396
+    },
+    "star-2-planet-0": {
+      "owner": 1,
+      "founded": 28802,
+      "habitability": 80,
+      "ship": 3058.8,
+      "construction": 2044,
+      "output": -70973.73753702748,
+      "science": 0,
+      "monthly": -76.92719563243777,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -12028.921358302134,
+      "atSevenDays": -30694.468637811435
+    },
+    "star-26-planet-0": {
+      "owner": 1,
+      "founded": 29610,
+      "habitability": 50,
+      "ship": 3058.8,
+      "construction": 2044,
+      "output": -152557.814463142,
+      "science": 0,
+      "monthly": -111.76553008617938,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -32160.93428074584,
+      "atSevenDays": -82418.74338848899
+    },
+    "star-40-planet-0": {
+      "owner": 1,
+      "founded": 31320,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 2360,
+      "output": 46727.88560725303,
+      "science": 0,
+      "monthly": 33.639118855271846,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 34830,
+      "atThreeDays": -607.7423286852527,
+      "firstPayback": 42570,
+      "atSevenDays": 16860.47433067717
+    },
+    "star-30-planet-0": {
+      "owner": 2,
+      "founded": 31410,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 1480,
+      "output": -22650.164695129082,
+      "science": 0,
+      "monthly": -16.783347744530793,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 34200,
+      "atThreeDays": -8013.862190914144,
+      "atSevenDays": -17876.48863708876
+    },
+    "star-35-planet-2": {
+      "owner": 0,
+      "founded": 33480,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 4449,
+      "output": -99831.37666740485,
+      "science": 0,
+      "monthly": -67.11976373522008,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -28057.04104782179,
+      "atSevenDays": -75617.86250449729,
+      "firstSurplus": 62100
+    },
+    "star-7-planet-2": {
+      "owner": 2,
+      "founded": 34110,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 1480,
+      "output": -23982.087389971144,
+      "science": 0,
+      "monthly": -16.1536557205183,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -8694.262152003386,
+      "atSevenDays": -21784.53058508179
+    },
+    "star-40-planet-1": {
+      "owner": 1,
+      "founded": 34110,
+      "habitability": 50,
+      "ship": 3058.8,
+      "construction": 4584,
+      "output": -109588.52567916315,
+      "science": 0,
+      "monthly": -65.67405433946361,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -30938.522218999777,
+      "atSevenDays": -86580.58200862838,
+      "firstSurplus": 61380
+    },
+    "star-27-planet-2": {
+      "owner": 1,
+      "founded": 36180,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 2044,
+      "output": -70123.95806978588,
+      "science": 0,
+      "monthly": -117.1304538009459,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -8201.982998891293,
+      "atSevenDays": -29579.535146638733
+    },
+    "star-35-planet-0": {
+      "owner": 0,
+      "founded": 36270,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 2969,
+      "output": -98659.58316737686,
+      "science": 0,
+      "monthly": -73.47916620200654,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -29026.90402968629,
+      "atSevenDays": -76290.94836194794,
+      "firstSurplus": 66600
+    },
+    "star-20-planet-2": {
+      "owner": 2,
+      "founded": 36810,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 1480,
+      "output": -15145.107695110237,
+      "science": 0,
+      "monthly": -17.124026407223383,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -5474.45957239453,
+      "atSevenDays": -14436.269334632707
+    },
+    "star-38-planet-1": {
+      "owner": 3,
+      "founded": 36990,
+      "habitability": 50,
+      "ship": 3058.8,
+      "construction": 3849,
+      "output": -73840.5541469213,
+      "science": 0,
+      "monthly": -11.339308031592466,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -33807.04382261289,
+      "atSevenDays": -79163.48121768405,
+      "firstSurplus": 67230
+    },
+    "star-1-planet-3": {
+      "owner": 1,
+      "founded": 37800,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 4546,
+      "output": -167271.48681095833,
+      "science": 0,
+      "monthly": -244.02031098071427,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -29860.446988682314,
+      "atSevenDays": -87877.13501400723
+    },
+    "star-35-planet-1": {
+      "owner": 0,
+      "founded": 37890,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 3104,
+      "output": -62506.926006095026,
+      "science": 0,
+      "monthly": -48.84215130422291,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -18659.27952896383,
+      "atSevenDays": -59567.54502295125,
+      "firstSurplus": 63630
+    },
+    "star-10-planet-0": {
+      "owner": 2,
+      "founded": 38340,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 1938,
+      "output": -29962.50698318642,
+      "science": 0,
+      "monthly": -28.383214262710723,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -10318.260011277562,
+      "atSevenDays": -26166.530561815172
+    },
+    "star-14-planet-2": {
+      "owner": 3,
+      "founded": 39690,
+      "habitability": 50,
+      "ship": 3058.8,
+      "construction": 4514,
+      "output": -72643.04089427809,
+      "science": 0,
+      "monthly": -116.99683690441022,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -8881.268984238155,
+      "atSevenDays": -48693.18374930412
+    },
+    "star-4-planet-0": {
+      "owner": 0,
+      "founded": 39960,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 826,
+      "output": -28992.274690037324,
+      "science": 0,
+      "monthly": -34.97861516173104,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -8300.253067190417,
+      "atSevenDays": -22259.614407772497
+    },
+    "star-5-planet-2": {
+      "owner": 3,
+      "founded": 41580,
+      "habitability": 50,
+      "ship": 3058.8,
+      "construction": 4262,
+      "output": -53511.61698840308,
+      "science": 0,
+      "monthly": -71.43856408349924,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -9618.207254568188,
+      "atSevenDays": -51958.36730947824,
+      "firstSurplus": 69390
+    },
+    "star-10-planet-2": {
+      "owner": 2,
+      "founded": 52110,
+      "habitability": 65,
+      "ship": 3058.8,
+      "construction": 0,
+      "output": -6670.216335210101,
+      "science": 0,
+      "monthly": -11.060855899852445,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -6164.502059344888
+    },
+    "star-25-planet-1": {
+      "owner": 0,
+      "founded": 52290,
+      "habitability": 40,
+      "ship": 3058.8,
+      "construction": 2044,
+      "output": -58196.55227085566,
+      "science": 0,
+      "monthly": -108.58226682262838,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -21006.13540807857
+    },
+    "star-5-planet-0": {
+      "owner": 3,
+      "founded": 54810,
+      "habitability": 45,
+      "ship": 3058.8,
+      "construction": 932,
+      "output": -33788.491520324846,
+      "science": 0,
+      "monthly": -70.80791341037752,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -15582.80978992545
+    },
+    "star-19-planet-1": {
+      "owner": 2,
+      "founded": 55800,
+      "habitability": 65,
+      "ship": 3058.8,
+      "construction": 1480,
+      "output": -9504.625447253382,
+      "science": 0,
+      "monthly": -24.495938956942723,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -8910.99340406236
+    },
+    "star-39-planet-3": {
+      "owner": 0,
+      "founded": 55980,
+      "habitability": 40,
+      "ship": 3058.8,
+      "construction": 2360,
+      "output": -12362.958471701437,
+      "science": 0,
+      "monthly": -26.012389932774674,
+      "research": 0,
+      "queue": [],
+      "atThreeDays": -19855.95077866934,
+      "firstSurplus": 67230
+    },
+    "star-21-planet-2": {
+      "owner": 2,
+      "founded": 63270,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 1480,
+      "output": -4097.69636713514,
+      "science": 0,
+      "monthly": -19.642929714932066,
+      "research": 0,
+      "queue": [],
+      "firstSurplus": 65700,
+      "atThreeDays": -7692.19750607371
+    },
+    "star-23-planet-2": {
+      "owner": 2,
+      "founded": 65070,
+      "habitability": 70,
+      "ship": 3058.8,
+      "construction": 0,
+      "output": -3761.052045809223,
+      "science": 0,
+      "monthly": -14.662569234479577,
+      "research": 0,
+      "queue": []
+    },
+    "star-31-planet-0": {
+      "owner": 2,
+      "founded": 68490,
+      "habitability": 50,
+      "ship": 3058.8,
+      "construction": 0,
+      "output": -3198.235907191625,
+      "science": 0,
+      "monthly": -17.83273690873897,
+      "research": 0,
+      "queue": []
+    }
+  },
+  "invasions": {},
+  "intervals": {
+    "visit": {
+      "steps": 187,
+      "days": 2686,
+      "ms": 219205.7969989992
+    },
+    "accounting": {
+      "steps": 802,
+      "days": 71024,
+      "ms": 511636.0426129997
+    },
+    "sample": {
+      "steps": 21,
+      "days": 1890,
+      "ms": 41233.33224300016
+    }
+  },
+  "seats": [
+    {
+      "id": 0,
+      "activity": "absent",
+      "strategy": "balanced",
+      "decisions": 205,
+      "visits": 69,
+      "accepted": 299,
+      "rejected": 8,
+      "migration": {
+        "internal": 19431480657,
+        "arrivals": 0,
+        "departures": 0,
+        "fromCrowded": 2656681135
+      },
+      "orders": {
+        "setActiveTechnology": 14,
+        "buildStarbase": 11,
+        "moveFleet": 14,
+        "buildPlanetBuilding": 31,
+        "respondDiplomacyProposal": 3,
+        "assignLeader": 38,
+        "buildStarbaseBuilding": 5,
+        "buildStarbaseShip": 76,
+        "colonizePlanet": 14,
+        "setGovernmentLaw": 1,
+        "buildDistrict": 32,
+        "mergeFleets": 46,
+        "buildPlanetDefenseBuilding": 1,
+        "marketTrade": 6,
+        "saveShipDesign": 4,
+        "upgradeStarbase": 3
+      },
+      "rejections": {
+        "moveFleet: No discovered safe route to target.": 6,
+        "buildStarbase: System already has a starbase.": 2
+      },
+      "unlocked": {
+        "spacefaring_foundations": 0,
+        "directed_energy_weapons": 0,
+        "missile_ordnance": 0,
+        "defensive_ship_systems": 0,
+        "planetary_infrastructure": 0,
+        "orbital_operations": 0,
+        "civilian_fabrication_models": 1620,
+        "applied_research_methods": 2970,
+        "field_biochemistry": 3870,
+        "industrial_tooling": 4770,
+        "resource_processing_upgrades": 5850,
+        "grid_harmonics": 6750,
+        "predictive_ore_sorting": 9810,
+        "kinetic_accelerators": 10890,
+        "point_defense_networks": 12330,
+        "industrial_building_upgrades": 14940,
+        "heavy_corvette_frames": 17460,
+        "ground_warfare_doctrine": 18630,
+        "logistics_accounting": 19530,
+        "integrated_fleet_logistics": 21690,
+        "planetary_sensor_fusion": 23400,
+        "applied_lab_expansion": 24930,
+        "destroyer_hulls": 28440,
+        "urban_service_upgrades": 29880,
+        "cruiser_hulls": 37170,
+        "agro_industrial_supply_chains": 38160,
+        "vertical_city_planning": 41940,
+        "automated_resource_complexes": 44460,
+        "microgravity_fabrication": 46890,
+        "geotechnical_remediation": 49770,
+        "planetary_arcologies": 57330,
+        "fleet_command_systems": 63090,
+        "phase_lens_arrays": 64440,
+        "research_megacampuses": 70020,
+        "mechanized_ground_warfare": 74070
+      },
+      "depletedDays": {
+        "minerals": 1440
+      },
+      "famineDays": 0,
+      "shortageDays": 1440,
+      "firstOutpost": 360,
+      "firstColony": 2340,
+      "firstHull": {
+        "corvette": 0,
+        "constructionShip": 0,
+        "colonizationShip": 1800,
+        "scienceShip": 1890,
+        "defensePlatform": 6030,
+        "destroyer": 28980,
+        "cruiser": 37980
+      }
+    },
+    {
+      "id": 1,
+      "activity": "absent",
+      "strategy": "frontier",
+      "decisions": 205,
+      "visits": 69,
+      "accepted": 375,
+      "rejected": 5,
+      "migration": {
+        "internal": 10962926153,
+        "arrivals": 0,
+        "departures": 0,
+        "fromCrowded": 1499182277
+      },
+      "orders": {
+        "setActiveTechnology": 14,
+        "buildStarbase": 9,
+        "proposeTreaty": 1,
+        "buildPlanetBuilding": 30,
+        "moveFleet": 57,
+        "assignLeader": 40,
+        "buildStarbaseBuilding": 5,
+        "buildStarbaseShip": 87,
+        "colonizePlanet": 10,
+        "buildDistrict": 32,
+        "mergeFleets": 68,
+        "buildPlanetDefenseBuilding": 1,
+        "setGovernmentLaw": 2,
+        "respondDiplomacyProposal": 1,
+        "upgradeStarbase": 4,
+        "saveShipDesign": 4,
+        "marketTrade": 8,
+        "setUrbanSubDistrict": 2
+      },
+      "rejections": {
+        "moveFleet: No discovered safe route to target.": 4,
+        "buildStarbase: System already has a starbase.": 1
+      },
+      "unlocked": {
+        "spacefaring_foundations": 0,
+        "directed_energy_weapons": 0,
+        "missile_ordnance": 0,
+        "defensive_ship_systems": 0,
+        "planetary_infrastructure": 0,
+        "orbital_operations": 0,
+        "logistics_accounting": 1800,
+        "field_biochemistry": 2970,
+        "industrial_tooling": 4050,
+        "applied_research_methods": 5670,
+        "resource_processing_upgrades": 6570,
+        "civilian_fabrication_models": 7560,
+        "grid_harmonics": 8850,
+        "integrated_fleet_logistics": 11160,
+        "kinetic_accelerators": 12420,
+        "heavy_corvette_frames": 15120,
+        "destroyer_hulls": 18720,
+        "urban_service_upgrades": 20700,
+        "point_defense_networks": 21780,
+        "ground_warfare_doctrine": 23310,
+        "planetary_sensor_fusion": 25200,
+        "applied_lab_expansion": 26850,
+        "predictive_ore_sorting": 28890,
+        "agro_industrial_supply_chains": 30600,
+        "industrial_building_upgrades": 33120,
+        "cruiser_hulls": 39510,
+        "automated_resource_complexes": 41760,
+        "fleet_command_systems": 47790,
+        "microgravity_fabrication": 50040,
+        "research_megacampuses": 55800,
+        "mechanized_ground_warfare": 59940,
+        "geotechnical_remediation": 61470,
+        "battleship_hulls": 72270,
+        "phase_lens_arrays": 73980
+      },
+      "depletedDays": {
+        "goods": 1350
+      },
+      "famineDays": 0,
+      "shortageDays": 1350,
+      "firstOutpost": 270,
+      "firstColony": 2340,
+      "firstHull": {
+        "corvette": 0,
+        "constructionShip": 0,
+        "colonizationShip": 1800,
+        "scienceShip": 1890,
+        "defensePlatform": 3780,
+        "destroyer": 18900,
+        "cruiser": 39960
+      }
+    },
+    {
+      "id": 2,
+      "activity": "absent",
+      "strategy": "industry",
+      "decisions": 205,
+      "visits": 69,
+      "accepted": 329,
+      "rejected": 8,
+      "migration": {
+        "internal": 17819054266,
+        "arrivals": 0,
+        "departures": 0,
+        "fromCrowded": 233070420
+      },
+      "orders": {
+        "setActiveTechnology": 13,
+        "buildStarbase": 13,
+        "moveFleet": 52,
+        "buildPlanetBuilding": 30,
+        "assignLeader": 34,
+        "buildDistrict": 32,
+        "marketTrade": 11,
+        "setGovernmentLaw": 2,
+        "buildStarbaseBuilding": 6,
+        "buildStarbaseShip": 64,
+        "colonizePlanet": 15,
+        "mergeFleets": 43,
+        "buildPlanetDefenseBuilding": 1,
+        "proposeTreaty": 2,
+        "upgradePlanetBuilding": 1,
+        "saveShipDesign": 4,
+        "upgradeStarbase": 5,
+        "setUrbanSubDistrict": 1
+      },
+      "rejections": {
+        "moveFleet: No discovered safe route to target.": 8
+      },
+      "unlocked": {
+        "spacefaring_foundations": 0,
+        "directed_energy_weapons": 0,
+        "missile_ordnance": 0,
+        "defensive_ship_systems": 0,
+        "planetary_infrastructure": 0,
+        "orbital_operations": 0,
+        "industrial_tooling": 1530,
+        "applied_research_methods": 3330,
+        "field_biochemistry": 4320,
+        "grid_harmonics": 5490,
+        "resource_processing_upgrades": 6660,
+        "civilian_fabrication_models": 7830,
+        "predictive_ore_sorting": 10890,
+        "kinetic_accelerators": 12600,
+        "industrial_building_upgrades": 15840,
+        "point_defense_networks": 16740,
+        "ground_warfare_doctrine": 18540,
+        "heavy_corvette_frames": 21510,
+        "logistics_accounting": 22410,
+        "planetary_sensor_fusion": 24570,
+        "integrated_fleet_logistics": 27540,
+        "applied_lab_expansion": 28620,
+        "destroyer_hulls": 32400,
+        "urban_service_upgrades": 34020,
+        "cruiser_hulls": 41040,
+        "automated_resource_complexes": 44190,
+        "agro_industrial_supply_chains": 45540,
+        "microgravity_fabrication": 47880,
+        "geotechnical_remediation": 50670,
+        "automated_planetary_industry": 58950,
+        "fleet_command_systems": 64620,
+        "phase_lens_arrays": 66060,
+        "research_megacampuses": 71370,
+        "autonomous_torpedo_guidance": 73710
+      },
+      "depletedDays": {
+        "goods": 2610
+      },
+      "famineDays": 0,
+      "shortageDays": 2610,
+      "firstOutpost": 270,
+      "firstColony": 5310,
+      "firstHull": {
+        "corvette": 0,
+        "constructionShip": 0,
+        "colonizationShip": 4500,
+        "scienceShip": 4590,
+        "defensePlatform": 5400,
+        "destroyer": 32580,
+        "cruiser": 51570
+      }
+    },
+    {
+      "id": 3,
+      "activity": "absent",
+      "strategy": "science",
+      "decisions": 205,
+      "visits": 69,
+      "accepted": 346,
+      "rejected": 6,
+      "migration": {
+        "internal": 18733087654,
+        "arrivals": 0,
+        "departures": 0,
+        "fromCrowded": 3257073272
+      },
+      "orders": {
+        "setActiveTechnology": 12,
+        "buildPlanetBuilding": 35,
+        "moveFleet": 56,
+        "buildStarbase": 15,
+        "assignLeader": 35,
+        "setGovernmentLaw": 1,
+        "buildDistrict": 31,
+        "proposeTreaty": 2,
+        "marketTrade": 4,
+        "buildStarbaseBuilding": 6,
+        "buildStarbaseShip": 72,
+        "colonizePlanet": 13,
+        "mergeFleets": 54,
+        "buildPlanetDefenseBuilding": 1,
+        "saveShipDesign": 5,
+        "repairFleet": 1,
+        "respondDiplomacyProposal": 1,
+        "upgradeStarbase": 2
+      },
+      "rejections": {
+        "moveFleet: No discovered safe route to target.": 6
+      },
+      "unlocked": {
+        "spacefaring_foundations": 0,
+        "directed_energy_weapons": 0,
+        "missile_ordnance": 0,
+        "defensive_ship_systems": 0,
+        "planetary_infrastructure": 0,
+        "orbital_operations": 0,
+        "applied_research_methods": 1440,
+        "field_biochemistry": 2340,
+        "industrial_tooling": 3240,
+        "grid_harmonics": 4500,
+        "resource_processing_upgrades": 5220,
+        "civilian_fabrication_models": 6120,
+        "kinetic_accelerators": 7920,
+        "applied_lab_expansion": 9630,
+        "point_defense_networks": 10980,
+        "ground_warfare_doctrine": 12600,
+        "logistics_accounting": 13680,
+        "planetary_sensor_fusion": 15570,
+        "heavy_corvette_frames": 18360,
+        "urban_service_upgrades": 19530,
+        "integrated_fleet_logistics": 21420,
+        "agro_industrial_supply_chains": 22950,
+        "predictive_ore_sorting": 24840,
+        "destroyer_hulls": 28170,
+        "automated_resource_complexes": 30150,
+        "industrial_building_upgrades": 32310,
+        "cruiser_hulls": 38251,
+        "research_megacampuses": 42390,
+        "microgravity_fabrication": 43740,
+        "geotechnical_remediation": 45990,
+        "phase_lens_arrays": 47880,
+        "autonomous_torpedo_guidance": 50490,
+        "fleet_command_systems": 55980,
+        "mechanized_ground_warfare": 58500,
+        "battleship_hulls": 68490,
+        "environmental_remediation": 69840,
+        "advanced_defense_matrices": 75150
+      },
+      "depletedDays": {
+        "minerals": 270
+      },
+      "famineDays": 0,
+      "shortageDays": 270,
+      "firstOutpost": 990,
+      "firstColony": 7380,
+      "firstHull": {
+        "corvette": 0,
+        "constructionShip": 0,
+        "colonizationShip": 6030,
+        "scienceShip": 6030,
+        "defensePlatform": 9000,
+        "destroyer": 29700,
+        "cruiser": 38610
+      }
+    }
+  ],
+  "final": {
+    "day": 75600,
+    "year": 2310,
+    "owners": [
+      2,
+      1,
+      1,
+      3,
+      0,
+      3,
+      0,
+      2,
+      2,
+      3,
+      2,
+      3,
+      3,
+      1,
+      3,
+      1,
+      3,
+      0,
+      3,
+      2,
+      2,
+      2,
+      3,
+      2,
+      2,
+      0,
+      1,
+      1,
+      3,
+      0,
+      2,
+      2,
+      1,
+      1,
+      0,
+      0,
+      2,
+      2,
+      3,
+      0,
+      1,
+      0,
+      0,
+      3,
+      2,
+      0,
+      0,
+      3
+    ],
+    "wars": [],
+    "factions": [
+      {
+        "id": 0,
+        "mode": "active",
+        "systems": 12,
+        "colonies": 14,
+        "population": 63610863761,
+        "ships": 65,
+        "mobileArmies": 0,
+        "armyAttack": 0,
+        "groundBattles": 0,
+        "technologies": 35,
+        "stockpiles": {
+          "food": 187400.61371901858,
+          "minerals": 7088,
+          "energy": 82671.49889525026,
+          "goods": 39701.375360850994,
+          "alloys": 209044.47177801502,
+          "research": 0
+        },
+        "income": {
+          "food": -154.11566165744222,
+          "minerals": -76.89703179328667,
+          "energy": -55.769225841598896,
+          "goods": 3.09034979951116,
+          "alloys": 163.65873293692147,
+          "research": 101.81008603586235
+        },
+        "crew": 22010000,
+        "militaryPower": 43236.375299999985,
+        "unemployed": 4544357048,
+        "housing": 73623850000,
+        "researchIncome": 101.81008603586235,
+        "imports": 17188.35161657213,
+        "exports": 0,
+        "production": {
+          "food": 1270.1846654083201,
+          "minerals": 975.2904682067133,
+          "energy": 394.19179043380734,
+          "goods": 294.88965349659867,
+          "alloys": 180.02121833692135,
+          "research": 101.81008603586235
+        },
+        "consumption": {
+          "food": 1424.3003270657623,
+          "minerals": 1052.1875,
+          "energy": 449.9610162754056,
+          "goods": 291.7993036970873,
+          "alloys": 16.362485399999994,
+          "research": 0
+        },
+        "famine": false,
+        "queues": 0,
+        "activity": "absent",
+        "strategy": "balanced",
+        "visits": 69,
+        "decisions": 205,
+        "accepted": 299,
+        "rejected": 8,
+        "famineDays": 0,
+        "depletedDays": {
+          "minerals": 1440
+        },
+        "shortageDays": 1440,
+        "migration": {
+          "internal": 19431480657,
+          "arrivals": 0,
+          "departures": 0,
+          "fromCrowded": 2656681135
+        },
+        "tech": "autonomous_torpedo_guidance",
+        "unlocked": [
+          "spacefaring_foundations",
+          "directed_energy_weapons",
+          "missile_ordnance",
+          "defensive_ship_systems",
+          "planetary_infrastructure",
+          "orbital_operations",
+          "civilian_fabrication_models",
+          "applied_research_methods",
+          "field_biochemistry",
+          "industrial_tooling",
+          "resource_processing_upgrades",
+          "grid_harmonics",
+          "predictive_ore_sorting",
+          "kinetic_accelerators",
+          "point_defense_networks",
+          "industrial_building_upgrades",
+          "heavy_corvette_frames",
+          "ground_warfare_doctrine",
+          "logistics_accounting",
+          "integrated_fleet_logistics",
+          "planetary_sensor_fusion",
+          "applied_lab_expansion",
+          "destroyer_hulls",
+          "urban_service_upgrades",
+          "cruiser_hulls",
+          "agro_industrial_supply_chains",
+          "vertical_city_planning",
+          "automated_resource_complexes",
+          "microgravity_fabrication",
+          "geotechnical_remediation",
+          "planetary_arcologies",
+          "fleet_command_systems",
+          "phase_lens_arrays",
+          "research_megacampuses",
+          "mechanized_ground_warfare"
+        ],
+        "completedOutposts": 12,
+        "shipKinds": {
+          "corvette": 34,
+          "constructionShip": 1,
+          "scienceShip": 1,
+          "defensePlatform": 3,
+          "destroyer": 21,
+          "cruiser": 5
+        },
+        "worlds": [
+          {
+            "id": "star-4-planet-0",
+            "population": 1259518398,
+            "stability": 38.678603927322236,
+            "housing": 1950000000,
+            "habitability": 45,
+            "net": {
+              "food": -26.16732080461002,
+              "minerals": 0,
+              "energy": 1.0954180927299828,
+              "goods": -2.2781188654343754,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 27.31935763937287,
+            "employed": 1086557691,
+            "unemployed": 172960707,
+            "capacity": 1291040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 1259518398
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 500000000,
+              "criminal": 85557691,
+              "unemployed": 172960707
+            },
+            "netGrowth": 132244,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-6-planet-0",
+            "population": 4942795310,
+            "stability": 44.557644208547,
+            "housing": 6350000000,
+            "habitability": 45,
+            "net": {
+              "food": -119.33447375323901,
+              "minerals": 55.390384386802765,
+              "energy": -13.1810782973184,
+              "goods": 0.8190454180012061,
+              "alloys": 14.898402431628769,
+              "research": 0
+            },
+            "crime": 30.212134453620706,
+            "employed": 4772746296,
+            "unemployed": 170049014,
+            "capacity": 4827040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 4942795310
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 2000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 400000000,
+              "criminal": 371746296,
+              "unemployed": 170049014
+            },
+            "netGrowth": 214605,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 2,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-6-planet-2",
+            "population": 5783041429,
+            "stability": 41.151089251963896,
+            "housing": 6673850000,
+            "habitability": 45,
+            "net": {
+              "food": -55.11667662649309,
+              "minerals": 55.546439179558035,
+              "energy": -13.213286626494524,
+              "goods": -0.9494946820325652,
+              "alloys": 14.911997507371156,
+              "research": 0
+            },
+            "crime": 36.96367427518976,
+            "employed": 5783041429,
+            "unemployed": 0,
+            "capacity": 5867040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 5783041429
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 1000000000,
+              "miner": 2000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 400000000,
+              "criminal": 514199895,
+              "unemployed": 0
+            },
+            "netGrowth": 525629,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 2,
+              "agriculture": 1
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-6-planet-3",
+            "population": 1817648590,
+            "stability": 50.25246879926924,
+            "housing": 2450000000,
+            "habitability": 45,
+            "net": {
+              "food": -39.34274476971016,
+              "minerals": 0,
+              "energy": -12.207427095531251,
+              "goods": -16.961528102071878,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 15.545480159455783,
+            "employed": 1575483487,
+            "unemployed": 242165103,
+            "capacity": 1811040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 1817648590
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 500000000,
+              "enforcer": 500000000,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 74483487,
+              "unemployed": 242165103
+            },
+            "netGrowth": 126832,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "securityOffice",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-25-planet-0",
+            "population": 3507168030,
+            "stability": 45.85430890684743,
+            "housing": 3650000000,
+            "habitability": 65,
+            "net": {
+              "food": 27.866501426751924,
+              "minerals": 99.95640805256474,
+              "energy": -4.73151947171875,
+              "goods": -13.811016665015627,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 25.958492174699106,
+            "employed": 3234117405,
+            "unemployed": 273050625,
+            "capacity": 3371040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 3507168030
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 1000000000,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 233117405,
+              "unemployed": 273050625
+            },
+            "netGrowth": 114459,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 1
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-25-planet-1",
+            "population": 2054086690,
+            "stability": 49.87368956779248,
+            "housing": 3200000000,
+            "habitability": 40,
+            "net": {
+              "food": -47.04390147240197,
+              "minerals": -59.375,
+              "energy": -6.89449726315809,
+              "goods": -2.8755627582723413,
+              "alloys": 7.7067859793897036,
+              "research": 0
+            },
+            "crime": 16.55718727732567,
+            "employed": 1795626317,
+            "unemployed": 258460373,
+            "capacity": 2019040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 2054086690
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 94626317,
+              "unemployed": 258460373
+            },
+            "netGrowth": 111848,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-29-planet-0",
+            "population": 3016636937,
+            "stability": 39.29296390036292,
+            "housing": 2950000000,
+            "habitability": 65,
+            "net": {
+              "food": -61.6352590729667,
+              "minerals": -51.5625,
+              "energy": -6.210594322102569,
+              "goods": 1.1366129228650248,
+              "alloys": 7.922858869411617,
+              "research": 0
+            },
+            "crime": 26.500863064264276,
+            "employed": 2891497424,
+            "unemployed": 125139513,
+            "capacity": 3059040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 3016636937
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 500000000,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 1200000000,
+              "criminal": 190497424,
+              "unemployed": 125139513
+            },
+            "netGrowth": 274659,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "securityOffice",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-35-planet-0",
+            "population": 3075480144,
+            "stability": 35.22360617495953,
+            "housing": 2950000000,
+            "habitability": 45,
+            "net": {
+              "food": 1.6719082144582984,
+              "minerals": -57.8125,
+              "energy": -7.781526736105573,
+              "goods": -6.943704493680222,
+              "alloys": 6.476475614176657,
+              "research": 0
+            },
+            "crime": 41.03026491256468,
+            "employed": 3012155574,
+            "unemployed": 63324570,
+            "capacity": 3059040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 3075480144
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 1000000000,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 311155574,
+              "unemployed": 63324570
+            },
+            "netGrowth": 195576,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 1
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-35-planet-1",
+            "population": 3106072274,
+            "stability": 36.12675236138169,
+            "housing": 3450000000,
+            "habitability": 45,
+            "net": {
+              "food": -73.36743849976953,
+              "minerals": 17.60986997545959,
+              "energy": -7.594113547937109,
+              "goods": -6.667482991253831,
+              "alloys": 6.570594945423551,
+              "research": 0
+            },
+            "crime": 35.44344811024945,
+            "employed": 2965117777,
+            "unemployed": 140954497,
+            "capacity": 3059040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 3106072274
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 264117777,
+              "unemployed": 140954497
+            },
+            "netGrowth": 161540,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-35-planet-2",
+            "population": 3798704313,
+            "stability": 49.77220117115205,
+            "housing": 5150000000,
+            "habitability": 45,
+            "net": {
+              "food": 1.9805941256237531,
+              "minerals": -115.625,
+              "energy": -11.30387370975562,
+              "goods": 4.987996118025354,
+              "alloys": 15.98524888339423,
+              "research": 0
+            },
+            "crime": 19.9565883647372,
+            "employed": 3600589976,
+            "unemployed": 198114337,
+            "capacity": 3787040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 3798704313
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 1000000000,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 400000000,
+              "criminal": 199589976,
+              "unemployed": 198114337
+            },
+            "netGrowth": 266533,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 1
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-39-planet-3",
+            "population": 2705473319,
+            "stability": 32.97247761129793,
+            "housing": 3150000000,
+            "habitability": 40,
+            "net": {
+              "food": -65.51809261355723,
+              "minerals": 68.995447202672,
+              "energy": -4.9726326895625,
+              "goods": -14.238587953762499,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 41.153549329955965,
+            "employed": 2270686369,
+            "unemployed": 434786950,
+            "capacity": 3581040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 2705473319
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 269686369,
+              "unemployed": 434786950
+            },
+            "netGrowth": 799113,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-45-planet-1",
+            "population": 1505967287,
+            "stability": 41.77589529121637,
+            "housing": 2950000000,
+            "habitability": 70,
+            "net": {
+              "food": -25.843693341507763,
+              "minerals": -50,
+              "energy": -3.59193119225233,
+              "goods": 9.234106767801485,
+              "alloys": 8.48510525881695,
+              "research": 0
+            },
+            "crime": 24.12269678313381,
+            "employed": 1290402428,
+            "unemployed": 215564859,
+            "capacity": 1499040000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 1505967287
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 89402428,
+              "unemployed": 215564859
+            },
+            "netGrowth": 99480,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-45-planet-3",
+            "population": 1523854533,
+            "stability": 48.25801445804324,
+            "housing": 2950000000,
+            "habitability": 80,
+            "net": {
+              "food": -22.43708880981258,
+              "minerals": -46.25,
+              "energy": -9.681235238478775,
+              "goods": 11.59235993326696,
+              "alloys": 9.959024838290857,
+              "research": 0
+            },
+            "crime": 13.967159430876617,
+            "employed": 1272392980,
+            "unemployed": 251461553,
+            "capacity": 1514640000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 1523854533
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 10000000,
+              "trainee": 5000000,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 56392980,
+              "unemployed": 251461553
+            },
+            "netGrowth": 100281,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "fortress",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-45-planet-4",
+            "population": 25514416507,
+            "stability": 41.19761504036051,
+            "housing": 25800000000,
+            "habitability": 80,
+            "net": {
+              "food": 355.87202433979184,
+              "minerals": 6.229419409656202,
+              "energy": 229.23869625608663,
+              "goods": 54.994881151074466,
+              "alloys": 87.08159900901786,
+              "research": 101.81008603586235
+            },
+            "crime": 13.266706700156076,
+            "employed": 23516091560,
+            "unemployed": 1998324947,
+            "capacity": 24224080000,
+            "species": [
+              {
+                "speciesId": "species-faction-0",
+                "population": 25514416507
+              }
+            ],
+            "jobs": {
+              "ruler": 500000000,
+              "administrator": 300000000,
+              "sensorManager": 2000000,
+              "shieldOperator": 0,
+              "researcher": 1000000000,
+              "artisan": 2250000000,
+              "metallurgist": 2250000000,
+              "entertainer": 100000000,
+              "enforcer": 100000000,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 7500000000,
+              "miner": 3500000000,
+              "technician": 3750000000,
+              "colonizer": 0,
+              "clerk": 1800000000,
+              "criminal": 464091560,
+              "unemployed": 1998324947
+            },
+            "netGrowth": 512206,
+            "districts": {
+              "city": 9,
+              "generator": 3,
+              "mining": 2,
+              "agriculture": 5
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 2,
+                  "enabled": true
+                },
+                {
+                  "kind": "administrativeComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "generator": [
+                {
+                  "kind": "energyGrid",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "mining": [
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "agriculture": [
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  }
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 1,
+        "mode": "active",
+        "systems": 9,
+        "colonies": 9,
+        "population": 61884729237,
+        "ships": 81,
+        "mobileArmies": 0,
+        "armyAttack": 0,
+        "groundBattles": 0,
+        "technologies": 34,
+        "stockpiles": {
+          "food": 296774.3998430149,
+          "minerals": 16096.766462551,
+          "energy": 294625.5525573561,
+          "goods": 130342.1887315738,
+          "alloys": 73286.26786609698,
+          "research": 0
+        },
+        "income": {
+          "food": -80.83171912219815,
+          "minerals": 69.86228023450357,
+          "energy": 0.9836495156789065,
+          "goods": 161.4247482171621,
+          "alloys": 32.015195703552024,
+          "research": 130.00871749994363
+        },
+        "crew": 21665000,
+        "militaryPower": 59251,
+        "unemployed": 4663486727,
+        "housing": 72800000000,
+        "researchIncome": 130.00871749994363,
+        "imports": 23031.830259821672,
+        "exports": 0,
+        "production": {
+          "food": 1262.7516691915187,
+          "minerals": 983.6497802345036,
+          "energy": 479.5094305149414,
+          "goods": 462.4683956750732,
+          "alloys": 52.91234626515206,
+          "research": 130.00871749994363
+        },
+        "consumption": {
+          "food": 1343.5833883137166,
+          "minerals": 913.7875,
+          "energy": 478.5257809992632,
+          "goods": 301.04364745791105,
+          "alloys": 20.897150561600004,
+          "research": 0
+        },
+        "famine": false,
+        "queues": 1,
+        "activity": "absent",
+        "strategy": "frontier",
+        "visits": 69,
+        "decisions": 205,
+        "accepted": 375,
+        "rejected": 5,
+        "famineDays": 0,
+        "depletedDays": {
+          "goods": 1350
+        },
+        "shortageDays": 1350,
+        "migration": {
+          "internal": 10962926153,
+          "arrivals": 0,
+          "departures": 0,
+          "fromCrowded": 1499182277
+        },
+        "tech": "autonomous_torpedo_guidance",
+        "unlocked": [
+          "spacefaring_foundations",
+          "directed_energy_weapons",
+          "missile_ordnance",
+          "defensive_ship_systems",
+          "planetary_infrastructure",
+          "orbital_operations",
+          "logistics_accounting",
+          "field_biochemistry",
+          "industrial_tooling",
+          "applied_research_methods",
+          "resource_processing_upgrades",
+          "civilian_fabrication_models",
+          "grid_harmonics",
+          "integrated_fleet_logistics",
+          "kinetic_accelerators",
+          "heavy_corvette_frames",
+          "destroyer_hulls",
+          "urban_service_upgrades",
+          "point_defense_networks",
+          "ground_warfare_doctrine",
+          "planetary_sensor_fusion",
+          "applied_lab_expansion",
+          "predictive_ore_sorting",
+          "agro_industrial_supply_chains",
+          "industrial_building_upgrades",
+          "cruiser_hulls",
+          "automated_resource_complexes",
+          "fleet_command_systems",
+          "microgravity_fabrication",
+          "research_megacampuses",
+          "mechanized_ground_warfare",
+          "geotechnical_remediation",
+          "battleship_hulls",
+          "phase_lens_arrays"
+        ],
+        "completedOutposts": 9,
+        "shipKinds": {
+          "corvette": 39,
+          "constructionShip": 1,
+          "scienceShip": 1,
+          "defensePlatform": 5,
+          "destroyer": 25,
+          "cruiser": 10
+        },
+        "worlds": [
+          {
+            "id": "star-1-planet-3",
+            "population": 4086142558,
+            "stability": 45.16205724463021,
+            "housing": 5150000000,
+            "habitability": 45,
+            "net": {
+              "food": -103.88434461693369,
+              "minerals": -121.875,
+              "energy": -20.11895756972301,
+              "goods": -4.883378156348698,
+              "alloys": 13.931497412354837,
+              "research": 0
+            },
+            "crime": 28.548920175756145,
+            "employed": 3688110083,
+            "unemployed": 398032475,
+            "capacity": 4287040000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 4086142558
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 500000000,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 900000000,
+              "criminal": 287110083,
+              "unemployed": 398032475
+            },
+            "netGrowth": 553155,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "securityOffice",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-2-planet-0",
+            "population": 2065143417,
+            "stability": 52.266500093116,
+            "housing": 3200000000,
+            "habitability": 80,
+            "net": {
+              "food": -41.58878098421151,
+              "minerals": -53.75,
+              "energy": -6.079062975223454,
+              "goods": 0.37364033395368246,
+              "alloys": 8.900704973957556,
+              "research": 0
+            },
+            "crime": 18.174060642818624,
+            "employed": 1803750767,
+            "unemployed": 261392650,
+            "capacity": 2019040000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 2065143417
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 102750767,
+              "unemployed": 261392650
+            },
+            "netGrowth": 94462,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-13-planet-0",
+            "population": 2980612513,
+            "stability": 50.59550998371374,
+            "housing": 4150000000,
+            "habitability": 80,
+            "net": {
+              "food": -57.79839331903125,
+              "minerals": 103.91397048853726,
+              "energy": -32.315261250000006,
+              "goods": -25.9245413815,
+              "alloys": 0,
+              "research": 44.11786115478251
+            },
+            "crime": 12.11265010812433,
+            "employed": 2602753750,
+            "unemployed": 377858763,
+            "capacity": 2851040000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 2980612513
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 500000000,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 101753750,
+              "unemployed": 377858763
+            },
+            "netGrowth": 76187,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-26-planet-0",
+            "population": 2106838495,
+            "stability": 47.89841272205266,
+            "housing": 2950000000,
+            "habitability": 50,
+            "net": {
+              "food": -47.2635000285307,
+              "minerals": -59.375,
+              "energy": -7.22938234382109,
+              "goods": -3.368082430489066,
+              "alloys": 7.519375648470998,
+              "research": 0
+            },
+            "crime": 26.281129544709525,
+            "employed": 1848139267,
+            "unemployed": 258699228,
+            "capacity": 2019040000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 2106838495
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 147139267,
+              "unemployed": 258699228
+            },
+            "netGrowth": 55749,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-27-planet-2",
+            "population": 2031479410,
+            "stability": 50.25174920437281,
+            "housing": 2950000000,
+            "habitability": 45,
+            "net": {
+              "food": -48.40516840003008,
+              "minerals": -60.9375,
+              "energy": -7.378638201696526,
+              "goods": -3.789989536089031,
+              "alloys": 7.442606573867022,
+              "research": 0
+            },
+            "crime": 23.09629339521386,
+            "employed": 1832962444,
+            "unemployed": 198516966,
+            "capacity": 2019040000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 2031479410
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 131962444,
+              "unemployed": 198516966
+            },
+            "netGrowth": 133310,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-32-planet-1",
+            "population": 34239339607,
+            "stability": 38.800851484527904,
+            "housing": 35100000000,
+            "habitability": 80,
+            "net": {
+              "food": 591.0642579121113,
+              "minerals": -112.44630506556058,
+              "energy": 330.1745159900494,
+              "goods": 278.23714741934816,
+              "alloys": -0.02125,
+              "research": 54.02539576611341
+            },
+            "crime": 19.293643888839835,
+            "employed": 32383301910,
+            "unemployed": 1856037697,
+            "capacity": 33131680000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 34239339607
+              }
+            ],
+            "jobs": {
+              "ruler": 500000000,
+              "administrator": 300000000,
+              "sensorManager": 2000000,
+              "shieldOperator": 0,
+              "researcher": 500000000,
+              "artisan": 6500000000,
+              "metallurgist": 0,
+              "entertainer": 100000000,
+              "enforcer": 100000000,
+              "soldier": 10000000,
+              "trainee": 5000000,
+              "farmer": 12250000000,
+              "miner": 3500000000,
+              "technician": 5250000000,
+              "colonizer": 0,
+              "clerk": 2600000000,
+              "criminal": 766301910,
+              "unemployed": 1856037697
+            },
+            "netGrowth": 1209294,
+            "districts": {
+              "city": 13,
+              "generator": 3,
+              "mining": 2,
+              "agriculture": 7
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 2,
+                  "enabled": true
+                },
+                {
+                  "kind": "administrativeComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "fortress",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "generator": [
+                {
+                  "kind": "energyGrid",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "energyGrid",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "energyGrid",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "mining": [
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "agriculture": [
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                }
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  }
+                ]
+              },
+              {
+                "kind": "civilianIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-33-planet-2",
+            "population": 8103520714,
+            "stability": 44.40550336654351,
+            "housing": 10750000000,
+            "habitability": 45,
+            "net": {
+              "food": -211.65986085719783,
+              "minerals": 300.220041819127,
+              "energy": -36.75974632635929,
+              "goods": -51.36312751622812,
+              "alloys": 0,
+              "research": 31.865460579047706
+            },
+            "crime": 33.335153871427146,
+            "employed": 7239090471,
+            "unemployed": 864430243,
+            "capacity": 7865040000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 8103520714
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 500000000,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 1000000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 4000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 600000000,
+              "criminal": 638090471,
+              "unemployed": 864430243
+            },
+            "netGrowth": 300090,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 4,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-40-planet-0",
+            "population": 2415503634,
+            "stability": 48.68706840274033,
+            "housing": 3400000000,
+            "habitability": 45,
+            "net": {
+              "food": -58.812809932441745,
+              "minerals": 105.81514308967164,
+              "energy": -4.6406722830625,
+              "goods": -14.114786956724998,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 25.82254484714535,
+            "employed": 2172893274,
+            "unemployed": 242610360,
+            "capacity": 2331040000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 2415503634
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 171893274,
+              "unemployed": 242610360
+            },
+            "netGrowth": 78002,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-40-planet-1",
+            "population": 3856148889,
+            "stability": 44.643598368657784,
+            "housing": 5150000000,
+            "habitability": 50,
+            "net": {
+              "food": -94.58311889593264,
+              "minerals": -29.85307009727174,
+              "energy": -12.26703194048459,
+              "goods": 2.899630441240081,
+              "alloys": 15.11816165650165,
+              "research": 0
+            },
+            "crime": 26.136116190742232,
+            "employed": 3650240544,
+            "unemployed": 205908345,
+            "capacity": 3787040000,
+            "species": [
+              {
+                "speciesId": "species-faction-1",
+                "population": 3856148889
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 400000000,
+              "criminal": 249240544,
+              "unemployed": 205908345
+            },
+            "netGrowth": 192345,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 2,
+        "mode": "active",
+        "systems": 14,
+        "colonies": 14,
+        "population": 64697100795,
+        "ships": 53,
+        "mobileArmies": 0,
+        "armyAttack": 0,
+        "groundBattles": 0,
+        "technologies": 34,
+        "stockpiles": {
+          "food": 97737.36999932636,
+          "minerals": 15188.56062105108,
+          "energy": 70298.93230106407,
+          "goods": 55646.841268506854,
+          "alloys": 190499.56292775745,
+          "research": 0
+        },
+        "income": {
+          "food": 14.946407598265726,
+          "minerals": 763.7920926961834,
+          "energy": 286.9833193101854,
+          "goods": -86.3517050676696,
+          "alloys": 76.98499266854557,
+          "research": 131.353234647194
+        },
+        "crew": 21195000,
+        "militaryPower": 47544,
+        "unemployed": 7926699182,
+        "housing": 96173850000,
+        "researchIncome": 131.353234647194,
+        "imports": 23803.223267648238,
+        "exports": 2804.0181029584433,
+        "production": {
+          "food": 1422.5966314518996,
+          "minerals": 1290.4045926961835,
+          "energy": 740.0202513239204,
+          "goods": 156.75144734029874,
+          "alloys": 99.33246266854545,
+          "research": 131.353234647194
+        },
+        "consumption": {
+          "food": 1407.6502238536339,
+          "minerals": 526.6125000000001,
+          "energy": 453.0369320137351,
+          "goods": 243.10315240796837,
+          "alloys": 22.34747,
+          "research": 0
+        },
+        "famine": false,
+        "queues": 0,
+        "activity": "absent",
+        "strategy": "industry",
+        "visits": 69,
+        "decisions": 205,
+        "accepted": 329,
+        "rejected": 8,
+        "famineDays": 0,
+        "depletedDays": {
+          "goods": 2610
+        },
+        "shortageDays": 2610,
+        "migration": {
+          "internal": 17819054266,
+          "arrivals": 0,
+          "departures": 0,
+          "fromCrowded": 233070420
+        },
+        "tech": "mechanized_ground_warfare",
+        "unlocked": [
+          "spacefaring_foundations",
+          "directed_energy_weapons",
+          "missile_ordnance",
+          "defensive_ship_systems",
+          "planetary_infrastructure",
+          "orbital_operations",
+          "industrial_tooling",
+          "applied_research_methods",
+          "field_biochemistry",
+          "grid_harmonics",
+          "resource_processing_upgrades",
+          "civilian_fabrication_models",
+          "predictive_ore_sorting",
+          "kinetic_accelerators",
+          "industrial_building_upgrades",
+          "point_defense_networks",
+          "ground_warfare_doctrine",
+          "heavy_corvette_frames",
+          "logistics_accounting",
+          "planetary_sensor_fusion",
+          "integrated_fleet_logistics",
+          "applied_lab_expansion",
+          "destroyer_hulls",
+          "urban_service_upgrades",
+          "cruiser_hulls",
+          "automated_resource_complexes",
+          "agro_industrial_supply_chains",
+          "microgravity_fabrication",
+          "geotechnical_remediation",
+          "automated_planetary_industry",
+          "fleet_command_systems",
+          "phase_lens_arrays",
+          "research_megacampuses",
+          "autonomous_torpedo_guidance"
+        ],
+        "completedOutposts": 14,
+        "shipKinds": {
+          "corvette": 20,
+          "constructionShip": 1,
+          "scienceShip": 1,
+          "defensePlatform": 3,
+          "destroyer": 16,
+          "cruiser": 12
+        },
+        "worlds": [
+          {
+            "id": "star-7-planet-0",
+            "population": 3094110367,
+            "stability": 53.17143095235667,
+            "housing": 3400000000,
+            "habitability": 70,
+            "net": {
+              "food": 65.27587888210633,
+              "minerals": 0,
+              "energy": -2.7263268081792678,
+              "goods": -13.53891639273125,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 20.911678623834657,
+            "employed": 2921723838,
+            "unemployed": 172386529,
+            "capacity": 3111040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 3094110367
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 1250000000,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 500000000,
+              "criminal": 170723838,
+              "unemployed": 172386529
+            },
+            "netGrowth": 229002,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 1
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-7-planet-1",
+            "population": 5295787449,
+            "stability": 55.135847334280584,
+            "housing": 6673850000,
+            "habitability": 80,
+            "net": {
+              "food": -108.13778130676135,
+              "minerals": 48.772385497924034,
+              "energy": -35.73512727639884,
+              "goods": -0.5477013294331101,
+              "alloys": 21.054195138218816,
+              "research": 41.014943370355006
+            },
+            "crime": 8.378082263113331,
+            "employed": 5016388892,
+            "unemployed": 279398557,
+            "capacity": 5362640000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 5295787449
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 500000000,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 10000000,
+              "trainee": 5000000,
+              "farmer": 0,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 1400000000,
+              "criminal": 100388892,
+              "unemployed": 279398557
+            },
+            "netGrowth": 445023,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "fortress",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  {
+                    "kind": "entertainmentForum",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-7-planet-2",
+            "population": 1391064438,
+            "stability": 52.56571945430203,
+            "housing": 2950000000,
+            "habitability": 70,
+            "net": {
+              "food": -24.767992469122944,
+              "minerals": -53.125,
+              "energy": -3.733057358199384,
+              "goods": 11.104773222872367,
+              "alloys": 9.757076189186318,
+              "research": 0
+            },
+            "crime": 16.29527454469651,
+            "employed": 1264725173,
+            "unemployed": 126339265,
+            "capacity": 1499040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 1391064438
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 63725173,
+              "unemployed": 126339265
+            },
+            "netGrowth": 214604,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-10-planet-0",
+            "population": 1927041594,
+            "stability": 53.2362707757966,
+            "housing": 3200000000,
+            "habitability": 70,
+            "net": {
+              "food": -37.27080990257578,
+              "minerals": -53.125,
+              "energy": 0.13784623840793309,
+              "goods": 10.315708813884925,
+              "alloys": 9.789374943142354,
+              "research": 0
+            },
+            "crime": 10.225023398349311,
+            "employed": 1754413486,
+            "unemployed": 172628108,
+            "capacity": 2019040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 1927041594
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 700000000,
+              "criminal": 53413486,
+              "unemployed": 172628108
+            },
+            "netGrowth": 239624,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-10-planet-2",
+            "population": 602897418,
+            "stability": 53.83075795709772,
+            "housing": 1000000000,
+            "habitability": 65,
+            "net": {
+              "food": -6.970576845161313,
+              "minerals": 0,
+              "energy": -0.106031156875,
+              "goods": -1.02724694165625,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 16.866544058390648,
+            "employed": 529980924,
+            "unemployed": 72916494,
+            "capacity": 771040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 602897418
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 28980924,
+              "unemployed": 72916494
+            },
+            "netGrowth": 153079,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-19-planet-1",
+            "population": 1406410001,
+            "stability": 50.12158640567215,
+            "housing": 2950000000,
+            "habitability": 65,
+            "net": {
+              "food": -25.42699277224089,
+              "minerals": -54.6875,
+              "energy": -4.046907865295081,
+              "goods": 10.260611892245883,
+              "alloys": 9.318036891387367,
+              "research": 0
+            },
+            "crime": 18.80392658127611,
+            "employed": 1274202000,
+            "unemployed": 132208001,
+            "capacity": 1499040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 1406410001
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 73202000,
+              "unemployed": 132208001
+            },
+            "netGrowth": 197593,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-20-planet-2",
+            "population": 1422612967,
+            "stability": 50.57676245594618,
+            "housing": 2950000000,
+            "habitability": 70,
+            "net": {
+              "food": -24.583909596576305,
+              "minerals": -53.125,
+              "energy": -3.7791988087555173,
+              "goods": 10.917334516834831,
+              "alloys": 9.661273182526292,
+              "research": 0
+            },
+            "crime": 17.978055286950404,
+            "employed": 1272040677,
+            "unemployed": 150572290,
+            "capacity": 1499040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 1422612967
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 71040677,
+              "unemployed": 150572290
+            },
+            "netGrowth": 181947,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-21-planet-2",
+            "population": 1434178704,
+            "stability": 52.545781465217104,
+            "housing": 2950000000,
+            "habitability": 70,
+            "net": {
+              "food": -25.256698766614704,
+              "minerals": -53.75,
+              "energy": -3.9304459934758116,
+              "goods": 10.742717614959988,
+              "alloys": 9.626034282535993,
+              "research": 0
+            },
+            "crime": 22.934637681332582,
+            "employed": 1294153281,
+            "unemployed": 140025423,
+            "capacity": 1499040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 1434178704
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 93153281,
+              "unemployed": 140025423
+            },
+            "netGrowth": 169182,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-23-planet-2",
+            "population": 623009117,
+            "stability": 38.12189319436169,
+            "housing": 750000000,
+            "habitability": 70,
+            "net": {
+              "food": -9.639578657000069,
+              "minerals": 0,
+              "energy": -0.23745776258749995,
+              "goods": -1.1942421716225,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 41.12632729910309,
+            "employed": 567251359,
+            "unemployed": 55757758,
+            "capacity": 771040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 623009117
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 66251359,
+              "unemployed": 55757758
+            },
+            "netGrowth": 141942,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-30-planet-0",
+            "population": 1427091056,
+            "stability": 53.37813304039594,
+            "housing": 3200000000,
+            "habitability": 70,
+            "net": {
+              "food": -25.579039845204854,
+              "minerals": -53.125,
+              "energy": -3.7486065731739564,
+              "goods": 11.1243931793218,
+              "alloys": 9.796208088097952,
+              "research": 0
+            },
+            "crime": 18.0548323962319,
+            "employed": 1272528047,
+            "unemployed": 154563009,
+            "capacity": 1499040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 1427091056
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 71528047,
+              "unemployed": 154563009
+            },
+            "netGrowth": 192186,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-31-planet-0",
+            "population": 643357961,
+            "stability": 26.308081517799305,
+            "housing": 750000000,
+            "habitability": 50,
+            "net": {
+              "food": -12.219733185105879,
+              "minerals": 0,
+              "energy": -0.2775129585625,
+              "goods": -1.28547420205,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 46.02378763465167,
+            "employed": 575565041,
+            "unemployed": 67792920,
+            "capacity": 771040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 643357961
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 74565041,
+              "unemployed": 67792920
+            },
+            "netGrowth": 134810,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-31-planet-3",
+            "population": 6007894359,
+            "stability": 52.820294700626576,
+            "housing": 7050000000,
+            "habitability": 80,
+            "net": {
+              "food": 97.29396040157371,
+              "minerals": 97.09305790339911,
+              "energy": -44.78743642486433,
+              "goods": -24.785177607998925,
+              "alloys": 10.420627660992688,
+              "research": 48.6623650206734
+            },
+            "crime": 16.684975326107946,
+            "employed": 5754318944,
+            "unemployed": 253575415,
+            "capacity": 5971040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 6007894359
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 300000000,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 500000000,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 2000000000,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 253318944,
+              "unemployed": 253575415
+            },
+            "netGrowth": 358756,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 2
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "administrativeComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-37-planet-0",
+            "population": 1928312221,
+            "stability": 55.213982478163885,
+            "housing": 2950000000,
+            "habitability": 70,
+            "net": {
+              "food": -37.22486333608522,
+              "minerals": -53.125,
+              "energy": 0.2169144085917587,
+              "goods": 12.008028563836604,
+              "alloys": 9.884636292457662,
+              "research": 0
+            },
+            "crime": 10.241937635874091,
+            "employed": 1754526953,
+            "unemployed": 173785268,
+            "capacity": 2019040000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 1928312221
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 700000000,
+              "criminal": 53526953,
+              "unemployed": 173785268
+            },
+            "netGrowth": 238867,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-37-planet-1",
+            "population": 37493333143,
+            "stability": 48.708906720395674,
+            "housing": 55400000000,
+            "habitability": 80,
+            "net": {
+              "food": 199.85454499703496,
+              "minerals": 994.5391492948604,
+              "energy": 615.2403676495529,
+              "goods": -98.06121422613401,
+              "alloys": 0,
+              "research": 41.67592625616559
+            },
+            "crime": 2.3811097696197834,
+            "employed": 31518582998,
+            "unemployed": 5974750145,
+            "capacity": 32908080000,
+            "species": [
+              {
+                "speciesId": "species-faction-2",
+                "population": 37493333143
+              }
+            ],
+            "jobs": {
+              "ruler": 500000000,
+              "administrator": 300000000,
+              "sensorManager": 2000000,
+              "shieldOperator": 0,
+              "researcher": 500000000,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 600000000,
+              "enforcer": 100000000,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 9750000000,
+              "miner": 8750000000,
+              "technician": 7000000000,
+              "colonizer": 0,
+              "clerk": 3900000000,
+              "criminal": 116582998,
+              "unemployed": 5974750145
+            },
+            "netGrowth": 945,
+            "districts": {
+              "city": 13,
+              "generator": 4,
+              "mining": 5,
+              "agriculture": 5
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 2,
+                  "enabled": true
+                },
+                {
+                  "kind": "administrativeComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "generator": [
+                {
+                  "kind": "energyGrid",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "energyGrid",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "energyGrid",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "mining": [
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "agriculture": [
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 2,
+                  "enabled": true
+                },
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                }
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  {
+                    "kind": "entertainmentForum",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  }
+                ]
+              },
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": 3,
+        "mode": "active",
+        "systems": 13,
+        "colonies": 10,
+        "population": 59827887479,
+        "ships": 65,
+        "mobileArmies": 0,
+        "armyAttack": 0,
+        "groundBattles": 0,
+        "technologies": 37,
+        "stockpiles": {
+          "food": 169491.18818817002,
+          "minerals": 26096.86199125886,
+          "energy": 79489.38702084601,
+          "goods": 7850.800087225411,
+          "alloys": 198354.53405019667,
+          "research": 0
+        },
+        "income": {
+          "food": -172.82895871987608,
+          "minerals": 92.85348792705133,
+          "energy": -2.0885276656932765,
+          "goods": -18.13979855690249,
+          "alloys": 156.12814871583623,
+          "research": 219.44029275859208
+        },
+        "crew": 19865000,
+        "militaryPower": 48610,
+        "unemployed": 3179568164,
+        "housing": 64800000000,
+        "researchIncome": 219.44029275859208,
+        "imports": 24459.406006497597,
+        "exports": 0,
+        "production": {
+          "food": 1202.9509269221912,
+          "minerals": 1100.4784879270514,
+          "energy": 530.1967064135692,
+          "goods": 308.50635212142436,
+          "alloys": 172.65660009303653,
+          "research": 219.44029275859208
+        },
+        "consumption": {
+          "food": 1375.7798856420668,
+          "minerals": 1007.625,
+          "energy": 532.2852340792624,
+          "goods": 326.6461506783269,
+          "alloys": 16.5284513772,
+          "research": 0
+        },
+        "famine": false,
+        "queues": 1,
+        "activity": "absent",
+        "strategy": "science",
+        "visits": 69,
+        "decisions": 205,
+        "accepted": 346,
+        "rejected": 6,
+        "famineDays": 0,
+        "depletedDays": {
+          "minerals": 270
+        },
+        "shortageDays": 270,
+        "migration": {
+          "internal": 18733087654,
+          "arrivals": 0,
+          "departures": 0,
+          "fromCrowded": 3257073272
+        },
+        "tech": "vertical_city_planning",
+        "unlocked": [
+          "spacefaring_foundations",
+          "directed_energy_weapons",
+          "missile_ordnance",
+          "defensive_ship_systems",
+          "planetary_infrastructure",
+          "orbital_operations",
+          "applied_research_methods",
+          "field_biochemistry",
+          "industrial_tooling",
+          "grid_harmonics",
+          "resource_processing_upgrades",
+          "civilian_fabrication_models",
+          "kinetic_accelerators",
+          "applied_lab_expansion",
+          "point_defense_networks",
+          "ground_warfare_doctrine",
+          "logistics_accounting",
+          "planetary_sensor_fusion",
+          "heavy_corvette_frames",
+          "urban_service_upgrades",
+          "integrated_fleet_logistics",
+          "agro_industrial_supply_chains",
+          "predictive_ore_sorting",
+          "destroyer_hulls",
+          "automated_resource_complexes",
+          "industrial_building_upgrades",
+          "cruiser_hulls",
+          "research_megacampuses",
+          "microgravity_fabrication",
+          "geotechnical_remediation",
+          "phase_lens_arrays",
+          "autonomous_torpedo_guidance",
+          "fleet_command_systems",
+          "mechanized_ground_warfare",
+          "battleship_hulls",
+          "environmental_remediation",
+          "advanced_defense_matrices"
+        ],
+        "completedOutposts": 13,
+        "shipKinds": {
+          "corvette": 29,
+          "constructionShip": 1,
+          "scienceShip": 1,
+          "defensePlatform": 3,
+          "destroyer": 24,
+          "cruiser": 7
+        },
+        "worlds": [
+          {
+            "id": "star-5-planet-0",
+            "population": 1211673837,
+            "stability": 40.80920352935664,
+            "housing": 1950000000,
+            "habitability": 45,
+            "net": {
+              "food": -26.874692012067065,
+              "minerals": 0,
+              "energy": -3.40232943684375,
+              "goods": -11.826069612581248,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 34.20506634959809,
+            "employed": 1107705487,
+            "unemployed": 103968350,
+            "capacity": 1291040000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 1211673837
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 106705487,
+              "unemployed": 103968350
+            },
+            "netGrowth": 185037,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-5-planet-2",
+            "population": 4024058146,
+            "stability": 23.588143835072575,
+            "housing": 4150000000,
+            "habitability": 50,
+            "net": {
+              "food": 27.232829983306573,
+              "minerals": -59.375,
+              "energy": -9.387951009981528,
+              "goods": -11.500349972626628,
+              "alloys": 5.0762534285909595,
+              "research": 0
+            },
+            "crime": 50.0816662335986,
+            "employed": 4024058146,
+            "unemployed": 0,
+            "capacity": 4099040000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 4024058146
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 2000000000,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 200000000,
+              "criminal": 462858340,
+              "unemployed": 0
+            },
+            "netGrowth": 371177,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 2
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-12-planet-0",
+            "population": 13612147389,
+            "stability": 39.079173482058565,
+            "housing": 13450000000,
+            "habitability": 45,
+            "net": {
+              "food": -279.08949387629696,
+              "minerals": 339.63349680158194,
+              "energy": -92.26542758824053,
+              "goods": -42.60553130640215,
+              "alloys": 25.481315096846618,
+              "research": 33.506779787058285
+            },
+            "crime": 32.43125269404473,
+            "employed": 13612147389,
+            "unemployed": 0,
+            "capacity": 13578640000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 13612147389
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 500000000,
+              "artisan": 1000000000,
+              "metallurgist": 1000000000,
+              "entertainer": 1000000000,
+              "enforcer": 1000000000,
+              "soldier": 10000000,
+              "trainee": 5000000,
+              "farmer": 1000000000,
+              "miner": 6000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 800000000,
+              "criminal": 920234114,
+              "unemployed": 0
+            },
+            "netGrowth": 938019,
+            "districts": {
+              "city": 4,
+              "generator": 0,
+              "mining": 4,
+              "agriculture": 1
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "fortress",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  {
+                    "kind": "securityOffice",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "securityOffice",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  }
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-14-planet-2",
+            "population": 3723227968,
+            "stability": 47.04754111215856,
+            "housing": 5150000000,
+            "habitability": 50,
+            "net": {
+              "food": -87.97572317562306,
+              "minerals": -118.75,
+              "energy": 56.015876474078354,
+              "goods": 2.57439547552125,
+              "alloys": 14.867730289641601,
+              "research": 0
+            },
+            "crime": 26.377873554800964,
+            "employed": 3654250759,
+            "unemployed": 68977209,
+            "capacity": 3787040000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 3723227968
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 1000000000,
+              "colonizer": 500000000,
+              "clerk": 400000000,
+              "criminal": 253250759,
+              "unemployed": 68977209
+            },
+            "netGrowth": 358176,
+            "districts": {
+              "city": 2,
+              "generator": 1,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-22-planet-0",
+            "population": 19613218929,
+            "stability": 59.079479273483194,
+            "housing": 19000000000,
+            "habitability": 80,
+            "net": {
+              "food": 336.31432368655413,
+              "minerals": -106.30614808335761,
+              "energy": 298.0943857378456,
+              "goods": 69.62296385886559,
+              "alloys": 80.06929482523157,
+              "research": 129.99196059825925
+            },
+            "crime": 1.0203189626806553,
+            "employed": 17685120769,
+            "unemployed": 1928098160,
+            "capacity": 18608080000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 19613218929
+              }
+            ],
+            "jobs": {
+              "ruler": 500000000,
+              "administrator": 300000000,
+              "sensorManager": 2000000,
+              "shieldOperator": 0,
+              "researcher": 1000000000,
+              "artisan": 2250000000,
+              "metallurgist": 1750000000,
+              "entertainer": 600000000,
+              "enforcer": 100000000,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 3750000000,
+              "miner": 1750000000,
+              "technician": 3750000000,
+              "colonizer": 0,
+              "clerk": 1900000000,
+              "criminal": 33120769,
+              "unemployed": 1928098160
+            },
+            "netGrowth": 417592,
+            "districts": {
+              "city": 7,
+              "generator": 3,
+              "mining": 1,
+              "agriculture": 3
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 2,
+                  "enabled": true
+                },
+                {
+                  "kind": "administrativeComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "generator": [
+                {
+                  "kind": "energyGrid",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "mining": [
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "mineralPurificationPlant",
+                  "level": 1,
+                  "enabled": true
+                }
+              ],
+              "agriculture": [
+                {
+                  "kind": "foodProcessingPlant",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  {
+                    "kind": "commercialForum",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "entertainmentForum",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  {
+                    "kind": "housingComplex",
+                    "level": 1,
+                    "enabled": true
+                  }
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  {
+                    "kind": "civilianFabricators",
+                    "level": 1,
+                    "enabled": true
+                  },
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-28-planet-1",
+            "population": 1263716041,
+            "stability": 46.92126853321547,
+            "housing": 2200000000,
+            "habitability": 65,
+            "net": {
+              "food": -23.30914108612183,
+              "minerals": 0,
+              "energy": 2.088754214705501,
+              "goods": -2.106730443234375,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 20.707581728735803,
+            "employed": 1069442788,
+            "unemployed": 194273253,
+            "capacity": 1291040000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 1263716041
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 500000000,
+              "criminal": 68442788,
+              "unemployed": 194273253
+            },
+            "netGrowth": 129721,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-38-planet-0",
+            "population": 2544580355,
+            "stability": 45.93184819304328,
+            "housing": 2950000000,
+            "habitability": 80,
+            "net": {
+              "food": -48.25231735368197,
+              "minerals": -50,
+              "energy": 3.877454624372458,
+              "goods": 8.207099920304413,
+              "alloys": 9.011373232066825,
+              "research": 0
+            },
+            "crime": 26.316769795044248,
+            "employed": 2375585399,
+            "unemployed": 168994956,
+            "capacity": 2539040000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 2544580355
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 250000000,
+              "metallurgist": 250000000,
+              "entertainer": 0,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 1200000000,
+              "criminal": 174585399,
+              "unemployed": 168994956
+            },
+            "netGrowth": 203557,
+            "districts": {
+              "city": 1,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "commercialForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-38-planet-1",
+            "population": 3940473766,
+            "stability": 33.581535667280306,
+            "housing": 4150000000,
+            "habitability": 50,
+            "net": {
+              "food": -21.063241619053883,
+              "minerals": 69.69703905321201,
+              "energy": -14.486287827249999,
+              "goods": -22.2685340930875,
+              "alloys": 0,
+              "research": 0
+            },
+            "crime": 40.59230360856824,
+            "employed": 3879782548,
+            "unemployed": 60691218,
+            "capacity": 3891040000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 3940473766
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 0,
+              "metallurgist": 0,
+              "entertainer": 500000000,
+              "enforcer": 500000000,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 1000000000,
+              "miner": 1000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 0,
+              "criminal": 378782548,
+              "unemployed": 60691218
+            },
+            "netGrowth": 215195,
+            "districts": {
+              "city": 0,
+              "generator": 0,
+              "mining": 1,
+              "agriculture": 1
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "securityOffice",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "housingComplex",
+                  "level": 1,
+                  "enabled": true
+                },
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-38-planet-3",
+            "population": 6035690072,
+            "stability": 49.94262077636844,
+            "housing": 6650000000,
+            "habitability": 80,
+            "net": {
+              "food": -124.63126837204283,
+              "minerals": 117.95410015561501,
+              "energy": -44.941954464825706,
+              "goods": -8.998395922731085,
+              "alloys": 19.01492561028411,
+              "research": 55.94155237327453
+            },
+            "crime": 19.320367142575858,
+            "employed": 5675767464,
+            "unemployed": 359922608,
+            "capacity": 5867040000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 6035690072
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 500000000,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 500000000,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 0,
+              "miner": 2000000000,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 400000000,
+              "criminal": 274767464,
+              "unemployed": 359922608
+            },
+            "netGrowth": 250222,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 2,
+              "agriculture": 0
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "researchLabs",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "securityOffice",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          },
+          {
+            "id": "star-43-planet-2",
+            "population": 3859100976,
+            "stability": 50.8000250182334,
+            "housing": 5150000000,
+            "habitability": 80,
+            "net": {
+              "food": 79.86976510515078,
+              "minerals": -100,
+              "energy": -8.584791085553647,
+              "goods": 15.616740675069238,
+              "alloys": 19.10523886037483,
+              "research": 0
+            },
+            "crime": 17.031953941478676,
+            "employed": 3564458566,
+            "unemployed": 294642410,
+            "capacity": 3787040000,
+            "species": [
+              {
+                "speciesId": "species-faction-3",
+                "population": 3859100976
+              }
+            ],
+            "jobs": {
+              "ruler": 0,
+              "administrator": 0,
+              "sensorManager": 1000000,
+              "shieldOperator": 0,
+              "researcher": 0,
+              "artisan": 500000000,
+              "metallurgist": 500000000,
+              "entertainer": 500000000,
+              "enforcer": 0,
+              "soldier": 0,
+              "trainee": 0,
+              "farmer": 1000000000,
+              "miner": 0,
+              "technician": 0,
+              "colonizer": 500000000,
+              "clerk": 400000000,
+              "criminal": 163458566,
+              "unemployed": 294642410
+            },
+            "netGrowth": 208193,
+            "districts": {
+              "city": 2,
+              "generator": 0,
+              "mining": 0,
+              "agriculture": 1
+            },
+            "buildings": {
+              "city": [
+                {
+                  "kind": "planetaryCapital",
+                  "level": 1,
+                  "enabled": true
+                },
+                {
+                  "kind": "entertainmentForum",
+                  "level": 1,
+                  "enabled": true
+                },
+                null,
+                null,
+                null,
+                null
+              ],
+              "generator": [
+                null,
+                null,
+                null
+              ],
+              "mining": [
+                null,
+                null,
+                null
+              ],
+              "agriculture": [
+                null,
+                null,
+                null
+              ]
+            },
+            "urban": [
+              {
+                "kind": "residential",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              },
+              {
+                "kind": "mixedIndustry",
+                "buildings": [
+                  null,
+                  null,
+                  null
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "realDays": 21
+  }
+}

@@ -275,3 +275,40 @@ Unclaimed controllers can save a Patrol and a Guard model for each military hull
 The [control](benchmarks/m1-diplomacy/) and [candidate](benchmarks/m1-layout/) cover the same 1,800 game days on the [invasion fixture](benchmarks/m9-invasion-input/). Both recorded the same 165 orders, including their order, and matched initial and final state digests. CPU time fell from 81.06 to 67.46 seconds, about 17%. Elapsed time was 164.62 and 127.87 seconds with parallel work. This comparison uses revision `e38b2dd` with the archived patch applied to the candidate.
 
 The change applies to the laboratory's compact intelligence representation. It compares sensor configurations, ownership, entity fields, galaxy connections and military status before reusing permissions. Direct visual contacts and treaty privileges are checked separately for every observer. Values and timestamps are still updated every time. Production retains full field coverage.
+
+## Account travel and missed visits
+
+The [account trials](benchmarks/accounts/) compare five synthetic balances on eight identical
+routes per setting. With 5 Dark Matter the median time saved was 15.55 minutes at 10×,
+2 minutes at 2× and 4 minutes at the selected 3×. Revision `79eb064` applies 3× on new
+routes. Existing paid routes retain their old rate. The district rush stays at 9 for a
+72-minute saving in these trials. No account data or production balances entered the lab.
+
+At revision `13f81fa`, the first 21-day absence runs on maps 257 and 271 kept eight
+empires with 7–14 colonies each. Six had temporary shortages during a 33- or 57-hour
+gap before the next visit. A seventh had 1.8 hours of shortage after the two-day absence. The longest interval was 37.2 hours without enough minerals.
+None of those six intervals included famine. The records are sampled every 2.4 hours,
+with elapsed shortage time integrated at laboratory steps. In one case mineral output
+fell from 738 to 699 per month against 733 consumption. Merely printing time to exhaustion
+at a constant rate would have missed that risk. Revision `9eff0ae` adds a nine-hour HUD
+budget with unpaid yard bills and an explicit scenario with 10% lower planet output.
+This is a planning aid. Whether players act on it still needs playtesting.
+
+## Cost of a populated galaxy
+
+Replay [the day-29 fixture](benchmarks/m8-mature-input/) from the peaceful 139 campaign
+with `server/balance-replay.ts` for 3,600 game days. The starting state has four countries,
+48 stars, 50 colonies and 498 ships. Each result includes a CPU profile, exact orders,
+source patch when present and final state. The 360-game-day pilot is archived separately
+as [m8-mature-profile](benchmarks/m8-mature-profile/).
+
+| Full day | CPU seconds | Wall seconds | Commands |
+| --- | ---: | ---: | ---: |
+| [Before](benchmarks/m8-mature-day/) | 22.39 | 47.68 | 73 |
+| [One set of national inputs per pass and rights per migration month](benchmarks/m8-shared/) | 21.17 | 45.84 | 73 |
+| [Also group planet modifiers by target](benchmarks/m8-targets/) | 19.76 | 48.97 | 73 |
+
+Uncompressed command files and final checkpoints were byte-identical across all three.
+CPU time fell by about 12% in this trial. Several other batches shared the machine, so
+these wall times are unsuitable for estimating standalone throughput. The profile of
+this peaceful galaxy does not measure large wars.

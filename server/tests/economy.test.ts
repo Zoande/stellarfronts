@@ -641,3 +641,24 @@ test("terrain applies to all species while the cradle bonus stays with its found
   planet.ownerId = 999;
   assert.equal(getEffectiveSpeciesHabitability(planet, "native-id"), 88);
 });
+
+test("many modifiers preserve addition before multiplication and independent ordered summaries", () => {
+  const planet = createHabitedPlanet();
+  planet.modifiers = [];
+  planet.features = [];
+  const original = calculatePlanetEconomy(planet, DEFAULT_LIMITS);
+  const external: PlanetState["modifiers"] = [
+    { id: "mult", label: "Scale", source: "policy", operation: "multiply", target: "housing", value: 0.25 },
+    { id: "amenities", label: "Supply", source: "policy", operation: "add", target: "amenities", value: 12 },
+    { id: "housing", label: "Homes", source: "policy", operation: "add", target: "housing", value: 100 },
+    { id: "mult2", label: "Scale", source: "policy", operation: "multiply", target: "housing", value: 0.5 },
+    { id: "growth", label: "Growth", source: "policy", operation: "multiply", target: "populationGrowth", value: 0.6 },
+  ];
+  const improved = calculatePlanetEconomy(planet, DEFAULT_LIMITS, external);
+  assert.equal(improved.housing, Math.floor((original.housing + 100) * 1.25 * 1.5));
+  assert.deepEqual(improved.activeModifiers.filter(m => m.source === "policy"), external);
+  external[0].value = 0;
+  assert.equal(improved.activeModifiers.find(m => m.id === "mult")!.value, 0.25);
+  const another = calculatePlanetEconomy(planet, DEFAULT_LIMITS, external);
+  assert.equal(another.housing, Math.floor((original.housing + 100) * 1.5));
+});
