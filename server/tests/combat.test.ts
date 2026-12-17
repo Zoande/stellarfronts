@@ -270,6 +270,17 @@ test("baseline mobile hulls sit in the three-to-six minute sustained duel envelo
   }
 });
 
+test("plasma projectors can make progress on armor while leaving room for their later upgrade", () => {
+  for (const size of ["medium", "large"]) {
+    const early = getShipModuleDefinition("weapon_plasma_projector_" + size)!.weaponMount!;
+    const late = getShipModuleDefinition("weapon_fusion_plasma_" + size)!.weaponMount!;
+    assert.equal(getWeaponCooldownHours(early), 24);
+    assert.equal(getWeaponCooldownHours(late), 24);
+    assert.ok(early.armorDamageMultiplier! > early.shieldDamageMultiplier!);
+    assert.ok(computeWeaponSustainedOutput([late]) > computeWeaponSustainedOutput([early]));
+  }
+});
+
 test("specialized layer counters stay in the forty-to-sixty percent effectiveness band", () => {
   const rail = getShipModuleDefinition("weapon_railgun_medium")!.weaponMount!;
   const laser = getShipModuleDefinition("weapon_laser_cannon_medium")!.weaponMount!;

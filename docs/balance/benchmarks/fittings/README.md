@@ -43,3 +43,15 @@ The [initial 224 battles](m9-models.json.gz) use the chosen direct damage before
 | Guard | Missile specialization | 48 / 48 |
 
 The Guard costs more. A mixed screen helps against missiles, while a player investing in concentrated direct damage can counter it. No model is tailored using hidden information.
+
+## Plasma and its counters
+
+[Before](m9-protection.json.gz), filling all the defensive slots of both ships with composite armor gave fusion plasma just two wins out of 24 against phase lasers across destroyers, cruisers and battleships. At [24 game hours between shots](m9-containment.json.gz) it won 20 and drew two. Test seeds 1101–1108 then gave the following [fresh results](m9-containment-check.json.gz) with both orientations.
+
+| Defensive slots on both ships | Fusion wins vs phase lasers / 48 | Fusion wins vs Gauss / 48 |
+|---|---:|---:|
+| Composite armor | 40 | 47 |
+| Phase shields | 12 | 0 |
+| Reactive hull | 23 | 20 |
+
+The earlier plasma projectors were tested at [24/42](m9-earlier.json.gz), [28/49](m9-middle.json.gz) and [30/52](m9-refined.json.gz) damage per shot on medium and large mounts respectively. The middle option allows a measurable advantage against rail-equipped armor while leaving room for the more expensive fusion research. Against phase shields it performed worse than rail weapons. On [new seeds](m9-middle-check.json.gz), projectors beat rail weapons 48 times out of 48 on composite armor and five times out of 48 on phase shields. Fusion won 91 of 96 against the earlier projectors. All of these trials use matched single-hull encounters. A coordinated fleet can produce different results.

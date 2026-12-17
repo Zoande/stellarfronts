@@ -177,7 +177,7 @@ function createMount(
     : kind === "railgun"
       ? { attackClass: "kinetic", travelSpeed: 48, tracking: 0.05, shieldDamageMultiplier: 1.4, armorDamageMultiplier: 0.9, hullDamageMultiplier: 0.95 }
       : kind === "plasma"
-        ? { attackClass: "plasma", travelSpeed: 16, tracking: 0.05, shieldDamageMultiplier: 0.9, armorDamageMultiplier: 1.45, hullDamageMultiplier: 1.2 }
+        ? { attackClass: "plasma", cooldownHours: 24, travelSpeed: 16, tracking: 0.05, shieldDamageMultiplier: 0.9, armorDamageMultiplier: 1.45, hullDamageMultiplier: 1.2 }
         : kind === "missile"
           ? { attackClass: torpedo ? "torpedo" : "missile", travelSpeed: torpedo ? 6 : 9, tracking: 0.35, shieldDamageMultiplier: 1, armorDamageMultiplier: 1, hullDamageMultiplier: 1.1, interceptableBy: ["pointDefense"], projectileHp: torpedo ? 5 + ordnanceSize * 2 : 2 + ordnanceSize, projectileEvasion: (torpedo ? 0.62 : 0.78) - ordnanceSize * 0.04, guided: true }
           // Interception uses the full per-shot damage. Only direct hits on
@@ -971,7 +971,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
       id: "plasma-projector-medium",
       label: "M Plasma Projector",
       barrels: 1,
-      damage: 24,
+      damage: 28,
       shieldPenetration: 0.08,
       armorPenetration: 0.55,
       accuracy: 0.76,
@@ -992,7 +992,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
       id: "plasma-projector-large",
       label: "L Plasma Lance",
       barrels: 1,
-      damage: 42,
+      damage: 49,
       shieldPenetration: 0.08,
       armorPenetration: 0.62,
       accuracy: 0.72,
