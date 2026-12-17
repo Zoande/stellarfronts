@@ -72,3 +72,21 @@ From the migration instrumentation onward, each seat and sample includes cumulat
 ### Starting opportunities
 
 Run `npm run balance:openings -- --out docs/balance/openings/<name> --start 100 --maps 24 --stars 80 --countries 6`. This evaluates the initial state before any orders, outside controller observations. The compressed data includes monthly production net of costs, stocks, support, terrain, traits, neighbors and the best unsettled site in the home system or within two jumps (excluding rival-owned systems). A site needs 50 effective habitability for the nearby count. Access, competition, hazards and surveying can still prevent settlement. The morning risk counts seats that would exhaust any stock with unchanged flows in less than nine real hours, or 45 game months. Use campaign tests to measure actual depletion.
+
+## Replaying battles
+
+```sh
+npm run balance:battles -- --out .cache/balance/late --suite late --attacker Patrol --defender Guard --samples 8 --start 101 --wings
+```
+
+Choose opening, line, late or duels. Each completed matchup writes a compressed
+record containing the individual trials, entry directions, seeds, survivors,
+combat hours, station results and prices. Entry cycles repeat every four trials.
+The default aggregates observer updates. Use `--full` to include intermediate
+observer updates or `--wings` to split ships into fleets within the unled command
+limit. The engagements omit repairs, diplomacy and leader effects.
+
+After interruption, repeat the same command with `--resume`. The original settings
+and source archive stay in place. Resume checks the code fingerprint, Node version,
+settings and completed matchup order. A partially completed matchup is rerun
+from the first seed. A complete suite is left intact.

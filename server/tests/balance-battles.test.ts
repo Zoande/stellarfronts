@@ -1,11 +1,38 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+import { battleRecord, readBattleJournal, trialParameters } from "../balance/battle-journal";
 import { battleContext, battleTemplate, battleDesign, hullValue, runBattle, type BattleSetup } from "../balance/battles";
 import { simulateHeadlessCombat } from "../game/combat-simulator";
 import { buildContinuousCombatActors, effectiveActorDistance } from "../game/fleet-combat";
 
 const template = battleTemplate();
 const raid: BattleSetup = { attack: "corvette", ships: 4, station: "outpost", guard: "defensePlatform", guards: 0, entry: 38 };
+
+test("a battle journal resumes at the next composition only for identical settings, trials and source", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "sf-battles-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const meta = { source: "previous+source:abc", samples: 1, start: 0, runtime: process.version, suite: "duels" };
+  writeFileSync(join(dir, "settings.json"), JSON.stringify(meta));
+  const { entry, seed } = trialParameters(0);
+  const setup = { attack: "corvette", ships: 1, guard: "corvette", guards: 1, wings: false, station: undefined } as const;
+  const setups = [setup, { ...setup, ships: 2 }];
+  const result = battleRecord(setup, 100, 100, [{ entry, ...runBattle(template, { ...setup, entry }, seed) }]);
+  const save = () => writeFileSync(join(dir, "trials.json.gz"), gzipSync(JSON.stringify([result])));
+  assert.deepEqual(readBattleJournal(dir, meta, setups), []);
+  save();
+  const anotherCommit = { ...meta, source: "new+source:abc" };
+  assert.deepEqual(readBattleJournal(dir, anotherCommit, setups), JSON.parse(JSON.stringify([result])));
+  assert.throws(() => readBattleJournal(dir, { ...meta, start: 1 }, setups), /same source/);
+  assert.throws(() => readBattleJournal(dir, { ...meta, source: "new+source:def" }, setups), /same source/);
+  assert.throws(() => readBattleJournal(dir, meta, [...setups].reverse()), /inconsistent/);
+  result.rows[0].seed++;
+  save();
+  assert.throws(() => readBattleJournal(dir, meta, setups), /inconsistent/);
+});
 
 test("the trial seed changes combat even with checkpoint RNG, preserving IDs and other streams", () => {
   const ctx = battleContext(template, raid);

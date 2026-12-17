@@ -364,3 +364,24 @@ contained 105 hours of combined shortage. Three were minerals and three goods.
 Four of six had positive net output at the first sample after the last visit.
 Hours use the simulation's integrated counters and are approximate at sweep cadence.
 Visits can include the decision on the end boundary.
+
+## Resumable engagement tests
+
+A duel suite with one sample starting at seed index zero and command-sized wings
+completed 27 matchups. A second copy was cut after matchup four, then resumed with
+the same settings. The [uninterrupted](battles/m9-reload-duels/) and
+[resumed](battles/m9-reload-duels-interrupted/) compressed trials were byte-identical.
+An [older interrupted battle suite](battles/m9-patrol-prefix/) has 248 fights. It
+predates the resume option. Its records are a reproducibility check and should
+be excluded from independent sample counts.
+
+## Long research test on a new map
+
+[Seed 197](runs/m8-postgraduate/seed-197/) ran four regular peaceful countries in
+48 systems under sweep, with the revised starting costs and laboratory returns.
+At days 1, 3, 7, 14, 21, 30 and 45 the median share of the 41 nonstarting advances
+was 5%, 18%, 35%, 55%, 71%, 89% and 100%. All four built a battleship by day 22.4
+and finished research between days 34.4 and 37.6. The 60-day run recorded neither
+famine nor shortage. Its 48 colonies included 37 above support at the end.
+An estimated 51.6 billion of the 147.4 billion internal moves originated above
+capacity. Multiple moves by the same population count separately.

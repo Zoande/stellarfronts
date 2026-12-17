@@ -1,8 +1,9 @@
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 import { gzipSync } from "node:zlib";
 import { parseArgs } from "node:util";
 import { atomicWrite, json } from "./balance/experiment";
+import { battleRecord, readBattleJournal, trialParameters } from "./balance/battle-journal";
 import { battleTemplate, hullValue, runBattle, stationValue, mobileHulls,
   type BattleSetup, type BattleModel, type TrialHull, type MobileHull } from "./balance/battles";
 import { sourceArchive } from "./game/active-lab";
@@ -12,10 +13,10 @@ const { values } = parseArgs({ options: {
   out: { type: "string" }, suite: { type: "string", default: "opening" },
   samples: { type: "string", default: "8" }, start: { type: "string", default: "1" },
   attacker: { type: "string", default: "stock" }, defender: { type: "string", default: "stock" },
-  wings: { type: "boolean" }, full: { type: "boolean" }, help: { type: "boolean" },
+  wings: { type: "boolean" }, full: { type: "boolean" }, resume: { type: "boolean" }, help: { type: "boolean" },
 } });
 if (values.help) {
-  console.log("balance:battles --out new-directory [--suite opening|line|late|duels] [--samples 8] [--start 1] [--attacker stock|Patrol|Guard] [--defender stock|Patrol|Guard] [--wings] [--full]");
+  console.log("balance:battles --out directory [--suite opening|line|late|duels] [--samples 8] [--start 1] [--attacker stock|Patrol|Guard] [--defender stock|Patrol|Guard] [--wings] [--full] [--resume]");
   process.exit(0);
 }
 function model(value: string): BattleModel {
@@ -61,28 +62,28 @@ if (suite === "opening") {
   }
 } else throw new Error("Unknown battle suite");
 
+if (values.resume && !existsSync(out + "/settings.json")) throw new Error("No battle suite to resume.");
 mkdirSync(dirname(out), { recursive: true });
-mkdirSync(out, { recursive: false });
-const source = sourceArchive(out);
-const template = battleTemplate(attacker, defender);
+if (!values.resume) mkdirSync(out, { recursive: false });
+const sourceDir = values.resume ? out + "/resume-source" : out;
+if (values.resume) mkdirSync(sourceDir, { recursive: true });
+const source = sourceArchive(sourceDir);
+if (source === "unavailable") throw new Error("Cannot identify source. Run from the repository root.");
 const catalogue = (fit: BattleModel) => Object.fromEntries([...mobileHulls, "defensePlatform" as const].map(h => [h, hullValue(h, fit)]));
 const meta = { source, runtime: process.version, suite, start, samples, wings: !!values.wings, laboratory: !values.full,
   attacker, defender, hulls: catalogue(attacker), defendingHulls: catalogue(defender),
   stations: Object.fromEntries(STARBASE_LEVEL_ORDER.map((level) => [level, stationValue(level)])) };
-atomicWrite(out + "/settings.json", json(meta));
-const results = [];
-for (const setup of setups) {
+if (!values.resume) atomicWrite(out + "/settings.json", json(meta));
+const results = values.resume ? readBattleJournal(out, meta, setups) : [];
+const template = battleTemplate(attacker, defender);
+for (const setup of setups.slice(results.length)) {
   const rows = Array.from({ length: samples }, (_, i) => {
-    // Interleave entry sides and distances. Every composition faces exactly
-    // the same list. Spread neighbouring trial numbers over the combat PRNG.
-    const entry = [38, -38, 62, -62][(start + i - 1 + 4) % 4];
-    const seed = Math.imul(start + i, 0x9e3779b9) >>> 0;
+    const { entry, seed } = trialParameters(start + i);
     return { entry, ...runBattle(template, { ...setup, entry }, seed, !values.full) };
   });
   const offense = setup.ships * hullValue(setup.attack, attacker).value;
   const defense = setup.guards * hullValue(setup.guard, defender).value + (setup.station ? stationValue(setup.station) : 0);
-  results.push({ ...setup, offense, defense, wins: rows.filter((r) => r.winner === 0).length,
-    defends: rows.filter((r) => r.winner === 1).length, draws: rows.filter((r) => r.winner === null).length, rows });
+  results.push(battleRecord(setup, offense, defense, rows));
   atomicWrite(out + "/trials.json.gz", gzipSync(JSON.stringify(results)));
 }
 console.log(`${results.length * samples} battles, ${results.reduce((n, r) => n + r.draws, 0)} unresolved or mutual losses`);
