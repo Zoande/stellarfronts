@@ -312,3 +312,28 @@ Uncompressed command files and final checkpoints were byte-identical across all 
 CPU time fell by about 12% in this trial. Several other batches shared the machine, so
 these wall times are unsuitable for estimating standalone throughput. The profile of
 this peaceful galaxy does not measure large wars.
+
+## Route retries during a seven-day war replay
+
+Replay [the day-14 save](benchmarks/m5-cutoff-input/) of regular seed 41 from
+m9-reserves-60 for 25,200 game days. The [comparison](benchmarks/m5-cutoff-input/comparison.json)
+uses the same initial hash and decision schedule. Regenerate it with
+`node docs/balance/benchmarks/m5-cutoff-input/compare.mjs m5-isolated m5-detours`.
+
+| Policy | Accepted | Rejected moves | Rejected attacks | Rejected colonizations | Seat 3 accepted colonizations |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| [Prior](benchmarks/m5-isolated/) | 597 | 78 | 34 | 2 | 2 |
+| [Remember inaccessible destinations](benchmarks/m5-detours/) | 627 | 7 | 16 | 0 | 5 |
+
+Rejections fell 80% in this scenario. Seat 3 finished with 13 colonies across 10
+systems, compared with 12 across 14. All four empires retained colonies in each run.
+The policies create different wars, so this example supports less wasted effort and
+does not establish an advantage in territory.
+
+## Sensor layout trial during war
+
+A 1,200-game-day slice from [seed 11 on day 11](benchmarks/m9-invasion-input/)
+gave identical final saves and 125 identical commands with [global topology
+invalidation](benchmarks/m9-contact-map/) and [observer-specific invalidation](benchmarks/m9-contact-region/).
+CPU time went from 53.72 to 55.44 seconds. Kept the first implementation and the
+regression test for changed remote lanes. The alternative is archived as a patch.

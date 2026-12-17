@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { intelEntityKey } from "../../src/data/Intelligence";
 import { createHeadlessGame, stateDigest } from "../game/headless-game";
 import type { GameState } from "../game/types";
 import { refreshIntelligence, firstObservedStatus, getIntelEntityView, getGalaxyIntelligenceView, grantOneShotIntelReport, revokeIntelReport, useLaboratoryIntelRoots } from "../game/intelligence";
@@ -71,4 +72,40 @@ for (const mode of ["full", "roots"]) test(`incremental sensors match fresh disc
       }
     }
   }
+});
+
+test("remote jumps neither reveal hidden contacts nor miss entries, departures or a fleet's own coverage", () => {
+  const fast = createHeadlessGame({ worldSeed: 139, initialWorld: { starCount: 48, factionCount: 4 } }).exportCheckpoint().state;
+  const full = structuredClone(fast);
+  for (const state of [fast, full]) useLaboratoryIntelRoots(state);
+  const remote = fast.stars.filter(star => !fast.intelligenceByFaction["0"].entities[intelEntityKey("system", star.id)]).slice(0, 2);
+  assert.equal(remote.length, 2);
+  const target = fast.fleets.find(f => f.ownerId === 1 && !f.stationaryStarbaseId)!;
+  const home = fast.fleets.find(f => f.ownerId === 0)!;
+  const visit = (star: number, transit: boolean) => {
+    for (const state of [fast, full]) {
+      const fleet = state.fleets.find(f => f.id === target.id)!;
+      fleet.hyperlanePosition = transit ? { fromStarId: fleet.currentStarId, toStarId: star, progress: 0.3 } : null;
+      if (!transit) fleet.currentStarId = star;
+      fleet.systemPosition = { ...home.systemPosition };
+      state.clock.year += 0.01;
+      state.ships.find(s => s.fleetId === target.id)!.hull -= 0.5;
+      refreshIntelligence(state, false, { disableIncremental: state === full });
+    }
+    assert.equal(stateDigest(fast), stateDigest(full));
+    for (const { id } of fast.factions) {
+      assert.deepEqual(getIntelEntityView(fast, id, "fleet", target.id), getIntelEntityView(full, id, "fleet", target.id));
+    }
+  };
+  visit(remote[0].id, false);
+  visit(remote[1].id, true);
+  visit(remote[1].id, false);
+  const known = () => firstObservedStatus(fast, 0, "fleet", target.id, ["existence"]);
+  assert.notEqual(known(), "current");
+  visit(home.currentStarId, true);
+  visit(home.currentStarId, false);
+  assert.equal(known(), "current");
+  visit(remote[0].id, true);
+  visit(remote[0].id, false);
+  assert.notEqual(known(), "current");
 });

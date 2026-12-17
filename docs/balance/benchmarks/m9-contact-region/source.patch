@@ -1,0 +1,83 @@
+diff --git a/server/game/intelligence.ts b/server/game/intelligence.ts
+index 7a0a228..bdd6262 100644
+--- a/server/game/intelligence.ts
++++ b/server/game/intelligence.ts
+@@ -674,13 +674,25 @@ function visitVisualContacts(state: GameState, factionId: number, truth: Map<str
+ // The compact lab resolves only grant roots. A long engagement can change
+ // values every hour without changing which observers see which fields.
+ // Compare detached inputs, including their order, never hashes or live rows.
++interface LabLayout {
++  shared: readonly unknown[];
++  sources: Map<number, SensorSource[]>;
++  mobileAt: Map<number, string[]>;
++}
+ interface LabPermissions {
+-  layout: readonly unknown[];
++  layout: LabLayout;
+   contacts: string[];
+   partners: number[];
+ }
+-function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): readonly unknown[] {
+-  const values: unknown[] = [state.stars.length, state.hyperlanes.length, index.sensorSources, truth.size];
++function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): LabLayout {
++  const values: unknown[] = [state.stars.length, state.hyperlanes.length, truth.size];
++  const sources = new Map<number, SensorSource[]>();
++  const mobileAt = new Map<number, string[]>();
++  for (const source of index.sensorSources) {
++    const group = sources.get(source.factionId);
++    if (group) group.push(source);
++    else sources.set(source.factionId, [source]);
++  }
+   for (const star of state.stars) {
+     const lanes = state.adjacency[star.id] ?? [];
+     values.push(star.id, star.nebulaId, lanes.length, ...lanes);
+@@ -688,15 +700,34 @@ function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: Ret
+   for (const [a, b] of state.hyperlanes) values.push(a, b);
+   for (const [key, entity] of truth) {
+     const roots = entity.rootIds ??= Object.keys(entity.fields);
+-    values.push(key, entity.starId, entity.fields.ownerId?.value, entity.fields.shipKind?.value,
++    const mobile = entity.kind === "fleet" || entity.kind === "ship";
++    if (mobile && entity.starId !== null) {
++      const group = mobileAt.get(entity.starId);
++      if (group) group.push(key);
++      else mobileAt.set(entity.starId, [key]);
++    }
++    values.push(key, mobile ? null : entity.starId, entity.fields.ownerId?.value, entity.fields.shipKind?.value,
+       entity.kind === "fleet" && index.militaryFleets.has(entity.id), roots.length);
+     for (const id of roots) values.push(id, entity.fields[id].bundle);
+   }
+   const last = evaluationCache.get(state)?.values().next().value?.permissions?.layout;
+-  return last && sameObservedValue(last, values) ? last : values;
++  return { shared: last && sameObservedValue(last.shared, values) ? last.shared : values, sources, mobileAt };
++}
++
++/** A jump outside an observer's coverage cannot affect that observer's
++ * remote field permissions. Always recheck their own sensors, the occupants
++ * at both ends of visible jumps, direct visual contacts and treaties. */
++function sameLabCoverage(prior: FactionEvaluation, next: LabLayout): boolean {
++  const last = prior.permissions?.layout;
++  if (!last || last.shared !== next.shared
++    || !sameObservedValue(last.sources.get(prior.factionId), next.sources.get(prior.factionId))) return false;
++  for (const starId of prior.coveredStars) {
++    if (!sameObservedValue(last.mobileAt.get(starId), next.mobileAt.get(starId))) return false;
++  }
++  return true;
+ }
+ 
+-function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean, layout?: readonly unknown[]): FactionEvaluation {
++function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean, layout?: LabLayout): FactionEvaluation {
+   const partners = getActiveTreatyPartnersForArticle(state.diplomacy, factionId, TRADE_PRIVILEGE_ARTICLE_ID);
+   const inputs: LabPermissions | undefined = layout && { layout, contacts: [], partners };
+   if (inputs) {
+@@ -705,9 +736,9 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     visitVisualContacts(state, factionId, truth, index, (entity, sourceId) =>
+       inputs.contacts.push(intelEntityKey(entity.kind, entity.id), sourceId));
+     const prior = evaluationCache.get(state)?.get(factionId);
+-    if (prior?.permissions?.layout === inputs.layout && sameObservedValue(prior.permissions.contacts, inputs.contacts)
++    if (prior?.permissions && sameLabCoverage(prior, inputs.layout) && sameObservedValue(prior.permissions.contacts, inputs.contacts)
+       && sameObservedValue(prior.permissions.partners, partners)) {
+-      return { ...prior, truth, reused: new Set(prior.fieldSources.keys()) };
++      return { ...prior, permissions: inputs, truth, reused: new Set(prior.fieldSources.keys()) };
+     }
+   }
+   const evaluation: FactionEvaluation = {

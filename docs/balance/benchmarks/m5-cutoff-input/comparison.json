@@ -1,0 +1,249 @@
+[
+  {
+    "label": "m5-isolated",
+    "start": 50400,
+    "duration": 25200,
+    "initial": "33c470854a86a75e0b16a83165e8a1239ef22637b68c5863002d6c35dfd66b30",
+    "seats": [
+      {
+        "id": 0,
+        "accepted": {
+          "assignLeader": 11,
+          "attackSystem": 12,
+          "buildDistrict": 17,
+          "buildPlanetBuilding": 10,
+          "buildStarbaseShip": 32,
+          "colonizePlanet": 3,
+          "declareWar": 1,
+          "marketTrade": 1,
+          "mergeFleets": 26,
+          "moveFleet": 21,
+          "orbitPlanet": 1,
+          "proposePeace": 14,
+          "queueArmyRecruitment": 12,
+          "repairFleet": 2,
+          "respondDiplomacyProposal": 6,
+          "saveShipDesign": 5,
+          "setActiveTechnology": 3,
+          "upgradePlanetBuilding": 1
+        },
+        "refused": {},
+        "systems": 4,
+        "colonies": 6,
+        "warships": 7
+      },
+      {
+        "id": 1,
+        "accepted": {
+          "assignLeader": 14,
+          "attackSystem": 5,
+          "beginPlanetInvasion": 4,
+          "buildDistrict": 17,
+          "buildPlanetBuilding": 11,
+          "buildStarbaseBuilding": 4,
+          "buildStarbaseShip": 18,
+          "embarkPlanetArmies": 4,
+          "issueFleetTacticalOrder": 1,
+          "marketTrade": 4,
+          "mergeFleets": 15,
+          "moveFleet": 20,
+          "orbitPlanet": 8,
+          "queueArmyRecruitment": 1,
+          "repairFleet": 3,
+          "respondDiplomacyProposal": 10,
+          "saveShipDesign": 4,
+          "setActiveTechnology": 3,
+          "upgradeStarbase": 1
+        },
+        "refused": {
+          "attackSystem": 6,
+          "moveFleet": 2
+        },
+        "systems": 12,
+        "colonies": 12,
+        "warships": 20
+      },
+      {
+        "id": 2,
+        "accepted": {
+          "assignLeader": 14,
+          "buildDistrict": 16,
+          "buildPlanetBuilding": 11,
+          "buildStarbaseBuilding": 1,
+          "buildStarbaseShip": 33,
+          "colonizePlanet": 4,
+          "marketTrade": 10,
+          "mergeFleets": 24,
+          "moveFleet": 18,
+          "saveShipDesign": 5,
+          "setActiveTechnology": 4,
+          "upgradeStarbase": 1
+        },
+        "refused": {},
+        "systems": 15,
+        "colonies": 16,
+        "warships": 50
+      },
+      {
+        "id": 3,
+        "accepted": {
+          "assignLeader": 11,
+          "attackSystem": 6,
+          "beginPlanetInvasion": 3,
+          "buildDistrict": 16,
+          "buildPlanetBuilding": 11,
+          "buildStarbaseBuilding": 4,
+          "buildStarbaseShip": 23,
+          "colonizePlanet": 2,
+          "declareWar": 1,
+          "embarkPlanetArmies": 3,
+          "mergeFleets": 14,
+          "moveFleet": 8,
+          "orbitPlanet": 4,
+          "proposePeace": 6,
+          "queueArmyRecruitment": 4,
+          "respondDiplomacyProposal": 4,
+          "saveShipDesign": 4,
+          "setActiveTechnology": 4,
+          "upgradeStarbase": 3
+        },
+        "refused": {
+          "attackSystem": 28,
+          "colonizePlanet": 2,
+          "moveFleet": 76
+        },
+        "systems": 14,
+        "colonies": 12,
+        "warships": 12
+      }
+    ],
+    "accepted": 597,
+    "refused": 114
+  },
+  {
+    "label": "m5-detours",
+    "start": 50400,
+    "duration": 25200,
+    "initial": "33c470854a86a75e0b16a83165e8a1239ef22637b68c5863002d6c35dfd66b30",
+    "seats": [
+      {
+        "id": 0,
+        "accepted": {
+          "assignLeader": 11,
+          "attackSystem": 10,
+          "buildDistrict": 16,
+          "buildPlanetBuilding": 11,
+          "buildStarbaseBuilding": 2,
+          "buildStarbaseShip": 33,
+          "colonizePlanet": 3,
+          "declareWar": 1,
+          "marketTrade": 1,
+          "mergeFleets": 29,
+          "moveFleet": 35,
+          "orbitPlanet": 4,
+          "proposePeace": 16,
+          "queueArmyRecruitment": 12,
+          "repairFleet": 5,
+          "respondDiplomacyProposal": 3,
+          "saveShipDesign": 5,
+          "setActiveTechnology": 3,
+          "upgradePlanetBuilding": 1,
+          "upgradeStarbase": 1
+        },
+        "refused": {},
+        "systems": 12,
+        "colonies": 9,
+        "warships": 7
+      },
+      {
+        "id": 1,
+        "accepted": {
+          "assignLeader": 15,
+          "attackSystem": 4,
+          "beginPlanetInvasion": 2,
+          "buildDistrict": 14,
+          "buildPlanetBuilding": 14,
+          "buildStarbaseBuilding": 3,
+          "buildStarbaseShip": 18,
+          "declareWar": 1,
+          "embarkPlanetArmies": 2,
+          "issueFleetTacticalOrder": 1,
+          "marketTrade": 3,
+          "mergeFleets": 12,
+          "moveFleet": 8,
+          "orbitPlanet": 3,
+          "queueArmyRecruitment": 2,
+          "repairFleet": 3,
+          "respondDiplomacyProposal": 5,
+          "retreatFleetTo": 1,
+          "saveShipDesign": 4,
+          "setActiveTechnology": 3,
+          "upgradeStarbase": 1
+        },
+        "refused": {},
+        "systems": 8,
+        "colonies": 10,
+        "warships": 25
+      },
+      {
+        "id": 2,
+        "accepted": {
+          "assignLeader": 14,
+          "attackSystem": 2,
+          "buildDistrict": 20,
+          "buildPlanetBuilding": 7,
+          "buildStarbaseBuilding": 1,
+          "buildStarbaseShip": 30,
+          "colonizePlanet": 5,
+          "marketTrade": 8,
+          "mergeFleets": 23,
+          "moveFleet": 19,
+          "queueArmyRecruitment": 2,
+          "repairFleet": 2,
+          "respondDiplomacyProposal": 1,
+          "saveShipDesign": 5,
+          "setActiveTechnology": 4,
+          "upgradeStarbase": 2
+        },
+        "refused": {},
+        "systems": 15,
+        "colonies": 16,
+        "warships": 42
+      },
+      {
+        "id": 3,
+        "accepted": {
+          "assignLeader": 15,
+          "attackSystem": 10,
+          "beginPlanetInvasion": 1,
+          "buildDistrict": 17,
+          "buildPlanetBuilding": 10,
+          "buildStarbaseBuilding": 5,
+          "buildStarbaseShip": 34,
+          "colonizePlanet": 5,
+          "declareWar": 1,
+          "embarkPlanetArmies": 1,
+          "mergeFleets": 18,
+          "moveFleet": 8,
+          "orbitPlanet": 1,
+          "proposePeace": 4,
+          "queueArmyRecruitment": 6,
+          "repairFleet": 1,
+          "respondDiplomacyProposal": 11,
+          "saveShipDesign": 5,
+          "setActiveTechnology": 5,
+          "upgradeStarbase": 3
+        },
+        "refused": {
+          "attackSystem": 16,
+          "moveFleet": 7
+        },
+        "systems": 10,
+        "colonies": 13,
+        "warships": 7
+      }
+    ],
+    "accepted": 627,
+    "refused": 23
+  }
+]
