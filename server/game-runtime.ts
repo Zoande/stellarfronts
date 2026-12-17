@@ -225,7 +225,7 @@ import { processLeaderDays } from "./game/leader-lifecycle";
 import { isShipDesignUnlockedForFaction, getShipDesignMissingTechnologyName } from "./game/research";
 import { getFactionPlanetColonizationEligibility } from "./game/colonization";
 import { isStationaryFleet } from "../src/game/FleetMovement";
-import { onlyInterpolatingFleets, canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, rescaleFleetMovementPlan } from "./game/fleet-combat";
+import { onlyInterpolatingFleets, canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, clearTravelBoost, rescaleFleetMovementPlan } from "./game/fleet-combat";
 import { runSimulationPipeline } from "./game/simulation-pipeline";
 import { ACTIVE_AFK_MS, ACTIVE_UNCLAIMED_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
 import { PASSIVE_AFK_MS, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./game/passive";
@@ -616,9 +616,8 @@ function handleSetFleetDarkMatterBoost(
 
   if (!enabled) {
     if (!fleet.darkMatterBoostActive) return reject(session.reply, "Dark Matter boost is not active.");
-    rescaleFleetMovementPlan(ctx, fleet, DARK_MATTER_FLEET_SPEED_MULTIPLIER);
-    fleet.darkMatterBoostActive = false;
-    fleet.darkMatterBoostPaidUntilYear = null;
+    rescaleFleetMovementPlan(ctx, fleet, fleet.darkMatterBoostMultiplier ?? DARK_MATTER_FLEET_SPEED_MULTIPLIER);
+    clearTravelBoost(fleet);
     ctx.hasDirtyState = true;
     accept(session.reply, "Dark Matter fleet boost disabled.");
     broadcastUpdates(["clock", "fleets"]);
@@ -638,11 +637,12 @@ function handleSetFleetDarkMatterBoost(
   if (balance === null) return reject(session.reply, "Not enough Dark Matter.");
 
   fleet.darkMatterBoostActive = true;
+  fleet.darkMatterBoostMultiplier = DARK_MATTER_FLEET_SPEED_MULTIPLIER;
   fleet.darkMatterBoostPaidUntilYear = ctx.state.clock.year + gameDaysToYears(1);
   rescaleFleetMovementPlan(ctx, fleet, 1 / DARK_MATTER_FLEET_SPEED_MULTIPLIER);
   ctx.hasDirtyState = true;
   broadcastAccountDarkMatter((session.actor as Extract<GameActor, { kind: "human" }>).accountId, balance);
-  accept(session.reply, "Dark Matter boost active: fleet movement is 10x faster.");
+  accept(session.reply, `Dark Matter boost active at ${DARK_MATTER_FLEET_SPEED_MULTIPLIER}× travel speed.`);
   broadcastUpdates(["clock", "fleets"]);
 }
 
@@ -2512,6 +2512,7 @@ function fleetUpdateSignature(): string {
     retreatState: fleet.retreatState,
     movementPlan: fleet.movementPlan,
     darkMatterBoostActive: fleet.darkMatterBoostActive,
+    darkMatterBoostMultiplier: fleet.darkMatterBoostMultiplier,
     darkMatterBoostPaidUntilYear: fleet.darkMatterBoostPaidUntilYear,
     orbitTargetPlanetId: fleet.orbitTargetPlanetId,
     orbitOffset: fleet.orbitOffset,
@@ -2537,8 +2538,10 @@ function processFleetDarkMatterBoostBilling(targetYear: number): boolean {
     const plan = fleet.movementPlan;
     const paidUntil = fleet.darkMatterBoostPaidUntilYear;
     if (!plan || paidUntil === null || ctx.state.clock.year >= plan.endsAtYear) {
-      fleet.darkMatterBoostActive = false;
-      fleet.darkMatterBoostPaidUntilYear = null;
+      if (plan && paidUntil === null) {
+        rescaleFleetMovementPlan(ctx, fleet, fleet.darkMatterBoostMultiplier ?? DARK_MATTER_FLEET_SPEED_MULTIPLIER);
+      }
+      clearTravelBoost(fleet);
       changed = true;
       continue;
     }
@@ -2552,18 +2555,21 @@ function processFleetDarkMatterBoostBilling(targetYear: number): boolean {
       available,
     );
     if (billing.chargesDue === 0) continue;
+    let exhaustedAt = billing.exhaustedAtYear;
     if (accountId !== null && billing.darkMatterCost > 0) {
       const balance = authStore.spendPlayerDarkMatter(
         accountId,
         billing.darkMatterCost,
       );
-      if (balance !== null) broadcastAccountDarkMatter(accountId, balance);
+      // Another game can debit this account between the balance read and
+      // the conditional spend. Never grant travel time for a failed charge.
+      if (balance === null) exhaustedAt = paidUntil;
+      else broadcastAccountDarkMatter(accountId, balance);
     }
 
-    if (billing.exhaustedAtYear !== null) {
-      rescaleFleetMovementPlan(ctx, fleet, DARK_MATTER_FLEET_SPEED_MULTIPLIER, billing.exhaustedAtYear);
-      fleet.darkMatterBoostActive = false;
-      fleet.darkMatterBoostPaidUntilYear = null;
+    if (exhaustedAt !== null) {
+      rescaleFleetMovementPlan(ctx, fleet, fleet.darkMatterBoostMultiplier ?? DARK_MATTER_FLEET_SPEED_MULTIPLIER, exhaustedAt);
+      clearTravelBoost(fleet);
     } else {
       fleet.darkMatterBoostPaidUntilYear = billing.nextPaidUntilYear;
     }

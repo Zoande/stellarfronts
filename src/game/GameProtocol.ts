@@ -580,6 +580,8 @@ export interface ServerFleet {
   hyperlanePosition: ShipHyperlanePosition | null;
   movementPlan: FleetMovementPlan | null;
   darkMatterBoostActive?: boolean;
+  /** Travel multiplier on the active route, or offered for a new boost. */
+  darkMatterBoostMultiplier?: number;
   darkMatterBoostPaidUntilYear?: number | null;
   orbitTargetPlanetId: string | null;
   orbitOffset: ShipSystemPosition | null;

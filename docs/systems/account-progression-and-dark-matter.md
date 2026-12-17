@@ -36,16 +36,20 @@ stockpile and is not reset when starting another game.
 
 ## Fleet travel boost
 
-A moving owned fleet can enable a 10× travel-speed boost with
+A moving owned fleet can enable a 3× travel-speed boost with
 `setFleetDarkMatterBoost`. Activation prepays 1 Dark Matter. Each additional in-game **moving day**
 crossed before arrival costs 1 more; partial final days do not create an additional boundary charge.
 If the balance cannot cover the next boundary, the server restores normal travel speed at that exact
 game time. Arrival and stop orders clear the boost automatically, while manual deactivation does not
-refund the prepaid day.
+refund the prepaid day. The confirmation estimates the full route cost using the advertised
+multiplier and current remaining duration. A different route or earlier stop changes the actual bill.
 
-`darkMatterBoostActive` and `darkMatterBoostPaidUntilYear` live on the fleet because the simulation
-must persist active timing across saves. They are normalized to disabled/null for legacy fleet
-records. Route activation/deactivation uses `rescaleFleetMovementPlan`, which preserves the
+The fleet persists `darkMatterBoostActive`, `darkMatterBoostPaidUntilYear` and its multiplier.
+An already boosted route saved before `darkMatterBoostMultiplier` keeps its original 10× until
+arrival, cancellation, exhaustion or rerouting. New routes use 3×. A missing payment time
+returns a moving fleet to normal speed. The client also understands the original server's
+10× rate if it receives an untagged fleet. Route activation/deactivation uses
+`rescaleFleetMovementPlan`, which preserves the
 authoritative current position and retimes only untravelled segments.
 
 The selected-fleet panel shows destination, progress, arrival date, days remaining, and a purple

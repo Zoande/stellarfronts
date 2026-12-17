@@ -1,3 +1,4 @@
+import { fleetBoostPrompt } from "../game/DarkMatter";
 import { isStationaryFleet } from "../game/FleetMovement";
 import { STARBASE_MODEL_DEFINITIONS } from "../data/Starbase";
 import { applyPlanetStatesToStars, type PlanetConfig, type StarData } from "../data/StarMap";
@@ -412,13 +413,8 @@ export class SystemScene {
         return;
       }
       const enabled = fleet.darkMatterBoostActive !== true;
-      const confirmed = enabled
-        ? window.confirm(
-          "Activate Dark Matter fleet boost?\n\nEffect: 10x movement speed\nCost: 1 Dark Matter now, then 1 per in-game moving day\nThe boost stops automatically on arrival or when your balance is empty.",
-        )
-        : window.confirm(
-          "Disable the Dark Matter fleet boost?\n\nThe fleet will return to normal movement speed. Prepaid Dark Matter is not refunded.",
-        );
+      const confirmed = window.confirm(fleetBoostPrompt(enabled, fleet.darkMatterBoostMultiplier,
+        fleet.movementPlan.endsAtYear - this.clockYear));
       if (confirmed) {
         this.options.onFleetCommand?.({
           type: "setFleetDarkMatterBoost",
@@ -985,6 +981,7 @@ export class SystemScene {
       startedYear: fleet.movementPlan.startedAtYear,
       arrivalYear: fleet.movementPlan.endsAtYear,
       darkMatterBoostActive: fleet.darkMatterBoostActive === true,
+      darkMatterBoostMultiplier: fleet.darkMatterBoostMultiplier,
     };
   }
 

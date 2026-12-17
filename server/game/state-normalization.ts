@@ -7,6 +7,7 @@
 // consistent. createInitialState / loadState stay in index.ts and call these.
 // =============================================================================
 
+import { DARK_MATTER_FLEET_SPEED_MULTIPLIER, LEGACY_FLEET_BOOST_MULTIPLIER } from "../../src/game/DarkMatter";
 import {
   createEmptyResourceCounts,
   addResourceCounts,
@@ -308,6 +309,9 @@ export function normalizeFleet(
     hyperlanePosition: fleet.hyperlanePosition ?? null,
     movementPlan: fleet.movementPlan ?? null,
     darkMatterBoostActive: fleet.darkMatterBoostActive === true,
+    darkMatterBoostMultiplier: fleet.darkMatterBoostActive === true &&
+      (fleet.darkMatterBoostMultiplier === undefined || fleet.darkMatterBoostMultiplier === LEGACY_FLEET_BOOST_MULTIPLIER)
+      ? LEGACY_FLEET_BOOST_MULTIPLIER : DARK_MATTER_FLEET_SPEED_MULTIPLIER,
     darkMatterBoostPaidUntilYear: Number.isFinite(fleet.darkMatterBoostPaidUntilYear)
       ? fleet.darkMatterBoostPaidUntilYear!
       : null,

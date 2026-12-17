@@ -50,7 +50,7 @@ Domain terms used across the codebase and these docs.
 - **Range band** — discrete distance bucket used to resolve weapon effectiveness in combat.
 - **Doctrine / stance / retreat policy** — tactical behavior settings governing how a fleet engages
   and when it retreats ([`src/game/CombatTypes.ts`](../../src/game/CombatTypes.ts)).
-- **Dark Matter** — an account-scoped progression reward spent on 10× fleet travel boosts and
+- **Dark Matter** — an account-scoped progression reward spent on 3× fleet travel boosts and
   immediate planetary construction completion. It carries across games.
 
 ### Protocol & state

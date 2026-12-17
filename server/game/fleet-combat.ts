@@ -339,10 +339,13 @@ export function getFleetAuthoritativeSystemPosition(
   return getFleetSystemPosition(ctx.state, fleet, year);
 }
 
-/**
- * Re-times only the untravelled portion of a fleet's active route. A scale of
- * 0.1 activates the 10x boost; 10 restores normal speed without teleporting.
- */
+export function clearTravelBoost(fleet: GameFleet): void {
+  fleet.darkMatterBoostActive = false;
+  fleet.darkMatterBoostPaidUntilYear = null;
+  fleet.darkMatterBoostMultiplier = DARK_MATTER_FLEET_SPEED_MULTIPLIER;
+}
+
+/** Retime the untravelled portion only. Use 1/rate to start and the saved rate to stop. */
 export function rescaleFleetMovementPlan(
   ctx: RuntimeContext,
   fleet: GameFleet,
@@ -702,6 +705,7 @@ export function startPositionOrder(
   fleet.orderType = orderType;
   fleet.route = route;
   fleet.routeIndex = 0;
+  fleet.darkMatterBoostMultiplier = DARK_MATTER_FLEET_SPEED_MULTIPLIER;
   fleet.movementPlan = createFleetMovementPlan(ctx, fleet, route, orderType, targetPosition, orbitTarget, orbitTarget?.planetId ?? null);
   fleet.hyperlanePosition = null;
   applyFleetOrbitTarget(fleet, null);
@@ -721,8 +725,7 @@ export function startPositionOrder(
       ctx.setFleetPhase(fleet, "idle");
     }
     fleet.movementPlan = null;
-    fleet.darkMatterBoostActive = false;
-    fleet.darkMatterBoostPaidUntilYear = null;
+    clearTravelBoost(fleet);
     return;
   }
 
@@ -1050,8 +1053,7 @@ function leaveTransitForTactics(ctx: RuntimeContext, fleet: GameFleet): void {
   clearFleetOrbit(fleet);
   fleet.movementPlan = null;
   fleet.hyperlanePosition = null;
-  fleet.darkMatterBoostActive = false;
-  fleet.darkMatterBoostPaidUntilYear = null;
+  clearTravelBoost(fleet);
   fleet.route = [fleet.currentStarId];
   fleet.routeIndex = 0;
   fleet.targetStarId = null;
@@ -1121,8 +1123,7 @@ export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: nu
     fleet.hyperlanePosition = null;
     fleet.systemPosition = plan.segments[plan.segments.length - 1]?.to ?? systemCenterPosition();
     fleet.movementPlan = null;
-    fleet.darkMatterBoostActive = false;
-    fleet.darkMatterBoostPaidUntilYear = null;
+    clearTravelBoost(fleet);
 
     if (fleet.orderType === "merge") {
       if (!completeMergeSourceFleet(ctx, fleet)) {
@@ -2764,8 +2765,7 @@ export function clearFleetMovementNow(ctx: RuntimeContext, fleet: GameFleet): vo
   fleet.orderType = null;
   fleet.hyperlanePosition = null;
   fleet.movementPlan = null;
-  fleet.darkMatterBoostActive = false;
-  fleet.darkMatterBoostPaidUntilYear = null;
+  clearTravelBoost(fleet);
   fleet.mergeTargetFleetId = null;
   clearFleetOrbit(fleet);
   clearFleetCombatIntent(fleet);

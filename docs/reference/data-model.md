@@ -56,7 +56,7 @@ From [`server/game/types.ts`](../../server/game/types.ts):
   (idle/departing/jumping/arriving), order (including persistent `colonize`), combat stance/retreat
   policy, movement plan, and optional
   Dark Matter boost telemetry. `GameFleet` requires `phaseElapsedMs`,
-  `darkMatterBoostActive`, and `darkMatterBoostPaidUntilYear` for server-side timing and billing.
+  `darkMatterBoostActive`, `darkMatterBoostMultiplier`, and `darkMatterBoostPaidUntilYear` for server-side timing and billing.
 - **`ArmyUnit` / `GroundBattleState`** ([`Armies.ts`](../../src/data/Armies.ts)) — persistent Army
   identity, species/type, HP/manpower, mobile transport snapshots, Fortress support, battle sides,
   deterministic daily processing, and withdrawal deadlines.

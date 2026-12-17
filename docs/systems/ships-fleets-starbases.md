@@ -57,7 +57,7 @@ path on arrival. Stop, replacement, retreat, and merge replace/cancel it
 through the ordinary order lifecycle. Arrival failures clear the order without consuming a ship.
 See [population-and-planets.md](population-and-planets.md) for eligibility and colony effects.
 
-Moving fleets can spend account-scoped Dark Matter for a 10× travel boost. Activation prepays one
+Moving fleets can spend account-scoped Dark Matter for a 3× travel boost. Activation prepays one
 moving day and the server bills each later day boundary until arrival, deactivation, or insufficient
 funds. Route retiming preserves the current position. See
 [account-progression-and-dark-matter.md](account-progression-and-dark-matter.md).

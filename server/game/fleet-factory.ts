@@ -8,6 +8,7 @@
 // =============================================================================
 
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
+import { DARK_MATTER_FLEET_SPEED_MULTIPLIER } from "../../src/game/DarkMatter";
 import type { ShipDesign } from "../../src/data/ShipDesigns";
 import { createEmptyResourceCounts, RESOURCE_KINDS } from "../../src/data/Economy";
 import type { ResourceCounts } from "../../src/data/Economy";
@@ -164,6 +165,7 @@ export function createFleet(
     hyperlanePosition: null,
     movementPlan: null,
     darkMatterBoostActive: false,
+    darkMatterBoostMultiplier: DARK_MATTER_FLEET_SPEED_MULTIPLIER,
     darkMatterBoostPaidUntilYear: null,
     orbitTargetPlanetId: null,
     orbitOffset: null,
