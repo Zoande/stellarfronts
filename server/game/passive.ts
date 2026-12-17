@@ -5,7 +5,7 @@ import { countPlanetShipyards, DISTRICT_COSTS, RESOURCE_KINDS, PLANET_DEFENSE_BU
 import { ARMY_TYPE_DEFINITIONS } from "../../src/data/Armies";
 import type { ResourceCounts } from "../../src/data/Economy";
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
-import { OUTPOST_CONSTRUCTION_COST, STARBASE_BUILDING_DEFINITIONS, STARBASE_LEVEL_DEFINITIONS } from "../../src/data/Starbase";
+import { remainingYardPayments, OUTPOST_CONSTRUCTION_COST, STARBASE_BUILDING_DEFINITIONS, STARBASE_LEVEL_DEFINITIONS } from "../../src/data/Starbase";
 import { TECHNOLOGY_BY_ID } from "../../src/data/Technology";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { PlannerObservation } from "./ai-observation";
@@ -75,12 +75,10 @@ export function aiResourceReserve(observation: PlannerObservation, action?: Game
   const cost = action ? aiActionCost(observation, action) : {};
   const importBacked = tradeBacked && hasTradeLiquidity(observation, {}, cost);
   const floors: Partial<ResourceCounts> = { energy: 500, minerals: 550, food: 100, goods: 100, alloys: 200 };
-  const pendingCosts = Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, 0])) as ResourceCounts;
-  for (const item of [
-    ...observation.fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base)).flatMap((base) => base.shipQueue),
-    ...observation.planets.planets.filter((entry) => entry.planetState.ownerId === observation.factionId).flatMap((entry) => entry.planetState.defense.shipQueue),
-  ]) for (const resource of RESOURCE_KINDS) pendingCosts[resource] += item.remainingDays
-    * (item.resourceUpkeepPerDay?.[resource] ?? (resource === "alloys" ? item.alloyUpkeepPerDay : 0));
+  const pendingCosts = remainingYardPayments([
+    ...observation.fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base)).map((base) => base.shipQueue),
+    ...observation.planets.planets.filter((entry) => entry.planetState.ownerId === observation.factionId).map((entry) => entry.planetState.defense.shipQueue),
+  ]);
   return Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, pendingCosts[resource]
     + Math.max(floors[resource] ?? 0, -economy.monthlyDelta[resource] * (importBacked && resource !== "energy" ? 2 : 6))])) as ResourceCounts;
 }

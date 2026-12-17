@@ -109,6 +109,25 @@ server applies `max(1, ceil(remainingDays × 0.05))`, validates that the item ca
 uses `completePlanetConstructionQueueItem` and recalculates the economy. See
 [account-progression-and-dark-matter.md](account-progression-and-dark-matter.md).
 
+## Planning between visits
+
+Hover over or focus a resource in the HUD to see an estimate for the next nine hours
+at normal speed. The estimate sets aside every unpaid installment in your planetary and
+station queues. Deposits have already been spent. A shortfall here means that current
+inventory cannot fund the entire plan. Actual payments happen over time, so new income
+can still fund the queue. The red underline flags low reserves under current rates.
+
+The second estimate reduces production on your planets by 10% while keeping station
+output and expenses fixed. This is a sensitivity check. Population, staffing, newly
+finished projects and changing prices can all change the outcome. Automatic orders
+are assumed to fill at current prices. The projection accounts for the remaining
+reconstruction period and excludes research, which is spent as it arrives.
+
+Only the owning player receives the aggregated production and queue payments in
+`FactionEconomyView.planning`. The server recomputes them from current state without
+changing the save or removing any resources. Older servers still show the regular
+stockpile and net income. See [SupplyOutlook.ts](../../src/game/SupplyOutlook.ts).
+
 ## How to extend / rules
 
 - **Add a building or job:** follow the recipes in

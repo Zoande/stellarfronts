@@ -8,7 +8,8 @@
 
 import { StarType } from "../../src/data/StarMap";
 import type { StarData } from "../../src/data/StarMap";
-import type { PlanetState } from "../../src/data/Economy";
+import { createEmptyResourceCounts, RESOURCE_KINDS, type PlanetState } from "../../src/data/Economy";
+import { remainingYardPayments } from "../../src/data/Starbase";
 import type { IntelEntityView, IntelValue, IntelEntityKind } from "../../src/data/Intelligence";
 import type { GalaxyPerspective } from "../../src/data/Factions";
 import { getBorderPolicy, areFactionsAtWar } from "../../src/data/Diplomacy";
@@ -254,9 +255,18 @@ export function createVisibleFactionEconomies(
   ctx: RuntimeContext,
   perspective: GalaxyPerspective,
 ): GameSnapshot["factionEconomies"] {
-  return perspective.mode === "faction"
-    ? ctx.state.factionEconomies.filter((economy) => economy.factionId === perspective.factionId)
-    : [];
+  if (perspective.mode !== "faction") return [];
+  const { factionId } = perspective;
+  const economy = ctx.state.factionEconomies.find(row => row.factionId === factionId);
+  if (!economy) return [];
+  const queues = ctx.state.starbases.filter(base => base.ownerId === factionId).map(base => base.shipQueue);
+  const planetProduction = createEmptyResourceCounts();
+  for (const planet of ctx.state.planetStates) {
+    if (!planet.isHabited || planet.ownerId !== factionId) continue;
+    queues.push(planet.defense.shipQueue);
+    for (const kind of RESOURCE_KINDS) planetProduction[kind] += Math.max(0, planet.economy.production[kind]);
+  }
+  return [{ ...economy, planning: { yardPayments: remainingYardPayments(queues), planetProduction } }];
 }
 
 export function createVisibleGroundForces(ctx: RuntimeContext, perspective: GalaxyPerspective) {

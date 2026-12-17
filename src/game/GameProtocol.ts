@@ -1191,6 +1191,12 @@ export type ClientCommand = ClientCommandPayload & {
   requestId?: string;
 };
 
+/** Owner-only totals calculated when a snapshot is sent. They are never
+ * part of the persisted stockpile or the bill charged by a yard. */
+export interface FactionEconomyView extends FactionEconomyState {
+  planning?: { yardPayments: ResourceCounts; planetProduction: ResourceCounts };
+}
+
 export interface GameSnapshot {
   type: "snapshot";
   protocolVersion?: number;
@@ -1202,7 +1208,7 @@ export interface GameSnapshot {
   // the galaxy-map cloud renders even over unexplored systems.
   nebulae: NebulaRegion[];
   planetStates: PlanetState[];
-  factionEconomies: FactionEconomyState[];
+  factionEconomies: FactionEconomyView[];
   habitedPlanetSystemIds: number[];
   hyperlanes: Array<[number, number]>;
   factions: FactionState[];
@@ -1238,7 +1244,7 @@ export interface GameUpdate {
   stars?: ServerStar[];
   nebulae?: NebulaRegion[];
   planetStates?: PlanetState[];
-  factionEconomies?: FactionEconomyState[];
+  factionEconomies?: FactionEconomyView[];
   habitedPlanetSystemIds?: number[];
   hyperlanes?: Array<[number, number]>;
   factions?: FactionState[];

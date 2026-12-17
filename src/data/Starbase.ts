@@ -148,6 +148,18 @@ export interface StarbaseConstructionQueueItem {
 
 export type StarbaseShipQueueKind = "build" | "upgrade" | "armyBuild";
 
+/** Outstanding installments only. The deposit has already left the stockpile. */
+export function remainingYardPayments(queues: ReadonlyArray<readonly StarbaseShipQueueItem[]>): ResourceCounts {
+  const total = createEmptyResourceCounts();
+  for (const queue of queues) for (const item of queue) {
+    for (const resource of RESOURCE_KINDS) {
+      total[resource] += Math.max(0, item.remainingDays)
+        * (item.resourceUpkeepPerDay?.[resource] ?? (resource === "alloys" ? item.alloyUpkeepPerDay : 0));
+    }
+  }
+  return total;
+}
+
 export interface StarbaseShipQueueItem {
   id: string;
   kind: StarbaseShipQueueKind;
