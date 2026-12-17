@@ -91,6 +91,8 @@ export interface ActiveEpisode extends PassiveEpisode {
   exploredStarIds: number[];
   militaryOrdersSinceOutpost?: number;
   blockedScoutTargets?: Record<string, number>;
+  /** Only the two endpoints of a refused order are known to the player. */
+  routeRefusals?: Array<{ from: number; to: number; attempts: number; year: number }>;
   scoutRetryYearByStar?: Record<string, number>;
   rejectedSurveyByStar?: Record<string, string>;
   occupiedSiteYearByStar?: Record<string, number>;

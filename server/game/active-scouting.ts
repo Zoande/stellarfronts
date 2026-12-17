@@ -39,12 +39,29 @@ export function surveyApproaches(view: PlannerObservation) {
     (neighbors.get(id) ?? []).filter(next => reachable.has(next)).sort((a, b) => a - b)]);
 }
 
+/** Losing an approach does not justify another blind attempt. Remember
+ * the contraction so the same approach can later count as reopened. */
+function newApproach(previous: string, current: string) {
+  if (previous === current) return false;
+  try {
+    const [knewTarget, , wasOpen, before] = JSON.parse(previous);
+    const [known, , open, now] = JSON.parse(current);
+    return open && (!wasOpen || known && !knewTarget || now.some((id: number) => !before.includes(id)));
+  } catch {
+    // Drop an unrecognized old fingerprint and rebuild it on next refusal.
+    return true;
+  }
+}
+
 export function reviewFrontiers(view: PlannerObservation, episode: ActiveEpisode) {
   const year = view.snapshot.clock.year;
   const rejected = episode.rejectedSurveyByStar;
   const approaches = rejected && Object.keys(rejected).length ? surveyApproaches(view) : undefined;
   for (const [id, until] of Object.entries(episode.scoutRetryYearByStar ?? {})) {
-    const changed = rejected?.[id] && approaches && rejected[id] !== approaches(Number(id));
+    const previous = rejected?.[id];
+    const current = previous && approaches?.(Number(id));
+    const changed = previous && current && newApproach(previous, current);
+    if (previous && current && rejected && !changed) rejected[id] = current;
     if (until > year && !changed) continue;
     if (changed) delete episode.scoutFailuresByStar?.[id];
     delete rejected?.[id];
@@ -78,6 +95,8 @@ export function scoutRoute(
   const owners = new Map(snapshot.starOwnership);
   const explored = new Set(episode.exploredStarIds);
   const hostile = new Set(view.diplomacy.countries.filter((country) => country.atWar).map((country) => country.faction.id));
+  const permitted = new Set(view.diplomacy.countries.filter(c => !c.atWar && c.theirBorderPolicy === "open")
+    .map(c => c.faction.id));
   const danger = new Set(view.fleets.fleets.filter((other) => hostile.has(other.ownerId)).map((other) => other.currentStarId));
   const moves = new Map<number, Move>();
   for (const action of candidates.movement) {
@@ -109,7 +128,9 @@ export function scoutRoute(
     const jumps = distance.get(here)!;
     const neighbors = adjacent.get(here) ?? [];
     for (const next of neighbors) {
+      const owner = owners.get(next) ?? -1;
       if (survey && !known.has(next) && !explored.has(next) && !danger.has(next)
+        && (owner < 0 || owner === factionId || permitted.has(owner))
         && (episode.scoutRetryYearByStar?.[next] ?? 0) <= year
         && (episode.blockedScoutTargets?.[`${fleet.id}:${next}`] ?? 0) <= year) {
         const score = 7 - 3 * (jumps + 1);

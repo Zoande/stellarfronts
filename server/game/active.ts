@@ -1,5 +1,6 @@
 import { assembleNavy, assaultOrders, MAX_ASSAULT_FLEETS } from "./active-fleets";
 import { reviewFrontiers, scoutRoute, surveyApproaches } from "./active-scouting";
+import { filterRefusedRoutes, rememberRefusal } from "./active-routes";
 import { stationProject } from "./active-stations";
 import { councilOrder } from "./active-council";
 import { prepareNavalDesign } from "./active-designs";
@@ -55,6 +56,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
   reviewFrontiers(observation, episode);
   rememberGroundDefenses(observation, episode);
   const candidates = getAiCandidates(observation, true);
+  filterRefusedRoutes(observation, episode, candidates);
   // The same route may be proposed by a scout, a reinforcement, a repair
   // order or a ground convoy. Honor short-lived failures across those roles
   // without guessing which system, if any, has a closed border.
@@ -337,8 +339,9 @@ export function recordActiveAcceptance(episode: ActiveEpisode, action: GameActio
 export function recordActiveRejection(episode: ActiveEpisode, action: GameAction, year: number, message: string, view?: PlannerObservation): void {
   recordDevelopment(episode, action, year, false);
   if (action.type === "declareWar") delete episode.warBaselineSystems?.[`pending:${action.targetFactionId}`];
+  const remembered = view && message.includes("route") && rememberRefusal(view, episode, action);
   if ((action.type === "moveFleet" || action.type === "attackSystem") && message.includes("route")) {
-    (episode.blockedScoutTargets ??= {})[`${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
+    if (!remembered) (episode.blockedScoutTargets ??= {})[`${action.fleetId}:${action.targetStarId}`] = year + 90 / GAME_DAYS_PER_YEAR;
     // A player's next regular visit can be several game years away. Keep
     // longer scouting memory without delaying urgent relief or retreats.
     const previous = episode.scoutFailuresByStar?.[action.targetStarId] ?? 0;
