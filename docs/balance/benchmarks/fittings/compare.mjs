@@ -14,14 +14,16 @@ const label = process.argv[2];
 const start = Number(process.argv[3] ?? 501), samples = Number(process.argv[4] ?? 8);
 const models = process.argv.includes("--models");
 const defenses = process.argv.includes("--defenses");
-const pairwise = process.argv.includes("--pairs") || models || defenses;
+const early = process.argv.includes("--early");
+const pairwise = process.argv.includes("--pairs") || models || defenses || early;
 const { navalTemplate } = models ? await import("../../../../server/game/active-designs.ts") : {};
 assert.match(label, /^[a-z0-9-]+$/);
 assert.ok(Number.isInteger(start) && start > 0 && Number.isInteger(samples) && samples > 0);
 const target = process.env.FITTINGS_OUT ? resolve(process.env.FITTINGS_OUT, label + ".json.gz") : new URL(label + ".json.gz", import.meta.url);
 const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
 const patch = git("diff", "HEAD", "--", "server", "src");
-const results = { source: git("rev-parse", "HEAD"), ...(patch && {patch: patch + "\n"}), node: process.version, start, samples, ...(pairwise && { pairwise }), ...(models && { models }), ...(defenses && { defenses }), trials: [] };
+const results = { source: git("rev-parse", "HEAD"), ...(patch && {patch: patch + "\n"}), node: process.version, start, samples,
+  ...(pairwise && { pairwise }), ...(models && { models }), ...(defenses && { defenses }), ...(early && { early }), trials: [] };
 if (existsSync(target)) {
   const saved = JSON.parse(gunzipSync(readFileSync(target)));
   assert.deepEqual({ ...saved, trials: [] }, results);
@@ -37,6 +39,7 @@ const families = {
   missiles: ["torpedo"],
   gauss: ["gauss"],
   fusion: ["fusion_plasma"],
+  plasma: ["plasma_projector"],
 };
 function designFor(kind, family) {
   const design = createDefaultShipDesign(0, kind);
@@ -56,7 +59,7 @@ function designFor(kind, family) {
       if (size === "small") {
         if (name === "point_defense") return "weapon_point_defense";
         if (name === "torpedo") return "weapon_swarmer_missile_small";
-        if (name === "fusion_plasma") return "weapon_phase_laser_small";
+        if (name === "fusion_plasma" || name === "plasma_projector") return "weapon_phase_laser_small";
       }
       return "weapon_" + name + "_" + size;
     });
@@ -67,7 +70,9 @@ function designFor(kind, family) {
   return design;
 }
 
-const pairs = defenses ? ["composite_armor", "phase_shield", "reactive_hull"].flatMap((tank) =>
+const pairs = early ? ["composite_armor", "phase_shield"].flatMap((tank) =>
+  [["plasma", "phase"], ["plasma", "rail"], ["fusion", "plasma"]].map((pair) => pair.map((id) => id + "/" + tank)))
+  : defenses ? ["composite_armor", "phase_shield", "reactive_hull"].flatMap((tank) =>
   [["fusion", "phase"], ["fusion", "gauss"], ["phase", "gauss"]].map((pair) => pair.map((id) => id + "/" + tank))) : models ? [
   ["Patrol", "stock"], ["Patrol", "missiles"], ["Patrol", "rail"],
   ["Guard", "Patrol"], ["Guard", "phase"], ["Guard", "gauss"], ["Guard", "missiles"],
@@ -76,7 +81,7 @@ const pairs = defenses ? ["composite_armor", "phase_shield", "reactive_hull"].fl
   ["picket", "missiles"], ["mixed", "phase"], ["mixed", "gauss"], ["mixed", "missiles"],
   ["fusion", "phase"], ["rail", "missiles"], ["phase", "gauss"],
 ];
-for (const kind of mobileHulls) for (const [family, opponent] of pairwise ? pairs : Object.keys(families).map((id) => [id, "stock"])) {
+for (const kind of mobileHulls) for (const [family, opponent] of pairwise ? pairs : Object.keys(families).filter((id) => id !== "plasma").map((id) => [id, "stock"])) {
   const design = designFor(kind, family);
   const rival = designFor(kind, opponent);
   if (!design || !rival || results.trials.some((g) => g.kind === kind && g.family === family && (g.opponent ?? "stock") === opponent)) continue;

@@ -240,3 +240,32 @@ The 60-day seed 41 stress run exposed a peacetime deadlock. One country had 16 s
 The [day-31 save](benchmarks/m5-savings-input/) supplied two 7,200-game-day replays. In the [control](benchmarks/m5-savings-prior/) countries 0 and 3 ordered no mobile combat ships. [With the reserve](benchmarks/m5-savings-surplus/) they ordered five and three respectively. Country 3 still ordered both colony ships. These are accepted orders, not completed deliveries. Discretionary shipbuilding can affect later battles and AI decisions.
 
 From `c1a74d3`, total fleet losses produce after-action reports before the fleet leaves the roster. A station capture closes the prior owner's report. Participants outside a country's current observations are excluded. Compare earlier archives using order and inventory data, since a wipe used to erase its report.
+
+## A first 600-year campaign with wars enabled
+
+[Orbit](runs/m9-orbit-60/) followed seed 41, four regular seats with different priorities, 48 stars, sweep cadence, for the equivalent of 60 real days. It finished in 1,858 seconds under parallel load, including five declarations and five settlements, 3,556 accepted commands and 111 rejections. Of those, 103 had no discovered safe route, seven found an existing station and one involved a disabled engine. This predates the reserve change, the new ship models and the second research curve.
+
+| Seat | Systems on days 21 / 30 / 45 | Colonies at 45 | Population at 45 in billions | Mobile warships on days 21 / 30 / 45 | Mobile warships at 60 |
+|---|---|---:|---:|---|---:|
+| 0 | 9 / 2 / 9 | 7 | 122.3 | 13 / 0 / 7 | 7 |
+| 1 | 8 / 15 / 8 | 13 | 169.1 | 19 / 10 / 119 | 228 |
+| 2 | 12 / 12 / 12 | 19 | 159.1 | 86 / 129 / 219 | 330 |
+| 3 | 16 / 16 / 16 | 26 | 172.5 | 10 / 10 / 10 | 10 |
+
+A settlement returned seven systems to seat 0 between days 30.4 and 30.5. It rebuilt ships separately and still had fewer populated worlds than on day 21. Seat 3 illustrated why the outpost reserve mattered. Even a rich country with many planets could stop replacing its starter ships indefinitely. All four ended with at least seven colonies. Every seat spent under 0.4% of the campaign in shortage. This example demonstrates survival and an investment problem. It cannot establish typical outcomes on other maps.
+
+## Research and usable designs
+
+[Raw output](runs/m8-raw-labs/), [marginal output](runs/m8-usable-labs/) and [opening discounts](runs/m8-foundations/) use seed 139, four regular seats, 48 stars and no declarations. Each percentage is the median share of the 41 nonstarting projects completed by that visit, rounded to the nearest percent.
+
+| Policy | Day 1 | Day 3 | Day 7 | Day 14 | Day 21 |
+|---|---:|---:|---:|---:|---:|
+| Value labs by their raw production | 2 | 17 | 35 | 57 | 77 |
+| Value each lab after diminishing returns | 2 | 17 | 38 | 56 | 73 |
+| Also lower the six cheapest prices and reduce late returns | 5 | 17 | 34 | 52 | 65 |
+
+The AI values the additional effective output of a lab after existing labs. Revision `349b644` lowers six opening costs by 25% and changes the monthly lab scale from 7 to 5.25. Existing progress retains active funding first. Passive overflow from a higher old price cannot complete a project. No new prerequisite or filler technology was introduced. The [new seed tests](runs/m8-postgraduate/) also include the later naval controller, so they check generalization independently of the matched comparison.
+
+From `9b2e1de`, changing the equipment of an in-service or ordered design preserves the paid version. A player can order the new one or pay for a shipyard refit. Renaming does not reset damage or cooldowns. Reactivation and refitting each cost resources when combined. A decommissioned design remains valid for existing orders. Administrative editing retains its explicit override.
+
+Unclaimed controllers can save a Patrol and a Guard model for each military hull, using unlocked components and ordinary commands. They leave the original design available for lower budgets. They cannot modify the catalog while covering a player's absence. See the [fitting experiments](benchmarks/fittings/) and [campaign orders](runs/m9-refits/).

@@ -1,0 +1,174 @@
+diff --git a/server/game/intelligence.ts b/server/game/intelligence.ts
+index e4e0d24..7a0a228 100644
+--- a/server/game/intelligence.ts
++++ b/server/game/intelligence.ts
+@@ -67,6 +67,7 @@ interface Disclosure {
+   explicitFields: readonly IntelFieldId[];
+ }
+ interface FactionEvaluation {
++  permissions?: LabPermissions;
+   rootsOnly?: boolean;
+   disclosures?: Map<string, Disclosure[]>;
+   reused?: Set<string>;
+@@ -633,9 +634,85 @@ function resolveDisclosures(state: GameState, evaluation: FactionEvaluation): vo
+   }
+ }
+ 
+-function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean): FactionEvaluation {
++function visitVisualContacts(state: GameState, factionId: number, truth: Map<string, TruthEntity>,
++  { shipsById, truthByStar }: ReturnType<typeof spatialIndex>, visit: (entity: TruthEntity, sourceId: string) => void): void {
++  // Direct visual contact needs no sensor module. Only the nearby object is
++  // revealed; sharing a system alone grants no sight or planetary private data.
++  for (const fleet of state.fleets) {
++    if (fleet.ownerId !== factionId || fleet.hyperlanePosition || fleet.phase === "missingInAction"
++      || fleet.combatStatus === "destroyed" || !fleet.shipIds.some((id) => (shipsById.get(id)?.hull ?? 0) > 0)) continue;
++    const position = getFleetSystemPosition(state, fleet);
++    const sourceId = `visual-contact:${fleet.id}`;
++    const reveal = (kind: IntelEntityKind, id: string | number, target: { x: number; z: number }) => {
++      if (Math.hypot(position.x - target.x, position.z - target.z) > RANGE_BAND_SYSTEM_DISTANCE.pointBlank) return;
++      const entity = truth.get(intelEntityKey(kind, id));
++      if (entity) visit(entity, sourceId);
++    };
++    const star = state.stars[fleet.currentStarId];
++    star?.system.planets.forEach((planet, index) => {
++      const entity = (truthByStar.get(star.id) ?? []).find((entry) => entry.kind === "planet" && entry.fields.planetIndex?.value === index);
++      if (entity) reveal("planet", entity.id, getPlanetSystemPositionAt(star, planet, index, state.clock.year));
++    });
++    for (const target of state.starbases) {
++      if (target.starId === fleet.currentStarId) reveal("starbase", target.id, target.systemPosition);
++    }
++    for (const target of state.fleets) {
++      if (target.currentStarId !== fleet.currentStarId || target.hyperlanePosition
++        || target.phase === "missingInAction" || target.combatStatus === "destroyed") continue;
++      const targetPosition = getFleetSystemPosition(state, target);
++      if (Math.hypot(position.x - targetPosition.x, position.z - targetPosition.z) > RANGE_BAND_SYSTEM_DISTANCE.pointBlank) continue;
++      const fleetEntity = truth.get(intelEntityKey("fleet", target.id));
++      if (fleetEntity) visit(fleetEntity, sourceId);
++      for (const shipId of target.shipIds) {
++        const shipEntity = truth.get(intelEntityKey("ship", shipId));
++        if (shipEntity) visit(shipEntity, sourceId);
++      }
++    }
++  }
++}
++
++// The compact lab resolves only grant roots. A long engagement can change
++// values every hour without changing which observers see which fields.
++// Compare detached inputs, including their order, never hashes or live rows.
++interface LabPermissions {
++  layout: readonly unknown[];
++  contacts: string[];
++  partners: number[];
++}
++function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): readonly unknown[] {
++  const values: unknown[] = [state.stars.length, state.hyperlanes.length, index.sensorSources, truth.size];
++  for (const star of state.stars) {
++    const lanes = state.adjacency[star.id] ?? [];
++    values.push(star.id, star.nebulaId, lanes.length, ...lanes);
++  }
++  for (const [a, b] of state.hyperlanes) values.push(a, b);
++  for (const [key, entity] of truth) {
++    const roots = entity.rootIds ??= Object.keys(entity.fields);
++    values.push(key, entity.starId, entity.fields.ownerId?.value, entity.fields.shipKind?.value,
++      entity.kind === "fleet" && index.militaryFleets.has(entity.id), roots.length);
++    for (const id of roots) values.push(id, entity.fields[id].bundle);
++  }
++  const last = evaluationCache.get(state)?.values().next().value?.permissions?.layout;
++  return last && sameObservedValue(last, values) ? last : values;
++}
++
++function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean, layout?: readonly unknown[]): FactionEvaluation {
++  const partners = getActiveTreatyPartnersForArticle(state.diplomacy, factionId, TRADE_PRIVILEGE_ARTICLE_ID);
++  const inputs: LabPermissions | undefined = layout && { layout, contacts: [], partners };
++  if (inputs) {
++    // Planet orbits, moving fleets and direct visual sightings must be
++    // resolved even if all long-distance coverage is unchanged.
++    visitVisualContacts(state, factionId, truth, index, (entity, sourceId) =>
++      inputs.contacts.push(intelEntityKey(entity.kind, entity.id), sourceId));
++    const prior = evaluationCache.get(state)?.get(factionId);
++    if (prior?.permissions?.layout === inputs.layout && sameObservedValue(prior.permissions.contacts, inputs.contacts)
++      && sameObservedValue(prior.permissions.partners, partners)) {
++      return { ...prior, truth, reused: new Set(prior.fieldSources.keys()) };
++    }
++  }
+   const evaluation: FactionEvaluation = {
+     rootsOnly: compactLaboratories.has(state),
++    permissions: inputs,
+     disclosures: incremental ? new Map() : undefined,
+     reused: incremental ? new Set() : undefined,
+     sourceSetCache: shareSources ? { singletons: new Map(), extensions: new WeakMap() } : undefined,
+@@ -648,7 +725,7 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     sourceBands: [],
+     nebulaBlocks: [],
+   };
+-  const { truthByStar, sensorSources, shipsById } = index;
++  const { truthByStar, sensorSources } = index;
+   for (const source of sensorSources.filter((candidate) => candidate.factionId === factionId)) {
+     // A ship or station at the entrance can plot the local lane even when
+     // nebula interference blocks every field at the other end. This is a
+@@ -704,39 +781,11 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     }
+   }
+ 
+-  // Direct visual contact needs no sensor module. Only the nearby object is
+-  // revealed; sharing a system alone grants no sight or planetary private data.
+-  for (const fleet of state.fleets) {
+-    if (fleet.ownerId !== factionId || fleet.hyperlanePosition || fleet.phase === "missingInAction"
+-      || fleet.combatStatus === "destroyed" || !fleet.shipIds.some((id) => (shipsById.get(id)?.hull ?? 0) > 0)) continue;
+-    const position = getFleetSystemPosition(state, fleet);
+-    const sourceId = `visual-contact:${fleet.id}`;
+-    const reveal = (kind: IntelEntityKind, id: string | number, target: { x: number; z: number }) => {
+-      if (Math.hypot(position.x - target.x, position.z - target.z) > RANGE_BAND_SYSTEM_DISTANCE.pointBlank) return;
+-      const entity = truth.get(intelEntityKey(kind, id));
+-      if (entity) grantEntityBundles(evaluation, entity, contactBundles, sourceId);
+-    };
+-    const star = state.stars[fleet.currentStarId];
+-    star?.system.planets.forEach((planet, index) => {
+-      const entity = (truthByStar.get(star.id) ?? []).find((entry) => entry.kind === "planet" && entry.fields.planetIndex?.value === index);
+-      if (entity) reveal("planet", entity.id, getPlanetSystemPositionAt(star, planet, index, state.clock.year));
+-    });
+-    for (const target of state.starbases) {
+-      if (target.starId === fleet.currentStarId) reveal("starbase", target.id, target.systemPosition);
++  if (inputs) {
++    for (let i = 0; i < inputs.contacts.length; i += 2) {
++      grantEntityBundles(evaluation, truth.get(inputs.contacts[i])!, contactBundles, inputs.contacts[i + 1]);
+     }
+-    for (const target of state.fleets) {
+-      if (target.currentStarId !== fleet.currentStarId || target.hyperlanePosition
+-        || target.phase === "missingInAction" || target.combatStatus === "destroyed") continue;
+-      const targetPosition = getFleetSystemPosition(state, target);
+-      if (Math.hypot(position.x - targetPosition.x, position.z - targetPosition.z) > RANGE_BAND_SYSTEM_DISTANCE.pointBlank) continue;
+-      const fleetEntity = truth.get(intelEntityKey("fleet", target.id));
+-      if (fleetEntity) grantEntityBundles(evaluation, fleetEntity, contactBundles, sourceId);
+-      for (const shipId of target.shipIds) {
+-        const shipEntity = truth.get(intelEntityKey("ship", shipId));
+-        if (shipEntity) grantEntityBundles(evaluation, shipEntity, contactBundles, sourceId);
+-      }
+-    }
+-  }
++  } else visitVisualContacts(state, factionId, truth, index, (e, sourceId) => grantEntityBundles(evaluation, e, contactBundles, sourceId));
+ 
+   // Public faction identity and the faction's central, non-spatial authority ledger.
+   for (const entity of index.factions) {
+@@ -745,7 +794,7 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+   }
+ 
+   // Trade Privilege continuously shares civilian information from every partner-owned planet.
+-  for (const partnerId of getActiveTreatyPartnersForArticle(state.diplomacy, factionId, TRADE_PRIVILEGE_ARTICLE_ID)) {
++  for (const partnerId of partners) {
+     for (const entity of index.owned.get(partnerId) ?? []) {
+       if (entity.kind !== "planet") continue;
+       grantEntityBundles(
+@@ -897,9 +946,11 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
+   const cache = new Map<number, FactionEvaluation>();
+   const index = spatialIndex(state, truth);
+   const copies = new WeakMap<object, unknown>();
++  const incremental = !preserveObservations && !options.disableIncremental && !options.disableSharedSources;
++  const layout = incremental && compactLaboratories.has(state) ? labLayout(state, truth, index) : undefined;
+   for (const faction of state.factions) {
+     const evaluation = createEvaluation(state, faction.id, truth, index, !options.disableSharedSources,
+-      !preserveObservations && !options.disableIncremental && !options.disableSharedSources);
++      incremental, layout);
+     const store = getStore(state, faction.id);
+     // Upgrade old authority-ledger observations that contained the full private
+     // war ownership map, including its individually addressable array leaves.
