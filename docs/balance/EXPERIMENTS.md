@@ -338,3 +338,29 @@ gave identical final saves and 125 identical commands with [global topology
 invalidation](benchmarks/m9-contact-map/) and [observer-specific invalidation](benchmarks/m9-contact-region/).
 CPU time went from 53.72 to 55.44 seconds. Kept the first implementation and the
 regression test for changed remote lanes. The alternative is archived as a patch.
+
+[The fleet ledger change](benchmarks/m9-combat-ledger/) also produced the same 125
+commands and final save on the combat fixture. CPU time was 54.35 seconds versus 53.72.
+The improvement on a mature peaceful empire did not carry over to this war.
+
+## Exposure between visits
+
+Run `node docs/balance/benchmarks/visits/compare.mjs m10-casual m10-checkins m10-weekend`
+to rebuild [the seat and absence measurements](benchmarks/visits/routine.json).
+The same eight peaceful seats on seeds 257 and 271 ran for 21 real days each under
+sweep. All retained colonies and none experienced famine. Time columns sum over all
+eight seats. The remaining columns give medians. Mobile warships exclude platforms,
+civilian hulls and transports. Technologies include starting unlocks.
+
+| Daily visits | Seats with any shortage | Hours of shortage | Colonies | Population in billions | Mobile warships | Technologies |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Three](runs/m10-casual/) | 1 | 7.8 | 11.5 | 58.7 | 58 | 34.5 |
+| [Four](runs/m10-checkins/) | 1 | 1.2 | 11.5 | 71.9 | 85 | 34.5 |
+| [Four except missed days](runs/m10-weekend/) | 7 | 106.8 | 11.5 | 62.7 | 60 | 35 |
+
+A missed day adds 24 hours to the usual nine overnight. In week two, two missed
+days extend the gap to 57 hours. Samples are 2.4 hours apart. Six of 24 gaps
+contained 105 hours of combined shortage. Three were minerals and three goods.
+Four of six had positive net output at the first sample after the last visit.
+Hours use the simulation's integrated counters and are approximate at sweep cadence.
+Visits can include the decision on the end boundary.
