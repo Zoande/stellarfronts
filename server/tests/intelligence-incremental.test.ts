@@ -22,6 +22,20 @@ for (const mode of ["full", "roots"]) test(`incremental sensors match fresh disc
       state.fleets[0].currentStarId = state.factions[1].homeStarId;
       state.fleets[0].systemPosition.x += 8;
     },
+    // Inside the same system, direct contact can change while long-range
+    // coverage, identities, treaty permissions and ownership stay the same.
+    (state) => {
+      const target = state.fleets.find((f) => f.ownerId === 1)!;
+      state.fleets[0].systemPosition = { ...target.systemPosition };
+    },
+    (state) => { state.fleets[0].systemPosition.x += 60; },
+    (state) => { state.stars[state.factions[1].homeStarId].nebulaId = 8; },
+    (state) => { delete state.stars[state.factions[1].homeStarId].nebulaId; },
+    (state) => {
+      const star = state.factions[1].homeStarId;
+      state.adjacency[star] = [...state.adjacency[star]].reverse();
+      state.hyperlanes.reverse();
+    },
     (state) => {
       state.fleets[0].currentStarId = state.factions[0].homeStarId;
       state.starbases[1].ownerId = 2;

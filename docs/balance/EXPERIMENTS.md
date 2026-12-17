@@ -269,3 +269,9 @@ The AI values the additional effective output of a lab after existing labs. Revi
 From `9b2e1de`, changing the equipment of an in-service or ordered design preserves the paid version. A player can order the new one or pay for a shipyard refit. Renaming does not reset damage or cooldowns. Reactivation and refitting each cost resources when combined. A decommissioned design remains valid for existing orders. Administrative editing retains its explicit override.
 
 Unclaimed controllers can save a Patrol and a Guard model for each military hull, using unlocked components and ordinary commands. They leave the original design available for lower budgets. They cannot modify the catalog while covering a player's absence. See the [fitting experiments](benchmarks/fittings/) and [campaign orders](runs/m9-refits/).
+
+## Reusing visibility permissions in accelerated campaigns
+
+The [control](benchmarks/m1-diplomacy/) and [candidate](benchmarks/m1-layout/) cover the same 1,800 game days on the [invasion fixture](benchmarks/m9-invasion-input/). Both recorded the same 165 orders, including their order, and matched initial and final state digests. CPU time fell from 81.06 to 67.46 seconds, about 17%. Elapsed time was 164.62 and 127.87 seconds with parallel work. This comparison uses revision `e38b2dd` with the archived patch applied to the candidate.
+
+The change applies to the laboratory's compact intelligence representation. It compares sensor configurations, ownership, entity fields, galaxy connections and military status before reusing permissions. Direct visual contacts and treaty privileges are checked separately for every observer. Values and timestamps are still updated every time. Production retains full field coverage.
