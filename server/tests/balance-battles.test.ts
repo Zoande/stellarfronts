@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { battleContext, battleTemplate, runBattle, type BattleSetup } from "../balance/battles";
+import { battleContext, battleTemplate, battleDesign, hullValue, runBattle, type BattleSetup } from "../balance/battles";
 import { simulateHeadlessCombat } from "../game/combat-simulator";
 import { buildContinuousCombatActors, effectiveActorDistance } from "../game/fleet-combat";
 
@@ -85,4 +85,21 @@ test("a fleet under pursuit keeps one encounter open even while avoiding engagem
   simulateHeadlessCombat(ctx, { seed: 1, maxHours: 64, stepHours: 8 });
   assert.equal(ctx.state.combatReports.filter(r => r.ownerId === defender.ownerId).length, 1);
   assert.equal(defender.battleSnapshot, null);
+});
+
+test("trials use the requested designs and prices independently for ships and platforms", () => {
+  const upgraded = battleTemplate("Guard", "Patrol");
+  const ctx = battleContext(upgraded, { ...raid, guards: 2 });
+  for (const ship of ctx.state.ships) {
+    const model = ship.ownerId === 0 ? "Guard" : "Patrol";
+    const kind = ship.ownerId === 0 ? "corvette" : "defensePlatform";
+    const actual = ctx.state.shipDesigns.find(d => d.id === ship.designId && d.ownerId === ship.ownerId)!;
+    const expected = battleDesign(kind, model, ship.ownerId);
+    assert.deepEqual(actual.weaponModuleIds, expected.weaponModuleIds);
+    assert.deepEqual(actual.defenseModuleIds, expected.defenseModuleIds);
+    assert.notEqual(hullValue(kind, model).value, hullValue(kind).value);
+  }
+  const trial = { ...raid, guards: 2, ships: 9, wings: true };
+  assert.deepEqual(runBattle(upgraded, trial, 42), runBattle(upgraded, trial, 42, false));
+  assert.deepEqual(runBattle(template, trial, 42), runBattle(battleTemplate("stock", "stock"), trial, 42));
 });

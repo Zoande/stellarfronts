@@ -3,7 +3,8 @@ import { createHeadlessGame, createMemoryAuth, type GameCheckpoint } from "../ga
 import { createFleet, createShipFromDesign } from "../game/fleet-factory";
 import { resolveShipDesign } from "../game/ship-designs";
 import { simulateHeadlessCombat } from "../game/combat-simulator";
-import { calculateShipDesignStats, createDefaultShipDesign } from "../../src/data/ShipDesigns";
+import { navalTemplate } from "../game/active-designs";
+import { calculateShipDesignStats, createDefaultShipDesign, normalizeShipDesign } from "../../src/data/ShipDesigns";
 import { OUTPOST_CONSTRUCTION_COST, STARBASE_LEVEL_DEFINITIONS as bases, STARBASE_LEVEL_ORDER,
   calculateStarbaseEconomy, type StarbaseLevel } from "../../src/data/Starbase";
 import { getSystemStarbaseOrbitPosition, getSystemStarbasePosition } from "../../src/data/SystemCoordinates";
@@ -25,8 +26,21 @@ export interface BattleSetup {
   wings?: boolean;
 }
 
-export function hullValue(kind: TrialHull) {
-  const design = createDefaultShipDesign(0, kind);
+export type BattleModel = "stock" | "Patrol" | "Guard";
+
+export function battleDesign(kind: TrialHull, model: BattleModel = "stock", owner = 0) {
+  if (model === "stock") return createDefaultShipDesign(owner, kind);
+  const command = navalTemplate(kind, model);
+  const design = normalizeShipDesign(command, owner);
+  // A new incompatible slot must not silently turn a model into a stock ship.
+  for (const field of ["weaponModuleIds", "defenseModuleIds", "utilityModuleIds"] as const) {
+    if (JSON.stringify(design[field]) !== JSON.stringify(command[field])) throw new Error("Invalid " + model + " " + kind + " " + field);
+  }
+  return design;
+}
+
+export function hullValue(kind: TrialHull, model: BattleModel = "stock") {
+  const design = battleDesign(kind, model);
   const { cost, upkeep, crewDemand, buildDays, combat } = calculateShipDesignStats(design);
   return { cost, value: materialValue(cost), upkeep, crewDemand, buildDays,
     durability: combat.maxHull + combat.maxArmor + combat.maxShield };
@@ -43,10 +57,18 @@ export function stationValue(level: StarbaseLevel) {
 // Keep generation, unlocked design templates, government and contacts identical
 // across seeds. Isolate a single engagement. No passive repairs, reinforcements,
 // leaders, dark matter, diplomacy decisions or occupation of settled worlds.
-export function battleTemplate(): GameCheckpoint {
+export function battleTemplate(attacker: BattleModel = "stock", defender: BattleModel = "stock"): GameCheckpoint {
   const saved = createHeadlessGame({ worldSeed: 11, simulationSeed: 43, epochMs: 1_700_000_000_000,
     initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
   const s = saved.state;
+  for (const owner of [0, 1]) {
+    const model = owner === 0 ? attacker : defender;
+    if (model === "stock") continue;
+    for (const kind of [...mobileHulls, "defensePlatform" as const]) {
+      const current = resolveShipDesign(s.shipDesigns, owner, kind);
+      Object.assign(current, battleDesign(kind, model, owner), { id: current.id });
+    }
+  }
   s.fleets = []; s.ships = []; s.armies = []; s.groundBattles = [];
   s.leaders = []; s.planetStates = []; s.nebulae = [];
   s.intelligenceByFaction = {}; s.startingIntelligenceSeeded = false;

@@ -4,20 +4,26 @@ import { gzipSync } from "node:zlib";
 import { parseArgs } from "node:util";
 import { atomicWrite, json } from "./balance/experiment";
 import { battleTemplate, hullValue, runBattle, stationValue, mobileHulls,
-  type BattleSetup, type TrialHull, type MobileHull } from "./balance/battles";
+  type BattleSetup, type BattleModel, type TrialHull, type MobileHull } from "./balance/battles";
 import { sourceArchive } from "./game/active-lab";
 import { STARBASE_LEVEL_ORDER, type StarbaseLevel } from "../src/data/Starbase";
 
 const { values } = parseArgs({ options: {
   out: { type: "string" }, suite: { type: "string", default: "opening" },
   samples: { type: "string", default: "8" }, start: { type: "string", default: "1" },
+  attacker: { type: "string", default: "stock" }, defender: { type: "string", default: "stock" },
   wings: { type: "boolean" }, full: { type: "boolean" }, help: { type: "boolean" },
 } });
 if (values.help) {
-  console.log("balance:battles --out new-directory [--suite opening|line|late|duels] [--samples 8] [--start 1] [--wings] [--full]");
+  console.log("balance:battles --out new-directory [--suite opening|line|late|duels] [--samples 8] [--start 1] [--attacker stock|Patrol|Guard] [--defender stock|Patrol|Guard] [--wings] [--full]");
   process.exit(0);
 }
+function model(value: string): BattleModel {
+  if (value === "stock" || value === "Patrol" || value === "Guard") return value;
+  throw new Error("Unknown model. Use stock, Patrol or Guard.");
+}
 const { out, suite } = values;
+const attacker = model(values.attacker), defender = model(values.defender);
 const samples = Number(values.samples), start = Number(values.start);
 if (!out || !Number.isSafeInteger(samples) || samples < 1 || !Number.isSafeInteger(start) || start < 0 ||
     !Number.isSafeInteger(start + samples) || start + samples > 2 ** 32) throw new Error("Provide an output directory and valid trial range.");
@@ -49,7 +55,7 @@ if (suite === "opening") {
   }
 } else if (suite === "duels") {
   for (const [idx, guard] of mobileHulls.entries()) for (const attack of mobileHulls.slice(0, idx + 1)) {
-    const equal = hullValue(guard).value / hullValue(attack).value;
+    const equal = hullValue(guard, defender).value / hullValue(attack, attacker).value;
     const nearby = [0.75, 1, 1.25, 1.5].map((r) => Math.max(1, Math.round(equal * r)));
     line(undefined, guard, 1, attack, [...new Set(nearby)]);
   }
@@ -58,9 +64,10 @@ if (suite === "opening") {
 mkdirSync(dirname(out), { recursive: true });
 mkdirSync(out, { recursive: false });
 const source = sourceArchive(out);
-const template = battleTemplate();
+const template = battleTemplate(attacker, defender);
+const catalogue = (fit: BattleModel) => Object.fromEntries([...mobileHulls, "defensePlatform" as const].map(h => [h, hullValue(h, fit)]));
 const meta = { source, runtime: process.version, suite, start, samples, wings: !!values.wings, laboratory: !values.full,
-  hulls: Object.fromEntries([...mobileHulls, "defensePlatform" as const].map((h) => [h, hullValue(h)])),
+  attacker, defender, hulls: catalogue(attacker), defendingHulls: catalogue(defender),
   stations: Object.fromEntries(STARBASE_LEVEL_ORDER.map((level) => [level, stationValue(level)])) };
 atomicWrite(out + "/settings.json", json(meta));
 const results = [];
@@ -72,8 +79,8 @@ for (const setup of setups) {
     const seed = Math.imul(start + i, 0x9e3779b9) >>> 0;
     return { entry, ...runBattle(template, { ...setup, entry }, seed, !values.full) };
   });
-  const offense = setup.ships * hullValue(setup.attack).value;
-  const defense = setup.guards * hullValue(setup.guard).value + (setup.station ? stationValue(setup.station) : 0);
+  const offense = setup.ships * hullValue(setup.attack, attacker).value;
+  const defense = setup.guards * hullValue(setup.guard, defender).value + (setup.station ? stationValue(setup.station) : 0);
   results.push({ ...setup, offense, defense, wins: rows.filter((r) => r.winner === 0).length,
     defends: rows.filter((r) => r.winner === 1).length, draws: rows.filter((r) => r.winner === null).length, rows });
   atomicWrite(out + "/trials.json.gz", gzipSync(JSON.stringify(results)));
