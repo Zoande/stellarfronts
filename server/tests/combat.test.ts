@@ -18,7 +18,7 @@ import {
 import { STARBASE_LEVEL_DEFINITIONS, stationRanges, type WeaponMountDefinition } from "../../src/data/Starbase";
 import { createSeededRandom } from "../game/combat-simulator";
 import { calculateShipDesignStats, createDefaultShipDesign, getShipModuleDefinition } from "../../src/data/ShipDesigns";
-import { computeWeaponSustainedOutput } from "../../src/game/combatPower";
+import { computeFleetPower, computeShipPower, computeWeaponSustainedOutput } from "../../src/game/combatPower";
 import { normalizeShip } from "../game/state-normalization";
 import {
   computeFleetScreeningChance,
@@ -259,6 +259,25 @@ test("save normalization preserves zero-valued combat layers", () => {
   assert.equal(ship.armor, 0);
   assert.equal(ship.hull, 0);
   assert.equal(ship.hp, 0);
+});
+
+test("shared design power respects individual damage, crew and subsequent refits", () => {
+  const design = createDefaultShipDesign(0, "corvette", 2100);
+  const first = normalizeShip({
+    id: "first", ownerId: 0, fleetId: "fleet", shipKind: "corvette", designId: design.id,
+    shield: 50, armor: 80, hull: 90, hp: 90, crew: 30, crewCapacity: 30,
+    maxShield: 100, maxArmor: 100, maxHull: 100, maxHp: 100,
+  }, "fleet", [design]);
+  const damaged = { ...first, id: "damaged", crew: 3, hull: 25,
+    subsystemState: { engineDisabled: false, disabledWeaponKeys: ["0"], emergencyMobility: false } };
+  const combined = () => computeFleetPower([first, damaged], 0, 3, [design]);
+  const individual = () => computeShipPower(first, 3, [design]) + computeShipPower(damaged, 3, [design]);
+  const before = combined();
+  assert.equal(before, individual());
+  assert.ok(computeShipPower(first, 3, [design]) > computeShipPower(damaged, 3, [design]));
+  design.weaponModuleIds = [];
+  assert.ok(combined() < before);
+  assert.equal(combined(), individual());
 });
 
 test("baseline mobile hulls sit in the three-to-six minute sustained duel envelope", () => {

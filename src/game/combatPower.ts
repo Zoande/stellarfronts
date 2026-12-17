@@ -41,13 +41,30 @@ export function computeShipPower(
   roundsToKillEstimate = DEFAULT_ROUNDS_TO_KILL_ESTIMATE,
   shipDesigns: ShipDesign[] = [],
 ): number {
+  return shipPower(ship, roundsToKillEstimate, shipDesigns);
+}
+
+function shipPower(
+  ship: ServerShip,
+  roundsToKillEstimate: number,
+  shipDesigns: ShipDesign[],
+  mountsByDesign?: Map<ShipDesign, WeaponMountDefinition[]>,
+): number {
   const design = ship.designId
     ? shipDesigns.find((candidate) => candidate.id === ship.designId && candidate.ownerId === ship.ownerId)
     : null;
-  const weaponMounts = design
-    ? calculateShipDesignStats(design).combat.weaponMounts
-    : (STARBASE_SHIP_DEFINITIONS[ship.shipKind] ?? STARBASE_SHIP_DEFINITIONS.corvette).combat.weaponMounts;
-  const functioningMounts = weaponMounts.filter((_, index) => !ship.subsystemState?.disabledWeaponKeys.includes(String(index)));
+  let weaponMounts: WeaponMountDefinition[];
+  if (design) {
+    const saved = mountsByDesign?.get(design);
+    weaponMounts = saved ?? calculateShipDesignStats(design).combat.weaponMounts;
+    if (!saved) mountsByDesign?.set(design, weaponMounts);
+  } else {
+    weaponMounts = (STARBASE_SHIP_DEFINITIONS[ship.shipKind] ?? STARBASE_SHIP_DEFINITIONS.corvette).combat.weaponMounts;
+  }
+  const disabled = ship.subsystemState?.disabledWeaponKeys;
+  const functioningMounts = disabled?.length
+    ? weaponMounts.filter((_, index) => !disabled.includes(String(index)))
+    : weaponMounts;
   const currentDurabilityRatio = (
     ship.shield + ship.armor + ship.hull
   ) / Math.max(1, ship.maxShield + ship.maxArmor + ship.maxHull);
@@ -70,8 +87,10 @@ export function computeFleetPower(
     return computeCombatPowerFromStats(STARBASE_SHIP_DEFINITIONS.corvette.combat, roundsToKillEstimate)
       * shipCountFallback;
   }
+  // Share the design calculation inside this fleet only. Damage and crew are per ship.
+  const mounts = ships.length > 1 && shipDesigns.length ? new Map<ShipDesign, WeaponMountDefinition[]>() : undefined;
   return ships.reduce(
-    (total, ship) => total + computeShipPower(ship, roundsToKillEstimate, shipDesigns),
+    (total, ship) => total + shipPower(ship, roundsToKillEstimate, shipDesigns, mounts),
     0,
   );
 }

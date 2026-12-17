@@ -402,9 +402,23 @@ function recordTradeAlert(ctx: RuntimeContext, order: MarketAutoTradeOrder, elap
   }
 }
 
+// A leader or shortage can change between passes, never between ships in one pass.
+function fleetShieldsForPass(ctx: RuntimeContext) {
+  const values = new Map<string, number>();
+  return (fleet: Pick<GameFleet, "id" | "ownerId">) => {
+    let value = values.get(fleet.id);
+    if (value === undefined) {
+      value = getFleetShieldMultiplier(ctx.state, fleet);
+      values.set(fleet.id, value);
+    }
+    return value;
+  };
+}
+
 export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0): { shipsChanged: boolean; starbasesChanged: boolean } {
   let shipsChanged = false;
   let starbasesChanged = false;
+  const fleetShields = fleetShieldsForPass(ctx);
   const nebulaByStar = buildNebulaByStarId(ctx.state.nebulae);
   const fleetById = new Map(ctx.state.fleets.map((fleet) => [fleet.id, fleet] as const));
 
@@ -428,7 +442,7 @@ export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0)
     // Electric/ion nebulas collapse shields entirely; otherwise the usual cap applies.
     const shieldMultiplier = nebulaDef?.forcesShieldsToZero
       ? 0
-      : (fleet ? getFleetShieldMultiplier(ctx.state, fleet) : getFactionFleetShortageEffects(ctx.state, ship.ownerId).shieldMultiplier);
+      : (fleet ? fleetShields(fleet) : getFactionFleetShortageEffects(ctx.state, ship.ownerId).shieldMultiplier);
     const shieldCap = ship.maxShield * shieldMultiplier;
     if (ship.shield <= shieldCap) continue;
     ship.shield = Math.max(0, shieldCap);
@@ -512,9 +526,13 @@ function addRepairRequest(
 export function processShipRepairs(ctx: RuntimeContext, elapsedDays: number): boolean {
   if (elapsedDays <= 0) return false;
   const requestsByOwner = new Map<number, ShipRepairRequest[]>();
+  const fleetShields = fleetShieldsForPass(ctx);
   const fleetsById = new Map((ctx.state.fleets as GameFleet[]).map((fleet) => [fleet.id, fleet]));
   for (const ship of ctx.state.ships) {
     if (ship.hull <= 0 || ship.disabled) continue;
+    // A shipyard can still clear a disabled subsystem at full hull strength.
+    if (ship.shield >= ship.maxShield && ship.armor >= ship.maxArmor && ship.hull >= ship.maxHull
+      && !ship.subsystemState?.engineDisabled && !ship.subsystemState?.disabledWeaponKeys.length) continue;
     const fleet = fleetsById.get(ship.fleetId);
     if (!fleet || fleet.phase === "jumpingHyperlane" || fleet.phase === "missingInAction") continue;
     const requests = requestsByOwner.get(ship.ownerId) ?? [];
@@ -525,7 +543,7 @@ export function processShipRepairs(ctx: RuntimeContext, elapsedDays: number): bo
     const shieldDelaySatisfied = !Number.isFinite(ship.lastShieldDamageAtYear)
       || (ctx.state.clock.year - Number(ship.lastShieldDamageAtYear)) * GAME_HOURS_PER_YEAR >= SHIELD_DAMAGE_DELAY_HOURS;
     if (shieldSupport && shieldDelaySatisfied && ship.maxShield > 0) {
-      const shieldCap = ship.maxShield * getFleetShieldMultiplier(ctx.state, fleet);
+      const shieldCap = ship.maxShield * fleetShields(fleet);
       addRepairRequest(requests, ship, "shield", Math.min(shieldCap - ship.shield, shieldCap * elapsedDays / SHIELD_FULL_REPAIR_DAYS), { energy: 0.015 });
     }
 

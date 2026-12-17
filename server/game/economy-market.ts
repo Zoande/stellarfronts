@@ -90,6 +90,7 @@ function getArmyUpkeepMultiplier(state: GameState, armyId: string): number {
 function applyShipUpkeep(state: GameState, factionId: number, totals: ResourceCounts, consumption: boolean): void {
   const designs = new Map<string, ResourceCounts>();
   const multipliers = new Map<string, number>();
+  const governmentUpkeep = new Map<number, number>();
   for (const ship of state.ships) {
     if (ship.ownerId !== factionId || ship.hull <= 0 || ship.shipKind === "armyShip") continue;
     const key = `${ship.shipKind}:${ship.designId ?? ""}`;
@@ -102,10 +103,13 @@ function applyShipUpkeep(state: GameState, factionId: number, totals: ResourceCo
     let factor = multipliers.get(ship.fleetId);
     if (factor === undefined) {
       const fleet = state.fleets.find((candidate) => candidate.id === ship.fleetId);
-      factor = fleet
-        ? getFleetLeaderEffects(state, fleet.id).upkeepMultiplier
-          * getGovernmentFleetEffects(state, fleet.ownerId).upkeepMultiplier
-        : getGovernmentFleetEffects(state, factionId).upkeepMultiplier;
+      const ownerId = fleet?.ownerId ?? factionId;
+      let upkeepMultiplier = governmentUpkeep.get(ownerId);
+      if (upkeepMultiplier === undefined) {
+        upkeepMultiplier = getGovernmentFleetEffects(state, ownerId).upkeepMultiplier;
+        governmentUpkeep.set(ownerId, upkeepMultiplier);
+      }
+      factor = fleet ? getFleetLeaderEffects(state, fleet.id).upkeepMultiplier * upkeepMultiplier : upkeepMultiplier;
       multipliers.set(ship.fleetId, factor);
     }
     for (const resource of RESOURCE_KINDS) {

@@ -8,7 +8,7 @@ import { createHeadlessGame, createMemoryAuth, stateDigest } from "../game/headl
 import { GAME_HOURS_PER_DAY, GAME_HOURS_PER_MONTH, GAME_HOURS_PER_WEEK } from "../../src/game/GameTime";
 import { processPopulationPeriods } from "../game/population";
 import { calculateFactionMonthlyDelta, calculateFactionResourceFlow, calculatePlayerMarketQuote, isDormantPlanet, marketQuoteBatch, recalculatePlanetEconomies } from "../game/economy-market";
-import { processEconomyHours } from "../game/economy-tick";
+import { processEconomyHours, processShipRepairs, processShipShortageEffects } from "../game/economy-tick";
 
 test("settlement, modifier expiry and empty worlds agree with a full economy recalculation", () => {
   const saved = createHeadlessGame({ worldSeed: 42, initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
@@ -85,6 +85,38 @@ test("repeated ship costs are local to an order and count each surviving hull on
   copy.hull = 0;
   assert.deepEqual(calculateFactionMonthlyDelta(state, 0), before);
   assert.deepEqual(calculateFactionResourceFlow(state, 0), original);
+});
+
+test("shield limits refresh after relief and a full hull still receives shipyard subsystem repairs", () => {
+  const saved = createHeadlessGame({ worldSeed: 42, initialWorld: { starCount: 12, factionCount: 2 } }).exportCheckpoint();
+  const ctx = createGameCore(saved.game, createMemoryAuth(), { initialState: saved.state }).context;
+  const state = ctx.state;
+  const ship = state.ships.find(s => s.ownerId === 0 && s.shipKind === "corvette")!;
+  const fleet = state.fleets.find(f => f.id === ship.fleetId)!;
+  const base = state.starbases.find(b => b.ownerId === 0 && b.starId === fleet.currentStarId)!;
+  fleet.orbitTarget = { kind: "starbase", starId: base.starId, position: fleet.systemPosition, starbaseId: base.id };
+  base.buildingSlots = ["shipyard"];
+  ship.maxShield = ship.shield = 100;
+  ship.hull = ship.maxHull;
+  ship.armor = ship.maxArmor;
+  ship.subsystemState = { engineDisabled: true, disabledWeaponKeys: ["0"], emergencyMobility: false };
+  const twin = { ...structuredClone(ship), id: "twin" };
+  state.ships.push(twin);
+  fleet.shipIds.push(twin.id);
+  processShipRepairs(ctx, 1);
+  assert.equal(ship.subsystemState.engineDisabled, false);
+  assert.deepEqual(twin.subsystemState?.disabledWeaponKeys, []);
+  state.situations.push({
+    id: situationInstanceId(SHORTAGE_SITUATION_ID, 0, "energy"), defId: SHORTAGE_SITUATION_ID,
+    factionId: 0, subject: "energy", progress: 100, startedAtYear: state.clock.year, lastThreshold: 0,
+  });
+  processShipShortageEffects(ctx);
+  assert.ok(ship.shield < 50);
+  assert.equal(twin.shield, ship.shield);
+  state.situations = [];
+  processShipRepairs(ctx, 150);
+  assert.ok(ship.shield > 80);
+  assert.equal(twin.shield, ship.shield);
 });
 
 test("an economy pass respects local effects and reads national conditions anew after a change", () => {

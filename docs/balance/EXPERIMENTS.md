@@ -307,9 +307,10 @@ as [m8-mature-profile](benchmarks/m8-mature-profile/).
 | [Before](benchmarks/m8-mature-day/) | 22.39 | 47.68 | 73 |
 | [One set of national inputs per pass and rights per migration month](benchmarks/m8-shared/) | 21.17 | 45.84 | 73 |
 | [Also group planet modifiers by target](benchmarks/m8-targets/) | 19.76 | 48.97 | 73 |
+| [Also share upkeep, shields and ship design inputs](benchmarks/m8-ledger-costs/) | 15.74 | 25.55 | 73 |
 
-Uncompressed command files and final checkpoints were byte-identical across all three.
-CPU time fell by about 12% in this trial. Several other batches shared the machine, so
+Uncompressed command files and final checkpoints were byte-identical across all four.
+CPU time fell about 30% from the first to the fourth trial. Several other batches shared the machine, so
 these wall times are unsuitable for estimating standalone throughput. The profile of
 this peaceful galaxy does not measure large wars.
 
