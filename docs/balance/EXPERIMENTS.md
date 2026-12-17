@@ -385,3 +385,11 @@ and finished research between days 34.4 and 37.6. The 60-day run recorded neithe
 famine nor shortage. Its 48 colonies included 37 above support at the end.
 An estimated 51.6 billion of the 147.4 billion internal moves originated above
 capacity. Multiple moves by the same population count separately.
+
+## Capital upgrade economics
+
+The [counterfactual development audit](benchmarks/development/) holds each of 258
+worlds at its saved population and compares 13 alternative capital schedules.
+It includes 85 first upgrades and 32 separate new homeworlds. [Control](runs/m8-estates/),
+[reassigned staff](runs/m8-departments/) and [lower administrative costs](runs/m8-offices/)
+use two new seeds 379 and 383 to measure full campaigns.
