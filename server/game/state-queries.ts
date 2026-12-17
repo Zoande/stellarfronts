@@ -510,19 +510,41 @@ export function getNebulaPlanetModifiers(nextState: GameState, planetState: Plan
   }));
 }
 
-export function getPlanetTechnologyModifiers(nextState: GameState, planetState: PlanetState): PlanetModifier[] {
-  const ownerId = planetState.ownerId ?? -1;
-  const nebulaModifiers = getNebulaPlanetModifiers(nextState, planetState);
-  return ownerId >= 0
-    ? [
-      ...getTechnologyPlanetModifiers(nextState, ownerId),
-      ...getGovernmentPlanetModifiers(nextState, ownerId),
-      ...getFactionShortagePlanetModifiers(nextState, ownerId),
-      ...getActiveFactionPlanetModifiers(nextState, ownerId),
-      ...getPlanetLeaderModifiers(nextState, planetState, ownerId),
-      ...nebulaModifiers,
-    ]
-    : nebulaModifiers;
+function empirePlanetModifiers(state: GameState, owner: number): PlanetModifier[] {
+  return [
+    ...getTechnologyPlanetModifiers(state, owner),
+    ...getGovernmentPlanetModifiers(state, owner),
+    ...getFactionShortagePlanetModifiers(state, owner),
+    ...getActiveFactionPlanetModifiers(state, owner),
+  ];
+}
+
+export function getPlanetTechnologyModifiers(state: GameState, planet: PlanetState, shared?: PlanetModifier[]): PlanetModifier[] {
+  const owner = planet.ownerId ?? -1;
+  const nebula = getNebulaPlanetModifiers(state, planet);
+  return owner < 0 ? nebula : [
+    ...(shared ?? empirePlanetModifiers(state, owner)),
+    ...getPlanetLeaderModifiers(state, planet, owner),
+    ...nebula,
+  ];
+}
+
+/** One synchronous traversal with fixed laws, technology, rights and shortages.
+ * Never retain across commands or ticks. Governors and nebulae are local. */
+export function planetEconomyBatch(state: GameState) {
+  const common = new Map<number, { modifiers: PlanetModifier[]; species: PlanetEconomySpeciesContext | undefined }>();
+  return (planet: PlanetState) => {
+    const owner = planet.ownerId ?? -1;
+    let inputs = common.get(owner);
+    if (!inputs) {
+      inputs = {
+        modifiers: owner < 0 ? [] : empirePlanetModifiers(state, owner),
+        species: getPlanetSpeciesContext(state, planet),
+      };
+      common.set(owner, inputs);
+    }
+    return { modifiers: getPlanetTechnologyModifiers(state, planet, inputs.modifiers), species: inputs.species };
+  };
 }
 
 export function getFactionEconomy(nextState: GameState, factionId: number): FactionEconomyState | null {

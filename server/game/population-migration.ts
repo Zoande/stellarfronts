@@ -170,18 +170,38 @@ function createCohorts(profiles: MigrationProfile[]): MigrationCohort[] {
     .sort((a, b) => a.priority - b.priority || a.id.localeCompare(b.id));
 }
 
-function isRelationEligible(ctx: RuntimeContext, cohort: MigrationCohort, target: MigrationProfile): boolean {
-  const sourceRights = getSpeciesRightsForFaction(ctx.state, cohort.source.ownerId, cohort.speciesId);
-  const targetRights = getSpeciesRightsForFaction(ctx.state, target.ownerId, cohort.speciesId);
-  if (cohort.source.ownerId === target.ownerId) {
-    return sourceRights.migration !== "notAllowed" && targetRights.migration !== "notAllowed";
+/** Population moves can change vacancies during allocation. The laws and
+ * pact partners behind every edge stay fixed for this monthly allocation. */
+function migrationRules(ctx: RuntimeContext) {
+  const countries = new Map<number, Map<SpeciesId, ReturnType<typeof getSpeciesRightsForFaction>>>();
+  const treaties = new Map<number, Set<number>>();
+  function rights(owner: number, species: SpeciesId) {
+    let country = countries.get(owner);
+    if (!country) {
+      country = new Map();
+      countries.set(owner, country);
+    }
+    let entry = country.get(species);
+    if (!entry) {
+      entry = getSpeciesRightsForFaction(ctx.state, owner, species);
+      country.set(species, entry);
+    }
+    return entry;
   }
-  if (sourceRights.migration !== "free" || targetRights.migration !== "free") return false;
-  return getActiveTreatyPartnersForArticle(
-    ctx.state.diplomacy,
-    cohort.source.ownerId,
-    MIGRATION_PACT_ARTICLE_ID,
-  ).includes(target.ownerId);
+  return (cohort: MigrationCohort, target: MigrationProfile) => {
+    const owner = cohort.source.ownerId;
+    const source = rights(owner, cohort.speciesId);
+    if (owner === target.ownerId) return source.migration === "notAllowed" ? null : source;
+    if (source.migration !== "free") return null;
+    let partners = treaties.get(owner);
+    if (!partners) {
+      partners = new Set(getActiveTreatyPartnersForArticle(ctx.state.diplomacy, owner, MIGRATION_PACT_ARTICLE_ID));
+      treaties.set(owner, partners);
+    }
+    if (!partners.has(target.ownerId)) return null;
+    const destination = rights(target.ownerId, cohort.speciesId);
+    return destination.migration === "free" ? destination : null;
+  };
 }
 
 function getThreshold(cohort: MigrationCohort): number {
@@ -192,11 +212,10 @@ function getThreshold(cohort: MigrationCohort): number {
 }
 
 function getCompatibleVacancyClasses(
-  ctx: RuntimeContext,
+  targetRights: ReturnType<typeof getSpeciesRightsForFaction>,
   cohort: MigrationCohort,
   target: MigrationProfile,
 ): JobClass[] {
-  const targetRights = getSpeciesRightsForFaction(ctx.state, target.ownerId, cohort.speciesId);
   if (cohort.job !== "unemployed") {
     return target.vacancies[cohort.jobClass] > 0 && canRightsWorkJob(targetRights, cohort.jobClass)
       ? [cohort.jobClass]
@@ -208,6 +227,7 @@ function getCompatibleVacancyClasses(
 
 function buildEdges(
   ctx: RuntimeContext,
+  eligibleRights: ReturnType<typeof migrationRules>,
   cohorts: MigrationCohort[],
   targets: MigrationProfile[],
   distanceCache: Map<string, Map<number, number>>,
@@ -232,8 +252,10 @@ function buildEdges(
       const improvement = target.attractiveness - cohort.source.attractiveness + cohort.source.pressure;
       if (cohort.job !== "unemployed" && improvement < getThreshold(cohort)) continue;
       const distanceWeight = getMigrationDistanceMultiplier(distances, target.planet.starId);
-      if (distanceWeight <= 0 || !isRelationEligible(ctx, cohort, target)) continue;
-      const classes = getCompatibleVacancyClasses(ctx, cohort, target);
+      if (distanceWeight <= 0) continue;
+      const destination = eligibleRights(cohort, target);
+      if (!destination) continue;
+      const classes = getCompatibleVacancyClasses(destination, cohort, target);
       if (classes.length === 0) continue;
       let bySpecies = habitabilities.get(target);
       if (!bySpecies) habitabilities.set(target, bySpecies = new Map());
@@ -281,6 +303,7 @@ export type MigrationObserver = (from: number, to: number, people: number, crowd
 
 export function processMonthlyMigration(ctx: RuntimeContext, monthIndex: number, onMigration?: MigrationObserver): boolean {
   const profiles = createProfiles(ctx);
+  const eligibleRights = migrationRules(ctx);
   const cohorts = createCohorts(profiles);
   const inbound = new Map<number, number>();
   const outbound = new Map<number, number>();
@@ -313,7 +336,7 @@ export function processMonthlyMigration(ctx: RuntimeContext, monthIndex: number,
   for (let priority = 0; priority <= 3; priority += 1) {
     const tierCohorts = cohorts.filter((cohort) => cohort.priority === priority);
     for (let pass = 0; pass < 8; pass += 1) {
-      const edges = buildEdges(ctx, tierCohorts, profiles, distances, habitabilities);
+      const edges = buildEdges(ctx, eligibleRights, tierCohorts, profiles, distances, habitabilities);
       if (edges.length === 0) break;
       const proposals: Array<{ id: string; edge: MigrationEdge; amount: number }> = [];
       for (const cohort of tierCohorts) {

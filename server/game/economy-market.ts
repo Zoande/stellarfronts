@@ -49,8 +49,7 @@ import {
   getFleetLeaderEffects,
   getGovernmentFleetEffects,
   getPlanetDistrictLimitsFromState,
-  getPlanetTechnologyModifiers,
-  getPlanetSpeciesContext,
+  planetEconomyBatch,
   getGroundLeaderEffects,
 } from "./state-queries";
 import { resolveShipDesign } from "./ship-designs";
@@ -206,14 +205,12 @@ export function isDormantPlanet(planet: GameState["planetStates"][number]): bool
 }
 
 export function recalculatePlanetEconomies(nextState: GameState, initialized = false): void {
-  nextState.planetStates = nextState.planetStates.map((planetState) => (
-    initialized && isDormantPlanet(planetState) ? planetState : recalculatePlanetStateEconomy(
-      planetState,
-      getPlanetDistrictLimitsFromState(nextState, planetState),
-      getPlanetTechnologyModifiers(nextState, planetState),
-      getPlanetSpeciesContext(nextState, planetState),
-    )
-  ));
+  const query = planetEconomyBatch(nextState);
+  nextState.planetStates = nextState.planetStates.map(planet => {
+    if (initialized && isDormantPlanet(planet)) return planet;
+    const inputs = query(planet);
+    return recalculatePlanetStateEconomy(planet, getPlanetDistrictLimitsFromState(nextState, planet), inputs.modifiers, inputs.species);
+  });
   applyPlanetStatesToStars(nextState.stars, nextState.planetStates);
 }
 

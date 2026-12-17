@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { getPlanetSpeciesContext, getPlanetTechnologyModifiers, planetEconomyBatch } from "../game/state-queries";
+import { SHORTAGE_SITUATION_ID, situationInstanceId } from "../../src/data/Situations";
 import { MARKET_RESOURCE_KINDS } from "../../src/data/Market";
 import { createGameCore } from "../game-runtime";
 import { createHeadlessGame, createMemoryAuth, stateDigest } from "../game/headless-game";
@@ -83,4 +85,29 @@ test("repeated ship costs are local to an order and count each surviving hull on
   copy.hull = 0;
   assert.deepEqual(calculateFactionMonthlyDelta(state, 0), before);
   assert.deepEqual(calculateFactionResourceFlow(state, 0), original);
+});
+
+test("an economy pass respects local effects and reads national conditions anew after a change", () => {
+  const state = createHeadlessGame({ worldSeed: 139, initialWorld: { starCount: 48, factionCount: 4 } }).exportCheckpoint().state;
+  const home = state.planetStates.find(p => p.ownerId === 0 && p.isHabited)!;
+  const other = state.planetStates.find(p => p.ownerId === 1 && p.isHabited)!;
+  const colony = state.planetStates.find(isDormantPlanet)!;
+  colony.ownerId = 0;
+  colony.isHabited = true;
+  const initial = planetEconomyBatch(state);
+  assert.equal(initial(home).species?.foodShortageProgress, 0);
+  state.situations.push({
+    id: situationInstanceId(SHORTAGE_SITUATION_ID, 0, "food"), defId: SHORTAGE_SITUATION_ID,
+    factionId: 0, subject: "food", progress: 50, startedAtYear: state.clock.year, lastThreshold: 0,
+  });
+  const changed = planetEconomyBatch(state);
+  for (const planet of [home, other, colony, ...state.planetStates]) {
+    const { modifiers, species } = changed(planet);
+    assert.deepEqual(modifiers, getPlanetTechnologyModifiers(state, planet));
+    assert.deepEqual(species, getPlanetSpeciesContext(state, planet));
+  }
+  assert.equal(changed(colony).species?.foodShortageProgress, 50);
+  assert.equal(changed(other).species?.foodShortageProgress, 0);
+  state.situations = [];
+  assert.equal(planetEconomyBatch(state)(colony).species?.foodShortageProgress, 0);
 });
