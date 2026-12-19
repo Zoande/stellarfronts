@@ -2609,13 +2609,11 @@ function advanceState(now: number): Set<ServerUpdateField> {
   ctx.state.clock.syncedAtMs = now;
   changed.add("clock");
 
-  // Batch experiments still refresh on travel, command effects and before
-  // a decision. A quiet accounting interval has no client requesting a map.
-  // A second refresh always follows active travel. When every moving
-  // fleet merely updates interpolation in its existing segment, coverage
-  // at targetYear is identical on both sides. Preserve all transitions.
-  if (!coarseLab || (ctx.state.diplomacy.wars.some((war) => !war.endedAtYear)
-    && !onlyInterpolatingFleets(ctx.state.fleets, targetYear))) refreshDiscovery();
+  // Active travel always refreshes again before combat. Pure interpolation
+  // cannot change coverage at targetYear, including point-blank contacts,
+  // which already use the movement plan. Keep both observations at transitions.
+  const observeBeforeTravel = !coarseLab || ctx.state.diplomacy.wars.some(war => !war.endedAtYear);
+  if (observeBeforeTravel && !onlyInterpolatingFleets(ctx.state.fleets, targetYear)) refreshDiscovery();
 
   // Resting orbits do not advance in advanceFleet. Counting them as movement
   // rebuilt every faction's field-level intelligence twice on every tick,

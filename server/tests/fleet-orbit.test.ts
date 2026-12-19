@@ -57,7 +57,7 @@ test("finishing an arrival at an existing starbase leaves its orbit unadvanced",
   assert.equal(fleet.orbitTarget.starbaseId, port.id);
 });
 
-test("only uninterrupted travel can coalesce a lab refresh at the new clock time", () => {
+test("only uninterrupted travel can coalesce a sensor refresh at the new clock time", () => {
   const saved = createHeadlessGame({
     worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 },
   }).exportCheckpoint();
