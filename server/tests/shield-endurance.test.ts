@@ -52,6 +52,53 @@ for (const kind of ["electric", "ionStorm"] as const) {
   });
 }
 
+test("radiation acts on exposed armor first and is independent of step length", () => {
+  const { ctx, state, ship, base, fleet } = fixture();
+  state.nebulae = [{ id: 1, kind: "radiation", starIds: [base.starId], centerX: 0, centerZ: 0, radiusWorld: 5 }];
+  ship.maxHull = ship.hull = ship.hp = 150;
+  ship.maxArmor = ship.armor = 50;
+  processShipShortageEffects(ctx, 3600);
+  assert.equal(ship.armor, 50, "friendly station");
+  base.ownerId = 1;
+  for (let i = 0; i < 12; i++) processShipShortageEffects(ctx, 150);
+  assert.ok(Math.abs(ship.armor) < 1e-8 && Math.abs(ship.hull - 150) < 1e-8);
+  processShipShortageEffects(ctx, 1800);
+  assert.ok(Math.abs(ship.hp - 100) < 1e-8);
+  assert.equal(ship.hp, ship.hull);
+  ship.hull = ship.hp = 150;
+  ship.armor = 50;
+  processShipShortageEffects(ctx, 3600);
+  assert.equal(ship.hull, 100);
+  processShipShortageEffects(ctx, 7200);
+  assert.equal(ship.hp, 1, "radiation on its own cannot destroy a ship");
+  ship.hull = ship.hp = 0.1;
+  ship.armor = 5;
+  processShipShortageEffects(ctx, 7200);
+  assert.equal(ship.hp, 0.1, "never heal a damaged ship to the floor");
+  fleet.phase = "missingInAction";
+  ship.hull = 100;
+  processShipShortageEffects(ctx, 1800);
+  assert.equal(ship.hull, 100);
+});
+
+test("a field crew can finish work in a radiation cloud without a port", () => {
+  const { ctx, state, ship, fleet, base, builder } = fixture();
+  state.nebulae = [{ id: 1, kind: "radiation", starIds: [base.starId], centerX: 0, centerZ: 0, radiusWorld: 5 }];
+  state.starbases = [];
+  ship.hull = ship.hp = 1;
+  ship.armor = 0;
+  builder.repairOrder = { targetFleetId: fleet.id, stage: "hull", startedAtYear: state.clock.year, progressHours: 0 };
+  for (let i = 0; i < 100 && builder.repairOrder; i++) {
+    processConstructionRepairs(ctx, 150);
+    if (builder.repairOrder) processShipShortageEffects(ctx, 150);
+  }
+  assert.equal(builder.repairOrder, null);
+  assert.equal(ship.hull, ship.maxHull);
+  assert.equal(ship.armor, ship.maxArmor);
+  processShipShortageEffects(ctx, 150);
+  assert.ok(ship.hull + ship.armor < ship.maxHull + ship.maxArmor);
+});
+
 test("an energy shortage limits ship, field and station charging equally", () => {
   const { ctx, state, fleet, ship, base, builder } = fixture();
   state.situations.push({

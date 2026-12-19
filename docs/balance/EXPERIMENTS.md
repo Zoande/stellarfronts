@@ -572,3 +572,21 @@ Older combat results predate this change. In the previous [Guard line](battles/m
 two battleships took four of eight engagements against a starbase with four
 platforms. The [late Guard setup](battles/m9-guard-late/) needed six for four
 wins against a fortress and twelve platforms.
+
+## Rescue and radiation
+
+Of the 578 refusals on [seed 163](runs/m11-fronts/seed-163/), 426 concerned
+disabled drives. The last save still contained a stranded scout. Replay two
+more real days from this save. The [old controller](benchmarks/m9-stranded/)
+repeated the same failed interstellar order 19 times. With [rescue priority](benchmarks/m9-tow/)
+a builder arrived, restored the engine and the scout visited two more systems.
+Eight orders still failed. The replays start from identical observations.
+
+A separate builder had been repairing a scout since year 2132 in a radiation
+cloud. The [controlled replay](benchmarks/shields/radiation.mjs) advances only
+repair work and hazard exposure. The [old rate](benchmarks/shields/radiation-before/result.json)
+removed 40 points per game day. In isolation the ship fell from 35 armor and
+149 hull to one hull in less than two real minutes. A further four real days
+at port left the repair stuck. With [proportional exposure and shelter](benchmarks/shields/radiation-after/result.json)
+the original order completed after 9,600 game days (64 hours). The exposed
+ship still had 149 hull and 0.5 armor after nine hours and 92 hull after a day.

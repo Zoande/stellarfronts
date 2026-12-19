@@ -53,8 +53,8 @@ export interface NebulaDefinition {
   enablesStarbaseBuilding?: StarbaseBuildingKind;
   /** Ships & starbases inside cannot hold shields (cap forced to 0). */
   forcesShieldsToZero?: boolean;
-  /** Hull/armor damage applied per economy tick to ships inside. */
-  hullDamagePerTick?: number;
+  /** Fraction of maximum armor plus hull lost per exposed game day. */
+  corrosionFractionPerDay?: number;
   /** Fleet transit speed multiplier through this nebula (< 1 slows). */
   fleetSpeedMultiplier?: number;
   /**
@@ -134,7 +134,7 @@ export const NEBULA_DEFINITIONS: Record<NebulaKind, NebulaDefinition> = {
   radiation: {
     kind: "radiation",
     label: "Radiation Nebula",
-    description: "A pulsar's glare bathes the region in hard radiation — a research bonanza that slowly corrodes ship hulls.",
+    description: "Radiation boosts research but erodes exposed ships. At normal speed, 12 hours costs 25% of total armor and hull. A friendly online starbase or a construction ship on repair duty provides shelter.",
     // Hot crimson bleeding to ember orange — an angry, irradiated red.
     color: [0.88, 0.20, 0.36],
     accentColor: [1.0, 0.46, 0.26],
@@ -142,7 +142,7 @@ export const NEBULA_DEFINITIONS: Record<NebulaKind, NebulaDefinition> = {
       mod("nebula-radiation-research", "Exotic radiation", "jobOutput:researcher:research", "multiply", 0.4),
       mod("nebula-radiation-happiness", "Radiation sickness", "happiness", "add", -10),
     ],
-    hullDamagePerTick: 40,
+    corrosionFractionPerDay: 1 / 7200,
     spawnWeight: 1.5,
   },
   stellarNursery: {

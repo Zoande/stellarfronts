@@ -426,20 +426,37 @@ export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0)
   let starbasesChanged = false;
   const { nebulaByStar, fraction } = shieldLimitsForPass(ctx);
   const fleetById = new Map(ctx.state.fleets.map((fleet) => [fleet.id, fleet] as const));
+  const shelter = new Map<string, boolean>();
+  const sheltered = (fleet: GameFleet) => {
+    if (fleet.hyperlanePosition || fleet.phase === "missingInAction" || fleet.stationaryPlanetId) return true;
+    const known = shelter.get(fleet.id);
+    if (known !== undefined) return known;
+    // The usual shield support area also covers radiation. A field crew
+    // must be able to finish a repair away from port without losing the
+    // restored plating again before the next stage.
+    const covered = ctx.state.starbases.some(base => base.starId === fleet.currentStarId
+      && canFactionUseRepairStarbase(ctx, fleet.ownerId, base)) || ctx.state.fleets.some(builder =>
+      builder.repairOrder?.targetFleetId === fleet.id && builder.currentStarId === fleet.currentStarId
+      && canConstructionAssist(ctx, builder.ownerId, fleet.ownerId));
+    shelter.set(fleet.id, covered);
+    return covered;
+  };
 
   for (const ship of ctx.state.ships) {
     const fleet = fleetById.get(ship.fleetId) ?? null;
     const nebula = fleet ? nebulaByStar.get(fleet.currentStarId) : undefined;
     const nebulaDef = nebula ? NEBULA_DEFINITIONS[nebula.kind] : undefined;
 
-    // Radiation nebulas corrode hull/armor each tick (floored at 1 so they harass
-    // rather than annihilate). Applies even once shields are already down.
-    if (nebulaDef?.hullDamagePerTick && elapsedDays > 0 && ship.maxHull > 0 && ship.hull > 1) {
-      let remaining = nebulaDef.hullDamagePerTick * elapsedDays;
+    if (nebulaDef?.corrosionFractionPerDay && elapsedDays > 0 && ship.maxHull > 0 && ship.hull > 0
+      && (ship.armor > 0 || ship.hull > 1) && fleet && !sheltered(fleet)) {
+      let remaining = (ship.maxArmor + ship.maxHull) * nebulaDef.corrosionFractionPerDay * elapsedDays;
       const armorAbsorbed = Math.min(ship.armor, remaining);
       ship.armor = Math.max(0, ship.armor - armorAbsorbed);
       remaining -= armorAbsorbed;
-      if (remaining > 0) ship.hull = Math.max(1, ship.hull - remaining);
+      if (remaining > 0 && ship.hull > 1) {
+        ship.hull = Math.max(1, ship.hull - remaining);
+        ship.hp = ship.hull;
+      }
       shipsChanged = true;
     }
 
