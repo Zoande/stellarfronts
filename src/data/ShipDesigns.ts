@@ -1961,7 +1961,9 @@ export function calculateShipDesignStats(design: ShipDesign): ShipDesignStats {
     buildDays: Math.max(1, Math.round(totals.buildDays * SHIP_BUILD_TIME_MULTIPLIERS[hull.kind])),
     alloyUpkeepPerDay: Math.max(0, totals.alloyUpkeepPerDay),
     crewDemand: Math.max(0, Math.round(totals.crewDemand)),
-    cost: scaleResources(cost, 1.5),
+    // Fixed emplacements trade mobility for a 20% lower construction bill.
+    // Keep the relative price of armament and defensive options intact.
+    cost: scaleResources(cost, hull.kind === "defensePlatform" ? 1.2 : 1.5),
     upkeep: scaleResources(upkeep, 0.5),
     combat: {
       maxShield: design.shipKind === "armyShip" ? 0 : Math.max(0, totals.maxShield),

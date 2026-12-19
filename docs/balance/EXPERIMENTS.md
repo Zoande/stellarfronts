@@ -406,3 +406,11 @@ This purchasing policy stays in the archive. People still have the HUD forecast.
 
 The [complete Patrol late suite](battles/m9-patrol-late/) exactly reproduced all
 248 previously saved results, including the individual combat streams.
+
+## Platform investment
+
+[Repricing 5,128 individual fights](benchmarks/platforms/) led to a 20% reduction
+in fixed platform construction costs. The stock and two fitted pairs now cost
+about 90% of four corvettes. The same six Patrol battleships that won four of
+eight engagements against the fully staffed fortress cost 97% of the new defense
+bill. Firepower and maximum garrison sizes stay unchanged.

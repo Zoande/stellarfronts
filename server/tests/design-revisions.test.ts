@@ -99,6 +99,21 @@ test("decommissioning a target cannot reprice or redirect an already-paid upgrad
   assert.equal(s.ships.find((v) => v.id === ship.id)!.designId, revision.id);
 });
 
+test("a platform's discounted price and yard bonus are billed once across deposit and installments", () => {
+  const { game, s, actor, yard } = fixture();
+  const design = s.shipDesigns.find(d => d.ownerId === 0 && d.shipKind === "defensePlatform")!;
+  yard.buildingSlots[1] = "logisticsDepot";
+  assert.ok(game.act(actor, { type: "buildStarbaseShip", starbaseId: yard.id, shipKind: design.shipKind, designId: design.id }).ok);
+  const item = s.starbases.find(b => b.id === yard.id)!.shipQueue[0];
+  const stats = calculateShipDesignStats(design);
+  for (const kind of ["energy", "minerals", "goods", "alloys"] as const) {
+    const cost = stats.cost[kind] * 0.95;
+    assert.ok(Math.abs(item.cost[kind] - cost) < 1e-8);
+    assert.ok(Math.abs(item.upfrontCost[kind] - cost * 0.05) < 1e-8);
+    assert.ok(Math.abs(item.upfrontCost[kind] + item.totalDays * item.resourceUpkeepPerDay[kind] - cost) < 1e-8);
+  }
+});
+
 test("a disabled platform must pay for both reactivation and replacement equipment", () => {
   const { game, s, actor, yard } = fixture();
   const platform = s.shipDesigns.find((d) => d.ownerId === 0 && d.shipKind === "defensePlatform")!;

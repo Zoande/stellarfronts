@@ -12,6 +12,18 @@ import { buildContinuousCombatActors, effectiveActorDistance } from "../game/fle
 const template = battleTemplate();
 const raid: BattleSetup = { attack: "corvette", ships: 4, station: "outpost", guard: "defensePlatform", guards: 0, entry: 38 };
 
+test("a pair of fixed platforms is cheaper than an early four-ship garrison for each loadout", () => {
+  for (const model of ["stock", "Patrol", "Guard"] as const) {
+    const fixed = hullValue("defensePlatform", model);
+    const escort = hullValue("corvette", model);
+    const ratio = 2 * fixed.value / (4 * escort.value);
+    assert.ok(ratio > 0.85 && ratio < 0.95, model);
+    assert.ok(fixed.value < hullValue("destroyer", model).value);
+    assert.ok(fixed.crewDemand <= escort.crewDemand);
+    assert.ok(fixed.buildDays >= 2 * escort.buildDays);
+  }
+});
+
 test("a battle journal resumes at the next composition only for identical settings, trials and source", (t) => {
   const dir = mkdtempSync(join(tmpdir(), "sf-battles-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
