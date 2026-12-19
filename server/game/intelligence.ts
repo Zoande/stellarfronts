@@ -561,6 +561,48 @@ function sameObservedValue(a: unknown, b: unknown): boolean {
   return true;
 }
 
+// When only scalar values change (e.g. fleet coordinates), permissions,
+// indexed paths and source lists stay the same. Keep a detached copy of
+// each changed root and update its observed leaves together. A structural
+// change or a new array entry requires a fresh disclosure.
+function updateObservedValues(
+  entity: TruthEntity, grants: Map<IntelFieldId, Set<string>>,
+  observed: Record<IntelFieldId, IntelObservation>,
+): boolean {
+  let pending: Array<[IntelObservation, unknown]> | undefined;
+  for (const id of entity.rootIds!) {
+    if (!grants.has(id)) continue;
+    const value = entity.fields[id].value;
+    const previous = observed[id];
+    if (!previous) return false;
+    if (sameObservedValue(value, previous.value)) continue;
+    pending ??= [];
+    if (!queueScalarUpdates(id, previous.value, cloneIntelValue(value), observed, grants, pending)) return false;
+  }
+  if (pending) for (const [field, value] of pending) field.value = value;
+  return true;
+}
+
+function queueScalarUpdates(
+  path: string, before: unknown, after: unknown, observed: Record<IntelFieldId, IntelObservation>,
+  grants: Map<IntelFieldId, Set<string>>, pending: Array<[IntelObservation, unknown]>,
+): boolean {
+  if (before === undefined || after === undefined || Array.isArray(before) || Array.isArray(after)) return false;
+  if (isRecord(before) || isRecord(after)) {
+    if (!isRecord(before) || !isRecord(after)) return false;
+    const keys = Object.keys(before), next = Object.keys(after);
+    if (keys.length !== next.length) return false;
+    for (let i = 0; i < keys.length; i++) {
+      const id = keys[i];
+      if (id !== next[i]) return false;
+      if (sameObservedValue(before[id], after[id])) continue;
+      if (!queueScalarUpdates(path + "." + id, before[id], after[id], observed, grants, pending)) return false;
+    }
+  }
+  if (grants.has(path)) pending.push([observed[path], after]);
+  return true;
+}
+
 function grantEntityBundles(
   evaluation: FactionEvaluation,
   entity: TruthEntity,
@@ -634,8 +676,7 @@ function resolveDisclosures(state: GameState, evaluation: FactionEvaluation): vo
     // permissions there and refresh each value separately when recording.
     if (previousFields && previousGrants && observed && sameGrants(grants, previousGrants)
       && sameObservedValue(entity.rootIds, previous?.truth.get(key)?.rootIds)
-      && (evaluation.rootsOnly || entity.rootIds!.every((id) => !previousFields.has(id)
-        || sameObservedValue(entity.fields[id].value, observed[id]?.value)))) {
+      && (evaluation.rootsOnly || updateObservedValues(entity, previousFields, observed))) {
       evaluation.fieldSources.set(key, previousFields);
       evaluation.reused!.add(key);
       continue;

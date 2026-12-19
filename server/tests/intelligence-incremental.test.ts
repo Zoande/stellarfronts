@@ -41,6 +41,21 @@ for (const mode of ["full", "roots"]) test(`incremental sensors match fresh disc
       state.planetStates.find((p) => p.ownerId === 0)!.economy.production.energy -= 10;
       state.ships[0].hull -= 1;
     },
+    // Repeated coordinates and a field changing shape in the same record.
+    // A changed array must also refresh its length and indexed leaves.
+    (state) => {
+      state.fleets[0].systemPosition.z += 2;
+      state.fleets[0].systemPosition.x += 3;
+    },
+    (state) => {
+      state.fleets[0].systemPosition.z += 1;
+      state.fleets[0].route = [1, 2];
+    },
+    (state) => {
+      state.fleets[0].systemPosition.z -= 1;
+      state.fleets[0].route = [2, 1];
+    },
+    (state) => { state.fleets[0].route = []; },
     (state) => {
       const home = state.planetStates.find((p) => p.ownerId === 0)!;
       home.economy.production.food += 2;

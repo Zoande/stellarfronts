@@ -1,0 +1,22 @@
+{
+  "source": "44b21c888ab912cfcb67fa2a03c9665e66c8e71d+source:4712e5336ad48532f27660fa2892c58cacbc6cf61276297cb30f1086bde3b8cc",
+  "node": "v24.22.3",
+  "seed": 42,
+  "days": 3,
+  "stars": 422,
+  "seats": 15,
+  "active": 15,
+  "passive": 0,
+  "aiWars": true,
+  "ticks": 720,
+  "orders": 82,
+  "refused": 0,
+  "initial": "03ef3c28f19cfd5f5e2c5b4eef031898a9921d9f85914454df62644ae2a90de4",
+  "final": "10fc74aacb377c197f7ce456158c964ccd377658cc68e1ca34eb395c4ca4f02c",
+  "orderDigest": "0ed388fcee376d51ba8d3331663b912792a7f4958c13c0dad36bca6709e38605",
+  "cpuMs": 53015.55499999999,
+  "medianMs": 64.766,
+  "p99Ms": 189.754,
+  "worstMs": 2530.059,
+  "over100": 54
+}

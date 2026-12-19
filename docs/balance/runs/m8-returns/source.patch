@@ -1,0 +1,93 @@
+diff --git a/server/game/active-development.ts b/server/game/active-development.ts
+index 63ef06e..dbf87a1 100644
+--- a/server/game/active-development.ts
++++ b/server/game/active-development.ts
+@@ -137,6 +137,7 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
+   const futureNet = net("future"), soon = net("near");
+   const totals = models.reduce((sum, m) => adjusted(sum, m.future.before.production), { food: 0, energy: 0, minerals: 0, goods: 0, alloys: 0, research: 0 });
+   const futurePenalty = pressure(totals, futureNet, stockpiles), nearPenalty = pressure(totals, soon, stockpiles);
++  const reserve = aiResourceReserve(view);
+   const research = view.snapshot.technologies.find((c) => c.factionId === view.factionId)?.technologies.some((t) => !t.completed);
+   const distracted = atWar || year < (episode.nextInvestmentYear ?? 0);
+   let best: Plan | undefined;
+@@ -169,9 +170,16 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
+       const room = developmentRoom(future.before, future.population) - developmentRoom(later, future.population)
+         + (firstCity && later.populationGrowth.capacity > future.before.populationGrowth.capacity ? 20 : 0);
+       const science = research ? labProjectValue(futureNet.research, next.research, episode) : 0;
++      // Price a durable productivity improvement even after a country has
++      // covered its immediate needs. Keep the outstanding ship bills and a
++      // full visit's supply before considering this discretionary spending.
++      const fundedUpgrade = project.type === "upgradePlanetBuilding" && !distracted
++        && goods.every(r => stocks[r] >= reserve[r] + floors[r] + Math.max(0, -next[r], -soon[r]) * PROCUREMENT_MONTHS);
++      const output = fundedUpgrade ? goods.reduce((total, r) => total + change[r] * value[r], 0) : 0;
++      const productivity = Math.min(45, Math.max(0, output) * (strategyOf(episode) === "industry" ? 0.45 : 0.3));
+       const restart = project.type === "setPlanetBuildingEnabled" ? 9 : 0;
+       const keeping = same(episode.economicPlan?.project, project);
+-      if (relief + housing + room + science + restart < 3 && !keeping) continue;
++      if (relief + housing + room + science + restart + productivity < 3 && !keeping) continue;
+       const immediate = preparation ? near.after(preparation, project) : near.after(project);
+       if (!immediate) continue;
+       const shortNet = adjusted(soon, productionChange(near.before, immediate));
+@@ -182,8 +190,8 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
+       const consumption = goods.reduce((sum, r) => sum + (cost[r] ?? 0) * value[r], 0);
+       // A paid structural fix needs time to amortize. A reversible zoning
+       // switch needs a clear gain and a long cooldown to avoid oscillation.
+-      const fee = project.type === "setUrbanSubDistrict" ? 28 : consumption / 140;
+-      const raw = 0.7 * relief + 0.3 * shortRelief + housing + room + science + restart - fee;
++      const fee = project.type === "setUrbanSubDistrict" ? 28 : consumption / (fundedUpgrade ? 630 : 140);
++      const raw = 0.7 * relief + 0.3 * shortRelief + housing + room + science + restart + productivity - fee;
+       const score = keeping ? raw * 1.18 + 5 : raw;
+       if (score <= (best?.score ?? 5)) continue;
+       const purpose = housing > Math.max(10, relief) ? "housing" : urgent ? "supply" : "investment";
+diff --git a/src/data/Economy.ts b/src/data/Economy.ts
+index 84e4e91..6dba832 100644
+--- a/src/data/Economy.ts
++++ b/src/data/Economy.ts
+@@ -751,8 +751,12 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
+       { job: "enforcer", amount: 100_000_000 },
+       { job: "entertainer", amount: 100_000_000 },
+     ],
+-    housing: 0,
+-    modifiers: [],
++    housing: 1_000_000_000,
++    modifiers: [
++      capitalTierModifier(2, "organization", "Planetary Administration", "jobOutput", "multiply", 0.02),
++      capitalTierModifier(2, "ruler-goods", "Planetary Administration", "jobUpkeep:ruler:goods", "multiply", -0.6),
++      capitalTierModifier(2, "ruler-energy", "Planetary Administration", "jobUpkeep:ruler:energy", "multiply", -0.6),
++    ],
+   },
+   3: {
+     level: 3,
+@@ -764,8 +768,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
+       { job: "enforcer", amount: 150_000_000 },
+       { job: "entertainer", amount: 150_000_000 },
+     ],
+-    housing: 0,
++    housing: 2_000_000_000,
+     modifiers: [
++      capitalTierModifier(3, "organization", "Planetary Capital", "jobOutput", "multiply", 0.02),
+       capitalTierModifier(3, "stability", "Planetary Capital", "stability", "add", 5),
+       capitalTierModifier(3, "construction", "Planetary Capital", "constructionSpeed", "multiply", 0.1),
+     ],
+@@ -780,8 +785,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
+       { job: "enforcer", amount: 200_000_000 },
+       { job: "entertainer", amount: 200_000_000 },
+     ],
+-    housing: 0,
++    housing: 3_500_000_000,
+     modifiers: [
++      capitalTierModifier(4, "organization", "Planetary Directorate", "jobOutput", "multiply", 0.02),
+       capitalTierModifier(4, "stability", "Planetary Directorate", "stability", "add", 8),
+       capitalTierModifier(4, "construction", "Planetary Directorate", "constructionSpeed", "multiply", 0.15),
+     ],
+@@ -796,8 +802,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
+       { job: "enforcer", amount: 250_000_000 },
+       { job: "entertainer", amount: 250_000_000 },
+     ],
+-    housing: 0,
++    housing: 6_000_000_000,
+     modifiers: [
++      capitalTierModifier(5, "organization", "Planetary Nexus", "jobOutput", "multiply", 0.02),
+       capitalTierModifier(5, "stability", "Planetary Nexus", "stability", "add", 12),
+       capitalTierModifier(5, "construction", "Planetary Nexus", "constructionSpeed", "multiply", 0.25),
+     ],

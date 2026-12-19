@@ -455,3 +455,35 @@ took 63.8. The active runs agree on every order, every acceptance, initial state
 and final state. The [comparison](benchmarks/runtime/compare.mjs) checks those
 invariants. These are opening measurements. Orders from all factions on the
 same tick remain expensive.
+
+[Two](benchmarks/runtime/default-layout/) [trials](benchmarks/runtime/default-inline/)
+reusing coarse sensor layout data cost 62.2 and 69.6 CPU seconds. They stay
+in the archive. [Updating scalar leaves](benchmarks/runtime/default-scalars/)
+while preserving full field paths took 53.0 CPU seconds, with a 64.8 ms
+median and 54 of 720 ticks above 100 ms. All active variants reproduced
+every decision and the same complete state digest. The fast path falls
+back to rebuilding grants on collection and shape changes.
+
+## Deciding whether to try another landing
+
+[Seed 11 at day 14](benchmarks/naval-investment/memory.json) had 54 landing
+attempts, 50 withdrawals, two captures, one successful defense and one
+unresolved landing [without reports](runs/m9-forgotten/). Fifty-two attempts
+targeted one planet. [With reports](runs/m9-reports/) there were four
+attempts, one withdrawal and three captures. The controller remembers its
+own battles and cannot inspect a hidden garrison. The two campaign histories
+diverge after the first withdrawal. This is one map and both sides changed.
+
+## Early day 21 and 45 snapshots
+
+[Eight regular countries](benchmarks/empires/preview.json) on seeds 163 and 313
+had median populations of 72 and 159 billion at days 21 and 45 respectively.
+The median mobile navy grew from 67 to 183 ships. The highest combined current
+hull, armor and shields belonged to a 264-ship country with just seven systems
+at day 45. These snapshots predate the final validation campaigns.
+The [extractor](benchmarks/empires/compare.mjs) reports individual economies,
+alloys, population, colonies, technology, territory, and mobile and fixed
+forces. A representative is the actual country closest to the medians on
+five measures. The largest navy by durability and the highest producer can
+be different countries. Durability excludes static platforms and does not
+measure firepower.

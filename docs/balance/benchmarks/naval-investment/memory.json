@@ -1,0 +1,651 @@
+[
+  {
+    "name": "m9-forgotten",
+    "source": "9c7836fd26386130d0d8bd84dbf63b0a15786110+source:7070c154d3de0a1ffedffdc11e88de92c45fa169faff449516f588e037e8ce46",
+    "classes": [
+      "corvette",
+      "destroyer",
+      "cruiser",
+      "battleship"
+    ],
+    "totals": {
+      "wars": 10,
+      "orders": 2421,
+      "upgrades": 16,
+      "stationJobs": 25,
+      "platforms": 12,
+      "mobileOrders": 312,
+      "peak": 194,
+      "sampledDrops": 158,
+      "reportedLossesAllKinds": 160,
+      "mobile": 143,
+      "durability": 145099.43337219526,
+      "colonies": 37,
+      "alloys": 418600.49954914895,
+      "minerals": 69643.22242184417
+    },
+    "medians": {
+      "wars": 1.5,
+      "orders": 317,
+      "upgrades": 3,
+      "stationJobs": 3.5,
+      "platforms": 1.5,
+      "mobileOrders": 43,
+      "peak": 23.5,
+      "sampledDrops": 31.5,
+      "reportedLossesAllKinds": 25.5,
+      "mobile": 7.5,
+      "durability": 8294.917414530397,
+      "colonies": 6.5,
+      "alloys": 68894.01811399678,
+      "minerals": 9368.118144501956
+    },
+    "ordered": [
+      183,
+      83,
+      46,
+      0
+    ],
+    "final": [
+      57,
+      48,
+      38,
+      0
+    ],
+    "seats": [
+      {
+        "seed": 11,
+        "id": 0,
+        "strategy": "balanced",
+        "wars": 3,
+        "orders": 247,
+        "upgrades": 3,
+        "stationJobs": 3,
+        "platforms": 2,
+        "ordered": [
+          24,
+          7,
+          4,
+          0
+        ],
+        "mobileOrders": 35,
+        "peak": 17,
+        "sampledDrops": 31,
+        "reportedLossesAllKinds": 36,
+        "final": [
+          0,
+          1,
+          2,
+          0
+        ],
+        "mobile": 3,
+        "durability": 4982.612609624962,
+        "queues": 1,
+        "colonies": 8,
+        "alloys": 77834.46041667406,
+        "minerals": 12807.73551147541
+      },
+      {
+        "seed": 11,
+        "id": 1,
+        "strategy": "frontier",
+        "wars": 3,
+        "orders": 322,
+        "upgrades": 3,
+        "stationJobs": 2,
+        "platforms": 1,
+        "ordered": [
+          26,
+          9,
+          4,
+          0
+        ],
+        "mobileOrders": 39,
+        "peak": 24,
+        "sampledDrops": 35,
+        "reportedLossesAllKinds": 27,
+        "final": [
+          1,
+          2,
+          2,
+          0
+        ],
+        "mobile": 5,
+        "durability": 6062.834829060795,
+        "queues": 1,
+        "colonies": 7,
+        "alloys": 114472.04461606186,
+        "minerals": 3586.6751018607665
+      },
+      {
+        "seed": 11,
+        "id": 2,
+        "strategy": "industry",
+        "wars": 1,
+        "orders": 656,
+        "upgrades": 3,
+        "stationJobs": 4,
+        "platforms": 1,
+        "ordered": [
+          44,
+          26,
+          20,
+          0
+        ],
+        "mobileOrders": 90,
+        "peak": 79,
+        "sampledDrops": 6,
+        "reportedLossesAllKinds": 12,
+        "final": [
+          33,
+          26,
+          20,
+          0
+        ],
+        "mobile": 79,
+        "durability": 78452,
+        "queues": 1,
+        "colonies": 6,
+        "alloys": 16677.665125619384,
+        "minerals": 3701.9458569669177
+      },
+      {
+        "seed": 11,
+        "id": 3,
+        "strategy": "science",
+        "wars": 2,
+        "orders": 235,
+        "upgrades": 2,
+        "stationJobs": 4,
+        "platforms": 1,
+        "ordered": [
+          30,
+          11,
+          3,
+          0
+        ],
+        "mobileOrders": 44,
+        "peak": 23,
+        "sampledDrops": 34,
+        "reportedLossesAllKinds": 24,
+        "final": [
+          4,
+          3,
+          3,
+          0
+        ],
+        "mobile": 10,
+        "durability": 10527,
+        "queues": 1,
+        "colonies": 4,
+        "alloys": 96129.89684772128,
+        "minerals": 24742.90056400882
+      },
+      {
+        "seed": 11,
+        "id": 4,
+        "strategy": "security",
+        "wars": 0,
+        "orders": 312,
+        "upgrades": 0,
+        "stationJobs": 3,
+        "platforms": 4,
+        "ordered": [
+          20,
+          16,
+          6,
+          0
+        ],
+        "mobileOrders": 42,
+        "peak": 9,
+        "sampledDrops": 32,
+        "reportedLossesAllKinds": 14,
+        "final": [
+          1,
+          2,
+          1,
+          0
+        ],
+        "mobile": 4,
+        "durability": 4396,
+        "queues": 0,
+        "colonies": 3,
+        "alloys": 59953.575811319475,
+        "minerals": 5928.500777528501
+      },
+      {
+        "seed": 11,
+        "id": 5,
+        "strategy": "diplomacy",
+        "wars": 1,
+        "orders": 649,
+        "upgrades": 5,
+        "stationJobs": 9,
+        "platforms": 3,
+        "ordered": [
+          39,
+          14,
+          9,
+          0
+        ],
+        "mobileOrders": 62,
+        "peak": 42,
+        "sampledDrops": 20,
+        "reportedLossesAllKinds": 47,
+        "final": [
+          18,
+          14,
+          10,
+          0
+        ],
+        "mobile": 42,
+        "durability": 40678.98593350949,
+        "queues": 1,
+        "colonies": 9,
+        "alloys": 53532.85673175293,
+        "minerals": 18875.464610003753
+      }
+    ],
+    "transfers": [
+      {
+        "seed": 11,
+        "day": 24120,
+        "id": "star-17-planet-0",
+        "from": 0,
+        "to": 1,
+        "recapture": false
+      },
+      {
+        "seed": 11,
+        "day": 27360,
+        "id": "star-65-planet-0",
+        "from": 4,
+        "to": 5,
+        "recapture": false
+      }
+    ],
+    "groundCampaigns": [
+      {
+        "seed": 11,
+        "attempts": 54,
+        "outcomes": {
+          "withdrawn": 50,
+          "defended": 1,
+          "captured": 2,
+          "ongoing": 1
+        },
+        "planets": 3,
+        "expeditions": [
+          {
+            "attacker": 2,
+            "planet": "star-3-planet-0",
+            "attempts": 52,
+            "outcomes": {
+              "withdrawn": 50,
+              "defended": 1,
+              "ongoing": 1
+            },
+            "firstDay": 6.166944444444445,
+            "lastDay": 14,
+            "firstUnits": 7,
+            "largest": 7,
+            "reinforcements": 0
+          },
+          {
+            "attacker": 1,
+            "planet": "star-17-planet-0",
+            "attempts": 1,
+            "outcomes": {
+              "captured": 1
+            },
+            "firstDay": 6.625,
+            "lastDay": 6.625,
+            "firstUnits": 6,
+            "largest": 6,
+            "reinforcements": 0
+          },
+          {
+            "attacker": 5,
+            "planet": "star-65-planet-0",
+            "attempts": 1,
+            "outcomes": {
+              "captured": 1
+            },
+            "firstDay": 7.541944444444445,
+            "lastDay": 7.541944444444445,
+            "firstUnits": 6,
+            "largest": 6,
+            "reinforcements": 0
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "m9-reports",
+    "source": "cc031cc369fbcfe4f01c8f9e7f54d9f417924495+source:77791906a8cf7a598afc3b555e82ab31ba1d83260ae30074ba722978c070c66a",
+    "classes": [
+      "corvette",
+      "destroyer",
+      "cruiser",
+      "battleship"
+    ],
+    "totals": {
+      "wars": 7,
+      "orders": 2344,
+      "upgrades": 14,
+      "stationJobs": 32,
+      "platforms": 11,
+      "mobileOrders": 288,
+      "peak": 189,
+      "sampledDrops": 92,
+      "reportedLossesAllKinds": 107,
+      "mobile": 181,
+      "durability": 156779.2642703203,
+      "colonies": 39,
+      "alloys": 455413.20302192646,
+      "minerals": 86217.8776249101
+    },
+    "medians": {
+      "wars": 1,
+      "orders": 311,
+      "upgrades": 2.5,
+      "stationJobs": 5.5,
+      "platforms": 1.5,
+      "mobileOrders": 42,
+      "peak": 29.5,
+      "sampledDrops": 14,
+      "reportedLossesAllKinds": 15,
+      "mobile": 29.5,
+      "durability": 18819,
+      "colonies": 7.5,
+      "alloys": 79172.93771953702,
+      "minerals": 7810.704961368949
+    },
+    "ordered": [
+      172,
+      78,
+      38,
+      0
+    ],
+    "final": [
+      90,
+      58,
+      33,
+      0
+    ],
+    "seats": [
+      {
+        "seed": 11,
+        "id": 0,
+        "strategy": "balanced",
+        "wars": 0,
+        "orders": 249,
+        "upgrades": 2,
+        "stationJobs": 6,
+        "platforms": 2,
+        "ordered": [
+          23,
+          4,
+          3,
+          0
+        ],
+        "mobileOrders": 30,
+        "peak": 15,
+        "sampledDrops": 18,
+        "reportedLossesAllKinds": 18,
+        "final": [
+          6,
+          4,
+          3,
+          0
+        ],
+        "mobile": 13,
+        "durability": 12174.810869046265,
+        "queues": 1,
+        "colonies": 8,
+        "alloys": 95254.15973714317,
+        "minerals": 17278.852922294296
+      },
+      {
+        "seed": 11,
+        "id": 1,
+        "strategy": "frontier",
+        "wars": 4,
+        "orders": 295,
+        "upgrades": 3,
+        "stationJobs": 5,
+        "platforms": 1,
+        "ordered": [
+          23,
+          10,
+          3,
+          0
+        ],
+        "mobileOrders": 36,
+        "peak": 25,
+        "sampledDrops": 10,
+        "reportedLossesAllKinds": 11,
+        "final": [
+          14,
+          8,
+          3,
+          0
+        ],
+        "mobile": 25,
+        "durability": 19092,
+        "queues": 1,
+        "colonies": 9,
+        "alloys": 122442.78423831025,
+        "minerals": 8746.002334036706
+      },
+      {
+        "seed": 11,
+        "id": 2,
+        "strategy": "industry",
+        "wars": 1,
+        "orders": 603,
+        "upgrades": 3,
+        "stationJobs": 3,
+        "platforms": 1,
+        "ordered": [
+          40,
+          21,
+          16,
+          0
+        ],
+        "mobileOrders": 77,
+        "peak": 66,
+        "sampledDrops": 7,
+        "reportedLossesAllKinds": 12,
+        "final": [
+          29,
+          21,
+          16,
+          0
+        ],
+        "mobile": 66,
+        "durability": 63781.0751824,
+        "queues": 1,
+        "colonies": 7,
+        "alloys": 24779.02081817821,
+        "minerals": 1257.2633168628263
+      },
+      {
+        "seed": 11,
+        "id": 3,
+        "strategy": "science",
+        "wars": 1,
+        "orders": 218,
+        "upgrades": 3,
+        "stationJobs": 6,
+        "platforms": 1,
+        "ordered": [
+          24,
+          10,
+          0,
+          0
+        ],
+        "mobileOrders": 34,
+        "peak": 34,
+        "sampledDrops": 1,
+        "reportedLossesAllKinds": 1,
+        "final": [
+          24,
+          10,
+          0,
+          0
+        ],
+        "mobile": 34,
+        "durability": 18546,
+        "queues": 1,
+        "colonies": 4,
+        "alloys": 101641.77955408972,
+        "minerals": 6875.407588701191
+      },
+      {
+        "seed": 11,
+        "id": 4,
+        "strategy": "security",
+        "wars": 0,
+        "orders": 327,
+        "upgrades": 1,
+        "stationJobs": 3,
+        "platforms": 2,
+        "ordered": [
+          24,
+          17,
+          7,
+          0
+        ],
+        "mobileOrders": 48,
+        "peak": 9,
+        "sampledDrops": 35,
+        "reportedLossesAllKinds": 22,
+        "final": [
+          1,
+          1,
+          1,
+          0
+        ],
+        "mobile": 3,
+        "durability": 3386.4787461580004,
+        "queues": 1,
+        "colonies": 2,
+        "alloys": 48203.742972274194,
+        "minerals": 45231.25725400076
+      },
+      {
+        "seed": 11,
+        "id": 5,
+        "strategy": "diplomacy",
+        "wars": 1,
+        "orders": 652,
+        "upgrades": 2,
+        "stationJobs": 9,
+        "platforms": 4,
+        "ordered": [
+          38,
+          16,
+          9,
+          0
+        ],
+        "mobileOrders": 63,
+        "peak": 40,
+        "sampledDrops": 21,
+        "reportedLossesAllKinds": 43,
+        "final": [
+          16,
+          14,
+          10,
+          0
+        ],
+        "mobile": 40,
+        "durability": 39798.899472716024,
+        "queues": 1,
+        "colonies": 9,
+        "alloys": 63091.71570193087,
+        "minerals": 6829.094209014335
+      }
+    ],
+    "transfers": [
+      {
+        "seed": 11,
+        "day": 24120,
+        "id": "star-17-planet-0",
+        "from": 0,
+        "to": 1,
+        "recapture": false
+      },
+      {
+        "seed": 11,
+        "day": 27360,
+        "id": "star-65-planet-0",
+        "from": 4,
+        "to": 5,
+        "recapture": false
+      },
+      {
+        "seed": 11,
+        "day": 31320,
+        "id": "star-3-planet-0",
+        "from": 4,
+        "to": 2,
+        "recapture": false
+      }
+    ],
+    "groundCampaigns": [
+      {
+        "seed": 11,
+        "attempts": 4,
+        "outcomes": {
+          "withdrawn": 1,
+          "captured": 3
+        },
+        "planets": 3,
+        "expeditions": [
+          {
+            "attacker": 2,
+            "planet": "star-3-planet-0",
+            "attempts": 2,
+            "outcomes": {
+              "withdrawn": 1,
+              "captured": 1
+            },
+            "firstDay": 6.166944444444445,
+            "lastDay": 8.541666666666666,
+            "firstUnits": 7,
+            "largest": 19,
+            "reinforcements": 0
+          },
+          {
+            "attacker": 1,
+            "planet": "star-17-planet-0",
+            "attempts": 1,
+            "outcomes": {
+              "captured": 1
+            },
+            "firstDay": 6.625,
+            "lastDay": 6.625,
+            "firstUnits": 6,
+            "largest": 6,
+            "reinforcements": 0
+          },
+          {
+            "attacker": 5,
+            "planet": "star-65-planet-0",
+            "attempts": 1,
+            "outcomes": {
+              "captured": 1
+            },
+            "firstDay": 7.541944444444445,
+            "lastDay": 7.541944444444445,
+            "firstUnits": 6,
+            "largest": 6,
+            "reinforcements": 0
+          }
+        ]
+      }
+    ]
+  }
+]

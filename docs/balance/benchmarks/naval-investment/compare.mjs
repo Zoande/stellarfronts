@@ -15,11 +15,24 @@ function compare(name) {
   const root = new URL("../../runs/" + name + "/", import.meta.url);
   const read = file => readFileSync(new URL(file, root));
   const manifest = JSON.parse(read("batch.json"));
-  const seats = [], transfers = [];
+  const seats = [], transfers = [], groundCampaigns = [];
   for (const ex of manifest.experiments) {
     const dir = "seed-" + ex.seed + "/";
     const result = JSON.parse(read(dir + "summary.json"));
     assert.deepEqual(result.experiment, ex);
+    if (result.invasions) {
+      const attempts = Object.values(result.invasions);
+      const groups = Map.groupBy(attempts, a => a.attacker + "/" + a.planet);
+      const outcomes = group => Object.fromEntries([...Map.groupBy(group, a => a.outcome ?? "ongoing")].map(([k,g]) => [k,g.length]));
+      groundCampaigns.push({ seed: ex.seed, attempts: attempts.length, outcomes: outcomes(attempts),
+        planets: new Set(attempts.map(a => a.planet)).size,
+        expeditions: [...groups.values()].map(g => ({
+          attacker: g[0].attacker, planet: g[0].planet, attempts: g.length, outcomes: outcomes(g),
+          firstDay: Math.min(...g.map(a => a.start)) / 3600, lastDay: Math.max(...g.map(a => a.start)) / 3600,
+          firstUnits: g[0].attackingUnits, largest: Math.max(...g.map(a => a.attackingUnits)),
+          reinforcements: total(g.map(a => a.reinforcements)),
+        })) });
+    }
     const orders = [], lost = new Map(), previous = new Map(), former = new Map();
     const counts = ex.countries;
     const history = Array.from({length: counts}, () => []);
@@ -67,6 +80,6 @@ function compare(name) {
   const aggregate = key => Object.fromEntries(metrics.map(k => [k,key(seats.map(s => s[k]))]));
   return {name, source:manifest.source, classes, totals:aggregate(total), medians:aggregate(median),
     ordered:classes.map((_,i) => total(seats.map(s => s.ordered[i]))),
-    final:classes.map((_,i) => total(seats.map(s => s.final[i]))), seats, transfers};
+    final:classes.map((_,i) => total(seats.map(s => s.final[i]))), seats, transfers, groundCampaigns};
 }
 console.log(JSON.stringify(process.argv.slice(2).map(compare),null,2));
