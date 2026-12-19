@@ -1,0 +1,9 @@
+# Keep the code, benchmark drivers and experiment notes expanded in reviews.
+# The large, reproducible simulation artifacts remain available in the branch.
+docs/balance/runs/** linguist-generated=true
+docs/balance/battles/** linguist-generated=true
+docs/balance/reports/** linguist-generated=true
+docs/balance/benchmarks/**/*.json linguist-generated=true
+docs/balance/benchmarks/**/*.gz linguist-generated=true
+docs/balance/benchmarks/**/*.patch linguist-generated=true
+docs/balance/openings/**/*.json linguist-generated=true

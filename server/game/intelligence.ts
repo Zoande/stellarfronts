@@ -83,6 +83,16 @@ interface FactionEvaluation {
 }
 
 const evaluationCache = new WeakMap<GameState, Map<number, FactionEvaluation>>();
+// Only the loader can supply an old ledger with private war maps. New
+// observations strip those maps in buildTruth. Check each loaded fields
+// object before using it, including after a store replacement.
+const screenedLedgers = new WeakSet<object>();
+// An unchanged grant map keeps the same detached observations. Touching a
+// dense list avoids thousands of string lookups on every 100 ms tick.
+const timestampTargets = new WeakMap<Map<IntelFieldId, Set<string>>, {
+  fields: Record<IntelFieldId, IntelObservation>;
+  rows: IntelObservation[];
+}>();
 // A synchronous, read-only payload assembly asks for the same large entity
 // many times. Reuse detached views only within that assembly, never across a
 // command, refresh, faction observation, or simulation update.
@@ -966,19 +976,22 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
         if (fieldId.startsWith("leaders.") && !Object.hasOwn(ledgerTruth.fields, fieldId)) delete ledger.fields[fieldId];
       }
     }
-    if (ledger) for (const [fieldId, observation] of Object.entries(ledger.fields)) {
-      if (!fieldId.startsWith("diplomacy")) continue;
-      if (fieldId.endsWith(".preWarOwnership.length")) { observation.value = 0; continue; }
-      if (fieldId.includes(".preWarOwnership.")) { delete ledger.fields[fieldId]; continue; }
-      if (fieldId.endsWith(".preWarOwnership")) { observation.value = []; continue; }
-      const clearWarMaps = (value: unknown): void => {
-        if (!value || typeof value !== "object") return;
-        for (const [key, child] of Object.entries(value)) {
-          if (key === "preWarOwnership") (value as Record<string, unknown>)[key] = [];
-          else if (child && typeof child === "object") clearWarMaps(child);
-        }
-      };
-      clearWarMaps(observation.value);
+    if (ledger && (preserveObservations || !screenedLedgers.has(ledger.fields))) {
+      for (const [fieldId, observation] of Object.entries(ledger.fields)) {
+        if (!fieldId.startsWith("diplomacy")) continue;
+        if (fieldId.endsWith(".preWarOwnership.length")) { observation.value = 0; continue; }
+        if (fieldId.includes(".preWarOwnership.")) { delete ledger.fields[fieldId]; continue; }
+        if (fieldId.endsWith(".preWarOwnership")) { observation.value = []; continue; }
+        const clearWarMaps = (value: unknown): void => {
+          if (!value || typeof value !== "object") return;
+          for (const [key, child] of Object.entries(value)) {
+            if (key === "preWarOwnership") (value as Record<string, unknown>)[key] = [];
+            else if (child && typeof child === "object") clearWarMaps(child);
+          }
+        };
+        clearWarMaps(observation.value);
+      }
+      screenedLedgers.add(ledger.fields);
     }
     const absent: string[] = [];
     // A former owner knows a ship has left its own complete roster even
@@ -1009,8 +1022,17 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
       if (!entity) continue;
       if (evaluation.reused?.has(entityKey)) {
         const fields = store.entities[entityKey].fields;
+        if (!evaluation.rootsOnly) {
+          let targets = timestampTargets.get(fieldMap);
+          if (targets?.fields !== fields) {
+            targets = { fields, rows: Array.from(fieldMap.keys(), id => fields[id]) };
+            timestampTargets.set(fieldMap, targets);
+          }
+          for (const observation of targets.rows) observation.observedAtYear = state.clock.year;
+          continue;
+        }
         for (const [fieldId, sources] of fieldMap) {
-          if (evaluation.rootsOnly && !sameObservedValue(entity.fields[fieldId].value, fields[fieldId]?.value)) {
+          if (!sameObservedValue(entity.fields[fieldId].value, fields[fieldId]?.value)) {
             rememberObservation(store, entity, fieldId, entity.fields[fieldId].value, state.clock.year, sources, copies, true);
           } else fields[fieldId].observedAtYear = state.clock.year;
         }

@@ -5,6 +5,31 @@ import { createHeadlessGame, stateDigest } from "../game/headless-game";
 import type { GameState } from "../game/types";
 import { refreshIntelligence, firstObservedStatus, getIntelEntityView, getGalaxyIntelligenceView, grantOneShotIntelReport, revokeIntelReport, useLaboratoryIntelRoots } from "../game/intelligence";
 
+test("legacy authority maps are removed on load and on ledger replacement, including stale leaves", () => {
+  const state = createHeadlessGame({ worldSeed: 11, initialWorld: { starCount: 12, factionCount: 3 } }).exportCheckpoint().state;
+  const store = state.intelligenceByFaction["0"];
+  const key = intelEntityKey("faction", 0);
+  const path = "diplomacy.wars.id:expired.preWarOwnership";
+  for (const loading of [true, false]) {
+    const ledger = store.entities[key] = structuredClone(store.entities[key]);
+    const report = (value: unknown) => ({ value, observedAtYear: state.clock.year, sourceIds: ["internal-authority"] });
+    ledger.fields[path] = report([[4, 1]]);
+    ledger.fields[path + ".length"] = report(1);
+    ledger.fields[path + ".0.1"] = report(1);
+    ledger.fields["diplomacy.wars.id:expired"] = report({ preWarOwnership: [[4, 1]] });
+    refreshIntelligence(state, loading);
+    assert.deepEqual(ledger.fields[path].value, []);
+    assert.equal(ledger.fields[path + ".length"].value, 0);
+    assert.equal(ledger.fields[path + ".0.1"], undefined);
+    assert.deepEqual(ledger.fields["diplomacy.wars.id:expired"].value, { preWarOwnership: [] });
+    for (let i = 0; i < 3; i++) {
+      state.clock.year += 0.001;
+      refreshIntelligence(state);
+      assert.equal(ledger.fields["technology"].observedAtYear, state.clock.year);
+    }
+  }
+});
+
 for (const mode of ["full", "roots"]) test(`incremental sensors match fresh disclosure through contact changes, in-place updates and lost sight (${mode})`, () => {
   const fast = createHeadlessGame({ worldSeed: 11, initialWorld: { starCount: 12, factionCount: 3 } }).exportCheckpoint().state;
   const full = structuredClone(fast);

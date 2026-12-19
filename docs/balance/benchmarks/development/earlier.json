@@ -1,0 +1,1247 @@
+[
+  {
+    "name": "m7-fresh",
+    "samples": [
+      [
+        139,
+        30
+      ],
+      [
+        157,
+        30
+      ]
+    ],
+    "countries": 8,
+    "systemMedian": 12,
+    "colonies": 115,
+    "levels": [
+      103,
+      9,
+      3,
+      0,
+      0
+    ],
+    "eligibleByPopulation": [
+      [
+        27,
+        9,
+        3,
+        0,
+        0
+      ],
+      [
+        7,
+        8,
+        3,
+        0,
+        0
+      ],
+      [
+        0,
+        3,
+        3,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "buildings": 552,
+    "upgraded": 18,
+    "upgradeOrders": 13,
+    "income": 1729.2176255865477,
+    "alloys": 257.6339237697895,
+    "population": 105840429937.5,
+    "overCapacity": 68,
+    "technology": 42,
+    "ships": 143,
+    "power": 164935,
+    "medianStability": 43.79394701984051,
+    "shortageHours": 0,
+    "famineHours": 0,
+    "shortageCountries": 0,
+    "settlements": {
+      "all": {
+        "count": 107,
+        "age": 20.525,
+        "built": 101,
+        "firstSurplus": 45,
+        "firstPayback": 23,
+        "positiveNow": 24,
+        "repaidNow": 18,
+        "medianBalance": -58196.0875473062,
+        "totalBalance": -3760557.4024910904,
+        "monthlyOutput": 732.7712529759543,
+        "science": 1536.7555834068507,
+        "population": 582359888180
+      },
+      "mature": {
+        "count": 96,
+        "age": 21.6625,
+        "built": 95,
+        "firstSurplus": 45,
+        "firstPayback": 23,
+        "positiveNow": 24,
+        "repaidNow": 18,
+        "medianBalance": -64044.57311570812,
+        "totalBalance": -3498540.6523464597,
+        "monthlyOutput": 1339.781853478234,
+        "science": 1536.7555834068507,
+        "population": 568612307811
+      },
+      "bySuitability": [
+        {
+          "count": 30,
+          "age": 12.7,
+          "built": 29,
+          "firstSurplus": 10,
+          "firstPayback": 1,
+          "positiveNow": 3,
+          "repaidNow": 1,
+          "medianBalance": -76998.6798776509,
+          "totalBalance": -4817369.423360593,
+          "monthlyOutput": -2495.722090313872,
+          "science": 248.1042432830748,
+          "population": 152590093349
+        },
+        {
+          "count": 21,
+          "age": 16.725,
+          "built": 21,
+          "firstSurplus": 6,
+          "firstPayback": 3,
+          "positiveNow": 4,
+          "repaidNow": 2,
+          "medianBalance": -72130.4199055139,
+          "totalBalance": -1453073.6047663656,
+          "monthlyOutput": -774.8038599352454,
+          "science": 32.61664938762246,
+          "population": 62229282065
+        },
+        {
+          "count": 45,
+          "age": 25.525,
+          "built": 45,
+          "firstSurplus": 29,
+          "firstPayback": 19,
+          "positiveNow": 17,
+          "repaidNow": 15,
+          "medianBalance": -55771.31699517916,
+          "totalBalance": 2771902.375780498,
+          "monthlyOutput": 4610.307803727353,
+          "science": 1256.0346907361536,
+          "population": 353792932397
+        }
+      ]
+    },
+    "individual": [
+      {
+        "samples": [
+          [
+            139,
+            30
+          ]
+        ],
+        "countries": 4,
+        "systemMedian": 11,
+        "colonies": 49,
+        "levels": [
+          43,
+          5,
+          1,
+          0,
+          0
+        ],
+        "eligibleByPopulation": [
+          [
+            13,
+            5,
+            1,
+            0,
+            0
+          ],
+          [
+            4,
+            5,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "buildings": 275,
+        "upgraded": 9,
+        "upgradeOrders": 6,
+        "income": 1346.483451647283,
+        "alloys": 225.10171752351607,
+        "population": 104212186766,
+        "overCapacity": 31,
+        "technology": 40,
+        "ships": 146.5,
+        "power": 168112,
+        "medianStability": 42.32917765638596,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "shortageCountries": 0,
+        "settlements": {
+          "all": {
+            "count": 45,
+            "age": 19.525,
+            "built": 41,
+            "firstSurplus": 19,
+            "firstPayback": 10,
+            "positiveNow": 11,
+            "repaidNow": 8,
+            "medianBalance": -53224.02052813659,
+            "totalBalance": -2770351.3476819303,
+            "monthlyOutput": -559.104553090932,
+            "science": 794.9521592578168,
+            "population": 278588466034
+          },
+          "mature": {
+            "count": 39,
+            "age": 21.975,
+            "built": 39,
+            "firstSurplus": 19,
+            "firstPayback": 10,
+            "positiveNow": 11,
+            "repaidNow": 8,
+            "medianBalance": -65236.16883345184,
+            "totalBalance": -2664096.060242875,
+            "monthlyOutput": -323.9667559676644,
+            "science": 794.9521592578168,
+            "population": 272703736163
+          },
+          "bySuitability": [
+            {
+              "count": 15,
+              "age": 14.475,
+              "built": 15,
+              "firstSurplus": 7,
+              "firstPayback": 1,
+              "positiveNow": 2,
+              "repaidNow": 1,
+              "medianBalance": -62807.74669700332,
+              "totalBalance": -3278935.414594556,
+              "monthlyOutput": -1252.8198357700066,
+              "science": 220.07523687668697,
+              "population": 106646385994
+            },
+            {
+              "count": 10,
+              "age": 15.125,
+              "built": 10,
+              "firstSurplus": 2,
+              "firstPayback": 2,
+              "positiveNow": 2,
+              "repaidNow": 2,
+              "medianBalance": -84985.46707563382,
+              "totalBalance": -695508.5623374287,
+              "monthlyOutput": -357.38537642326855,
+              "science": 32.61664938762246,
+              "population": 33768683281
+            },
+            {
+              "count": 14,
+              "age": 26.225,
+              "built": 14,
+              "firstSurplus": 10,
+              "firstPayback": 7,
+              "positiveNow": 7,
+              "repaidNow": 5,
+              "medianBalance": -36333.78246365869,
+              "totalBalance": 1310347.9166891095,
+              "monthlyOutput": 1286.2384562256113,
+              "science": 542.2602729935072,
+              "population": 132288666888
+            }
+          ]
+        }
+      },
+      {
+        "samples": [
+          [
+            157,
+            30
+          ]
+        ],
+        "countries": 4,
+        "systemMedian": 12,
+        "colonies": 66,
+        "levels": [
+          60,
+          4,
+          2,
+          0,
+          0
+        ],
+        "eligibleByPopulation": [
+          [
+            14,
+            4,
+            2,
+            0,
+            0
+          ],
+          [
+            3,
+            3,
+            2,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            2,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "buildings": 277,
+        "upgraded": 9,
+        "upgradeOrders": 7,
+        "income": 2125.728677783336,
+        "alloys": 305.6418206735551,
+        "population": 105840429937.5,
+        "overCapacity": 37,
+        "technology": 42.5,
+        "ships": 143,
+        "power": 161080,
+        "medianStability": 44.384208053918684,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "shortageCountries": 0,
+        "settlements": {
+          "all": {
+            "count": 62,
+            "age": 20.7,
+            "built": 60,
+            "firstSurplus": 26,
+            "firstPayback": 13,
+            "positiveNow": 13,
+            "repaidNow": 10,
+            "medianBalance": -58239.18520480203,
+            "totalBalance": -990206.0548091612,
+            "monthlyOutput": 1291.8758060668865,
+            "science": 741.8034241490342,
+            "population": 303771422146
+          },
+          "mature": {
+            "count": 57,
+            "age": 21.425,
+            "built": 56,
+            "firstSurplus": 26,
+            "firstPayback": 13,
+            "positiveNow": 13,
+            "repaidNow": 10,
+            "medianBalance": -62852.9773979644,
+            "totalBalance": -834444.5921035856,
+            "monthlyOutput": 1663.7486094458989,
+            "science": 741.8034241490342,
+            "population": 295908571648
+          },
+          "bySuitability": [
+            {
+              "count": 15,
+              "age": 12.425,
+              "built": 14,
+              "firstSurplus": 3,
+              "firstPayback": 0,
+              "positiveNow": 1,
+              "repaidNow": 0,
+              "medianBalance": -83772.54212777232,
+              "totalBalance": -1538434.0087660355,
+              "monthlyOutput": -1242.9022545438656,
+              "science": 28.02900640638781,
+              "population": 45943707355
+            },
+            {
+              "count": 11,
+              "age": 20.625,
+              "built": 11,
+              "firstSurplus": 4,
+              "firstPayback": 1,
+              "positiveNow": 2,
+              "repaidNow": 0,
+              "medianBalance": -58075.992249631454,
+              "totalBalance": -757565.0424289373,
+              "monthlyOutput": -417.4184835119769,
+              "science": 0,
+              "population": 28460598784
+            },
+            {
+              "count": 31,
+              "age": 24.675,
+              "built": 31,
+              "firstSurplus": 19,
+              "firstPayback": 12,
+              "positiveNow": 10,
+              "repaidNow": 10,
+              "medianBalance": -58196.0875473062,
+              "totalBalance": 1461554.459091389,
+              "monthlyOutput": 3324.069347501741,
+              "science": 713.7744177426464,
+              "population": 221504265509
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "m8-vacancies",
+    "samples": [
+      [
+        139,
+        30
+      ],
+      [
+        157,
+        30
+      ]
+    ],
+    "countries": 8,
+    "systemMedian": 11.5,
+    "colonies": 115,
+    "levels": [
+      104,
+      9,
+      2,
+      0,
+      0
+    ],
+    "eligibleByPopulation": [
+      [
+        27,
+        9,
+        2,
+        0,
+        0
+      ],
+      [
+        8,
+        9,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        2,
+        2,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "buildings": 564,
+    "upgraded": 14,
+    "upgradeOrders": 8,
+    "income": 1704.2302357385713,
+    "alloys": 280.2850593980662,
+    "population": 108434161658,
+    "overCapacity": 76,
+    "technology": 41.5,
+    "ships": 140,
+    "power": 150365.5,
+    "medianStability": 42.19716973773912,
+    "shortageHours": 0,
+    "famineHours": 0,
+    "shortageCountries": 0,
+    "settlements": {
+      "all": {
+        "count": 107,
+        "age": 21.325,
+        "built": 101,
+        "firstSurplus": 44,
+        "firstPayback": 23,
+        "positiveNow": 24,
+        "repaidNow": 20,
+        "medianBalance": -67404.56491834822,
+        "totalBalance": -4993333.635567239,
+        "monthlyOutput": -532.1292022715237,
+        "science": 1740.8854108962387,
+        "population": 582723728165
+      },
+      "mature": {
+        "count": 98,
+        "age": 21.7625,
+        "built": 97,
+        "firstSurplus": 44,
+        "firstPayback": 23,
+        "positiveNow": 24,
+        "repaidNow": 20,
+        "medianBalance": -72602.37267345766,
+        "totalBalance": -4833325.753097949,
+        "monthlyOutput": -180.39067078383079,
+        "science": 1740.8854108962387,
+        "population": 573383492659
+      },
+      "bySuitability": [
+        {
+          "count": 30,
+          "age": 14.6,
+          "built": 30,
+          "firstSurplus": 11,
+          "firstPayback": 2,
+          "positiveNow": 4,
+          "repaidNow": 2,
+          "medianBalance": -84202.6912417108,
+          "totalBalance": -4747742.91881138,
+          "monthlyOutput": -2412.142635401434,
+          "science": 259.2225545635373,
+          "population": 162265369583
+        },
+        {
+          "count": 23,
+          "age": 16.725,
+          "built": 22,
+          "firstSurplus": 6,
+          "firstPayback": 2,
+          "positiveNow": 3,
+          "repaidNow": 2,
+          "medianBalance": -78813.67028761195,
+          "totalBalance": -2068286.8750322496,
+          "monthlyOutput": -991.6753970809743,
+          "science": 67.66326134585842,
+          "population": 63063354424
+        },
+        {
+          "count": 45,
+          "age": 25.7,
+          "built": 45,
+          "firstSurplus": 27,
+          "firstPayback": 19,
+          "positiveNow": 17,
+          "repaidNow": 16,
+          "medianBalance": -69727.17908905704,
+          "totalBalance": 1982704.0407456798,
+          "monthlyOutput": 3223.427361698578,
+          "science": 1413.9995949868426,
+          "population": 348054768652
+        }
+      ]
+    },
+    "individual": [
+      {
+        "samples": [
+          [
+            139,
+            30
+          ]
+        ],
+        "countries": 4,
+        "systemMedian": 11,
+        "colonies": 49,
+        "levels": [
+          43,
+          5,
+          1,
+          0,
+          0
+        ],
+        "eligibleByPopulation": [
+          [
+            13,
+            5,
+            1,
+            0,
+            0
+          ],
+          [
+            4,
+            5,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            2,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "buildings": 275,
+        "upgraded": 9,
+        "upgradeOrders": 6,
+        "income": 1346.483451647283,
+        "alloys": 225.10171752351607,
+        "population": 104212186766,
+        "overCapacity": 31,
+        "technology": 40,
+        "ships": 146.5,
+        "power": 168112,
+        "medianStability": 42.32917765638596,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "shortageCountries": 0,
+        "settlements": {
+          "all": {
+            "count": 45,
+            "age": 19.525,
+            "built": 41,
+            "firstSurplus": 19,
+            "firstPayback": 10,
+            "positiveNow": 11,
+            "repaidNow": 8,
+            "medianBalance": -53224.02052813659,
+            "totalBalance": -2770351.3476819303,
+            "monthlyOutput": -559.104553090932,
+            "science": 794.9521592578168,
+            "population": 278588466034
+          },
+          "mature": {
+            "count": 39,
+            "age": 21.975,
+            "built": 39,
+            "firstSurplus": 19,
+            "firstPayback": 10,
+            "positiveNow": 11,
+            "repaidNow": 8,
+            "medianBalance": -65236.16883345184,
+            "totalBalance": -2664096.060242875,
+            "monthlyOutput": -323.9667559676644,
+            "science": 794.9521592578168,
+            "population": 272703736163
+          },
+          "bySuitability": [
+            {
+              "count": 15,
+              "age": 14.475,
+              "built": 15,
+              "firstSurplus": 7,
+              "firstPayback": 1,
+              "positiveNow": 2,
+              "repaidNow": 1,
+              "medianBalance": -62807.74669700332,
+              "totalBalance": -3278935.414594556,
+              "monthlyOutput": -1252.8198357700066,
+              "science": 220.07523687668697,
+              "population": 106646385994
+            },
+            {
+              "count": 10,
+              "age": 15.125,
+              "built": 10,
+              "firstSurplus": 2,
+              "firstPayback": 2,
+              "positiveNow": 2,
+              "repaidNow": 2,
+              "medianBalance": -84985.46707563382,
+              "totalBalance": -695508.5623374287,
+              "monthlyOutput": -357.38537642326855,
+              "science": 32.61664938762246,
+              "population": 33768683281
+            },
+            {
+              "count": 14,
+              "age": 26.225,
+              "built": 14,
+              "firstSurplus": 10,
+              "firstPayback": 7,
+              "positiveNow": 7,
+              "repaidNow": 5,
+              "medianBalance": -36333.78246365869,
+              "totalBalance": 1310347.9166891095,
+              "monthlyOutput": 1286.2384562256113,
+              "science": 542.2602729935072,
+              "population": 132288666888
+            }
+          ]
+        }
+      },
+      {
+        "samples": [
+          [
+            157,
+            30
+          ]
+        ],
+        "countries": 4,
+        "systemMedian": 12,
+        "colonies": 66,
+        "levels": [
+          61,
+          4,
+          1,
+          0,
+          0
+        ],
+        "eligibleByPopulation": [
+          [
+            14,
+            4,
+            1,
+            0,
+            0
+          ],
+          [
+            4,
+            4,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "buildings": 289,
+        "upgraded": 5,
+        "upgradeOrders": 2,
+        "income": 1980.8722937233001,
+        "alloys": 298.574069251841,
+        "population": 109677093787.5,
+        "overCapacity": 45,
+        "technology": 42.5,
+        "ships": 140,
+        "power": 143884.5,
+        "medianStability": 42.16282113860875,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "shortageCountries": 0,
+        "settlements": {
+          "all": {
+            "count": 62,
+            "age": 21.3875,
+            "built": 60,
+            "firstSurplus": 25,
+            "firstPayback": 13,
+            "positiveNow": 13,
+            "repaidNow": 12,
+            "medianBalance": -71795.68546268714,
+            "totalBalance": -2222982.2878853106,
+            "monthlyOutput": 26.975350819407808,
+            "science": 945.9332516384222,
+            "population": 304135262131
+          },
+          "mature": {
+            "count": 59,
+            "age": 21.75,
+            "built": 58,
+            "firstSurplus": 25,
+            "firstPayback": 13,
+            "positiveNow": 13,
+            "repaidNow": 12,
+            "medianBalance": -72931.36935049185,
+            "totalBalance": -2169229.692855076,
+            "monthlyOutput": 143.57608518383324,
+            "science": 945.9332516384222,
+            "population": 300679756496
+          },
+          "bySuitability": [
+            {
+              "count": 15,
+              "age": 14.725,
+              "built": 15,
+              "firstSurplus": 4,
+              "firstPayback": 1,
+              "positiveNow": 2,
+              "repaidNow": 1,
+              "medianBalance": -96132.00648699814,
+              "totalBalance": -1468807.5042168254,
+              "monthlyOutput": -1159.322799631428,
+              "science": 39.14731768685034,
+              "population": 55618983589
+            },
+            {
+              "count": 13,
+              "age": 19.65,
+              "built": 12,
+              "firstSurplus": 4,
+              "firstPayback": 0,
+              "positiveNow": 1,
+              "repaidNow": 0,
+              "medianBalance": -72931.36935049185,
+              "totalBalance": -1372778.3126948213,
+              "monthlyOutput": -634.2900206577058,
+              "science": 35.04661195823595,
+              "population": 29294671143
+            },
+            {
+              "count": 31,
+              "age": 24.675,
+              "built": 31,
+              "firstSurplus": 17,
+              "firstPayback": 12,
+              "positiveNow": 10,
+              "repaidNow": 11,
+              "medianBalance": -71317.99492895081,
+              "totalBalance": 672356.1240565705,
+              "monthlyOutput": 1937.188905472967,
+              "science": 871.7393219933358,
+              "population": 215766101764
+            }
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "name": "m10-checkins",
+    "samples": [
+      [
+        257,
+        21
+      ],
+      [
+        271,
+        21
+      ]
+    ],
+    "countries": 8,
+    "systemMedian": 12.5,
+    "colonies": 95,
+    "levels": [
+      87,
+      8,
+      0,
+      0,
+      0
+    ],
+    "eligibleByPopulation": [
+      [
+        27,
+        8,
+        0,
+        0,
+        0
+      ],
+      [
+        1,
+        8,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    ],
+    "buildings": 459,
+    "upgraded": 9,
+    "upgradeOrders": 2,
+    "income": 1272.257184851663,
+    "alloys": 209.16788049802034,
+    "population": 71909141985.5,
+    "overCapacity": 40,
+    "technology": 34.5,
+    "ships": 89.5,
+    "power": 76506,
+    "medianStability": 49.66129426891549,
+    "shortageHours": 1.2,
+    "famineHours": 0,
+    "shortageCountries": 1,
+    "settlements": {
+      "all": {
+        "count": 87,
+        "age": 13.975,
+        "built": 83,
+        "firstSurplus": 49,
+        "firstPayback": 25,
+        "positiveNow": 28,
+        "repaidNow": 25,
+        "medianBalance": -30471.563394937733,
+        "totalBalance": -1631418.918483841,
+        "monthlyOutput": 938.7921460114251,
+        "science": 522.5015927088367,
+        "population": 374242991070
+      },
+      "mature": {
+        "count": 78,
+        "age": 14.6875,
+        "built": 78,
+        "firstSurplus": 47,
+        "firstPayback": 25,
+        "positiveNow": 27,
+        "repaidNow": 25,
+        "medianBalance": -34877.36068269765,
+        "totalBalance": -1482673.4225419632,
+        "monthlyOutput": 1144.3054875834723,
+        "science": 522.5015927088367,
+        "population": 362479472299
+      },
+      "bySuitability": [
+        {
+          "count": 28,
+          "age": 13.45,
+          "built": 28,
+          "firstSurplus": 15,
+          "firstPayback": 5,
+          "positiveNow": 8,
+          "repaidNow": 5,
+          "medianBalance": -43853.45583583445,
+          "totalBalance": -1019106.7415752321,
+          "monthlyOutput": -446.5235771572008,
+          "science": 103.93882305327001,
+          "population": 151682560212
+        },
+        {
+          "count": 20,
+          "age": 16.325000000000003,
+          "built": 20,
+          "firstSurplus": 12,
+          "firstPayback": 7,
+          "positiveNow": 7,
+          "repaidNow": 7,
+          "medianBalance": -50099.41932397187,
+          "totalBalance": -904782.2100040951,
+          "monthlyOutput": -207.5722201956755,
+          "science": 75.25771333769093,
+          "population": 77569031046
+        },
+        {
+          "count": 30,
+          "age": 15.8875,
+          "built": 30,
+          "firstSurplus": 20,
+          "firstPayback": 13,
+          "positiveNow": 12,
+          "repaidNow": 13,
+          "medianBalance": -20448.912834951312,
+          "totalBalance": 441215.5290373641,
+          "monthlyOutput": 1798.4012849363487,
+          "science": 343.30505631787565,
+          "population": 133227881041
+        }
+      ]
+    },
+    "individual": [
+      {
+        "samples": [
+          [
+            257,
+            21
+          ]
+        ],
+        "countries": 4,
+        "systemMedian": 10.5,
+        "colonies": 45,
+        "levels": [
+          41,
+          4,
+          0,
+          0,
+          0
+        ],
+        "eligibleByPopulation": [
+          [
+            19,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "buildings": 237,
+        "upgraded": 4,
+        "upgradeOrders": 1,
+        "income": 1185.2740495872326,
+        "alloys": 189.25452381379782,
+        "population": 70100006381,
+        "overCapacity": 19,
+        "technology": 34.5,
+        "ships": 86.5,
+        "power": 70709.5,
+        "medianStability": 49.45762406732061,
+        "shortageHours": 1.2,
+        "famineHours": 0,
+        "shortageCountries": 1,
+        "settlements": {
+          "all": {
+            "count": 41,
+            "age": 15.8,
+            "built": 38,
+            "firstSurplus": 23,
+            "firstPayback": 12,
+            "positiveNow": 15,
+            "repaidNow": 12,
+            "medianBalance": -28561.541805062407,
+            "totalBalance": -542776.7634705636,
+            "monthlyOutput": 890.1934175213727,
+            "science": 281.4168766574309,
+            "population": 199592168813
+          },
+          "mature": {
+            "count": 37,
+            "age": 15.975,
+            "built": 37,
+            "firstSurplus": 23,
+            "firstPayback": 12,
+            "positiveNow": 15,
+            "repaidNow": 12,
+            "medianBalance": -34689.90626687402,
+            "totalBalance": -517329.08298819454,
+            "monthlyOutput": 946.7805857761697,
+            "science": 281.4168766574309,
+            "population": 197169830211
+          },
+          "bySuitability": [
+            {
+              "count": 14,
+              "age": 13.837499999999999,
+              "built": 14,
+              "firstSurplus": 9,
+              "firstPayback": 2,
+              "positiveNow": 3,
+              "repaidNow": 2,
+              "medianBalance": -40316.55219955249,
+              "totalBalance": -466067.09866993193,
+              "monthlyOutput": -442.88164525635955,
+              "science": 31.163821330287302,
+              "population": 76918279005
+            },
+            {
+              "count": 10,
+              "age": 17.6375,
+              "built": 10,
+              "firstSurplus": 5,
+              "firstPayback": 5,
+              "positiveNow": 5,
+              "repaidNow": 5,
+              "medianBalance": -22988.88627213482,
+              "totalBalance": -361019.3105407192,
+              "monthlyOutput": 284.1716549638315,
+              "science": 44.15075470049206,
+              "population": 42555088056
+            },
+            {
+              "count": 13,
+              "age": 17.525,
+              "built": 13,
+              "firstSurplus": 9,
+              "firstPayback": 5,
+              "positiveNow": 7,
+              "repaidNow": 5,
+              "medianBalance": -18685.206779051638,
+              "totalBalance": 309757.3262224566,
+              "monthlyOutput": 1105.490576068698,
+              "science": 206.10230062665153,
+              "population": 77696463150
+            }
+          ]
+        }
+      },
+      {
+        "samples": [
+          [
+            271,
+            21
+          ]
+        ],
+        "countries": 4,
+        "systemMedian": 12.5,
+        "colonies": 50,
+        "levels": [
+          46,
+          4,
+          0,
+          0,
+          0
+        ],
+        "eligibleByPopulation": [
+          [
+            8,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            4,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        ],
+        "buildings": 222,
+        "upgraded": 5,
+        "upgradeOrders": 1,
+        "income": 1417.2793432825088,
+        "alloys": 213.06725092690922,
+        "population": 72574981384.5,
+        "overCapacity": 21,
+        "technology": 34,
+        "ships": 94,
+        "power": 79157.5,
+        "medianStability": 50.65923708087108,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "shortageCountries": 0,
+        "settlements": {
+          "all": {
+            "count": 46,
+            "age": 12.95,
+            "built": 45,
+            "firstSurplus": 26,
+            "firstPayback": 13,
+            "positiveNow": 13,
+            "repaidNow": 13,
+            "medianBalance": -33924.40204602515,
+            "totalBalance": -1088642.1550132784,
+            "monthlyOutput": 48.59872849005248,
+            "science": 241.08471605140574,
+            "population": 174650822257
+          },
+          "mature": {
+            "count": 41,
+            "age": 13.35,
+            "built": 41,
+            "firstSurplus": 24,
+            "firstPayback": 13,
+            "positiveNow": 12,
+            "repaidNow": 13,
+            "medianBalance": -35064.81509852127,
+            "totalBalance": -965344.3395537683,
+            "monthlyOutput": 197.52490180730257,
+            "science": 241.08471605140574,
+            "population": 165309642088
+          },
+          "bySuitability": [
+            {
+              "count": 14,
+              "age": 12.7,
+              "built": 14,
+              "firstSurplus": 6,
+              "firstPayback": 3,
+              "positiveNow": 5,
+              "repaidNow": 3,
+              "medianBalance": -51145.674164124495,
+              "totalBalance": -553039.6429053005,
+              "monthlyOutput": -3.64193190084103,
+              "science": 72.77500172298272,
+              "population": 74764281207
+            },
+            {
+              "count": 10,
+              "age": 12.087499999999999,
+              "built": 10,
+              "firstSurplus": 7,
+              "firstPayback": 2,
+              "positiveNow": 2,
+              "repaidNow": 2,
+              "medianBalance": -57989.07143782478,
+              "totalBalance": -543762.8994633758,
+              "monthlyOutput": -491.743875159507,
+              "science": 31.106958637198876,
+              "population": 35013942990
+            },
+            {
+              "count": 17,
+              "age": 14.65,
+              "built": 17,
+              "firstSurplus": 11,
+              "firstPayback": 8,
+              "positiveNow": 5,
+              "repaidNow": 8,
+              "medianBalance": -22550.42124069199,
+              "totalBalance": 131458.20281490742,
+              "monthlyOutput": 692.9107088676509,
+              "science": 137.20275569122416,
+              "population": 55531417891
+            }
+          ]
+        }
+      }
+    ]
+  }
+]

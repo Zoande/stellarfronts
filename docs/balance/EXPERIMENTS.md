@@ -414,3 +414,44 @@ in fixed platform construction costs. The stock and two fitted pairs now cost
 about 90% of four corvettes. The same six Patrol battleships that won four of
 eight engagements against the fully staffed fortress cost 97% of the new defense
 bill. Firepower and maximum garrison sizes stay unchanged.
+
+## Competitive sessions and material accounts
+
+The [four schedules](benchmarks/visits/activity.json) use the same two maps.
+Each has eight seats over three weeks in peace. Median technology counts
+(including six starting technologies) are 34.5 at three visits, 34.5 at four
+visits and 34 at eight visits. The eight-visit policy gives more planning time
+to the first and last visits. It fields a median of 170 warships compared with
+58 and 85. The competitive sample had no shortage time. This comparison varies
+the number of orders as well as visit frequency. It estimates the benefit of
+activity under this controller and does not measure human play speed.
+
+The [settlement accounts](benchmarks/development/earlier.json) separate newly
+founded worlds at least seven real days old by founding habitability (below 50,
+50–69, 70 or higher). In [two regular campaigns](runs/m7-fresh/) only one of
+30 in the first group ever repaid the colony ship and construction at market
+reference prices, versus 19 of 45 in the third group. The first group also
+produced research and added population. Neither is included in this accounting.
+The [selective planner](runs/m7-selective/) tests a higher minimum after the first
+settlement on the same maps as the lower administrative cost trial.
+
+## Default AI and sensor costs
+
+The [opening driver](benchmarks/runtime/opening.mjs) creates a standard seed 42
+galaxy with 422 stars and 15 unclaimed seats, enables both standard controllers
+and lets production scheduling choose roles and actions. No laboratory profile
+or time compression is used. It measures process CPU for 720 outer ticks (72
+seconds at normal speed), excluding map generation, database, network and
+serialization. Worker contention makes elapsed times unsuitable here.
+The [older default](benchmarks/runtime/default-passive/) started 15 passive
+controllers and issued 45 orders. The [full default](benchmarks/runtime/default-active/)
+started 15 active controllers and issued 82 orders with no refusals. Its CPU
+profile attributed about 84% of samples inside simulation and commands to
+intelligence refreshes. The profiler adds some overhead.
+
+The full default took 123.5 CPU seconds. [Uninterrupted travel](benchmarks/runtime/default-travel/)
+took 73.9. [Ledger screening on load and observation timestamp reuse](benchmarks/runtime/default-ledger/)
+took 63.8. The active runs agree on every order, every acceptance, initial state
+and final state. The [comparison](benchmarks/runtime/compare.mjs) checks those
+invariants. These are opening measurements. Orders from all factions on the
+same tick remain expensive.
