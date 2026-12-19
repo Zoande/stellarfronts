@@ -1,0 +1,111 @@
+diff --git a/src/data/Technology.ts b/src/data/Technology.ts
+index 34f9757..dfbe055 100644
+--- a/src/data/Technology.ts
++++ b/src/data/Technology.ts
+@@ -1253,67 +1253,76 @@ export function evaluateTechnologyResearch(
+   return { multiplier, bonus: multiplier - 1, passiveScore, breakdown };
+ }
+ 
+-function requiredTechIdsForEffect(predicate: (effect: TechnologyEffect) => boolean): TechId[] {
+-  return TECHNOLOGY_DEFINITIONS
+-    .filter((tech) => tech.effects.some(predicate))
+-    .map((tech) => tech.id);
++// A planner can ask for the same building on dozens of worlds. Index the
++// authored effects once, preserving definition order and one result per
++// technology. Callers still get a fresh list, including for unknown items.
++const unlocks = new Map<string, TechId[]>();
++for (const tech of TECHNOLOGY_DEFINITIONS) {
++  for (const effect of tech.effects) {
++    let key: string;
++    switch (effect.type) {
++      case "unlock_building":
++      case "unlock_planet_defense_building":
++      case "unlock_starbase_building": key = effect.type + ":" + effect.building; break;
++      case "unlock_building_level":
++      case "unlock_planet_defense_building_level": key = effect.type + ":" + effect.building + ":" + effect.level; break;
++      case "unlock_planet_feature_removal": key = effect.type + ":" + effect.feature; break;
++      case "unlock_ship_module": key = effect.type + ":" + effect.moduleId; break;
++      case "unlock_ship_section": key = effect.type + ":" + effect.sectionModuleId; break;
++      case "unlock_ship_hull": key = effect.type + ":" + effect.shipKind; break;
++      case "unlock_army_type": key = effect.type + ":" + effect.armyTypeId; break;
++      default: continue;
++    }
++    const ids = unlocks.get(key) ?? [];
++    if (!ids.includes(tech.id)) ids.push(tech.id);
++    unlocks.set(key, ids);
++  }
++}
++
++function requiredTechIdsForEffect(type: TechnologyEffect["type"], key: string): TechId[] {
++  return unlocks.get(type + ":" + key)?.slice() ?? [];
+ }
+ 
+ export function getRequiredTechIdsForBuilding(building: BuildingKind): TechId[] {
+-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_building" && effect.building === building);
++  return requiredTechIdsForEffect("unlock_building", building);
+ }
+ 
+ export function getRequiredTechIdsForBuildingLevel(building: BuildingKind, level: number): TechId[] {
+   if (level <= 1) return getRequiredTechIdsForBuilding(building);
+-  return requiredTechIdsForEffect((effect) => (
+-    effect.type === "unlock_building_level"
+-    && effect.building === building
+-    && effect.level === level
+-  ));
++  return requiredTechIdsForEffect("unlock_building_level", building + ":" + level);
+ }
+ 
+ export function getRequiredTechIdsForStarbaseBuilding(building: StarbaseBuildingKind): TechId[] {
+-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_starbase_building" && effect.building === building);
++  return requiredTechIdsForEffect("unlock_starbase_building", building);
+ }
+ 
+ export function getRequiredTechIdsForPlanetDefenseBuilding(building: PlanetDefenseBuildingKind): TechId[] {
+-  return requiredTechIdsForEffect((effect) => (
+-    effect.type === "unlock_planet_defense_building" && effect.building === building
+-  ));
++  return requiredTechIdsForEffect("unlock_planet_defense_building", building);
+ }
+ 
+-export function getRequiredTechIdsForPlanetDefenseBuildingLevel(
+-  building: PlanetDefenseBuildingKind,
+-  level: number,
+-): TechId[] {
++export function getRequiredTechIdsForPlanetDefenseBuildingLevel(building: PlanetDefenseBuildingKind, level: number): TechId[] {
+   if (level <= 1) return getRequiredTechIdsForPlanetDefenseBuilding(building);
+-  return requiredTechIdsForEffect((effect) => (
+-    effect.type === "unlock_planet_defense_building_level"
+-    && effect.building === building
+-    && effect.level === level
+-  ));
++  return requiredTechIdsForEffect("unlock_planet_defense_building_level", building + ":" + level);
+ }
+ 
+ export function getRequiredTechIdsForPlanetFeatureRemoval(feature: PlanetFeatureKind): TechId[] {
+-  return requiredTechIdsForEffect((effect) => (
+-    effect.type === "unlock_planet_feature_removal" && effect.feature === feature
+-  ));
++  return requiredTechIdsForEffect("unlock_planet_feature_removal", feature);
+ }
+ 
+ export function getRequiredTechIdsForShipModule(moduleId: string): TechId[] {
+-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_ship_module" && effect.moduleId === moduleId);
++  return requiredTechIdsForEffect("unlock_ship_module", moduleId);
+ }
+ 
+ export function getRequiredTechIdsForShipSection(sectionModuleId: string): TechId[] {
+-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_ship_section" && effect.sectionModuleId === sectionModuleId);
++  return requiredTechIdsForEffect("unlock_ship_section", sectionModuleId);
+ }
+ 
+ export function getRequiredTechIdsForShipHull(shipKind: StarbaseShipKind): TechId[] {
+-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_ship_hull" && effect.shipKind === shipKind);
++  return requiredTechIdsForEffect("unlock_ship_hull", shipKind);
+ }
+ 
+ export function getRequiredTechIdsForArmyType(armyTypeId: ArmyTypeId): TechId[] {
+-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_army_type" && effect.armyTypeId === armyTypeId);
++  return requiredTechIdsForEffect("unlock_army_type", armyTypeId);
+ }
+ 
+ export function isUnlockedByAnyRequiredTech(state: FactionTechState | undefined, requiredTechIds: TechId[]): boolean {
