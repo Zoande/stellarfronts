@@ -67,7 +67,7 @@ interface Disclosure {
   explicitFields: readonly IntelFieldId[];
 }
 interface FactionEvaluation {
-  permissions?: LabPermissions;
+  permissions?: SensorPermissions;
   rootsOnly?: boolean;
   disclosures?: Map<string, Disclosure[]>;
   reused?: Set<string>;
@@ -644,7 +644,16 @@ const silhouetteFields = ["existence", "starId", "planetIndex", "orbitRadius", "
 const stellarBundles = new Set<IntelBundleId>(["stellar"]);
 const localBundles = new Set<IntelBundleId>(["stellar", "planetPhysical", "starbaseIdentity"]);
 
+const reusableGrants = new WeakMap<Disclosure[], boolean>();
 function sameGrants(a: Disclosure[], b: Disclosure[]): boolean {
+  if (a === b) {
+    let reusable = reusableGrants.get(a);
+    if (reusable === undefined) {
+      reusable = a.every(grant => grant.explicitFields.every(id => !id.includes(".")));
+      reusableGrants.set(a, reusable);
+    }
+    return reusable;
+  }
   if (a.length !== b.length) return false;
   for (let i = 0; i < a.length; i++) {
     const grant = a[i], other = b[i];
@@ -675,7 +684,7 @@ function resolveDisclosures(state: GameState, evaluation: FactionEvaluation): vo
     // the field map is independent of the contents of those roots. Reuse
     // permissions there and refresh each value separately when recording.
     if (previousFields && previousGrants && observed && sameGrants(grants, previousGrants)
-      && sameObservedValue(entity.rootIds, previous?.truth.get(key)?.rootIds)
+      && (grants === previousGrants || sameObservedValue(entity.rootIds, previous?.truth.get(key)?.rootIds))
       && (evaluation.rootsOnly || updateObservedValues(entity, previousFields, observed))) {
       evaluation.fieldSources.set(key, previousFields);
       evaluation.reused!.add(key);
@@ -722,15 +731,15 @@ function visitVisualContacts(state: GameState, factionId: number, truth: Map<str
   }
 }
 
-// The compact lab resolves only grant roots. A long engagement can change
-// values every hour without changing which observers see which fields.
+// In transit and during combat values can change every tick without
+// changing which bundles are granted to which observers.
 // Compare detached inputs, including their order, never hashes or live rows.
-interface LabPermissions {
+interface SensorPermissions {
   layout: readonly unknown[];
   contacts: string[];
   partners: number[];
 }
-function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): readonly unknown[] {
+function sensorLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): readonly unknown[] {
   const values: unknown[] = [state.stars.length, state.hyperlanes.length, index.sensorSources, truth.size];
   for (const star of state.stars) {
     const lanes = state.adjacency[star.id] ?? [];
@@ -749,7 +758,7 @@ function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: Ret
 
 function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean, layout?: readonly unknown[]): FactionEvaluation {
   const partners = getActiveTreatyPartnersForArticle(state.diplomacy, factionId, TRADE_PRIVILEGE_ARTICLE_ID);
-  const inputs: LabPermissions | undefined = layout && { layout, contacts: [], partners };
+  const inputs: SensorPermissions | undefined = layout && { layout, contacts: [], partners };
   if (inputs) {
     // Planet orbits, moving fleets and direct visual sightings must be
     // resolved even if all long-distance coverage is unchanged.
@@ -758,7 +767,15 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
     const prior = evaluationCache.get(state)?.get(factionId);
     if (prior?.permissions?.layout === inputs.layout && sameObservedValue(prior.permissions.contacts, inputs.contacts)
       && sameObservedValue(prior.permissions.partners, partners)) {
-      return { ...prior, truth, reused: new Set(prior.fieldSources.keys()) };
+      if (prior.rootsOnly) return { ...prior, truth, reused: new Set(prior.fieldSources.keys()) };
+      // Grant inputs are identical but a collection can still change
+      // shape. Check the full values before reusing indexed leaves.
+      const current: FactionEvaluation = {
+        ...prior, truth, reused: new Set(), fieldSources: new Map(),
+        sourceSetCache: { singletons: new Map(), extensions: new WeakMap() },
+      };
+      resolveDisclosures(state, current);
+      return current;
     }
   }
   const evaluation: FactionEvaluation = {
@@ -998,7 +1015,7 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
   const index = spatialIndex(state, truth);
   const copies = new WeakMap<object, unknown>();
   const incremental = !preserveObservations && !options.disableIncremental && !options.disableSharedSources;
-  const layout = incremental && compactLaboratories.has(state) ? labLayout(state, truth, index) : undefined;
+  const layout = incremental ? sensorLayout(state, truth, index) : undefined;
   for (const faction of state.factions) {
     const evaluation = createEvaluation(state, faction.id, truth, index, !options.disableSharedSources,
       incremental, layout);

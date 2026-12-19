@@ -116,8 +116,11 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "enforcer", amount: 100_000_000 },
         { job: "entertainer", amount: 100_000_000 },
       ],
-      housing: 0,
-      modifiers: [],
+      housing: 1_000_000_000,
+      modifiers: [
+        ["jobOutput", "multiply", 0.02], ["jobUpkeep:ruler:goods", "multiply", -0.6],
+        ["jobUpkeep:ruler:energy", "multiply", -0.6],
+      ],
       migration: 10_000_000,
     },
     {
@@ -128,8 +131,8 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "enforcer", amount: 150_000_000 },
         { job: "entertainer", amount: 150_000_000 },
       ],
-      housing: 0,
-      modifiers: [["stability", "add", 5], ["constructionSpeed", "multiply", 0.1]],
+      housing: 2_000_000_000,
+      modifiers: [["jobOutput", "multiply", 0.02], ["stability", "add", 5], ["constructionSpeed", "multiply", 0.1]],
       migration: 20_000_000,
     },
     {
@@ -140,8 +143,8 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "enforcer", amount: 200_000_000 },
         { job: "entertainer", amount: 200_000_000 },
       ],
-      housing: 0,
-      modifiers: [["stability", "add", 8], ["constructionSpeed", "multiply", 0.15]],
+      housing: 3_500_000_000,
+      modifiers: [["jobOutput", "multiply", 0.02], ["stability", "add", 8], ["constructionSpeed", "multiply", 0.15]],
       migration: 40_000_000,
     },
     {
@@ -152,8 +155,8 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "enforcer", amount: 250_000_000 },
         { job: "entertainer", amount: 250_000_000 },
       ],
-      housing: 0,
-      modifiers: [["stability", "add", 12], ["constructionSpeed", "multiply", 0.25]],
+      housing: 6_000_000_000,
+      modifiers: [["jobOutput", "multiply", 0.02], ["stability", "add", 12], ["constructionSpeed", "multiply", 0.25]],
       migration: 80_000_000,
     },
   ] as const;

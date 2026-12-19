@@ -1,0 +1,156 @@
+diff --git a/server/game/intelligence.ts b/server/game/intelligence.ts
+index 84d38e3..02678f7 100644
+--- a/server/game/intelligence.ts
++++ b/server/game/intelligence.ts
+@@ -67,7 +67,7 @@ interface Disclosure {
+   explicitFields: readonly IntelFieldId[];
+ }
+ interface FactionEvaluation {
+-  permissions?: LabPermissions;
++  permissions?: SensorPermissions;
+   rootsOnly?: boolean;
+   disclosures?: Map<string, Disclosure[]>;
+   reused?: Set<string>;
+@@ -166,6 +166,14 @@ function expandEntityFields(entity: TruthEntity, bundles?: ReadonlySet<IntelBund
+   }
+ }
+ 
++function arrayFieldSegment(entry: unknown, index: number) {
++  if (isRecord(entry) && typeof entry.id === "string") return "id:" + encodeURIComponent(entry.id);
++  if (isRecord(entry) && typeof entry.speciesId === "string" && typeof entry.job === "string") {
++    return `group:${encodeURIComponent(entry.speciesId)}:${encodeURIComponent(entry.job)}:${encodeURIComponent(String(entry.livingStandard ?? ""))}`;
++  }
++  return String(index);
++}
++
+ function expandStructuredValue(
+   fields: Record<IntelFieldId, TruthField>,
+   prefix: string,
+@@ -176,11 +184,7 @@ function expandStructuredValue(
+   if (Array.isArray(value)) {
+     addField(fields, `${prefix}.length`, value.length, bundle);
+     value.forEach((entry, index) => {
+-      const stableSegment = isRecord(entry) && typeof entry.id === "string"
+-        ? `id:${encodeURIComponent(entry.id)}`
+-        : isRecord(entry) && typeof entry.speciesId === "string" && typeof entry.job === "string"
+-          ? `group:${encodeURIComponent(entry.speciesId)}:${encodeURIComponent(entry.job)}:${encodeURIComponent(String(entry.livingStandard ?? ""))}`
+-          : String(index);
++      const stableSegment = arrayFieldSegment(entry, index);
+       expandStructuredValue(fields, `${prefix}.${stableSegment}`, entry, bundle);
+     });
+     return;
+@@ -587,8 +591,19 @@ function queueScalarUpdates(
+   path: string, before: unknown, after: unknown, observed: Record<IntelFieldId, IntelObservation>,
+   grants: Map<IntelFieldId, Set<string>>, pending: Array<[IntelObservation, unknown]>,
+ ): boolean {
+-  if (before === undefined || after === undefined || Array.isArray(before) || Array.isArray(after)) return false;
+-  if (isRecord(before) || isRecord(after)) {
++  if (before === undefined || after === undefined) return false;
++  if (Array.isArray(before) || Array.isArray(after)) {
++    if (!Array.isArray(before) || !Array.isArray(after) || before.length !== after.length) return false;
++    const seen = new Set<string>();
++    for (let i = 0; i < before.length; i++) {
++      const segment = arrayFieldSegment(before[i], i);
++      if (seen.has(segment) || (i in before) !== (i in after)) return false;
++      seen.add(segment);
++      if (sameObservedValue(before[i], after[i])) continue;
++      if (segment !== arrayFieldSegment(after[i], i)
++        || !queueScalarUpdates(path + "." + segment, before[i], after[i], observed, grants, pending)) return false;
++    }
++  } else if (isRecord(before) || isRecord(after)) {
+     if (!isRecord(before) || !isRecord(after)) return false;
+     const keys = Object.keys(before), next = Object.keys(after);
+     if (keys.length !== next.length) return false;
+@@ -599,7 +614,10 @@ function queueScalarUpdates(
+       if (!queueScalarUpdates(path + "." + id, before[id], after[id], observed, grants, pending)) return false;
+     }
+   }
+-  if (grants.has(path)) pending.push([observed[path], after]);
++  if (grants.has(path)) {
++    if (!observed[path]) return false;
++    pending.push([observed[path], after]);
++  }
+   return true;
+ }
+ 
+@@ -644,7 +662,16 @@ const silhouetteFields = ["existence", "starId", "planetIndex", "orbitRadius", "
+ const stellarBundles = new Set<IntelBundleId>(["stellar"]);
+ const localBundles = new Set<IntelBundleId>(["stellar", "planetPhysical", "starbaseIdentity"]);
+ 
++const reusableGrants = new WeakMap<Disclosure[], boolean>();
+ function sameGrants(a: Disclosure[], b: Disclosure[]): boolean {
++  if (a === b) {
++    let reusable = reusableGrants.get(a);
++    if (reusable === undefined) {
++      reusable = a.every(grant => grant.explicitFields.every(id => !id.includes(".")));
++      reusableGrants.set(a, reusable);
++    }
++    return reusable;
++  }
+   if (a.length !== b.length) return false;
+   for (let i = 0; i < a.length; i++) {
+     const grant = a[i], other = b[i];
+@@ -675,7 +702,7 @@ function resolveDisclosures(state: GameState, evaluation: FactionEvaluation): vo
+     // the field map is independent of the contents of those roots. Reuse
+     // permissions there and refresh each value separately when recording.
+     if (previousFields && previousGrants && observed && sameGrants(grants, previousGrants)
+-      && sameObservedValue(entity.rootIds, previous?.truth.get(key)?.rootIds)
++      && (grants === previousGrants || sameObservedValue(entity.rootIds, previous?.truth.get(key)?.rootIds))
+       && (evaluation.rootsOnly || updateObservedValues(entity, previousFields, observed))) {
+       evaluation.fieldSources.set(key, previousFields);
+       evaluation.reused!.add(key);
+@@ -722,15 +749,15 @@ function visitVisualContacts(state: GameState, factionId: number, truth: Map<str
+   }
+ }
+ 
+-// The compact lab resolves only grant roots. A long engagement can change
+-// values every hour without changing which observers see which fields.
++// In transit and during combat values can change every tick without
++// changing which bundles are granted to which observers.
+ // Compare detached inputs, including their order, never hashes or live rows.
+-interface LabPermissions {
++interface SensorPermissions {
+   layout: readonly unknown[];
+   contacts: string[];
+   partners: number[];
+ }
+-function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): readonly unknown[] {
++function sensorLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): readonly unknown[] {
+   const values: unknown[] = [state.stars.length, state.hyperlanes.length, index.sensorSources, truth.size];
+   for (const star of state.stars) {
+     const lanes = state.adjacency[star.id] ?? [];
+@@ -749,7 +776,7 @@ function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: Ret
+ 
+ function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean, layout?: readonly unknown[]): FactionEvaluation {
+   const partners = getActiveTreatyPartnersForArticle(state.diplomacy, factionId, TRADE_PRIVILEGE_ARTICLE_ID);
+-  const inputs: LabPermissions | undefined = layout && { layout, contacts: [], partners };
++  const inputs: SensorPermissions | undefined = layout && { layout, contacts: [], partners };
+   if (inputs) {
+     // Planet orbits, moving fleets and direct visual sightings must be
+     // resolved even if all long-distance coverage is unchanged.
+@@ -758,7 +785,15 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     const prior = evaluationCache.get(state)?.get(factionId);
+     if (prior?.permissions?.layout === inputs.layout && sameObservedValue(prior.permissions.contacts, inputs.contacts)
+       && sameObservedValue(prior.permissions.partners, partners)) {
+-      return { ...prior, truth, reused: new Set(prior.fieldSources.keys()) };
++      if (prior.rootsOnly) return { ...prior, truth, reused: new Set(prior.fieldSources.keys()) };
++      // Grant inputs are identical but a collection can still change
++      // shape. Check the full values before reusing indexed leaves.
++      const current: FactionEvaluation = {
++        ...prior, truth, reused: new Set(), fieldSources: new Map(),
++        sourceSetCache: { singletons: new Map(), extensions: new WeakMap() },
++      };
++      resolveDisclosures(state, current);
++      return current;
+     }
+   }
+   const evaluation: FactionEvaluation = {
+@@ -998,7 +1033,7 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
+   const index = spatialIndex(state, truth);
+   const copies = new WeakMap<object, unknown>();
+   const incremental = !preserveObservations && !options.disableIncremental && !options.disableSharedSources;
+-  const layout = incremental && compactLaboratories.has(state) ? labLayout(state, truth, index) : undefined;
++  const layout = incremental ? sensorLayout(state, truth, index) : undefined;
+   for (const faction of state.factions) {
+     const evaluation = createEvaluation(state, faction.id, truth, index, !options.disableSharedSources,
+       incremental, layout);

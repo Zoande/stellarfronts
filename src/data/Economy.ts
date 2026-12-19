@@ -744,15 +744,19 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
   2: {
     level: 2,
     label: "Planetary Administration",
-    description: "A permanent seat of planetary government centered on a ruler-heavy civil administration.",
+    description: "The first permanent administration adds housing and raises job output by 2%. At this tier, ruler jobs use 60% less energy and consumer goods.",
     jobs: [
       { job: "ruler", amount: 500_000_000 },
       { job: "sensorManager", amount: 2_000_000 },
       { job: "enforcer", amount: 100_000_000 },
       { job: "entertainer", amount: 100_000_000 },
     ],
-    housing: 0,
-    modifiers: [],
+    housing: 1_000_000_000,
+    modifiers: [
+      capitalTierModifier(2, "organization", "Planetary Administration", "jobOutput", "multiply", 0.02),
+      capitalTierModifier(2, "ruler-goods", "Planetary Administration", "jobUpkeep:ruler:goods", "multiply", -0.6),
+      capitalTierModifier(2, "ruler-energy", "Planetary Administration", "jobUpkeep:ruler:energy", "multiply", -0.6),
+    ],
   },
   3: {
     level: 3,
@@ -764,8 +768,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
       { job: "enforcer", amount: 150_000_000 },
       { job: "entertainer", amount: 150_000_000 },
     ],
-    housing: 0,
+    housing: 2_000_000_000,
     modifiers: [
+      capitalTierModifier(3, "organization", "Planetary Capital", "jobOutput", "multiply", 0.02),
       capitalTierModifier(3, "stability", "Planetary Capital", "stability", "add", 5),
       capitalTierModifier(3, "construction", "Planetary Capital", "constructionSpeed", "multiply", 0.1),
     ],
@@ -780,8 +785,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
       { job: "enforcer", amount: 200_000_000 },
       { job: "entertainer", amount: 200_000_000 },
     ],
-    housing: 0,
+    housing: 3_500_000_000,
     modifiers: [
+      capitalTierModifier(4, "organization", "Planetary Directorate", "jobOutput", "multiply", 0.02),
       capitalTierModifier(4, "stability", "Planetary Directorate", "stability", "add", 8),
       capitalTierModifier(4, "construction", "Planetary Directorate", "constructionSpeed", "multiply", 0.15),
     ],
@@ -796,8 +802,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
       { job: "enforcer", amount: 250_000_000 },
       { job: "entertainer", amount: 250_000_000 },
     ],
-    housing: 0,
+    housing: 6_000_000_000,
     modifiers: [
+      capitalTierModifier(5, "organization", "Planetary Nexus", "jobOutput", "multiply", 0.02),
       capitalTierModifier(5, "stability", "Planetary Nexus", "stability", "add", 12),
       capitalTierModifier(5, "construction", "Planetary Nexus", "constructionSpeed", "multiply", 0.25),
     ],

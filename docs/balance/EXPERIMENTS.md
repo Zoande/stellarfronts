@@ -487,3 +487,54 @@ forces. A representative is the actual country closest to the medians on
 five measures. The largest navy by durability and the highest producer can
 be different countries. Durability excludes static platforms and does not
 measure firepower.
+
+## Large fleets on the server clock
+
+[Day 53 of seed 313](benchmarks/runtime/late-313/) has 973 ships, 139 fleets and
+69 colonies. The opening driver restores this fixture through the ordinary
+loader, enables full AI and runs 60 production ticks. No decision came due in
+this six-second window. The first update rebuilds indexed intel from a compact
+laboratory save. The times include that update and CPU profiling.
+
+| Version | CPU seconds | Median ms per tick |
+| --- | ---: | ---: |
+| [Scalar updates](benchmarks/runtime/late-scalars/) | 25.14 | 380 |
+| [Reusing unchanged sensor grants](benchmarks/runtime/late-layout/) | 15.14 | 209 |
+| [Also matching collection entries](benchmarks/runtime/late-queues/) | 17.40 | 221 |
+
+Keep the grant change. All three produced identical saves. The [opening](benchmarks/runtime/default-grants/)
+remained about 54 CPU seconds. [The per-tick change log](benchmarks/runtime/late-changes/)
+showed unchanged ship records and four progressing planetary queues between
+economy updates. The current late-game measurement still exceeds the server's
+100 ms budget.
+
+## Capital services across two galaxies
+
+[Eight countries per variant](benchmarks/development/capitals-30.json) in peace,
+using four daily sessions over 30 days. The two maps use the same positions and
+strategies. The opening capital no longer loses housing on its first upgrade.
+Higher levels provide one, two, 3.5 and six billion places in total and raise
+job output 2% compared to a frontier headquarters. Tier two also reduces ruler
+job energy and goods upkeep. This first permanent government hands off to the
+more expensive tier three, which grants stability and construction speed.
+
+| Policy | Median population, billions | Median alloy income | Median techs | Hours short across seats | Colonies that ever repaid their cost |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Original | 102 | 270 | 40.5 | 0 | 23 |
+| Reassigned staff | 101 | 295 | 42 | 1.2 | 20 |
+| Lower administration costs | 102 | 299 | 43 | 0 | 24 |
+
+The latter is the selected schedule. Twenty-five of 40 worlds with at least
+five billion residents still used the first tier. The [investment trial](runs/m8-returns/)
+values more productive upgrades in an economy that can cover a long absence.
+
+## Founding species
+
+The [survey](benchmarks/species/survey.mjs) evaluates all 3,399 legal builds on
+six fresh homeworlds and 15 single-species worlds of differing size and
+habitability. In the [controlled results](benchmarks/species/offices/comparison.json)
+the original defaults left one to three points unspent. The Varkon penalty
+reduced opening growth about 10%. The Aurelian research bonus came with an
+average opening net cost of 42 material units per month. [Full-budget presets](runs/m8-presets/)
+are tested separately in play. Static tests hold population, rights, external
+modifiers and construction fixed.
