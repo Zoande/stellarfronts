@@ -940,6 +940,13 @@ export function startMergeSourceOrder(ctx: RuntimeContext, sourceFleet: GameFlee
   sourceFleet.mergeTargetFleetId = targetFleet.id;
 }
 
+function nextRendezvousPosition(ctx: RuntimeContext, source: GameFleet, target: GameFleet, scaledMs: number) {
+  const elapsedDays = Math.max(0, scaledMs / REAL_MS_PER_GAME_DAY);
+  const fleetSpeed = getFleetSpeedMultiplier(ctx.state, source);
+  const distance = elapsedDays * SYSTEM_FLEET_SPEED_UNITS_PER_DAY * Math.max(0.15, source.speed * fleetSpeed);
+  return movePointToward(getFleetAuthoritativeSystemPosition(ctx, source), getFleetAuthoritativeSystemPosition(ctx, target), distance);
+}
+
 export function advanceMergeSourceFleet(ctx: RuntimeContext, sourceFleet: GameFleet, scaledMs: number): boolean {
   if (sourceFleet.orderType !== "merge" || !sourceFleet.mergeTargetFleetId) return false;
   const targetFleet = ctx.state.fleets.find((fleet) => fleet.id === sourceFleet.mergeTargetFleetId) as GameFleet | undefined;
@@ -951,12 +958,8 @@ export function advanceMergeSourceFleet(ctx: RuntimeContext, sourceFleet: GameFl
   if (completeMergeSourceFleet(ctx, sourceFleet)) return true;
 
   const targetPosition = getFleetAuthoritativeSystemPosition(ctx, targetFleet);
-  const sourcePosition = getFleetAuthoritativeSystemPosition(ctx, sourceFleet);
   if (sourceFleet.currentStarId === targetFleet.currentStarId && !sourceFleet.hyperlanePosition) {
-    const elapsedDays = Math.max(0, scaledMs / REAL_MS_PER_GAME_DAY);
-    const fleetSpeed = getFleetSpeedMultiplier(ctx.state, sourceFleet);
-    const maxDistance = elapsedDays * SYSTEM_FLEET_SPEED_UNITS_PER_DAY * Math.max(0.15, sourceFleet.speed * fleetSpeed);
-    const nextPosition = movePointToward(sourcePosition, targetPosition, maxDistance);
+    const nextPosition = nextRendezvousPosition(ctx, sourceFleet, targetFleet, scaledMs);
     sourceFleet.targetStarId = targetFleet.currentStarId;
     sourceFleet.route = [targetFleet.currentStarId];
     sourceFleet.routeIndex = 0;
@@ -1061,13 +1064,45 @@ function leaveTransitForTactics(ctx: RuntimeContext, fleet: GameFleet): void {
   if (fleet.phase !== "idle") ctx.setFleetPhase(fleet, "idle");
 }
 
+// A local join follows the target directly. A step towards it cannot
+// change any long-range grant, but crossing visual range can leave a
+// last sighting. Keep both observations for that step and on arrival.
+function rendezvousKeepsContacts(ctx: RuntimeContext, source: GameFleet, scaledMs: number): boolean {
+  const state = ctx.state;
+  if (source.phase !== "movingSystem" || source.hyperlanePosition || source.movementPlan
+    || source.orbitTargetPlanetId || !source.mergeTargetFleetId) return false;
+  const target = state.fleets.find(f => f.id === source.mergeTargetFleetId);
+  if (!target || target.ownerId !== source.ownerId || target.currentStarId !== source.currentStarId
+    || !isFleetAvailableForOrders(target) || target.stationaryStarbaseId || target.stationaryPlanetId) return false;
+  const start = getFleetAuthoritativeSystemPosition(ctx, source);
+  const end = nextRendezvousPosition(ctx, source, target, scaledMs);
+  const goal = getFleetAuthoritativeSystemPosition(ctx, target);
+  if (isSameSystemPosition(start, goal) || isSameSystemPosition(end, goal)) return false;
+  const range = RANGE_BAND_SYSTEM_DISTANCE.pointBlank;
+  const crosses = ({ x, z }: { x: number; z: number }) =>
+    (Math.hypot(start.x - x, start.z - z) <= range) !== (Math.hypot(end.x - x, end.z - z) <= range);
+  for (const other of state.fleets) {
+    if (other === source || other.currentStarId !== source.currentStarId) continue;
+    if (other.orderType === "merge" || crosses(getFleetAuthoritativeSystemPosition(ctx, other))) return false;
+  }
+  if (state.starbases.some(base => base.starId === source.currentStarId && crosses(base.systemPosition))) return false;
+  const star = state.stars[source.currentStarId];
+  return !!star && !star.system.planets.some((planet, index) =>
+    crosses(getPlanetSystemPositionAt(star, planet, index, state.clock.year)));
+}
+
 /** Sensor positions already interpolate from a route at the new clock
  * time. Updating its progress in the same segment changes no coverage.
- * Merge logic, transitions and arrivals may read intel or lose contacts. */
-export function onlyInterpolatingFleets(fleets: readonly GameFleet[], year: number): boolean {
+ * Transitions and arrivals may read intel or lose contacts. */
+export function onlyInterpolatingFleets(fleets: readonly GameFleet[], year: number, step?: { ctx: RuntimeContext; scaledMs: number }): boolean {
   let moving = false;
   for (const fleet of fleets) {
-    if (fleet.orderType === "merge" || fleet.phase === "missingInAction") return false;
+    if (fleet.phase === "missingInAction") return false;
+    if (fleet.orderType === "merge") {
+      if (!step || !rendezvousKeepsContacts(step.ctx, fleet, step.scaledMs)) return false;
+      moving = true;
+      continue;
+    }
     if (isFleetAvailableForOrders(fleet)) continue;
     const plan = fleet.movementPlan;
     if (!plan || year >= plan.endsAtYear) return false;

@@ -2613,7 +2613,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
   // cannot change coverage at targetYear, including point-blank contacts,
   // which already use the movement plan. Keep both observations at transitions.
   const observeBeforeTravel = !coarseLab || ctx.state.diplomacy.wars.some(war => !war.endedAtYear);
-  if (observeBeforeTravel && !onlyInterpolatingFleets(ctx.state.fleets, targetYear)) refreshDiscovery();
+  if (observeBeforeTravel && !onlyInterpolatingFleets(ctx.state.fleets, targetYear, { ctx, scaledMs })) refreshDiscovery();
 
   // Resting orbits do not advance in advanceFleet. Counting them as movement
   // rebuilt every faction's field-level intelligence twice on every tick,

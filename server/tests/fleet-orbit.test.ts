@@ -4,6 +4,7 @@ import { createGameCore } from "../game-runtime";
 import { BUILD_DURATION_MS } from "../game/constants";
 import { advanceFleet, createStarbaseOrbitTarget, onlyInterpolatingFleets, phaseDuration, startMoveOrder } from "../game/fleet-combat";
 import { createHeadlessGame, createMemoryAuth } from "../game/headless-game";
+import { RANGE_BAND_SYSTEM_DISTANCE } from "../../src/game/CombatTypes";
 
 test("finishing an outpost consumes no further movement steps in a stable orbit", () => {
   const saved = createHeadlessGame({
@@ -84,5 +85,46 @@ test("only uninterrupted travel can coalesce a sensor refresh at the new clock t
     ctx.refreshDiscovery();
     return ctx.state.intelligenceByFaction;
   };
+  assert.deepEqual(run(false), run(true));
+});
+
+test("local merges retain pre-move sightings on approach, loss of contact and arrival", () => {
+  const saved = createHeadlessGame({
+    worldSeed: 19, simulationSeed: 71, initialWorld: { starCount: 12, factionCount: 2 },
+  }).exportCheckpoint();
+  function run(both: boolean) {
+    const { context: ctx } = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: structuredClone(saved.state) });
+    const { fleets, clock } = ctx.state;
+    const [source, target] = fleets.filter(f => f.ownerId === 0);
+    const rival = fleets.find(f => f.ownerId !== 0)!;
+    const location = (x: number) => ({ x: 10000 + x, y: source.systemPosition.y, z: 0 });
+    for (const fleet of [source, target, rival]) {
+      fleet.currentStarId = source.currentStarId;
+      fleet.orbitTargetPlanetId = null;
+      fleet.movementPlan = null;
+      fleet.phase = "idle";
+    }
+    source.phase = "movingSystem";
+    source.orderType = "merge";
+    source.mergeTargetFleetId = target.id;
+    source.systemPosition = location(0);
+    target.systemPosition = location(70);
+    const step = { ctx, scaledMs: 100 };
+    const close = RANGE_BAND_SYSTEM_DISTANCE.pointBlank;
+    const stable = () => onlyInterpolatingFleets(fleets, clock.year, step);
+    rival.systemPosition = location(-close + 1e-6);
+    assert.equal(stable(), false, "leaving visual range");
+    rival.systemPosition = location(close + 1e-6);
+    assert.equal(stable(), false, "gaining a visual contact");
+    rival.systemPosition = location(120);
+    assert.equal(onlyInterpolatingFleets(fleets, clock.year, { ctx, scaledMs: 1e12 }), false, "arrival");
+    assert.equal(stable(), true);
+    ctx.refreshDiscovery();
+    clock.year += 0.00001;
+    if (both) ctx.refreshDiscovery();
+    advanceFleet(ctx, source, step.scaledMs);
+    ctx.refreshDiscovery();
+    return ctx.state.intelligenceByFaction;
+  }
   assert.deepEqual(run(false), run(true));
 });

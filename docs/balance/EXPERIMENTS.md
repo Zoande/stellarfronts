@@ -538,3 +538,19 @@ reduced opening growth about 10%. The Aurelian research bonus came with an
 average opening net cost of 42 material units per month. [Full-budget presets](runs/m8-presets/)
 are tested separately in play. Static tests hold population, rights, external
 modifiers and construction fixed.
+
+## Frequent orders and fleet movement
+
+The [day-four fixture](benchmarks/m10-fast-input/) replays one game year
+with a planning visit each game day. [Scanning research effects](benchmarks/m10-fast-control/)
+took 47.1 CPU seconds. [Indexing the effects](benchmarks/m10-fast-index/) took
+45.2. The 64 orders and both final save files match byte for byte.
+
+On the day 53 fixture the new capital rules change economies on load.
+A [fresh control](benchmarks/runtime/late-offices/) took 15.24 CPU seconds
+including the initial reconstruction. [Checking visual range before a local
+rendezvous](benchmarks/runtime/late-rendezvous/) took 13.33. Both runs
+produced the same final state. A fleet joining another still takes a separate
+sighting on entry to visual range, loss of contact, interaction with another
+merge in the same system or arrival. The median tick fell from 197 to 189 ms.
+This is a small sample with profiling overhead and concurrent workers.
