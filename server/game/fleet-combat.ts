@@ -77,7 +77,7 @@ import { foundColony } from "./colonization";
 import {
   getFleetSpeedMultiplier,
   getFleetAttackMultiplier,
-  getFleetShieldMultiplier,
+  getFleetShieldEndurance,
   getFleetLeaderEffects,
   getGovernmentFleetEffects,
 } from "./state-queries";
@@ -1330,8 +1330,9 @@ export function isHostileOwner(ctx: RuntimeContext, ownerA: number, ownerB: numb
 export function applyWeaponHit(
   mount: WeaponMountDefinition,
   target: CombatLayerState,
+  shieldEndurance = 1,
 ): { destroyed: boolean; shieldDamage: number; armorDamage: number; hullDamage: number } {
-  return applyWeaponDamage(mount, target);
+  return applyWeaponDamage(mount, target, shieldEndurance);
 }
 
 export function applyFleetAttackShortagePenalty(
@@ -2422,6 +2423,7 @@ export function processCombatProjectiles(
   // Index only when a counter actually needs a lookup. Keep live object
   // references because a hit can invalidate a later event in this same pass.
   let byId: Map<string, ServerCombatProjectile> | undefined;
+  const endurance = new Map<string, number>();
   for (const projectile of due) {
     if (projectile.status !== "inFlight") continue;
     contactsChanged = true;
@@ -2497,13 +2499,18 @@ export function processCombatProjectiles(
     const targetOwnerBeforeImpact = targetShip?.ownerId ?? targetStarbase?.ownerId ?? -1;
     // Starbase fire, reacquired projectiles and stray hits can reach a
     // support ship that never selected or was selected by a hostile fleet.
+    let shieldEndurance = 1;
     if (targetShip) {
       const victimId = targetShip.fleetId;
       const victim = targetFleet?.id === victimId ? targetFleet : ctx.state.fleets.find(f => f.id === victimId);
       if (victim) ensureFleetBattleSnapshot(ctx, victim, shipsById);
+      if (victim && targetShip.shield > 0) {
+        shieldEndurance = endurance.get(victimId) ?? getFleetShieldEndurance(ctx.state, victim);
+        endurance.set(victimId, shieldEndurance);
+      }
       if (stray) incrementFleetBattleMetric(ctx, victimId, "strayHits");
     }
-    const result = applyWeaponHit(createProjectileMount(projectile), layer as CombatLayerState);
+    const result = applyWeaponHit(createProjectileMount(projectile), layer as CombatLayerState, shieldEndurance);
     let destroyed = result.destroyed;
     if (targetShip) {
       targetShip.hp = targetShip.hull;

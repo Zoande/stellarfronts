@@ -396,9 +396,9 @@ export function getFleetAttackMultiplier(nextState: GameState, fleet: Pick<Serve
     * getGovernmentFleetEffects(nextState, fleet.ownerId).attackMultiplier;
 }
 
-export function getFleetShieldMultiplier(nextState: GameState, fleet: Pick<ServerFleet, "id" | "ownerId">): number {
-  return getFactionFleetShortageEffects(nextState, fleet.ownerId).shieldMultiplier
-    * getFleetLeaderEffects(nextState, fleet.id).shieldMultiplier
+/** Damage absorbed per charged shield point. Shortages limit charge separately. */
+export function getFleetShieldEndurance(nextState: GameState, fleet: Pick<ServerFleet, "id" | "ownerId">): number {
+  return getFleetLeaderEffects(nextState, fleet.id).shieldMultiplier
     * getGovernmentFleetEffects(nextState, fleet.ownerId).shieldMultiplier;
 }
 

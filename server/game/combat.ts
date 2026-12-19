@@ -194,11 +194,14 @@ export function rollWeaponShot(
 export function applyWeaponDamage(
   mount: WeaponMountDefinition,
   target: CombatLayerState,
+  shieldEndurance = 1,
 ): WeaponDamageResult {
   const shieldPen = clamp(mount.shieldPenetration, 0, 1);
   const armorPen = clamp(mount.armorPenetration, 0, 1);
   const damage = Math.max(0, mount.damage * mount.barrels);
-  const shieldMultiplier = Math.max(0.01, mount.shieldDamageMultiplier ?? 1);
+  // Use the effective rate for both loss and overflow. Penetrating damage
+  // bypasses the shield unchanged, even if a single hit breaks the layer.
+  const shieldMultiplier = Math.max(0.01, mount.shieldDamageMultiplier ?? 1) / Math.max(0.01, shieldEndurance);
   const armorMultiplier = Math.max(0.01, mount.armorDamageMultiplier ?? 1);
   const hullMultiplier = Math.max(0.01, mount.hullDamageMultiplier ?? 1);
 

@@ -554,3 +554,21 @@ produced the same final state. A fleet joining another still takes a separate
 sighting on entry to visual range, loss of contact, interaction with another
 merge in the same system or arrival. The median tick fell from 197 to 189 ms.
 This is a small sample with profiling overhead and concurrent workers.
+
+## Shield charge and endurance
+
+The [day 53 shield replay](benchmarks/shields/attrition.mjs) isolates 150 game
+days of repair spending at fixed positions with full hulls and armor, no
+combat, no shortages and sufficient energy. Thirteen online stations and
+three ships had shields inside electric or ion regions. The four countries and
+their stations [spent 191.48 energy](benchmarks/shields/storm-before/result.json)
+in total for zero usable charge. [After the change](benchmarks/shields/storm-after/result.json)
+they spend zero. This removes a recurring cost, including in otherwise quiet systems.
+
+Fleet shield endurance now acts on the damage absorbed at impact. Previously
+positive modifiers increased a repair target that the physical charge limit
+prevented ships from reaching. Energy shortage and storm caps apply independently.
+Older combat results predate this change. In the previous [Guard line](battles/m9-guard-line/)
+two battleships took four of eight engagements against a starbase with four
+platforms. The [late Guard setup](battles/m9-guard-late/) needed six for four
+wins against a fortress and twelve platforms.

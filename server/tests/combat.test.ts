@@ -46,6 +46,19 @@ function weapon(overrides: Partial<WeaponMountDefinition> = {}): WeaponMountDefi
   };
 }
 
+test("endurance absorbs more of a hit while respecting penetration and overflow", () => {
+  const ship = { shield: 30, maxShield: 100, armor: 100, maxArmor: 100, hull: 100, maxHull: 100 };
+  // 20 penetrates and the remaining 80 encounters 30 * 1.25 effective shields.
+  const result = applyWeaponDamage(weapon({ shieldPenetration: 0.2 }), ship, 1.25);
+  assert.equal(result.shieldDamage, 30);
+  assert.equal(result.armorDamage, 62.5);
+  assert.equal(ship.shield, 0);
+  const weak = { ...ship, shield: 100 };
+  const hit = applyWeaponDamage(weapon({ damage: 20, shieldDamageMultiplier: 1.5 }), weak, 0.75);
+  assert.equal(hit.shieldDamage, 40);
+  assert.equal(hit.armorDamage, 0);
+});
+
 test("weapon damage applies shield and armor penetration with overflow", () => {
   const target = {
     shield: 100,
