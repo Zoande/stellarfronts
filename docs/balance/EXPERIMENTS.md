@@ -393,3 +393,16 @@ worlds at its saved population and compares 13 alternative capital schedules.
 It includes 85 first upgrades and 32 separate new homeworlds. [Control](runs/m8-estates/),
 [reassigned staff](runs/m8-departments/) and [lower administrative costs](runs/m8-offices/)
 use two new seeds 379 and 383 to measure full campaigns.
+
+## Longer supply buffers and ordinary AI defaults
+
+Two more peaceful seeds, 353 and 359, repeated the 21-day missed-visit schedule.
+[Control](runs/m10-reserve-control/) versus [the trial](runs/m10-reserve-pilot/)
+increased median accepted market orders from 5.5 to 12.5. The trial bought extra
+inventory when a projected 10% output decrease would leave nine hours of supply
+or less. [Eight seats per policy](benchmarks/visits/reserve.json) retained colonies.
+Shortage exposure rose from two seats and 66 hours to five seats and 77.2 hours.
+This purchasing policy stays in the archive. People still have the HUD forecast.
+
+The [complete Patrol late suite](battles/m9-patrol-late/) exactly reproduced all
+248 previously saved results, including the individual combat streams.

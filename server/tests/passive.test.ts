@@ -29,7 +29,7 @@ function healthyObservation() {
   return observation;
 }
 
-test("unclaimed countries start passive and stay passive beyond the future 72-hour active boundary", () => {
+test("an explicitly passive-only fixture keeps unclaimed countries passive", () => {
   const game = createHeadlessGame({ checkpoint: checkpoint(), enablePassiveAi: true });
   game.advanceRealTime(0);
   assert.ok(game.diagnosticState().passiveEpisodes?.[0]);

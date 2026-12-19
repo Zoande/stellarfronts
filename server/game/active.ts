@@ -25,7 +25,6 @@ import { activeRecoveryAction, protectDevelopmentWorkforce } from "./active-econ
 import { activeAllocationAction, infrastructureProject, fundActiveProject, projectPlanningView } from "./active-investment";
 
 export const ACTIVE_AFK_MS = 7 * 24 * 60 * 60 * 1000;
-export const ACTIVE_UNCLAIMED_MS = 72 * 60 * 60 * 1000;
 const MILITARY = new Set(["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"]);
 
 export function createActiveEpisode(observation: PlannerObservation, accountId: number | null, lastActivityAt: number, realNow: number): ActiveEpisode {

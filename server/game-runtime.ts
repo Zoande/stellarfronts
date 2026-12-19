@@ -227,7 +227,7 @@ import { getFactionPlanetColonizationEligibility } from "./game/colonization";
 import { isStationaryFleet } from "../src/game/FleetMovement";
 import { onlyInterpolatingFleets, canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, clearTravelBoost, rescaleFleetMovementPlan } from "./game/fleet-combat";
 import { runSimulationPipeline } from "./game/simulation-pipeline";
-import { ACTIVE_AFK_MS, ACTIVE_UNCLAIMED_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
+import { ACTIVE_AFK_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
 import { PASSIVE_AFK_MS, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./game/passive";
 import type { PassiveEpisode } from "./game/types";
 import { beginPlanetInvasion, embarkPlanetArmies, getArmyRecruitmentCap, isArmyFleet, processArmyAndCrewReplenishment, processGroundBattles, reinforceOwnedPlanet, requestGroundWithdrawal } from "./game/ground-combat";
@@ -3605,7 +3605,7 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
     const afkMs = realNow - lastActivityAt;
     const active = options.enableActiveAi && (options.activeFactionIds !== undefined
       ? !membership && options.activeFactionIds.includes(factionId)
-      : membership ? afkMs >= ACTIVE_AFK_MS : realNow - game.createdAt >= ACTIVE_UNCLAIMED_MS);
+      : !membership || afkMs >= ACTIVE_AFK_MS);
     const mode = active ? "active" : options.enablePassiveAi && (!membership || afkMs >= PASSIVE_AFK_MS) ? "passive"
       : membership && afkMs >= CARETAKER_AFK_MS ? "caretaker" : null;
     const handoff = mode === "active" ? passiveEpisodes[factionId] ?? episodes[factionId] : mode === "passive" ? activeEpisodes[factionId] ?? episodes[factionId] : undefined;

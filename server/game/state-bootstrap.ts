@@ -189,6 +189,8 @@ export function createInitialState(ctx: RuntimeContext): GameState {
     species,
     speciesRights: factions.map((faction) => createDefaultSpeciesRightsState(faction.id, species.map((entry) => entry.id))),
     diplomacy: createInitialDiplomacyState(factions.map((faction) => faction.id)),
+    // Only new galaxies opt in. Untagged legacy saves retain their old peace policy.
+    aiSettings: { allowWarDeclarations: true },
     market: createInitialMarketState(factions.map((faction) => faction.id), startHour, GAME_START_YEAR),
     leaders: createInitialLeaders(
       factions.map((faction) => faction.id),

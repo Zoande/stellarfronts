@@ -61,12 +61,13 @@ test("shared sensor sets preserve every observed field and source; expired own l
   assert.ok(foreign.fields["leaders.id:old-foreign.name"]);
 });
 
-test("AI diagnostics do not change commands, RNG or authoritative outcomes", () => {
+for (const warTag of [true, false]) test(`AI diagnostics leave the game unchanged with war declarations ${warTag ? "on" : "off"}`, () => {
   const saved = createHeadlessGame({ initialWorld: { starCount: 8, factionCount: 2 } }).exportCheckpoint();
+  if (!warTag) saved.state.aiSettings = { allowWarDeclarations: false };
   let turns = 0;
   const options = { checkpoint: saved, stepMs: 24000, enableActiveAi: true, enablePassiveAi: true, activeFactionIds: [0] };
   const plain = createHeadlessGame(options);
-  const logged = createHeadlessGame({ ...options, onAiDecision: (record) => { turns++; assert.equal(record.warTag, false); } });
+  const logged = createHeadlessGame({ ...options, onAiDecision: (record) => { turns++; assert.equal(record.warTag, warTag); } });
   for (let day = 0; day < 3; day++) { plain.step(); logged.step(); }
   assert.ok(turns >= 6);
   assert.equal(plain.digest(), logged.digest());

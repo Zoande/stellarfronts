@@ -1,0 +1,241 @@
+{
+  "source": "000f22e492f74097cacab8db06bba6d451144483+source:0da462f0160731e20b5bd16e5ddfcbec1e744cb50b2b42728345fbce7e35bdd1",
+  "runtime": "v24.22.3",
+  "suite": "line",
+  "start": 1,
+  "samples": 8,
+  "wings": true,
+  "laboratory": true,
+  "attacker": "Guard",
+  "defender": "Guard",
+  "hulls": {
+    "corvette": {
+      "cost": {
+        "food": 0,
+        "minerals": 396,
+        "energy": 108,
+        "goods": 57,
+        "alloys": 609,
+        "research": 0
+      },
+      "value": 4194.3,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 0.9850000000000001,
+        "goods": 0,
+        "alloys": 0.104,
+        "research": 0
+      },
+      "crewDemand": 10000,
+      "buildDays": 45,
+      "durability": 419
+    },
+    "destroyer": {
+      "cost": {
+        "food": 0,
+        "minerals": 1002,
+        "energy": 132,
+        "goods": 84,
+        "alloys": 1221,
+        "research": 0
+      },
+      "value": 8519.1,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 1.9400000000000004,
+        "goods": 0.0075,
+        "alloys": 0.22500000000000003,
+        "research": 0
+      },
+      "crewDemand": 25000,
+      "buildDays": 127,
+      "durability": 1131
+    },
+    "cruiser": {
+      "cost": {
+        "food": 0,
+        "minerals": 2373,
+        "energy": 285,
+        "goods": 246,
+        "alloys": 2820,
+        "research": 0
+      },
+      "value": 19904.4,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 3.835000000000001,
+        "goods": 0.0875,
+        "alloys": 0.5365,
+        "research": 0
+      },
+      "crewDemand": 60000,
+      "buildDays": 309,
+      "durability": 2223
+    },
+    "battleship": {
+      "cost": {
+        "food": 0,
+        "minerals": 4656,
+        "energy": 435,
+        "goods": 447,
+        "alloys": 5494.5,
+        "research": 0
+      },
+      "value": 38603.55,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 7.2849999999999975,
+        "goods": 0.18500000000000003,
+        "alloys": 1.0475,
+        "research": 0
+      },
+      "crewDemand": 150000,
+      "buildDays": 741,
+      "durability": 4755
+    },
+    "defensePlatform": {
+      "cost": {
+        "food": 0,
+        "minerals": 1083,
+        "energy": 159,
+        "goods": 126,
+        "alloys": 1320,
+        "research": 0
+      },
+      "value": 9338.4,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 1.8800000000000008,
+        "goods": 0.0075,
+        "alloys": 0.26,
+        "research": 0
+      },
+      "crewDemand": 10000,
+      "buildDays": 97,
+      "durability": 1472
+    }
+  },
+  "defendingHulls": {
+    "corvette": {
+      "cost": {
+        "food": 0,
+        "minerals": 396,
+        "energy": 108,
+        "goods": 57,
+        "alloys": 609,
+        "research": 0
+      },
+      "value": 4194.3,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 0.9850000000000001,
+        "goods": 0,
+        "alloys": 0.104,
+        "research": 0
+      },
+      "crewDemand": 10000,
+      "buildDays": 45,
+      "durability": 419
+    },
+    "destroyer": {
+      "cost": {
+        "food": 0,
+        "minerals": 1002,
+        "energy": 132,
+        "goods": 84,
+        "alloys": 1221,
+        "research": 0
+      },
+      "value": 8519.1,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 1.9400000000000004,
+        "goods": 0.0075,
+        "alloys": 0.22500000000000003,
+        "research": 0
+      },
+      "crewDemand": 25000,
+      "buildDays": 127,
+      "durability": 1131
+    },
+    "cruiser": {
+      "cost": {
+        "food": 0,
+        "minerals": 2373,
+        "energy": 285,
+        "goods": 246,
+        "alloys": 2820,
+        "research": 0
+      },
+      "value": 19904.4,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 3.835000000000001,
+        "goods": 0.0875,
+        "alloys": 0.5365,
+        "research": 0
+      },
+      "crewDemand": 60000,
+      "buildDays": 309,
+      "durability": 2223
+    },
+    "battleship": {
+      "cost": {
+        "food": 0,
+        "minerals": 4656,
+        "energy": 435,
+        "goods": 447,
+        "alloys": 5494.5,
+        "research": 0
+      },
+      "value": 38603.55,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 7.2849999999999975,
+        "goods": 0.18500000000000003,
+        "alloys": 1.0475,
+        "research": 0
+      },
+      "crewDemand": 150000,
+      "buildDays": 741,
+      "durability": 4755
+    },
+    "defensePlatform": {
+      "cost": {
+        "food": 0,
+        "minerals": 1083,
+        "energy": 159,
+        "goods": 126,
+        "alloys": 1320,
+        "research": 0
+      },
+      "value": 9338.4,
+      "upkeep": {
+        "food": 0,
+        "minerals": 0,
+        "energy": 1.8800000000000008,
+        "goods": 0.0075,
+        "alloys": 0.26,
+        "research": 0
+      },
+      "crewDemand": 10000,
+      "buildDays": 97,
+      "durability": 1472
+    }
+  },
+  "stations": {
+    "outpost": 4495,
+    "starbase": 15075,
+    "starhold": 50195,
+    "starFortress": 137995
+  }
+}
