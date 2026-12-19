@@ -1,5 +1,5 @@
 import { normalizeFleetTacticalOrder } from "./fleet-factory";
-import { isStationaryFleet } from "../../src/game/FleetMovement";
+import { blocksHyperlaneTravel, isStationaryFleet } from "../../src/game/FleetMovement";
 import { random } from "./determinism";
 // =============================================================================
 // Fleet routing, movement, and combat engine — extracted from server/index.ts
@@ -696,7 +696,7 @@ export function startPositionOrder(
 ): void {
   const engineBlocked = fleet.shipIds.some((shipId) => {
     const ship = ctx.state.ships.find((candidate) => candidate.id === shipId);
-    return ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
+    return blocksHyperlaneTravel(ship);
   });
   if (engineBlocked && targetStarId !== fleet.currentStarId) throw new Error("Fleet contains an engine-crippled ship that requires construction assistance.");
   const route = routeOverride ?? (targetStarId === fleet.currentStarId ? [fleet.currentStarId] : findRoute(ctx, fleet, targetStarId));

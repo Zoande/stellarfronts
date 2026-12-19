@@ -33,6 +33,7 @@ import type { StarbaseShipKind, StarbaseShipQueueItem } from "../../src/data/Sta
 import { registerCaretakerShipCompletion } from "./caretaker";
 import { coverOperatingLosses, reconstruction } from "./reconstruction";
 import { NEBULA_DEFINITIONS, buildNebulaByStarId } from "../../src/data/Nebula";
+import { blocksHyperlaneTravel } from "../../src/game/FleetMovement";
 import { applyPlanetStatesToStars } from "../../src/data/StarMap";
 import { getSystemStarbaseOrbitPosition } from "../../src/data/SystemCoordinates";
 import { GAME_HOURS_PER_MONTH, GAME_HOURS_PER_YEAR, gameYearToMonthIndex, elapsedHoursToGameYear } from "../../src/game/GameTime";
@@ -671,7 +672,7 @@ export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: num
     }
     if (fleetIsActivelyFighting(ctx, repairFleet) || fleetIsActivelyFighting(ctx, targetFleet)) continue;
     const targets = targetFleet.shipIds.map((id) => shipsById.get(id)).filter((ship): ship is GameShip => !!ship && ship.hull > 0 && ship.shipKind !== "defensePlatform");
-    const stranded = targets.find((ship) => ship.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility);
+    const stranded = targets.find(blocksHyperlaneTravel);
     if (stranded) {
       if (order.targetShipId !== stranded.id || order.stage !== "emergencyMobility") {
         order.targetShipId = stranded.id;

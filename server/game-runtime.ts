@@ -224,7 +224,7 @@ import {
 import { processLeaderDays } from "./game/leader-lifecycle";
 import { isShipDesignUnlockedForFaction, getShipDesignMissingTechnologyName } from "./game/research";
 import { getFactionPlanetColonizationEligibility } from "./game/colonization";
-import { isStationaryFleet } from "../src/game/FleetMovement";
+import { blocksHyperlaneTravel, isStationaryFleet } from "../src/game/FleetMovement";
 import { onlyInterpolatingFleets, canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, clearTravelBoost, rescaleFleetMovementPlan } from "./game/fleet-combat";
 import { runSimulationPipeline } from "./game/simulation-pipeline";
 import { ACTIVE_AFK_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
@@ -517,7 +517,7 @@ function handleColonizePlanet(reply: CommandReply, perspective: GalaxyPerspectiv
     targetState.starId !== fleet.currentStarId
     && fleet.shipIds.some((shipId) => {
       const ship = ctx.state.ships.find((candidate) => candidate.id === shipId);
-      return ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
+      return blocksHyperlaneTravel(ship);
     })
   ) {
     return reject(reply, "Fleet contains an engine-crippled ship that requires construction assistance.");

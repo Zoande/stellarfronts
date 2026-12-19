@@ -14,7 +14,7 @@ import { getRequiredTechIdsForPlanetDefenseBuilding } from "../../src/data/Techn
 import { activeArmyRecruitment, activeGroundOrders, groundAssessment, rememberGroundDefenses } from "./active-ground";
 import { ARMY_TOTAL_CREW_DEMAND, getArmyCurrentPower, getArmyHabitabilityMultiplier } from "../../src/data/Armies";
 import type { PlannerObservation } from "./ai-observation";
-import { getAiCandidates, isAiFleetReady, isAiOwnedStarbase } from "./ai-candidates";
+import { getAiCandidates, isAiFleetReady, isAiOwnedStarbase, strandedFleets } from "./ai-candidates";
 import type { GameAction } from "./actions";
 import type { CaretakerDecision } from "./caretaker";
 import { affordableWithReserve, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./passive";
@@ -136,10 +136,14 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
     "fleetId" in action && typeof action.fleetId === "string" ? [action.fleetId]
     : action.type === "mergeFleets" ? [action.targetFleetId, ...action.sourceFleetIds]
     : action.type === "repairFleet" ? [action.constructionFleetId, action.targetFleetId] : []));
+  // Avoid merging the healthy reserve into an immobilized command, or
+  // assigning a survey beyond the edge of the known route graph to it.
+  const stranded = strandedFleets(observation);
+  for (const id of stranded) occupied.add(id);
   const idle = fleets.fleets.filter((fleet) => fleet.ownerId === factionId && isAiFleetReady(fleet)
     && fleet.combatStatus === "idle" && !fleet.retreatState && !fleet.stationaryStarbaseId && !fleet.stationaryPlanetId && !fleet.repairOrder && !occupied.has(fleet.id));
   const military = idle.filter((fleet) => strength(fleet) > 0).sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id));
-  const hasNavy = fleets.fleets.some((fleet) => fleet.ownerId === factionId && !fleet.stationaryStarbaseId
+  const hasNavy = fleets.fleets.some((fleet) => fleet.ownerId === factionId && !stranded.has(fleet.id) && !fleet.stationaryStarbaseId
     && !fleet.stationaryPlanetId && strength(fleet) > 0);
   const wars = diplomacy.countries.filter((country) => country.atWar);
   rememberWarBorders(observation, episode);

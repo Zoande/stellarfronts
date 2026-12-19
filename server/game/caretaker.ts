@@ -6,7 +6,7 @@ import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { GameAction } from "./actions";
 import type { PlannerObservation } from "./ai-observation";
-import { getAiCandidates, isAiOwnedStarbase, isAiFleetAvailable, isAiFleetReady } from "./ai-candidates";
+import { getAiCandidates, isAiOwnedStarbase, isAiFleetAvailable, isAiFleetReady, strandedFleets } from "./ai-candidates";
 import type { CaretakerEpisode, RuntimeContext } from "./types";
 
 export const CARETAKER_AFK_MS = 48 * 60 * 60 * 1000;
@@ -208,27 +208,34 @@ export function decideCaretaker(observation: PlannerObservation, episode: Careta
   }
   for (const id of Object.keys(repairReceipts)) busyFleetIds.add(id);
   for (const fleet of fleets.fleets) if (fleet.ownerId === factionId && fleet.repairOrder) busyFleetIds.add(fleet.id);
-  const repair = candidates.repairs.find((action) => action.type === "repairFleet" && !busyFleetIds.has(action.constructionFleetId)
-    && repairReceipts[action.constructionFleetId]?.targetFleetId !== action.targetFleetId);
-  if (repair) {
-    decisions.push({ action: repair });
-    if (repair.type === "repairFleet") busyFleetIds.add(repair.constructionFleetId);
-  } else {
-    const damaged = fleets.fleets.find((fleet) => fleet.ownerId === factionId && owners.get(fleet.currentStarId) === factionId
-      && fleet.shipIds.some((id) => {
+  const stranded = strandedFleets(observation);
+  const underRepair = new Set(fleets.fleets.flatMap(f => f.ownerId === factionId && f.repairOrder ? [f.repairOrder.targetFleetId] : []));
+  const repairs = candidates.repairs.filter((action): action is Extract<GameAction, { type: "repairFleet" }> =>
+    action.type === "repairFleet" && !busyFleetIds.has(action.constructionFleetId) && !underRepair.has(action.targetFleetId));
+  // Prioritize restoring mobility. A damaged but unreachable unit must
+  // never block dispatch to all other friendly systems.
+  function dispatch(emergency: boolean) {
+    for (const damaged of fleets.fleets) {
+      if (damaged.ownerId !== factionId || stranded.has(damaged.id) !== emergency || underRepair.has(damaged.id)
+        || damaged.stationaryPlanetId || damaged.stationaryStarbaseId || !isAiFleetReady(damaged)
+        || owners.get(damaged.currentStarId) !== factionId || enemies.some(e => e.currentStarId === damaged.currentStarId)) continue;
+      if (!emergency && !damaged.shipIds.some(id => {
         const ship = shipsById.get(id);
-        return !!ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.subsystemState?.engineDisabled);
-      }));
-    const repairShip = damaged && !enemies.some((enemy) => enemy.currentStarId === damaged.currentStarId)
-      && fleets.fleets.find((fleet) => fleet.ownerId === factionId && fleet.id !== damaged.id && !busyFleetIds.has(fleet.id)
-      && isAiFleetAvailable(fleet)
-      && fleet.shipIds.some((id) => shipsById.get(id)?.shipKind === "constructionShip")
-      && candidates.movement.some((action) => action.type === "moveFleet" && action.fleetId === fleet.id && action.targetStarId === damaged.currentStarId));
-    if (repairShip && damaged) {
-      decisions.push({ action: { type: "moveFleet", fleetId: repairShip.id, targetStarId: damaged.currentStarId } });
-      busyFleetIds.add(repairShip.id);
+        return ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.subsystemState?.engineDisabled);
+      })) continue;
+      const builder = fleets.fleets.find(f => f.ownerId === factionId && f.id !== damaged.id && !busyFleetIds.has(f.id)
+        && isAiFleetReady(f) && f.shipIds.some(id => shipsById.get(id)?.shipKind === "constructionShip")
+        && candidates.movement.some(a => a.type === "moveFleet" && a.fleetId === f.id && a.targetStarId === damaged.currentStarId));
+      if (builder) return { type: "moveFleet" as const, fleetId: builder.id, targetStarId: damaged.currentStarId };
     }
   }
+  const repair = repairs.find(action => stranded.has(action.targetFleetId))
+    ?? (stranded.size ? dispatch(true) : undefined) ?? repairs[0] ?? dispatch(false);
+  if (repair) {
+    decisions.push({ action: repair });
+    busyFleetIds.add(repair.type === "repairFleet" ? repair.constructionFleetId : repair.fleetId);
+  }
+  for (const id of stranded) busyFleetIds.add(id);
   // Completed replacements assemble with the original fleet in friendly
   // space. An active government instead organizes all ships together under
   // the command limit, including new deliveries and inherited bookings.

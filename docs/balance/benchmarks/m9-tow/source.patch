@@ -1,0 +1,204 @@
+diff --git a/server/game-runtime.ts b/server/game-runtime.ts
+index 9f20feb..58febbc 100644
+--- a/server/game-runtime.ts
++++ b/server/game-runtime.ts
+@@ -224,7 +224,7 @@ import {
+ import { processLeaderDays } from "./game/leader-lifecycle";
+ import { isShipDesignUnlockedForFaction, getShipDesignMissingTechnologyName } from "./game/research";
+ import { getFactionPlanetColonizationEligibility } from "./game/colonization";
+-import { isStationaryFleet } from "../src/game/FleetMovement";
++import { blocksHyperlaneTravel, isStationaryFleet } from "../src/game/FleetMovement";
+ import { onlyInterpolatingFleets, canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, clearTravelBoost, rescaleFleetMovementPlan } from "./game/fleet-combat";
+ import { runSimulationPipeline } from "./game/simulation-pipeline";
+ import { ACTIVE_AFK_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
+@@ -517,7 +517,7 @@ function handleColonizePlanet(reply: CommandReply, perspective: GalaxyPerspectiv
+     targetState.starId !== fleet.currentStarId
+     && fleet.shipIds.some((shipId) => {
+       const ship = ctx.state.ships.find((candidate) => candidate.id === shipId);
+-      return ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
++      return blocksHyperlaneTravel(ship);
+     })
+   ) {
+     return reject(reply, "Fleet contains an engine-crippled ship that requires construction assistance.");
+diff --git a/server/game/active.ts b/server/game/active.ts
+index 191c7c2..514b241 100644
+--- a/server/game/active.ts
++++ b/server/game/active.ts
+@@ -14,7 +14,7 @@ import { getRequiredTechIdsForPlanetDefenseBuilding } from "../../src/data/Techn
+ import { activeArmyRecruitment, activeGroundOrders, groundAssessment, rememberGroundDefenses } from "./active-ground";
+ import { ARMY_TOTAL_CREW_DEMAND, getArmyCurrentPower, getArmyHabitabilityMultiplier } from "../../src/data/Armies";
+ import type { PlannerObservation } from "./ai-observation";
+-import { getAiCandidates, isAiFleetReady, isAiOwnedStarbase } from "./ai-candidates";
++import { getAiCandidates, isAiFleetReady, isAiOwnedStarbase, strandedFleets } from "./ai-candidates";
+ import type { GameAction } from "./actions";
+ import type { CaretakerDecision } from "./caretaker";
+ import { affordableWithReserve, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./passive";
+@@ -136,10 +136,14 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
+     "fleetId" in action && typeof action.fleetId === "string" ? [action.fleetId]
+     : action.type === "mergeFleets" ? [action.targetFleetId, ...action.sourceFleetIds]
+     : action.type === "repairFleet" ? [action.constructionFleetId, action.targetFleetId] : []));
++  // Avoid merging the healthy reserve into an immobilized command, or
++  // assigning a survey beyond the edge of the known route graph to it.
++  const stranded = strandedFleets(observation);
++  for (const id of stranded) occupied.add(id);
+   const idle = fleets.fleets.filter((fleet) => fleet.ownerId === factionId && isAiFleetReady(fleet)
+     && fleet.combatStatus === "idle" && !fleet.retreatState && !fleet.stationaryStarbaseId && !fleet.stationaryPlanetId && !fleet.repairOrder && !occupied.has(fleet.id));
+   const military = idle.filter((fleet) => strength(fleet) > 0).sort((a, b) => strength(b) - strength(a) || a.id.localeCompare(b.id));
+-  const hasNavy = fleets.fleets.some((fleet) => fleet.ownerId === factionId && !fleet.stationaryStarbaseId
++  const hasNavy = fleets.fleets.some((fleet) => fleet.ownerId === factionId && !stranded.has(fleet.id) && !fleet.stationaryStarbaseId
+     && !fleet.stationaryPlanetId && strength(fleet) > 0);
+   const wars = diplomacy.countries.filter((country) => country.atWar);
+   rememberWarBorders(observation, episode);
+diff --git a/server/game/ai-candidates.ts b/server/game/ai-candidates.ts
+index 8755b1d..162c1af 100644
+--- a/server/game/ai-candidates.ts
++++ b/server/game/ai-candidates.ts
+@@ -6,6 +6,15 @@ import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
+ import type { GameAction } from "./actions";
+ import type { PlannerObservation } from "./ai-observation";
+ import type { ServerFleet } from "../../src/game/GameProtocol";
++import { blocksHyperlaneTravel } from "../../src/game/FleetMovement";
++
++export function strandedFleets(observation: PlannerObservation): Set<string> {
++  const ids = new Set<string>();
++  for (const ship of observation.fleets.ships) {
++    if (ship.ownerId === observation.factionId && blocksHyperlaneTravel(ship)) ids.add(ship.fleetId);
++  }
++  return ids;
++}
+ 
+ /** Completed travel normally ends in orbit, which can accept ordinary orders. */
+ export function isAiFleetAvailable(fleet: Pick<ServerFleet, "phase"> & Partial<Pick<ServerFleet, "movementPlan" | "hyperlanePosition" | "targetStarId">>): boolean {
+@@ -153,7 +162,8 @@ export function getAiCandidates(observation: PlannerObservation, includePlatform
+     const construction = members.some((s) => s?.shipKind === "constructionShip");
+     const colonizer = members.some((s) => s?.shipKind === "colonizationShip");
+     const destinations = new Set<number>([fleet.currentStarId]);
+-    const queue = [fleet.currentStarId];
++    // Keep local work and repair targets available even with no working drive.
++    const queue = members.some(blocksHyperlaneTravel) ? [] : [fleet.currentStarId];
+     for (let i = 0; i < queue.length; i++) {
+       for (const target of adjacency.get(queue[i]) ?? []) {
+         if (!known.has(target) || destinations.has(target)) continue;
+diff --git a/server/game/caretaker.ts b/server/game/caretaker.ts
+index f83dd3a..070f80a 100644
+--- a/server/game/caretaker.ts
++++ b/server/game/caretaker.ts
+@@ -6,7 +6,7 @@ import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
+ import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
+ import type { GameAction } from "./actions";
+ import type { PlannerObservation } from "./ai-observation";
+-import { getAiCandidates, isAiOwnedStarbase, isAiFleetAvailable, isAiFleetReady } from "./ai-candidates";
++import { getAiCandidates, isAiOwnedStarbase, isAiFleetAvailable, isAiFleetReady, strandedFleets } from "./ai-candidates";
+ import type { CaretakerEpisode, RuntimeContext } from "./types";
+ 
+ export const CARETAKER_AFK_MS = 48 * 60 * 60 * 1000;
+@@ -208,27 +208,34 @@ export function decideCaretaker(observation: PlannerObservation, episode: Careta
+   }
+   for (const id of Object.keys(repairReceipts)) busyFleetIds.add(id);
+   for (const fleet of fleets.fleets) if (fleet.ownerId === factionId && fleet.repairOrder) busyFleetIds.add(fleet.id);
+-  const repair = candidates.repairs.find((action) => action.type === "repairFleet" && !busyFleetIds.has(action.constructionFleetId)
+-    && repairReceipts[action.constructionFleetId]?.targetFleetId !== action.targetFleetId);
+-  if (repair) {
+-    decisions.push({ action: repair });
+-    if (repair.type === "repairFleet") busyFleetIds.add(repair.constructionFleetId);
+-  } else {
+-    const damaged = fleets.fleets.find((fleet) => fleet.ownerId === factionId && owners.get(fleet.currentStarId) === factionId
+-      && fleet.shipIds.some((id) => {
++  const stranded = strandedFleets(observation);
++  const underRepair = new Set(fleets.fleets.flatMap(f => f.ownerId === factionId && f.repairOrder ? [f.repairOrder.targetFleetId] : []));
++  const repairs = candidates.repairs.filter((action): action is Extract<GameAction, { type: "repairFleet" }> =>
++    action.type === "repairFleet" && !busyFleetIds.has(action.constructionFleetId) && !underRepair.has(action.targetFleetId));
++  // Prioritize restoring mobility. A damaged but unreachable unit must
++  // never block dispatch to all other friendly systems.
++  function dispatch(emergency: boolean) {
++    for (const damaged of fleets.fleets) {
++      if (damaged.ownerId !== factionId || stranded.has(damaged.id) !== emergency || underRepair.has(damaged.id)
++        || damaged.stationaryPlanetId || damaged.stationaryStarbaseId || !isAiFleetReady(damaged)
++        || owners.get(damaged.currentStarId) !== factionId || enemies.some(e => e.currentStarId === damaged.currentStarId)) continue;
++      if (!emergency && !damaged.shipIds.some(id => {
+         const ship = shipsById.get(id);
+-        return !!ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.subsystemState?.engineDisabled);
+-      }));
+-    const repairShip = damaged && !enemies.some((enemy) => enemy.currentStarId === damaged.currentStarId)
+-      && fleets.fleets.find((fleet) => fleet.ownerId === factionId && fleet.id !== damaged.id && !busyFleetIds.has(fleet.id)
+-      && isAiFleetAvailable(fleet)
+-      && fleet.shipIds.some((id) => shipsById.get(id)?.shipKind === "constructionShip")
+-      && candidates.movement.some((action) => action.type === "moveFleet" && action.fleetId === fleet.id && action.targetStarId === damaged.currentStarId));
+-    if (repairShip && damaged) {
+-      decisions.push({ action: { type: "moveFleet", fleetId: repairShip.id, targetStarId: damaged.currentStarId } });
+-      busyFleetIds.add(repairShip.id);
++        return ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.subsystemState?.engineDisabled);
++      })) continue;
++      const builder = fleets.fleets.find(f => f.ownerId === factionId && f.id !== damaged.id && !busyFleetIds.has(f.id)
++        && isAiFleetReady(f) && f.shipIds.some(id => shipsById.get(id)?.shipKind === "constructionShip")
++        && candidates.movement.some(a => a.type === "moveFleet" && a.fleetId === f.id && a.targetStarId === damaged.currentStarId));
++      if (builder) return { type: "moveFleet" as const, fleetId: builder.id, targetStarId: damaged.currentStarId };
+     }
+   }
++  const repair = repairs.find(action => stranded.has(action.targetFleetId))
++    ?? (stranded.size ? dispatch(true) : undefined) ?? repairs[0] ?? dispatch(false);
++  if (repair) {
++    decisions.push({ action: repair });
++    busyFleetIds.add(repair.type === "repairFleet" ? repair.constructionFleetId : repair.fleetId);
++  }
++  for (const id of stranded) busyFleetIds.add(id);
+   // Completed replacements assemble with the original fleet in friendly
+   // space. An active government instead organizes all ships together under
+   // the command limit, including new deliveries and inherited bookings.
+diff --git a/server/game/economy-tick.ts b/server/game/economy-tick.ts
+index 86d906f..f47a442 100644
+--- a/server/game/economy-tick.ts
++++ b/server/game/economy-tick.ts
+@@ -33,6 +33,7 @@ import type { StarbaseShipKind, StarbaseShipQueueItem } from "../../src/data/Sta
+ import { registerCaretakerShipCompletion } from "./caretaker";
+ import { coverOperatingLosses, reconstruction } from "./reconstruction";
+ import { NEBULA_DEFINITIONS, buildNebulaByStarId } from "../../src/data/Nebula";
++import { blocksHyperlaneTravel } from "../../src/game/FleetMovement";
+ import { applyPlanetStatesToStars } from "../../src/data/StarMap";
+ import { getSystemStarbaseOrbitPosition } from "../../src/data/SystemCoordinates";
+ import { GAME_HOURS_PER_MONTH, GAME_HOURS_PER_YEAR, gameYearToMonthIndex, elapsedHoursToGameYear } from "../../src/game/GameTime";
+@@ -671,7 +672,7 @@ export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: num
+     }
+     if (fleetIsActivelyFighting(ctx, repairFleet) || fleetIsActivelyFighting(ctx, targetFleet)) continue;
+     const targets = targetFleet.shipIds.map((id) => shipsById.get(id)).filter((ship): ship is GameShip => !!ship && ship.hull > 0 && ship.shipKind !== "defensePlatform");
+-    const stranded = targets.find((ship) => ship.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility);
++    const stranded = targets.find(blocksHyperlaneTravel);
+     if (stranded) {
+       if (order.targetShipId !== stranded.id || order.stage !== "emergencyMobility") {
+         order.targetShipId = stranded.id;
+diff --git a/server/game/fleet-combat.ts b/server/game/fleet-combat.ts
+index 334e9b8..ad5d807 100644
+--- a/server/game/fleet-combat.ts
++++ b/server/game/fleet-combat.ts
+@@ -1,5 +1,5 @@
+ import { normalizeFleetTacticalOrder } from "./fleet-factory";
+-import { isStationaryFleet } from "../../src/game/FleetMovement";
++import { blocksHyperlaneTravel, isStationaryFleet } from "../../src/game/FleetMovement";
+ import { random } from "./determinism";
+ // =============================================================================
+ // Fleet routing, movement, and combat engine — extracted from server/index.ts
+@@ -696,7 +696,7 @@ export function startPositionOrder(
+ ): void {
+   const engineBlocked = fleet.shipIds.some((shipId) => {
+     const ship = ctx.state.ships.find((candidate) => candidate.id === shipId);
+-    return ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
++    return blocksHyperlaneTravel(ship);
+   });
+   if (engineBlocked && targetStarId !== fleet.currentStarId) throw new Error("Fleet contains an engine-crippled ship that requires construction assistance.");
+   const route = routeOverride ?? (targetStarId === fleet.currentStarId ? [fleet.currentStarId] : findRoute(ctx, fleet, targetStarId));
+diff --git a/src/game/FleetMovement.ts b/src/game/FleetMovement.ts
+index fae722e..3e11d79 100644
+--- a/src/game/FleetMovement.ts
++++ b/src/game/FleetMovement.ts
+@@ -1,4 +1,10 @@
+-import type { ServerFleet } from "./GameProtocol";
++import type { ServerFleet, ServerShip } from "./GameProtocol";
++
++/** A disabled ship can move locally. A construction ship can restore
++ * emergency travel before completing the rest of the repairs. */
++export function blocksHyperlaneTravel(ship?: Pick<ServerShip, "subsystemState">): boolean {
++  return !!ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
++}
+ 
+ /** Both kinds of platform track their host and cannot be ordered away. */
+ export function isStationaryFleet(fleet?: Pick<ServerFleet, "stationaryPlanetId" | "stationaryStarbaseId"> | null): boolean {

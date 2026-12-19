@@ -6,6 +6,15 @@ import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
 import type { GameAction } from "./actions";
 import type { PlannerObservation } from "./ai-observation";
 import type { ServerFleet } from "../../src/game/GameProtocol";
+import { blocksHyperlaneTravel } from "../../src/game/FleetMovement";
+
+export function strandedFleets(observation: PlannerObservation): Set<string> {
+  const ids = new Set<string>();
+  for (const ship of observation.fleets.ships) {
+    if (ship.ownerId === observation.factionId && blocksHyperlaneTravel(ship)) ids.add(ship.fleetId);
+  }
+  return ids;
+}
 
 /** Completed travel normally ends in orbit, which can accept ordinary orders. */
 export function isAiFleetAvailable(fleet: Pick<ServerFleet, "phase"> & Partial<Pick<ServerFleet, "movementPlan" | "hyperlanePosition" | "targetStarId">>): boolean {
@@ -153,7 +162,8 @@ export function getAiCandidates(observation: PlannerObservation, includePlatform
     const construction = members.some((s) => s?.shipKind === "constructionShip");
     const colonizer = members.some((s) => s?.shipKind === "colonizationShip");
     const destinations = new Set<number>([fleet.currentStarId]);
-    const queue = [fleet.currentStarId];
+    // Keep local work and repair targets available even with no working drive.
+    const queue = members.some(blocksHyperlaneTravel) ? [] : [fleet.currentStarId];
     for (let i = 0; i < queue.length; i++) {
       for (const target of adjacency.get(queue[i]) ?? []) {
         if (!known.has(target) || destinations.has(target)) continue;
