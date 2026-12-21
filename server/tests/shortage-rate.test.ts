@@ -155,13 +155,22 @@ test("operating aid prorates the last hour, allows surpluses and leaves alloy co
 test("the normal server tick passes a monthly deficit and monthly consumption in the same units", () => {
   const checkpoint = createHeadlessGame({ worldSeed: 116, simulationSeed: (116 ^ 0x5f3759df) >>> 0,
     initialWorld: { starCount: 80, factionCount: 6 }, epochMs: 1_700_000_000_000 }).exportCheckpoint();
-  checkpoint.state.factionEconomies.find((row) => row.factionId === 2)!.stockpiles.goods = 0;
+  const factionId = 2;
+  const speciesId = checkpoint.state.factions.find((faction) => faction.id === factionId)!.foundingSpeciesId;
+  assert.ok(speciesId, "fixture should have a founding species");
+  // Set up modest extra goods consumption instead of relying on opening balance.
+  checkpoint.state.species.find((species) => species.id === speciesId)!.traitIds = ["wasteful"];
+  checkpoint.state.speciesRights.find((rights) => rights.factionId === factionId)!
+    .rightsBySpeciesId[speciesId].livingStandard = "comfortable";
+  checkpoint.state.factionEconomies.find((row) => row.factionId === factionId)!.stockpiles.goods = 0;
   const game = createHeadlessGame({ checkpoint });
   game.step(100);
   const state = game.exportCheckpoint().state;
-  const { consumption, production } = calculateFactionResourceFlow(state, 2);
+  const { consumption, production } = calculateFactionResourceFlow(state, factionId);
   const deficit = (consumption.goods - production.goods) / consumption.goods;
-  assert.ok(deficit > 0.01 && deficit < 0.2, "fixture should have a modest deficit");
-  const progress = state.situations.find((s) => s.subject === "goods" && s.factionId === 2)!.progress;
+  assert.ok(deficit > 0.01 && deficit < 0.2, `fixture should have a modest deficit, got ${deficit}`);
+  const situation = state.situations.find((s) => s.subject === "goods" && s.factionId === factionId);
+  assert.ok(situation, "a goods shortage should begin on the first tick");
+  const progress = situation.progress;
   assert.ok(Math.abs(progress / SHORTAGE_PROGRESS_RISE_PER_DAY * REAL_MS_PER_GAME_DAY / 100 - deficit) < 1e-8);
 });
