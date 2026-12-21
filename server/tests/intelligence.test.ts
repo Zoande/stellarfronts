@@ -324,3 +324,18 @@ test("a type-only stellar report does not disclose the star name or other stella
   assert.equal(materialized.name, "Unknown Signal");
   assert.equal(materialized.luminosity, 0.6);
 });
+
+test("a nebula entrance shows one local exit without revealing the remote star, planet or next hop", () => {
+  const state = stateFixture();
+  state.stars[1].nebulaId = 0;
+  refreshIntelligence(state);
+  assert.deepEqual(getKnownLanePairs(state, 0), [[0, 1]]);
+  assert.equal(getIntelEntityView(state, 0, "star", 1)?.fields.type, undefined);
+  assert.equal(getIntelEntityView(state, 0, "planet", "p1")?.fields.type, undefined);
+  state.planetStates[1].ownerId = 0;
+  state.planetStates[1].buildings.city[0] = "planetaryCapital";
+  refreshIntelligence(state);
+  assert.deepEqual(getKnownLanePairs(state, 0), [[0, 1], [1, 2]]);
+  assert.ok(getIntelEntityView(state, 0, "star", 1)?.fields.type);
+  assert.equal(getIntelEntityView(state, 0, "star", 2)?.fields.type, undefined);
+});

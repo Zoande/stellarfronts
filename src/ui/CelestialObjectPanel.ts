@@ -1,3 +1,4 @@
+import { MAX_NATURAL_OVERFLOW } from "../data/Population";
 import { celestialArt } from "./CelestialArt";
 import type { CelestialObjectDetails, DistrictCounts, DistrictKind, PlanetType } from "../data/StarMap";
 import {
@@ -28,6 +29,7 @@ import {
   getEffectiveSpeciesHabitability,
   getEffectivePlanetDistrictLimits,
   getHabitabilityProductionMultiplier,
+  getHabitabilityHappinessModifier,
   getHabitabilityUpkeepMultiplier,
   getPlanetBuildingKind,
   getPlanetBuildingLevel,
@@ -2001,7 +2003,7 @@ export class CelestialObjectPanel {
   private renderSummaryGrid(data: CelestialObjectPanelData): string {
     const details = data.objectDetails;
     const habitabilityValue = data.planetState
-      ? getEffectiveSpeciesHabitability(data.planetState)
+      ? this.residentHabitability(data.planetState)
       : details.habitability;
     const habitability = habitabilityValue === null ? "?%" : `${habitabilityValue}%`;
     return `
@@ -3516,8 +3518,15 @@ export class CelestialObjectPanel {
     }
   }
 
+  private residentHabitability(planet: PlanetState): number {
+    const groups = planet.economy?.popGroups ?? [];
+    const count = groups.reduce((sum, group) => sum + group.population, 0);
+    if (!count) return getEffectiveSpeciesHabitability(planet, planet.homeSpeciesId);
+    return Math.round(groups.reduce((sum, group) => sum + group.population * group.habitability, 0) / count);
+  }
+
   private renderHabitabilityTooltip(planetState: PlanetState): string {
-    const effective = getEffectiveSpeciesHabitability(planetState);
+    const effective = this.residentHabitability(planetState);
     const base = planetState.habitability ?? 0;
     const modifierDelta = effective - base;
     const rows = [
@@ -3529,7 +3538,7 @@ export class CelestialObjectPanel {
     ];
     return `
       <div class="coTooltipTitle">Habitability</div>
-      <p>Species habitability affects happiness, job production, and resource upkeep.</p>
+      <p>Habitability affects happiness, job output and upkeep. Settled worlds show the average across residents.</p>
       <div class="coTooltipGrid">${rows.join("")}</div>
       ${this.renderModifierSection(planetState, (target) => target.startsWith("habitability:"))}
     `;
@@ -3594,7 +3603,7 @@ export class CelestialObjectPanel {
     const support = this.getPlanetSupportMetrics(planetState);
     const totalPopulation = this.getPopGroupPopulation(planetState);
     const unemploymentRatio = totalPopulation > 0 ? planetState.economy.unemployedPopulation / totalPopulation : 0;
-    const habitability = this.getWeightedGroupValue(planetState, (group) => this.getHabitabilityHappinessModifier(group.habitability));
+    const habitability = this.getWeightedGroupValue(planetState, (group) => getHabitabilityHappinessModifier(group.habitability));
     const jobPenalty = this.getWeightedGroupValue(planetState, (group) => this.getJobHappinessPenalty(group.job));
     const housing = this.getHousingHappinessModifier(support.housingRatio);
     const amenities = this.getAmenitiesHappinessModifier(support.amenityRatio);
@@ -3705,13 +3714,26 @@ export class CelestialObjectPanel {
     `;
   }
 
+  private populationAdvice(planet: PlanetState): string {
+    const { capacity, support, factors } = planet.economy.populationGrowth;
+    if (!support) return "Growth depends on the living conditions on this planet.";
+    if ((factors.foodSupplyMultiplier ?? 1) === 0) return "Restore the empire’s food supply to resume growth.";
+    const expand = support.housingLimit < support.employmentLimit
+      ? "Build housing or add a city district" : "Create jobs by building districts or upgrading workplaces";
+    if (planet.population > capacity) return `${this.formatPeople(planet.population - capacity)} above capacity. Residents seek open jobs on other worlds, including treaty partners where rights permit. ${expand} to relieve crowding.`;
+    if (planet.population === capacity) return `At capacity. Births continue while immigration pauses. ${expand} to support more residents.`;
+    return `${expand} to support more residents.`;
+  }
+
   private renderGrowthTooltip(planetState: PlanetState): string {
     const growth = planetState.economy.populationGrowth;
     const minuteGrowth = weeklyToRealMinute(growth.netPerWeek);
     return `
       <div class="coTooltipTitle">Population Growth</div>
-      <p>Natural growth is calculated weekly and displayed as its equivalent change per real minute at standard speed.</p>
+      <p>Births slow as the planet fills and taper off at ${Math.round(100 * (1 + MAX_NATURAL_OVERFLOW))}% of capacity. ${this.populationAdvice(planetState)}</p>
       <div class="coTooltipGrid">
+        ${this.renderTooltipGridItem("Residents", this.formatPeople(planetState.population))}
+        ${this.renderTooltipGridItem("Capacity", this.formatPeople(growth.capacity))}
         ${this.renderTooltipGridItem("Growth / min", `${this.formatSignedPeople(minuteGrowth)}${RESOURCE_RATE_LABEL}`)}
         ${this.renderTooltipGridItem("Weekly Rate", `${(growth.ratePerWeek * 100).toFixed(3)}%`)}
         ${this.renderTooltipGridItem("Weekly Change", this.formatSignedPeople(growth.netPerWeek))}
@@ -4107,11 +4129,6 @@ export class CelestialObjectPanel {
     return Math.max(-28, Math.min(5, 5 - unemploymentRatio * 40));
   }
 
-  private getHabitabilityHappinessModifier(habitability: number): number {
-    if (habitability <= 80) return this.interpolate(habitability, 0, 80, -30, 0);
-    return this.interpolate(habitability, 80, 100, 0, 30);
-  }
-
   private getStabilityHappinessModifier(stability: number): number {
     if (stability < 50) return -(50 - stability) * 0.3;
     if (stability > 75) return Math.min(5, (stability - 75) * 0.08);
@@ -4235,7 +4252,7 @@ export class CelestialObjectPanel {
   }
 
   private renderBuildingProductionLines(definition: BuildingDefinition, planetState: PlanetState, level = 1): string[] {
-    const habitability = getEffectiveSpeciesHabitability(planetState);
+    const habitability = this.residentHabitability(planetState);
     const outputMultiplier = getHabitabilityProductionMultiplier(habitability) * Math.max(0, 1 + (planetState.economy.stability - 50) * 0.005);
     const upkeepMultiplier = getHabitabilityUpkeepMultiplier(habitability);
     const lines: string[] = [];
@@ -4858,6 +4875,14 @@ export class CelestialObjectPanel {
         ["Local food deficit", decline.foodDeficitRatio],
         ["Crisis factor", decline.crisisFactor],
       ] as const;
+    const support = growth.support;
+    const capacity = mode === "growth" && support ? `
+      <div class="coCapacityMetrics">
+        <span><small>Residents</small><strong>${this.formatPeople(planetState.population)}</strong></span>
+        <span><small>Capacity</small><strong>${this.formatPeople(growth.capacity)}</strong></span>
+        <span><small>Limited by</small><strong>${support.housingLimit < support.employmentLimit ? "Housing" : "Jobs"}</strong></span>
+      </div>
+      <p class="coCapacityAdvice">${this.populationAdvice(planetState)}</p>` : "";
     const famineScale = decline.foodDeficitRatio * decline.crisisFactor;
     const famineRates = mode === "decline"
       ? `
@@ -4875,6 +4900,7 @@ export class CelestialObjectPanel {
         <div><h4>${label}</h4><p>Projected from current planetary conditions</p></div>
         <strong class="${activeChange < 0 ? "negative" : "positive"}">${activeChange === 0 ? "No change" : `${this.formatSignedPeople(activeChange)}${RESOURCE_RATE_LABEL}`}</strong>
       </div>
+      ${capacity}
       <div class="coEconomyFactorGrid">
         ${factors.map(([factor, value]) => `<span><small>${factor}</small><strong>${mode === "growth" ? `${value.toFixed(2)}x` : `${(value * 100).toFixed(1)}%`}</strong></span>`).join("")}
       </div>
@@ -5211,6 +5237,8 @@ export class CelestialObjectPanel {
   }
 
   private describeModifier(target: PlanetModifierTarget, value: number): string {
+    if (target === "habitability:all") return `${value >= 0 ? "+" : ""}${value}% Habitability for all species`;
+    if (target === "habitability:native") return `${value >= 0 ? "+" : ""}${value}% Founding species habitability`;
     if (target === "habitability:human") return `${value >= 0 ? "+" : ""}${value}% Human Habitability`;
     if (target.startsWith("districtLimit:")) return `${value >= 0 ? "+" : ""}${value} ${target.slice("districtLimit:".length)} district limit`;
     const label = target.replace(/:/g, " ");
@@ -7909,6 +7937,8 @@ button.coBuildingIconSlot {
   font-size: 12px;
   white-space: nowrap;
 }
+
+.coCapacityAdvice { margin: 6px 0; font-size: 10px; line-height: 1.4; color: #b7d7cf; }
 
 .coEconomyFactorGrid,
 .coCapacityMetrics {

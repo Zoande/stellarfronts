@@ -40,7 +40,7 @@ import type {
 } from "../../src/game/GameProtocol";
 import { buildSystemDetailPayload, createSystemDetailRevision } from "./system-view";
 import {
-  calculatePlayerMarketQuote,
+  marketQuoteBatch,
   getReadonlyMarketPlayerStats,
   getMarketPriceHistory,
   getMarketTrend,
@@ -50,7 +50,7 @@ import { getIntelEntityView, getKnownDiscreteEntityViews, getKnownStarIds, getPe
 import { createVisibleState, createVisibleStars, createRevision } from "./snapshot";
 import {
   getSpeciesLawSelections,
-  getEmpireSpeciesIds,
+  getManageableSpeciesIds,
   getSpeciesRightsForFaction,
   getFactionGovernment,
   getPlanetConfig,
@@ -185,6 +185,7 @@ function createPartialFleet(source: Pick<ServerFleet, "id">, view: IntelEntityVi
     id: source.id,
     ownerId: intelValue(view, "ownerId", -1),
     stationaryStarbaseId: intelValue(view, "stationaryStarbaseId", null),
+    stationaryPlanetId: intelValue(view, "stationaryPlanetId", null),
     shipIds: Array.from({ length: placeholderShipCount }, (_, index) => `unknown:${source.id}:${index}`),
     formation: intelValue(view, "formation", "line"),
     currentStarId: intelValue(view, "currentStarId", -1),
@@ -256,6 +257,45 @@ export function getVisibleFullShips(
   return getKnownDiscreteEntityViews(ctx.state, perspective.factionId, "ship")
     .filter((view) => visibleFleetIds.has(intelValue(view, "fleetId", "")))
     .map((view) => createPartialShip({ id: view.id }, view));
+}
+
+export function createPlanetManagerEntries(ctx: RuntimeContext, perspective: GalaxyPerspective) {
+  const ownerId = perspective.mode === "faction" ? perspective.factionId : null;
+  return ctx.state.planetStates
+    .filter((planetState) => ownerId === null || planetState.ownerId === ownerId || (ctx.state.starOwnership[planetState.starId] ?? -1) === ownerId)
+    .filter((planetState) => canAccessPlanet(ctx, perspective, planetState))
+    .map((planetState) => {
+      const star = ctx.state.stars[planetState.starId];
+      const planet = getPlanetConfig(ctx, planetState);
+      if (!star || !planet) return null;
+      const partial = createPartialPlanetDetail(ctx, perspective, planetState, planet);
+      if (!partial) return null;
+      const systemOwnerId = ctx.state.starOwnership[planetState.starId] ?? -1;
+      const relevantFactionId = ownerId ?? systemOwnerId;
+      const foundingSpeciesId = relevantFactionId >= 0
+        ? ctx.state.factions.find((faction) => faction.id === relevantFactionId)?.foundingSpeciesId
+          ?? getFactionFoundingSpeciesId(relevantFactionId)
+        : null;
+      const foundingSpeciesName = foundingSpeciesId
+        ? ctx.state.species.find((species) => species.id === foundingSpeciesId)?.name ?? foundingSpeciesId
+        : null;
+      const colonizationEligibility = relevantFactionId >= 0
+        ? getFactionPlanetColonizationEligibility(ctx, relevantFactionId, planetState.id)
+        : null;
+      return {
+        starId: planetState.starId,
+        starName: star.name,
+        ownerId: planetState.ownerId ?? -1,
+        systemOwnerId,
+        planet: partial.planet,
+        planetState: partial.planetState,
+        foundingSpeciesId,
+        foundingSpeciesName,
+        foundingSpeciesHabitability: colonizationEligibility?.foundingSpeciesHabitability ?? null,
+        colonizationEligibility: colonizationEligibility ?? undefined,
+      };
+    })
+    .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
 }
 
 export function createVisibleDetailState(ctx: RuntimeContext, perspective: GalaxyPerspective) {
@@ -336,8 +376,10 @@ export function createSystemDetailPayload(
 export function createMarketDetailPayload(ctx: RuntimeContext, perspective: GalaxyPerspective): MarketDetailPayload {
   const factionId = perspective.mode === "faction" ? perspective.factionId : null;
   const playerStats = getReadonlyMarketPlayerStats(ctx, factionId);
+  const quoteFor = marketQuoteBatch(ctx.state);
   const resources = factionId === null ? [] : MARKET_RESOURCE_KINDS.map<MarketResourceQuote>((resourceId) => {
-    const quote = calculatePlayerMarketQuote(resourceId, factionId, ctx.state);
+    const quote = quoteFor(resourceId, factionId);
+    const priceHistory = getMarketPriceHistory(ctx, factionId, resourceId);
     const pricing = quote.pricing;
     return {
       resourceId,
@@ -359,8 +401,8 @@ export function createMarketDetailPayload(ctx: RuntimeContext, perspective: Gala
       effectiveDemand: pricing.effectiveDemand,
       totalExportsEnergy: playerStats?.totalExportsEnergy ?? 0,
       totalImportsEnergy: playerStats?.totalImportsEnergy ?? 0,
-      priceHistory: getMarketPriceHistory(ctx, factionId, resourceId),
-      trend: getMarketTrend(ctx, factionId, resourceId, pricing.currentPrice),
+      priceHistory,
+      trend: getMarketTrend(ctx, factionId, resourceId, pricing.currentPrice, priceHistory),
     };
   });
 
@@ -488,18 +530,11 @@ export function createEligiblePeaceTransferSystems(
   return rows.sort((a, b) => a.starName.localeCompare(b.starName));
 }
 
-export function createSocietyDetailPayload(ctx: RuntimeContext, perspective: GalaxyPerspective): SocietyDetailPayload {
-  const playerFactionId = perspective.mode === "faction" ? perspective.factionId : null;
-  const laws = playerFactionId === null
-    ? { civilRights: "civicRegistry", speciesPolicy: "managedResidency", migrationPolicy: "managedMigration" }
-    : {
-      civilRights: getSpeciesLawSelections(ctx.state, playerFactionId).civilRights ?? "civicRegistry",
-      speciesPolicy: getSpeciesLawSelections(ctx.state, playerFactionId).speciesPolicy ?? "managedResidency",
-      migrationPolicy: getSpeciesLawSelections(ctx.state, playerFactionId).migrationPolicy ?? "managedMigration",
-    };
+/** The controller and Society panel must see the same population and rights. */
+export function visibleSpeciesAndRights(ctx: RuntimeContext, playerFactionId: number | null): Pick<SocietyDetailPayload, "species" | "rights"> {
   const speciesIds = playerFactionId === null
     ? ctx.state.species.map((species) => species.id)
-    : getEmpireSpeciesIds(ctx.state, playerFactionId);
+    : getManageableSpeciesIds(ctx.state, playerFactionId);
   const speciesIdSet = new Set(speciesIds);
   const species = ctx.state.species.filter((entry) => speciesIdSet.has(entry.id));
   const rights = playerFactionId === null
@@ -511,6 +546,20 @@ export function createSocietyDetailPayload(ctx: RuntimeContext, perspective: Gal
         getSpeciesRightsForFaction(ctx.state, playerFactionId, entry.id),
       ])),
     };
+  return { species, rights };
+}
+
+export function createSocietyDetailPayload(ctx: RuntimeContext, perspective: GalaxyPerspective): SocietyDetailPayload {
+  const playerFactionId = perspective.mode === "faction" ? perspective.factionId : null;
+  const laws = playerFactionId === null
+    ? { civilRights: "civicRegistry", speciesPolicy: "managedResidency", migrationPolicy: "managedMigration" }
+    : {
+      civilRights: getSpeciesLawSelections(ctx.state, playerFactionId).civilRights ?? "civicRegistry",
+      speciesPolicy: getSpeciesLawSelections(ctx.state, playerFactionId).speciesPolicy ?? "managedResidency",
+      migrationPolicy: getSpeciesLawSelections(ctx.state, playerFactionId).migrationPolicy ?? "managedMigration",
+    };
+  const { species, rights } = visibleSpeciesAndRights(ctx, playerFactionId);
+  const speciesIdSet = new Set(species.map((entry) => entry.id));
   const faction = playerFactionId === null
     ? null
     : {
@@ -634,42 +683,7 @@ export function createDetailPayload(
 
   if (scope === "planetManager") {
     const detailState = createVisibleDetailState(ctx, perspective);
-    const ownerId = perspective.mode === "faction" ? perspective.factionId : null;
-    const planets = ctx.state.planetStates
-      .filter((planetState) => ownerId === null || planetState.ownerId === ownerId || (ctx.state.starOwnership[planetState.starId] ?? -1) === ownerId)
-      .filter((planetState) => canAccessPlanet(ctx, perspective, planetState))
-      .map((planetState) => {
-        const star = ctx.state.stars[planetState.starId];
-        const planet = getPlanetConfig(ctx, planetState);
-        if (!star || !planet) return null;
-        const partial = createPartialPlanetDetail(ctx, perspective, planetState, planet);
-        if (!partial) return null;
-        const systemOwnerId = ctx.state.starOwnership[planetState.starId] ?? -1;
-        const relevantFactionId = ownerId ?? systemOwnerId;
-        const foundingSpeciesId = relevantFactionId >= 0
-          ? ctx.state.factions.find((faction) => faction.id === relevantFactionId)?.foundingSpeciesId
-            ?? getFactionFoundingSpeciesId(relevantFactionId)
-          : null;
-        const foundingSpeciesName = foundingSpeciesId
-          ? ctx.state.species.find((species) => species.id === foundingSpeciesId)?.name ?? foundingSpeciesId
-          : null;
-        const colonizationEligibility = relevantFactionId >= 0
-          ? getFactionPlanetColonizationEligibility(ctx, relevantFactionId, planetState.id)
-          : null;
-        return {
-          starId: planetState.starId,
-          starName: star.name,
-          ownerId: planetState.ownerId ?? -1,
-          systemOwnerId,
-          planet: partial.planet,
-          planetState: partial.planetState,
-          foundingSpeciesId,
-          foundingSpeciesName,
-          foundingSpeciesHabitability: colonizationEligibility?.foundingSpeciesHabitability ?? null,
-          colonizationEligibility: colonizationEligibility ?? undefined,
-        };
-      })
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+    const planets = createPlanetManagerEntries(ctx, perspective);
     const payload = {
       planets,
       leaders: detailState.leaders,

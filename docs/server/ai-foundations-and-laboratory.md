@@ -105,8 +105,8 @@ decision.
 
 ## Live controller stages
 
-Unclaimed countries: passive for 72 real hours, then active. Claimed countries: human until 48 hours
-AFK, caretaker until day 5, passive until day 7, then active. Meaningful activity in that game resets
-AFK time; an unattended connection does not. Ownership remains with the player and control returns
-immediately on their return. Production now enables these transitions. Laboratory fixtures opt in
+Unclaimed countries use active AI immediately. Claimed countries remain human-controlled until
+48 hours of inactivity, then use caretaker until day 5, passive until day 7 and active thereafter.
+Meaningful activity in that game resets the timer. An unattended connection leaves the timer running.
+Ownership stays with the player and control returns immediately on their return. Production now enables these transitions. Laboratory fixtures opt in
 explicitly and can pin the active/passive country assignment for an isolated campaign.

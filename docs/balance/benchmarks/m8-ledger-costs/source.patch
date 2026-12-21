@@ -1,0 +1,142 @@
+diff --git a/server/game/economy-market.ts b/server/game/economy-market.ts
+index cf2fcc6..91f8cd3 100644
+--- a/server/game/economy-market.ts
++++ b/server/game/economy-market.ts
+@@ -90,6 +90,7 @@ function getArmyUpkeepMultiplier(state: GameState, armyId: string): number {
+ function applyShipUpkeep(state: GameState, factionId: number, totals: ResourceCounts, consumption: boolean): void {
+   const designs = new Map<string, ResourceCounts>();
+   const multipliers = new Map<string, number>();
++  const governmentUpkeep = new Map<number, number>();
+   for (const ship of state.ships) {
+     if (ship.ownerId !== factionId || ship.hull <= 0 || ship.shipKind === "armyShip") continue;
+     const key = `${ship.shipKind}:${ship.designId ?? ""}`;
+@@ -102,10 +103,13 @@ function applyShipUpkeep(state: GameState, factionId: number, totals: ResourceCo
+     let factor = multipliers.get(ship.fleetId);
+     if (factor === undefined) {
+       const fleet = state.fleets.find((candidate) => candidate.id === ship.fleetId);
+-      factor = fleet
+-        ? getFleetLeaderEffects(state, fleet.id).upkeepMultiplier
+-          * getGovernmentFleetEffects(state, fleet.ownerId).upkeepMultiplier
+-        : getGovernmentFleetEffects(state, factionId).upkeepMultiplier;
++      const ownerId = fleet?.ownerId ?? factionId;
++      let upkeepMultiplier = governmentUpkeep.get(ownerId);
++      if (upkeepMultiplier === undefined) {
++        upkeepMultiplier = getGovernmentFleetEffects(state, ownerId).upkeepMultiplier;
++        governmentUpkeep.set(ownerId, upkeepMultiplier);
++      }
++      factor = fleet ? getFleetLeaderEffects(state, fleet.id).upkeepMultiplier * upkeepMultiplier : upkeepMultiplier;
+       multipliers.set(ship.fleetId, factor);
+     }
+     for (const resource of RESOURCE_KINDS) {
+diff --git a/server/game/economy-tick.ts b/server/game/economy-tick.ts
+index 96607c6..6562c52 100644
+--- a/server/game/economy-tick.ts
++++ b/server/game/economy-tick.ts
+@@ -402,9 +402,23 @@ function recordTradeAlert(ctx: RuntimeContext, order: MarketAutoTradeOrder, elap
+   }
+ }
+ 
++// A leader or shortage can change between passes, never between ships in one pass.
++function fleetShieldsForPass(ctx: RuntimeContext) {
++  const values = new Map<string, number>();
++  return (fleet: Pick<GameFleet, "id" | "ownerId">) => {
++    let value = values.get(fleet.id);
++    if (value === undefined) {
++      value = getFleetShieldMultiplier(ctx.state, fleet);
++      values.set(fleet.id, value);
++    }
++    return value;
++  };
++}
++
+ export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0): { shipsChanged: boolean; starbasesChanged: boolean } {
+   let shipsChanged = false;
+   let starbasesChanged = false;
++  const fleetShields = fleetShieldsForPass(ctx);
+   const nebulaByStar = buildNebulaByStarId(ctx.state.nebulae);
+   const fleetById = new Map(ctx.state.fleets.map((fleet) => [fleet.id, fleet] as const));
+ 
+@@ -428,7 +442,7 @@ export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0)
+     // Electric/ion nebulas collapse shields entirely; otherwise the usual cap applies.
+     const shieldMultiplier = nebulaDef?.forcesShieldsToZero
+       ? 0
+-      : (fleet ? getFleetShieldMultiplier(ctx.state, fleet) : getFactionFleetShortageEffects(ctx.state, ship.ownerId).shieldMultiplier);
++      : (fleet ? fleetShields(fleet) : getFactionFleetShortageEffects(ctx.state, ship.ownerId).shieldMultiplier);
+     const shieldCap = ship.maxShield * shieldMultiplier;
+     if (ship.shield <= shieldCap) continue;
+     ship.shield = Math.max(0, shieldCap);
+@@ -512,9 +526,13 @@ function addRepairRequest(
+ export function processShipRepairs(ctx: RuntimeContext, elapsedDays: number): boolean {
+   if (elapsedDays <= 0) return false;
+   const requestsByOwner = new Map<number, ShipRepairRequest[]>();
++  const fleetShields = fleetShieldsForPass(ctx);
+   const fleetsById = new Map((ctx.state.fleets as GameFleet[]).map((fleet) => [fleet.id, fleet]));
+   for (const ship of ctx.state.ships) {
+     if (ship.hull <= 0 || ship.disabled) continue;
++    // A shipyard can still clear a disabled subsystem at full hull strength.
++    if (ship.shield >= ship.maxShield && ship.armor >= ship.maxArmor && ship.hull >= ship.maxHull
++      && !ship.subsystemState?.engineDisabled && !ship.subsystemState?.disabledWeaponKeys.length) continue;
+     const fleet = fleetsById.get(ship.fleetId);
+     if (!fleet || fleet.phase === "jumpingHyperlane" || fleet.phase === "missingInAction") continue;
+     const requests = requestsByOwner.get(ship.ownerId) ?? [];
+@@ -525,7 +543,7 @@ export function processShipRepairs(ctx: RuntimeContext, elapsedDays: number): bo
+     const shieldDelaySatisfied = !Number.isFinite(ship.lastShieldDamageAtYear)
+       || (ctx.state.clock.year - Number(ship.lastShieldDamageAtYear)) * GAME_HOURS_PER_YEAR >= SHIELD_DAMAGE_DELAY_HOURS;
+     if (shieldSupport && shieldDelaySatisfied && ship.maxShield > 0) {
+-      const shieldCap = ship.maxShield * getFleetShieldMultiplier(ctx.state, fleet);
++      const shieldCap = ship.maxShield * fleetShields(fleet);
+       addRepairRequest(requests, ship, "shield", Math.min(shieldCap - ship.shield, shieldCap * elapsedDays / SHIELD_FULL_REPAIR_DAYS), { energy: 0.015 });
+     }
+ 
+diff --git a/src/game/combatPower.ts b/src/game/combatPower.ts
+index d69afe6..22f4de5 100644
+--- a/src/game/combatPower.ts
++++ b/src/game/combatPower.ts
+@@ -40,14 +40,31 @@ export function computeShipPower(
+   ship: ServerShip,
+   roundsToKillEstimate = DEFAULT_ROUNDS_TO_KILL_ESTIMATE,
+   shipDesigns: ShipDesign[] = [],
++): number {
++  return shipPower(ship, roundsToKillEstimate, shipDesigns);
++}
++
++function shipPower(
++  ship: ServerShip,
++  roundsToKillEstimate: number,
++  shipDesigns: ShipDesign[],
++  mountsByDesign?: Map<ShipDesign, WeaponMountDefinition[]>,
+ ): number {
+   const design = ship.designId
+     ? shipDesigns.find((candidate) => candidate.id === ship.designId && candidate.ownerId === ship.ownerId)
+     : null;
+-  const weaponMounts = design
+-    ? calculateShipDesignStats(design).combat.weaponMounts
+-    : (STARBASE_SHIP_DEFINITIONS[ship.shipKind] ?? STARBASE_SHIP_DEFINITIONS.corvette).combat.weaponMounts;
+-  const functioningMounts = weaponMounts.filter((_, index) => !ship.subsystemState?.disabledWeaponKeys.includes(String(index)));
++  let weaponMounts: WeaponMountDefinition[];
++  if (design) {
++    const saved = mountsByDesign?.get(design);
++    weaponMounts = saved ?? calculateShipDesignStats(design).combat.weaponMounts;
++    if (!saved) mountsByDesign?.set(design, weaponMounts);
++  } else {
++    weaponMounts = (STARBASE_SHIP_DEFINITIONS[ship.shipKind] ?? STARBASE_SHIP_DEFINITIONS.corvette).combat.weaponMounts;
++  }
++  const disabled = ship.subsystemState?.disabledWeaponKeys;
++  const functioningMounts = disabled?.length
++    ? weaponMounts.filter((_, index) => !disabled.includes(String(index)))
++    : weaponMounts;
+   const currentDurabilityRatio = (
+     ship.shield + ship.armor + ship.hull
+   ) / Math.max(1, ship.maxShield + ship.maxArmor + ship.maxHull);
+@@ -70,8 +87,10 @@ export function computeFleetPower(
+     return computeCombatPowerFromStats(STARBASE_SHIP_DEFINITIONS.corvette.combat, roundsToKillEstimate)
+       * shipCountFallback;
+   }
++  // Share the design calculation inside this fleet only. Damage and crew are per ship.
++  const mounts = ships.length > 1 && shipDesigns.length ? new Map<ShipDesign, WeaponMountDefinition[]>() : undefined;
+   return ships.reduce(
+-    (total, ship) => total + computeShipPower(ship, roundsToKillEstimate, shipDesigns),
++    (total, ship) => total + shipPower(ship, roundsToKillEstimate, shipDesigns, mounts),
+     0,
+   );
+ }

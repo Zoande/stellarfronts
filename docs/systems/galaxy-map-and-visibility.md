@@ -52,6 +52,18 @@ the same `planetaryCapitalSensors` suite; changing tier never silently removes p
 
 Nebula systems block propagation across their boundary, so a remote source covers the near side but
 not the system inside. A source located inside a nebula covers only its own system.
+Sensors physically present at a nebula lane entrance can plot the local exit.
+
+Radiation erodes 1/7,200 of a ship's maximum combined hull and armor per
+exposed game day. Armor takes the loss first. Exposure alone leaves at least
+one hull point. At normal speed, a nine-hour absence costs 18.75% of total
+plating. An online station shelters ships throughout its system if it grants
+them repair access. Field assistance shelters the target during repairs.
+Planetary platforms, ships in hyperspace and missing fleets avoid exposure.
+Electric nebulae and ion storms suppress shield charge even at a friendly port.
+The far end remains an unknown signal. It can be a destination for one exploratory
+jump. It cannot be used to route farther until charted. Active AI science ships
+use these same visible lanes.
 
 Owned ships, fleets, starbases, and planets always provide current information, regardless of
 sensor coverage or ship transit. Orders require ownership and the normal action-specific checks.

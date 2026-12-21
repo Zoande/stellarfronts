@@ -7,7 +7,8 @@ import { createHeadlessGame, createMemoryAuth, stateDigest } from "../game/headl
 import { createGameCore } from "../game-runtime";
 import { createAiObservation } from "../game/ai-observation";
 import { refreshIntelligence, getIntelEntityView, getAllIntelEntityViews } from "../game/intelligence";
-import { refreshLeaderPool } from "../../src/data/Leaders";
+import { LEADER_POOL_DAYS, refreshLeaderPool } from "../../src/data/Leaders";
+import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import { campaignStep } from "../game/campaign-schedule";
 import { prepareScenario } from "../game/simulation-scenarios";
 import { createCampaignTelemetry } from "../game/campaign-telemetry";
@@ -47,24 +48,26 @@ test("shared sensor sets preserve every observed field and source; expired own l
   // A remembered foreign fact must not be pruned just because it is old.
   foreign.fields["leaders.id:old-foreign.name"] = { value: "Remembered", observedAtYear: fast.clock.year, sourceIds: ["historical-report"] };
   const fieldCounts = [];
-  for (let day = 1; day <= 12; day++) {
-    fast.leaders = refreshLeaderPool(fast.leaders, [0, 1], 800000 + day, fast.clock.year + day / 360);
-    fast.clock.year += 1 / 360; refreshIntelligence(fast);
+  for (let cohort = 1; cohort <= 12; cohort++) {
+    fast.clock.year += LEADER_POOL_DAYS / GAME_DAYS_PER_YEAR;
+    fast.leaders = refreshLeaderPool(fast.leaders, [0, 1], fast.clock.year * GAME_DAYS_PER_YEAR, fast.clock.year);
+    refreshIntelligence(fast);
     const ledger = fast.intelligenceByFaction[0].entities["faction:0"].fields;
     fieldCounts.push(Object.keys(ledger).filter((key) => key.startsWith("leaders.")).length);
     assert.ok(!Object.keys(ledger).some((key) => oldLeaderIds.some((id) => key.startsWith(`leaders.id:${id}.`))));
     assert.ok(Object.keys(ledger).some((key) => key.startsWith(`leaders.id:${recruited.id}.`)));
   }
-  assert.ok(Math.max(...fieldCounts) - Math.min(...fieldCounts) < 20, "roster metadata does not grow by a whole pool every day");
+  assert.ok(Math.max(...fieldCounts) - Math.min(...fieldCounts) < 20, "roster metadata does not grow by a whole pool every refresh");
   assert.ok(foreign.fields["leaders.id:old-foreign.name"]);
 });
 
-test("AI diagnostics do not change commands, RNG or authoritative outcomes", () => {
+for (const warTag of [true, false]) test(`AI diagnostics leave the game unchanged with war declarations ${warTag ? "on" : "off"}`, () => {
   const saved = createHeadlessGame({ initialWorld: { starCount: 8, factionCount: 2 } }).exportCheckpoint();
+  if (!warTag) saved.state.aiSettings = { allowWarDeclarations: false };
   let turns = 0;
   const options = { checkpoint: saved, stepMs: 24000, enableActiveAi: true, enablePassiveAi: true, activeFactionIds: [0] };
   const plain = createHeadlessGame(options);
-  const logged = createHeadlessGame({ ...options, onAiDecision: (record) => { turns++; assert.equal(record.warTag, false); } });
+  const logged = createHeadlessGame({ ...options, onAiDecision: (record) => { turns++; assert.equal(record.warTag, warTag); } });
   for (let day = 0; day < 3; day++) { plain.step(); logged.step(); }
   assert.ok(turns >= 6);
   assert.equal(plain.digest(), logged.digest());

@@ -1,9 +1,21 @@
+import type { StarbaseShipKind } from "../data/Starbase";
 import type { SystemPosition } from "../data/SystemCoordinates";
 
 export interface TacticalFormationOffset {
   x: number;
   y: number;
   z: number;
+}
+
+export const BASE_FLEET_COMMAND = 20;
+export function getShipCommandCost(kind: StarbaseShipKind): number {
+  switch (kind) {
+    case "defensePlatform": return 0;
+    case "battleship": return 8;
+    case "cruiser": return 4;
+    case "destroyer": return 2;
+    default: return 1;
+  }
 }
 
 export const FLEET_FORMATION_SPACING = 1.35;

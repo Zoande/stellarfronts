@@ -1,0 +1,513 @@
+{
+  "audit": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174+source:434cd4bdae4b12255e3117bfa259a9070cd87ce327f126c9bf5db654bed06b69",
+  "worlds": 258,
+  "results": [
+    {
+      "key": "original",
+      "first": {
+        "count": 85,
+        "positive": 20,
+        "reducedSupport": 6,
+        "output": -53.73,
+        "stability": 8.26,
+        "housingMillions": -750,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 145.55,
+        "stability": 11.28,
+        "housingMillions": 0,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 0,
+        "reducedSupport": 0,
+        "output": 0,
+        "stability": 0,
+        "housingMillions": 0,
+        "supportMillions": 0
+      },
+      "existing": {
+        "count": 20,
+        "positive": 0,
+        "reducedSupport": 0,
+        "output": 0,
+        "stability": 0,
+        "housingMillions": 0,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "retained",
+      "first": {
+        "count": 85,
+        "positive": 23,
+        "reducedSupport": 0,
+        "output": -47.35,
+        "stability": 10.16,
+        "housingMillions": 0,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 123.83,
+        "stability": 10.47,
+        "housingMillions": 0,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 15,
+        "reducedSupport": 0,
+        "output": 0,
+        "stability": 0,
+        "housingMillions": 750,
+        "supportMillions": 787.5
+      },
+      "existing": {
+        "count": 20,
+        "positive": 17,
+        "reducedSupport": 0,
+        "output": 35.16,
+        "stability": 1.18,
+        "housingMillions": 750,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "stepped",
+      "first": {
+        "count": 85,
+        "positive": 25,
+        "reducedSupport": 0,
+        "output": -43.41,
+        "stability": 10.67,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 115.67,
+        "stability": 10.6,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 18,
+        "reducedSupport": 0,
+        "output": 2.85,
+        "stability": 0.45,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 17,
+        "reducedSupport": 0,
+        "output": 39.51,
+        "stability": 1.72,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "clerks",
+      "first": {
+        "count": 85,
+        "positive": 35,
+        "reducedSupport": 0,
+        "output": -11.06,
+        "stability": 8.73,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 269.54,
+        "stability": 17.9,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 2,
+        "reducedSupport": 0,
+        "output": -28.37,
+        "stability": -12.15,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 1,
+        "reducedSupport": 0,
+        "output": -170.66,
+        "stability": -6.64,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "services",
+      "first": {
+        "count": 85,
+        "positive": 40,
+        "reducedSupport": 0,
+        "output": -2.81,
+        "stability": 8.13,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 308.65,
+        "stability": 19.53,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 5,
+        "reducedSupport": 0,
+        "output": -22.89,
+        "stability": -12.56,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 0,
+        "reducedSupport": 0,
+        "output": -261.74,
+        "stability": -8.21,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "lean",
+      "first": {
+        "count": 85,
+        "positive": 34,
+        "reducedSupport": 0,
+        "output": -13.04,
+        "stability": 8.13,
+        "housingMillions": 0,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 265.44,
+        "stability": 17.87,
+        "housingMillions": 0,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 11,
+        "reducedSupport": 0,
+        "output": -8.29,
+        "stability": -9.62,
+        "housingMillions": 750,
+        "supportMillions": 787.5
+      },
+      "existing": {
+        "count": 20,
+        "positive": 0,
+        "reducedSupport": 0,
+        "output": -176.4,
+        "stability": -6.67,
+        "housingMillions": 750,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "offices",
+      "first": {
+        "count": 85,
+        "positive": 66,
+        "reducedSupport": 0,
+        "output": 24.5,
+        "stability": 8.45,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 266.57,
+        "stability": 17.39,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 25,
+        "reducedSupport": 0,
+        "output": 44.11,
+        "stability": -9.01,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 9,
+        "reducedSupport": 0,
+        "output": -7.63,
+        "stability": -5.96,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "departments",
+      "first": {
+        "count": 85,
+        "positive": 45,
+        "reducedSupport": 0,
+        "output": 1.45,
+        "stability": 9.34,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 201.79,
+        "stability": 14.76,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 27,
+        "reducedSupport": 0,
+        "output": 35,
+        "stability": -5.22,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 13,
+        "reducedSupport": 0,
+        "output": 26.77,
+        "stability": -3.36,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "council",
+      "first": {
+        "count": 85,
+        "positive": 32,
+        "reducedSupport": 0,
+        "output": -13.65,
+        "stability": 10.07,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 167.79,
+        "stability": 13.03,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 31,
+        "reducedSupport": 0,
+        "output": 29.72,
+        "stability": -2.72,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 16,
+        "reducedSupport": 0,
+        "output": 53.44,
+        "stability": -1.06,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "central",
+      "first": {
+        "count": 85,
+        "positive": 28,
+        "reducedSupport": 0,
+        "output": -28.83,
+        "stability": 10.67,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 33,
+        "reducedSupport": 0,
+        "output": 119.08,
+        "stability": 10.6,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 32,
+        "reducedSupport": 0,
+        "output": 28.55,
+        "stability": 0.45,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 20,
+        "reducedSupport": 0,
+        "output": 108.05,
+        "stability": 1.72,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "frugal",
+      "first": {
+        "count": 85,
+        "positive": 38,
+        "reducedSupport": 0,
+        "output": -3.07,
+        "stability": 10.67,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 28,
+        "reducedSupport": 0,
+        "output": 86.09,
+        "stability": 10.6,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 32,
+        "reducedSupport": 0,
+        "output": 32.43,
+        "stability": 0.45,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 20,
+        "reducedSupport": 0,
+        "output": 69.09,
+        "stability": 1.72,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "districts",
+      "first": {
+        "count": 85,
+        "positive": 54,
+        "reducedSupport": 0,
+        "output": 12.42,
+        "stability": 10.07,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 28,
+        "reducedSupport": 0,
+        "output": 148.07,
+        "stability": 13.03,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 32,
+        "reducedSupport": 0,
+        "output": 49.44,
+        "stability": -2.72,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 16,
+        "reducedSupport": 0,
+        "output": 75.62,
+        "stability": -1.06,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    },
+    {
+      "key": "efficient",
+      "first": {
+        "count": 85,
+        "positive": 54,
+        "reducedSupport": 0,
+        "output": 12.27,
+        "stability": 10.67,
+        "housingMillions": 250,
+        "supportMillions": 209.04
+      },
+      "second": {
+        "count": 46,
+        "positive": 28,
+        "reducedSupport": 0,
+        "output": 89.5,
+        "stability": 10.6,
+        "housingMillions": 1000,
+        "supportMillions": 521.04
+      },
+      "starting": {
+        "count": 32,
+        "positive": 32,
+        "reducedSupport": 0,
+        "output": 58.16,
+        "stability": 0.45,
+        "housingMillions": 1000,
+        "supportMillions": 1050
+      },
+      "existing": {
+        "count": 20,
+        "positive": 20,
+        "reducedSupport": 0,
+        "output": 144.05,
+        "stability": 1.72,
+        "housingMillions": 1000,
+        "supportMillions": 0
+      }
+    }
+  ]
+}

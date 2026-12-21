@@ -1,0 +1,79 @@
+diff --git a/server/game/active-development.ts b/server/game/active-development.ts
+index 63ef06e..52a3acc 100644
+--- a/server/game/active-development.ts
++++ b/server/game/active-development.ts
+@@ -7,6 +7,8 @@ import { RECONSTRUCTION_ID } from "../../src/data/Reconstruction";
+ import { effectiveLabResearch } from "../../src/data/Technology";
+ import { strategyOf } from "./active-policy";
+ import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
++import type { FactionEconomyView } from "../../src/game/GameProtocol";
++import { supplyOutlook } from "../../src/game/SupplyOutlook";
+ import { aiActionCost, aiResourceReserve } from "./passive";
+ import { exportAmount, marketCost, affordableImport } from "./active-trade";
+ import { buildingKey, jobLockKey } from "./active-economy";
+@@ -193,6 +195,22 @@ export function rankDevelopment(view: PlannerObservation, episode: ActiveEpisode
+   return best;
+ }
+ 
++/** Use the same nine-hour warning as the owner. Buy a little extra when it
++ * triggers, so another check-in does not immediately repeat a small trade.
++ * The controller does not know when a player will skip a day. */
++export function supplyBuffer(economy: FactionEconomyView) {
++  const target = { ...floors };
++  let exposed = false;
++  for (const resource of goods) {
++    const outlook = supplyOutlook(economy, resource);
++    if (!outlook) continue;
++    const burn = Math.max(0, outlook.free - outlook.reduced.end);
++    target[resource] += outlook.reserved + burn * 1.5;
++    if (outlook.sensitive && burn > 0) exposed = true;
++  }
++  return exposed ? target : undefined;
++}
++
+ /** One order per decision. On the next decision re-read the actual balance,
+  * installed jobs and paid queues before spending any of the proceeds. */
+ export function financeDevelopment(view: PlannerObservation, project?: GameAction, supplyRelief = false): GameAction | undefined {
+@@ -202,6 +220,8 @@ export function financeDevelopment(view: PlannerObservation, project?: GameActio
+   const cost = project ? aiActionCost(view, project) : {};
+   const commitments = aiResourceReserve(view, project);
+   const target = adjusted(commitments, cost);
++  const buffer = project ? undefined : supplyBuffer(economy);
++  if (buffer) for (const resource of goods) target[resource] = Math.max(target[resource], buffer[resource]);
+   // A farm needs some food to be built. In famine, waiting to stock six
+   // months of the very resource a project would supply can make recovery
+   // impossible. Keep the queue fully covered and one month of these inputs.
+@@ -216,8 +236,9 @@ export function financeDevelopment(view: PlannerObservation, project?: GameActio
+   const need = (r: typeof goods[number]) => Math.max(0, target[r] - stock[r]);
+   // First fund the construction bill. In the absence of an investable plan
+   // buy a bridge to the next visit, with food taking priority over industry.
+-  const shortage = (r: typeof goods[number]) => Math.max(0, floors[r] - stock[r] - income[r] * HORIZON);
+-  const inputs = MARKET_RESOURCE_KINDS.filter((r) => project ? cost[r] && need(r) > 0 : income[r] < 0 && shortage(r) > 0)
++  const shortage = (r: typeof goods[number]) => buffer ? need(r) : Math.max(0, floors[r] - stock[r] - income[r] * HORIZON);
++  const inputs = MARKET_RESOURCE_KINDS.filter((r) => project ? cost[r] && need(r) > 0
++    : (income[r] < 0 || buffer && supplyOutlook(economy, r)?.sensitive) && shortage(r) > 0)
+     .sort((a, b) => (a === "food" ? -1 : b === "food" ? 1 :
+       stock[a] / Math.max(1, -income[a]) - stock[b] / Math.max(1, -income[b])));
+   const missing = inputs[0];
+diff --git a/server/game/active.ts b/server/game/active.ts
+index f8711a8..e0a951d 100644
+--- a/server/game/active.ts
++++ b/server/game/active.ts
+@@ -5,7 +5,7 @@ import { stationProject } from "./active-stations";
+ import { councilOrder } from "./active-council";
+ import { prepareNavalDesign } from "./active-designs";
+ import { seatStrategy } from "./active-policy";
+-import { planDevelopment, financeDevelopment, recordDevelopment } from "./active-development";
++import { planDevelopment, financeDevelopment, recordDevelopment, supplyBuffer } from "./active-development";
+ import { rememberWarBorders, peaceAssessment, acceptsTreaty, commercialOffer, migrationRightsOrder } from "./active-diplomacy";
+ import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
+ import type { ServerFleet } from "../../src/game/GameProtocol";
+@@ -71,7 +71,7 @@ export function decideActive(observation: PlannerObservation, episode: ActiveEpi
+   const emergency = low && !growth?.action ? activeRecoveryAction(observation, episode, candidates) : undefined;
+   const recovery = growth?.urgent && growth.action ? growth.action
+     : emergency && emergency.type !== "marketTrade" ? protectDevelopmentWorkforce(observation, emergency) ?? emergency
+-    : low ? financeDevelopment(observation) ?? emergency : undefined;
++    : low || economy && supplyBuffer(economy) ? financeDevelopment(observation) ?? emergency : undefined;
+   const spending = new Set(["marketTrade", "buildDistrict", "buildPlanetBuilding", "upgradePlanetBuilding",
+     "buildPlanetDefenseBuilding", "buildStarbase", "upgradeStarbase", "buildStarbaseBuilding", "buildStarbaseShip", "buildPlanetShip", "colonizePlanet"]);
+   const spend = (action: GameAction) => [...decisions.filter((d) => !spending.has(d.action.type)), { action }];

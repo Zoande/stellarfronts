@@ -8,7 +8,7 @@ import { captureStarbase } from "../game/fleet-combat";
 import { processArmyAndCrewReplenishment, processGroundBattles } from "../game/ground-combat";
 import { createAiObservation } from "../game/ai-observation";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
-import { activeArmyRecruitment, activeGroundOrders, groundAssessment } from "../game/active-ground";
+import { activeArmyRecruitment, activeGroundOrders, groundAssessment, rememberGroundDefenses } from "../game/active-ground";
 import { createActiveEpisode, decideActive, recordActiveRejection } from "../game/active";
 import { getAiCandidates, isAiFleetReady } from "../game/ai-candidates";
 import { createArmyUnit, ARMY_TYPE_DEFINITIONS } from "../../src/data/Armies";
@@ -53,7 +53,10 @@ test("three-country war fixture has matched colonies, ordinary defenses and thre
 
 test("ordinary recruitment, transport merging, fortified invasion, recovery and re-embarkation preserve persistent armies", (t) => {
   const saved = fixture();
-  const core = createGameCore(saved.game, createMemoryAuth(), { initialState: saved.state, now: () => saved.nowMs });
+  const stages: string[] = [];
+  const onGroundBattle: import("../game/ground-combat").GroundBattleObserver = (_, stage) => { stages.push(stage); };
+  const core = createGameCore(saved.game, createMemoryAuth(), { initialState: saved.state, now: () => saved.nowMs,
+    laboratory: { profile: "tick", orderLimit: () => 0, onGroundBattle } });
   const ctx = core.context, actor = core.createAiActor(0);
   const initialCrew = ctx.state.factionEconomies[0].crewStockpile;
   for (let index = 0; index < 34; index++) {
@@ -101,8 +104,9 @@ test("ordinary recruitment, transport merging, fortified invasion, recovery and 
   let battleDays = 0;
   while (ctx.state.groundBattles.length && battleDays++ < 1000) {
     ctx.state.clock.year = ++day / GAME_DAYS_PER_YEAR;
-    processGroundBattles(ctx);
+    processGroundBattles(ctx, onGroundBattle);
   }
+  assert.deepEqual(stages, ["landing", "captured"]);
   assert.ok(battleDays > 1 && battleDays < 1000);
   assert.equal(ctx.state.planetStates.find((entry) => entry.id === planet.id)!.ownerId, 0);
   assert.deepEqual(ctx.state.planetStates.find((entry) => entry.id === planet.id)!.defense.shipQueue, inherited, "planet conquest keeps queues exactly");
@@ -358,4 +362,40 @@ test("a stranded scout cannot block assembly of a stronger group at home", () =>
   const decisions = decideActive(obs, createActiveEpisode(obs, null, 0, 0));
   assert.ok(decisions.some(({ action }) => action.type === "mergeFleets" && action.targetFleetId.startsWith("home-") && action.sourceFleetIds.length === 2));
   assert.equal(ARMY_TYPE_DEFINITIONS.lightInfantry.cost.alloys, 450);
+});
+
+test("participants remember recent defenders after withdrawing without reading later enemy armies", () => {
+  const obs = observation();
+  const episode = createActiveEpisode(obs, null, 0, 0);
+  const target = groundAssessment(obs).targets[0];
+  const before = target.requiredAttack;
+  const ids = [];
+  for (let i = 0; i < 30; i++) {
+    const army = createArmyUnit({ id: "observed-" + i, ownerId: target.ownerId, speciesId: "species-faction-1",
+      typeId: "mechanizedArmy", location: { kind: "planet", planetId: target.planetId } });
+    ids.push(army.id);
+    obs.snapshot.armies.push(army);
+  }
+  const battle = { id: "opposition", attackerFactionId: 2, defenderFactionId: target.ownerId, planetId: target.planetId,
+    attackerArmyIds: [], defenderArmyIds: ids, startedAtYear: obs.snapshot.clock.year, lastProcessedDay: 0 };
+  obs.snapshot.groundBattles.push(battle);
+  rememberGroundDefenses(obs, episode);
+  assert.equal(episode.groundReports, undefined, "only participating armies count");
+  battle.attackerFactionId = obs.factionId;
+  const initial = structuredClone(obs);
+  rememberGroundDefenses(obs, episode);
+  assert.deepEqual(obs, initial);
+  const memory = JSON.parse(JSON.stringify(episode)).groundReports;
+  assert.equal(memory[target.planetId].defense, 30 * ARMY_TYPE_DEFINITIONS.mechanizedArmy.defensePower);
+  obs.snapshot.groundBattles = [];
+  obs.snapshot.armies = obs.snapshot.armies.filter(a => a.ownerId === obs.factionId);
+  const estimate = () => groundAssessment(obs, false, memory).targets.find(t => t.planetId === target.planetId)!.requiredAttack;
+  assert.ok(estimate() > before);
+  memory[target.planetId].ownerId++;
+  assert.equal(estimate(), before, "reports don't apply to another government");
+  memory[target.planetId].ownerId--;
+  obs.snapshot.clock.year += 21;
+  assert.equal(estimate(), before, "first-hand reports expire");
+  rememberGroundDefenses(obs, episode);
+  assert.deepEqual(episode.groundReports, {});
 });

@@ -20,7 +20,7 @@ construction via `requireUnlocked`).
 ## Per-faction progress
 
 `FactionTechState` tracks `completedTechIds`, the active tech, and per-tech `TechProgress` (total /
-active / passive). The split is fixed by `ACTIVE_RESEARCH_FRACTION` (0.8) and
+active / passive). The default split uses `ACTIVE_RESEARCH_FRACTION` (0.8) and
 `PASSIVE_RESEARCH_FRACTION` (0.2); passive progress on any single tech is capped at
 `DEFAULT_PASSIVE_RESEARCH_CAP_FRACTION` (0.8) of its cost so you can't finish a tech passively.
 
@@ -28,7 +28,7 @@ active / passive). The split is fixed by `ACTIVE_RESEARCH_FRACTION` (0.8) and
 
 Each economy hour, [`server/game/research.ts`](../../server/game/research.ts):
 
-1. Computes research points/hour from a baseline (`BASELINE_RESEARCH_PER_HOUR` = 0.25) plus economic
+1. Computes research points/hour from a baseline (`BASELINE_RESEARCH_PER_HOUR` = 0.01) plus economic
    income, times the government's research-speed multiplier.
 2. Builds a `ResearchContext` (job counts, fleet power, at-war, food status, labs, …) and evaluates
    each tech's `researchModifiers` against it, yielding a per-tech multiplier clamped between
@@ -41,6 +41,15 @@ Each economy hour, [`server/game/research.ts`](../../server/game/research.ts):
 
 Government laws can shift the active/passive allocation and research speed — see
 [government-and-leaders.md](government-and-leaders.md).
+
+A passive contribution may finish the actively funded project in the same update. Inactive projects
+require active funding to finish unless their rules explicitly allow passive completion. Selecting a
+saved project already at its cost completes it without consuming the next project’s budget.
+
+The saved research record governs unlocks. Default templates for locked hulls, captured buildings
+and the starting capital do not grant technologies on reload. A country missing its entire research
+record may recover unlocks from existing infrastructure and deployed or queued designs. Existing
+completed technologies are preserved, including grants already written by earlier versions.
 
 ## How to extend / rules
 

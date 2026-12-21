@@ -15,7 +15,7 @@ import {
 import { createFleet, createShipFromDesign } from "../game/fleet-factory";
 import { createInitialState } from "../game/state-bootstrap";
 import { resolveShipDesign } from "../game/ship-designs";
-import type { GameFleet, RuntimeContext } from "../game/types";
+import type { CaretakerEpisode, GameFleet, RuntimeContext } from "../game/types";
 
 function createTestContext(): RuntimeContext {
   let runtimeId = 0;
@@ -125,10 +125,19 @@ test("colonization orders travel, found authoritatively, cancel, and fail safely
 
   resetTarget();
   const routed = makeFleet("routed");
+  const assignment = { fleetId: routed.fleet.id, shipKind: "colonizationShip", designId: design.id } as const;
+  const receipt: CaretakerEpisode = { accountId: -1, startedAt: 0, lastActivityAt: 0, nextDecisionYear: 0,
+    queuedShips: {}, reinforcements: { [routed.shipId]: assignment, other: assignment },
+    fleets: [{ fleetId: routed.fleet.id, ships: [{ shipId: routed.shipId, ...assignment }] }] };
+  ctx.state.caretakerEpisodes = { [faction.id]: receipt };
   startColonizationOrder(ctx, routed.fleet, targetPlanet.id);
   assert.equal(routed.fleet.orderType, "colonize");
   assert.equal(routed.fleet.movementPlan?.destinationPlanetId, targetPlanet.id);
+  assert.ok(receipt.reinforcements[routed.shipId]);
   arrive(routed.fleet);
+  assert.deepEqual(Object.keys(receipt.reinforcements), ["other"]);
+  assert.deepEqual(receipt.reinforcements.other, assignment);
+  assert.equal(receipt.fleets[0].ships.length, 0);
   const founded = ctx.state.planetStates[targetStateIndex];
   assert.equal(founded.isHabited, true);
   assert.equal(founded.ownerId, faction.id);
@@ -138,8 +147,10 @@ test("colonization orders travel, found authoritatively, cancel, and fail safely
 
   resetTarget();
   const cancelled = makeFleet("cancelled");
+  receipt.reinforcements[cancelled.shipId] = assignment;
   startColonizationOrder(ctx, cancelled.fleet, targetPlanet.id);
   prepareFleetForReplacementOrder(ctx, cancelled.fleet);
+  assert.ok(receipt.reinforcements[cancelled.shipId]);
   assert.equal(cancelled.fleet.orderType, null);
   assert.equal(cancelled.fleet.movementPlan, null);
   assert.equal(ctx.state.ships.some((ship) => ship.id === cancelled.shipId), true);

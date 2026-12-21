@@ -1,5 +1,5 @@
 import { countPlanetShipyards } from "../../src/data/Economy";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import type { GameAction } from "./actions";
 import { tradeBudget } from "./active-trade";
 import { localWarOpportunities, hasPeaceExpansionGoal, hasVisibleMilitaryThreat } from "./active-strategy";
@@ -15,6 +15,7 @@ export interface AiDecisionRecord {
   selected: GameAction[];
   stockpiles: Record<string, number>;
   income: Record<string, number>;
+  economicPlan?: import("./types").EconomicPlan;
   allocation?: ReturnType<typeof resourceAllocation>;
   runwayMonths: Record<string, number | null>;
   trade: ReturnType<typeof tradeBudget>;
@@ -34,7 +35,7 @@ export interface AiDecisionRecord {
 }
 /** Laboratory-only diagnostics, computed from the same restricted observation.
  * Candidate counts are advisory; selected actions are the planner's actual output. */
-export function aiDecisionRecord(observation: AiObservation, mode: AiDecisionRecord["mode"], selected: GameAction[], warTag: boolean, episode: object): AiDecisionRecord {
+export function aiDecisionRecord(observation: PlannerObservation, mode: AiDecisionRecord["mode"], selected: GameAction[], warTag: boolean, episode: object): AiDecisionRecord {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId)!;
   const candidates = getAiCandidates(observation);
   const navy = observation.fleets.fleets.filter((fleet) => fleet.ownerId === observation.factionId && !fleet.stationaryPlanetId && !fleet.stationaryStarbaseId)
@@ -42,11 +43,12 @@ export function aiDecisionRecord(observation: AiObservation, mode: AiDecisionRec
       && ["corvette", "destroyer", "cruiser", "battleship"].includes(ship.shipKind)).reduce((sum, ship) => sum + ship.hull + ship.armor + ship.shield, 0) }));
   const bases = observation.fleets.starbases.filter((base) => base.ownerId === observation.factionId);
   const ownPlanets = observation.planets.planets.filter(({ planetState }) => planetState.ownerId === observation.factionId);
-  const memory = episode as { pausedBuildings?: Record<string, number>; militaryOrdersSinceOutpost?: number };
-  const ground = groundAssessment(observation, mode === "active" && warTag);
+  const memory = episode as Partial<import("./types").ActiveEpisode>;
+  const ground = groundAssessment(observation, mode === "active" && warTag, memory.groundReports);
   return { factionId: observation.factionId, mode, year: observation.snapshot.clock.year, selected,
     stockpiles: economy.stockpiles, income: economy.monthlyDelta,
     allocation: resourceAllocation(observation),
+    economicPlan: memory.economicPlan && structuredClone(memory.economicPlan),
     runwayMonths: Object.fromEntries(Object.entries(economy.monthlyDelta).map(([resource, delta]) => [resource, delta < 0 ? economy.stockpiles[resource as keyof typeof economy.stockpiles] / -delta : null])),
     trade: tradeBudget(observation), visibleThreat: hasVisibleMilitaryThreat(observation), expansionGoal: hasPeaceExpansionGoal(observation),
     candidates: Object.fromEntries(Object.entries(candidates).map(([key, actions]) => [key, actions.length])),

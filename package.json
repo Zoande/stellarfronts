@@ -28,7 +28,13 @@
     "build": "tsc && vite build && node scripts/check-client-bundle.mjs",
     "preview": "vite preview",
     "ai:simulate": "node --import tsx server/simulation-cli.ts",
-    "grandsimulation": "node --import tsx server/grand-simulation-cli.ts"
+    "grandsimulation": "node --import tsx server/grand-simulation-cli.ts",
+    "balance:bench": "node --import tsx server/balance-benchmark.ts",
+    "balance:battles": "node --import tsx server/balance-battles.ts",
+    "balance:openings": "node --import tsx server/balance-openings.ts",
+    "balance:replay": "node --import tsx server/balance-replay.ts",
+    "balance:run": "node --import tsx server/balance-cli.ts",
+    "balance:report": "node --import tsx server/balance-report-cli.ts"
   },
   "dependencies": {
     "@fontsource-variable/space-grotesk": "^5.3.1",

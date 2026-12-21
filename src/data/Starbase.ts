@@ -1,5 +1,6 @@
 import { createEmptyResourceCounts, RESOURCE_KINDS } from "./Economy";
 import type { ResourceCounts } from "./Economy";
+import { RANGE_BAND_MIN_SYSTEM_DISTANCE, RANGE_BAND_SYSTEM_DISTANCE } from "../game/CombatTypes";
 import type { CombatAttackClass, CombatCounterClass, RangeBand } from "../game/CombatTypes";
 
 export type StarbaseLevel = "outpost" | "starbase" | "starhold" | "starFortress";
@@ -147,6 +148,18 @@ export interface StarbaseConstructionQueueItem {
 
 export type StarbaseShipQueueKind = "build" | "upgrade" | "armyBuild";
 
+/** Outstanding installments only. The deposit has already left the stockpile. */
+export function remainingYardPayments(queues: ReadonlyArray<readonly StarbaseShipQueueItem[]>): ResourceCounts {
+  const total = createEmptyResourceCounts();
+  for (const queue of queues) for (const item of queue) {
+    for (const resource of RESOURCE_KINDS) {
+      total[resource] += Math.max(0, item.remainingDays)
+        * (item.resourceUpkeepPerDay?.[resource] ?? (resource === "alloys" ? item.alloyUpkeepPerDay : 0));
+    }
+  }
+  return total;
+}
+
 export interface StarbaseShipQueueItem {
   id: string;
   kind: StarbaseShipQueueKind;
@@ -260,6 +273,14 @@ function repeatMount(mount: WeaponMountDefinition, count: number): WeaponMountDe
 
 export const STARBASE_LEVEL_ORDER: StarbaseLevel[] = ["outpost", "starbase", "starhold", "starFortress"];
 
+// A station cannot reposition. Keep its full strength in the existing
+// defensive zone and let roughly one third cover close passes and standoffs.
+// Preserve the projector count, cooldown keys, costs and total damage.
+function stationCoverage(mount: WeaponMountDefinition, count: number): WeaponMountDefinition[] {
+  return repeatMount(mount, count).map((w, index) => index < Math.round(count / 3)
+    ? { ...w, minRangeBand: "pointBlank", maxRangeBand: "extreme" } : w);
+}
+
 export const STARBASE_LEVEL_DEFINITIONS: Record<StarbaseLevel, StarbaseLevelDefinition> = {
   outpost: {
     level: "outpost",
@@ -275,7 +296,7 @@ export const STARBASE_LEVEL_DEFINITIONS: Record<StarbaseLevel, StarbaseLevelDefi
       maxHull: 1600,
       evasion: 0.05,
       sensorRange: 3,
-      weaponMounts: repeatMount(createLaserMount({ damage: 20, barrels: 3, accuracy: 0.8, armorPenetration: 0.4 }), 3),
+      weaponMounts: stationCoverage(createLaserMount({ damage: 20, barrels: 3, accuracy: 0.8, armorPenetration: 0.4 }), 3),
     },
     upgrade: { targetLevel: "starbase", alloyCost: 1_200, cost: resources({ minerals: 2_500, alloys: 1_200, goods: 150 }), buildDays: 360 },
   },
@@ -293,7 +314,7 @@ export const STARBASE_LEVEL_DEFINITIONS: Record<StarbaseLevel, StarbaseLevelDefi
       maxHull: 6000,
       evasion: 0.04,
       sensorRange: 3,
-      weaponMounts: repeatMount(createLaserMount({ damage: 26, barrels: 4, accuracy: 0.82, armorPenetration: 0.4 }), 5),
+      weaponMounts: stationCoverage(createLaserMount({ damage: 26, barrels: 4, accuracy: 0.82, armorPenetration: 0.4 }), 5),
     },
     upgrade: { targetLevel: "starhold", alloyCost: 4_000, cost: resources({ minerals: 8_000, alloys: 4_000, goods: 600 }), buildDays: 900 },
   },
@@ -311,7 +332,7 @@ export const STARBASE_LEVEL_DEFINITIONS: Record<StarbaseLevel, StarbaseLevelDefi
       maxHull: 12000,
       evasion: 0.04,
       sensorRange: 3,
-      weaponMounts: repeatMount(createLaserMount({ damage: 30, barrels: 4, accuracy: 0.84, armorPenetration: 0.45 }), 8),
+      weaponMounts: stationCoverage(createLaserMount({ damage: 30, barrels: 4, accuracy: 0.84, armorPenetration: 0.45 }), 8),
     },
     upgrade: { targetLevel: "starFortress", alloyCost: 10_000, cost: resources({ minerals: 20_000, alloys: 10_000, goods: 1_500 }), buildDays: 1_800 },
   },
@@ -329,10 +350,21 @@ export const STARBASE_LEVEL_DEFINITIONS: Record<StarbaseLevel, StarbaseLevelDefi
       maxHull: 18000,
       evasion: 0.03,
       sensorRange: 3,
-      weaponMounts: repeatMount(createLaserMount({ damage: 34, barrels: 4, accuracy: 0.86, armorPenetration: 0.5 }), 10),
+      weaponMounts: stationCoverage(createLaserMount({ damage: 34, barrels: 4, accuracy: 0.86, armorPenetration: 0.5 }), 10),
     },
   },
 };
+
+/** Coverage is measured from the station surface to the opposing fleet's edge,
+ * just like effectiveActorDistance on the server. */
+export function stationRanges(level: StarbaseLevel) {
+  const mounts = STARBASE_LEVEL_DEFINITIONS[level].combat.weaponMounts;
+  const min = mounts.map(m => RANGE_BAND_MIN_SYSTEM_DISTANCE[m.minRangeBand ?? WEAPON_KIND_DEFINITIONS[m.kind].minRangeBand]);
+  const max = mounts.map(m => RANGE_BAND_SYSTEM_DISTANCE[m.maxRangeBand ?? WEAPON_KIND_DEFINITIONS[m.kind].maxRangeBand]);
+  const farthest = Math.max(...max);
+  return { fullFrom: Math.max(...min), fullTo: Math.min(...max), farthest,
+    distant: max.filter(n => n === farthest).length, total: max.length };
+}
 
 export const STARBASE_BUILDING_KINDS: StarbaseBuildingKind[] = [
   "listeningStation",

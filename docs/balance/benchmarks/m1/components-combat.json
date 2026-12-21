@@ -1,0 +1,128 @@
+{
+  "source": "8aa78046bcdab7e04e21eb61f3d204da2e7ad08d",
+  "dirty": false,
+  "runtime": "v24.22.3",
+  "seed": 42,
+  "startDigest": "863c4423fbc835a2aedd61923494157c46f0f159610f1225d1cc7897c1c520cf",
+  "finalDigest": "18e84499ea2ed5252e0f7cb60c0920f6e2b7d559b02945c032891803deea9be0",
+  "input": "final.checkpoint.json",
+  "stars": 422,
+  "countries": 15,
+  "planets": 1006,
+  "settled": 15,
+  "fleets": 30,
+  "rows": [
+    {
+      "name": "intel projected",
+      "medianMs": 66.256,
+      "samplesMs": [
+        65.071,
+        85.897,
+        185.598,
+        104.69,
+        63.147,
+        63.238,
+        55.332,
+        67.441
+      ]
+    },
+    {
+      "name": "intel remembered",
+      "medianMs": 39.83,
+      "samplesMs": [
+        44.575,
+        40.821,
+        32.554,
+        35.278,
+        38.839,
+        43.489,
+        30.471,
+        50.603
+      ]
+    },
+    {
+      "name": "observe all",
+      "medianMs": 127.374,
+      "samplesMs": [
+        129.176,
+        123.624,
+        125.572,
+        117.605,
+        132.839,
+        119.478,
+        134.82,
+        136.303
+      ]
+    },
+    {
+      "name": "planner observations",
+      "medianMs": 52.251000000000005,
+      "samplesMs": [
+        52.865,
+        50.723,
+        56.287,
+        49.88,
+        55.646,
+        54.698,
+        51.637,
+        51.02
+      ]
+    },
+    {
+      "name": "plan all",
+      "medianMs": 30.432,
+      "samplesMs": [
+        31.784,
+        31.153,
+        31.944,
+        29.483,
+        31.524,
+        29.711,
+        28.374,
+        29.246
+      ]
+    },
+    {
+      "name": "economy refresh",
+      "medianMs": 7.422499999999999,
+      "samplesMs": [
+        10.369,
+        10.91,
+        7.139,
+        7.435,
+        6.499,
+        7.41,
+        7.851,
+        6.835
+      ]
+    },
+    {
+      "name": "combat day",
+      "medianMs": 0.5285,
+      "samplesMs": [
+        0.549,
+        0.627,
+        0.769,
+        0.508,
+        0.594,
+        0.374,
+        0.472,
+        0.474
+      ]
+    },
+    {
+      "name": "economy day",
+      "medianMs": 15.141,
+      "samplesMs": [
+        15.27,
+        13.806,
+        15.155,
+        15.482,
+        13.025,
+        15.127,
+        14.095,
+        20.223
+      ]
+    }
+  ]
+}

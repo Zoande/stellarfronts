@@ -1,22 +1,26 @@
-import { applyPopulationGrowth } from "../../src/data/Economy";
+import { applyPopulationGrowth, applyPopulationGrowthFraction } from "../../src/data/Economy";
 import { applyPlanetStatesToStars } from "../../src/data/StarMap";
 import {
   getPlanetDistrictLimitsFromState,
-  getPlanetSpeciesContext,
-  getPlanetTechnologyModifiers,
+  planetEconomyBatch,
 } from "./state-queries";
 import type { RuntimeContext } from "./types";
 
-export function processWeeklyPopulationGrowth(ctx: RuntimeContext): boolean {
+export function processWeeklyPopulationGrowth(ctx: RuntimeContext, weeks = 1, approximate = false): boolean {
   let changed = false;
+  const query = planetEconomyBatch(ctx.state);
   ctx.state.planetStates = ctx.state.planetStates.map((planet) => {
     if (!planet.isHabited) return planet;
-    const next = applyPopulationGrowth(
+    // Sweep runs integrate at the beginning rate for at most one month.
+    // The usual path still recomputes jobs and demographics every week.
+    const grow = approximate && weeks > 1 ? applyPopulationGrowthFraction : applyPopulationGrowth;
+    const inputs = query(planet);
+    const next = grow(
       planet,
       getPlanetDistrictLimitsFromState(ctx.state, planet),
-      1,
-      getPlanetTechnologyModifiers(ctx.state, planet),
-      getPlanetSpeciesContext(ctx.state, planet),
+      weeks,
+      inputs.modifiers,
+      inputs.species,
     );
     if (next.population === planet.population) return next;
     changed = true;

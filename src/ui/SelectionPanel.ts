@@ -1,3 +1,4 @@
+import { LEGACY_FLEET_BOOST_MULTIPLIER } from "../game/DarkMatter";
 /**
  * SelectionPanel
  * Displays detail panels for selected ship or starbase in bottom-right
@@ -45,6 +46,7 @@ export interface SelectionMovementData {
   startedYear: number;
   arrivalYear: number;
   darkMatterBoostActive?: boolean;
+  darkMatterBoostMultiplier?: number;
 }
 
 export interface SelectionData {
@@ -1491,7 +1493,7 @@ export class SelectionPanel {
           "fleetSelectionToolBtn darkMatterBoost",
           data.movement?.darkMatterBoostActive
             ? "Disable Dark Matter speed boost"
-            : "Activate 10x Dark Matter speed boost",
+            : `Activate ${data.movement?.darkMatterBoostMultiplier ?? LEGACY_FLEET_BOOST_MULTIPLIER}× Dark Matter speed boost`,
           "darkMatterBoost",
         )}
         <div class="fleetSelectionTopMeta">${this.escapeHtml(data.readoutId ?? data.id ?? "--")}</div>

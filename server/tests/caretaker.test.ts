@@ -212,9 +212,11 @@ test("multiple construction fleets can claim distinct known frontier systems whe
   const saved = checkpoint();
   const state = saved.state;
   const home = state.factions.find((faction) => faction.id === 0)!.homeStarId;
-  const frontier = state.starOwnership.flatMap((owner, id) => owner < 0 && id !== home ? [id] : []).slice(0, 2);
+  // A new lane alone does not survey a hidden nebula system.
+  const obscured = new Set(state.nebulae.flatMap((nebula) => nebula.starIds));
+  const frontier = state.starOwnership.flatMap((owner, id) => owner < 0 && id !== home && !obscured.has(id) ? [id] : []).slice(0, 2);
   assert.equal(frontier.length, 2);
-  for (const target of frontier) state.hyperlanes.push([home, target]);
+  for (const target of frontier) if (!state.adjacency[home].includes(target)) state.hyperlanes.push([home, target]);
   state.adjacency = buildHyperlaneAdjacency(state.hyperlanes, state.stars.length);
   const original = state.fleets.find((fleet) => fleet.ownerId === 0 && fleet.shipIds.some((id) => state.ships.some((ship) => ship.id === id && ship.shipKind === "constructionShip")))!;
   const constructionShip = state.ships.find((ship) => original.shipIds.includes(ship.id) && ship.shipKind === "constructionShip")!;
@@ -226,6 +228,7 @@ test("multiple construction fleets can claim distinct known frontier systems whe
   const core = createGameCore(saved.game, createMemoryAuth(saved.accounts), { initialState: state, now: () => saved.nowMs });
   core.context.refreshDiscovery();
   const observation = createAiObservation(core.context, 0);
+  assert.ok(frontier.every((id) => observation.snapshot.knownStarIds?.includes(id)));
   const episode = createCaretakerEpisode(observation, 17, saved.realNowMs!, saved.realNowMs! + CARETAKER_AFK_MS);
   const orders = decideCaretaker(observation, episode).map((decision) => decision.action).filter((action) => action.type === "buildStarbase");
   assert.equal(orders.length, 2);

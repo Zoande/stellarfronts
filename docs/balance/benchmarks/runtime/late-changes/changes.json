@@ -1,0 +1,257 @@
+{
+  "source": "fc0db5d0fe29933aa25a5d785858ab03fdafa8c7+source:9e31c220f081eead12185d0599b442949aebd5225578862ef3e9d0ab698fce39",
+  "input": "late-313",
+  "initial": "5f54f176f9485434e57c8b03e94fe0171745706554001c68a009db47a51e2a3f",
+  "final": "1a675929dd7b3c835dba3938a54b8f56bc321cfa8bda1b744b4e46f78b987c72",
+  "rows": [
+    {
+      "tick": 1,
+      "counts": {
+        "planetStates.populationMigration": 126,
+        "planetStates.economy": 69,
+        "planetStates.population": 4,
+        "planetStates.speciesPopulations": 4,
+        "planetStates.defense": 4,
+        "planetStates.jobLocks": 4,
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 12,
+        "fleets.commandUsed": 3,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.movementPlan": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 4,
+        "factionEconomies.crewStockpile": 4,
+        "factionEconomies.monthlyDelta": 4,
+        "factionEconomies.lastProcessedMonth": 4,
+        "factionEconomies.lastProcessedHour": 4,
+        "leaders.xp": 37,
+        "leaders.age": 37,
+        "leaders.created": 24,
+        "leaders.removed": 24
+      }
+    },
+    {
+      "tick": 2,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 23,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 3,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 35,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 4,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 49,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 5,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 52,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 6,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 54,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 7,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 58,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 8,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 58,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 9,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 59,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 10,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 61,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 11,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 61,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 4,
+        "factionEconomies.lastProcessedHour": 4
+      }
+    },
+    {
+      "tick": 12,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 13,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 14,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 15,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 16,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 17,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 18,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 19,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 20,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 3
+      }
+    },
+    {
+      "tick": 21,
+      "counts": {
+        "planetStates.constructionQueue": 4,
+        "fleets.systemPosition": 62,
+        "fleets.phaseStartedAtYear": 2,
+        "fleets.phaseDurationDays": 2,
+        "fleets.orbitTarget": 2,
+        "factionEconomies.stockpiles": 4,
+        "factionEconomies.lastProcessedHour": 4
+      }
+    }
+  ]
+}

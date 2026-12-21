@@ -198,7 +198,7 @@ export class SocietyPanel {
           <strong>${this.escapeHtml(species.name)}</strong>
           <small>${this.escapeHtml(archetype?.name ?? "Species")} / ${this.formatPopulation(population)}</small>
         </span>
-        <span class="societySpeciesMetric">${Math.round(averageHappiness)}%</span>
+        <span class="societySpeciesMetric">${population > 0 ? Math.round(averageHappiness) + "%" : "—"}</span>
       </button>
     `;
   }
@@ -217,11 +217,13 @@ export class SocietyPanel {
             <div class="societyHeroKicker">${this.escapeHtml(archetype?.name ?? "Species")}</div>
             <h2>${this.escapeHtml(species.name)}</h2>
             <p>${this.escapeHtml(archetype?.summary ?? "Resident population group.")}</p>
+            ${population === 0 && data.playerFactionId !== null && species.id !== data.faction?.foundingSpeciesId
+              ? "<p>Migration partner · No residents yet. Set Free Migration here and in the partner empire to allow arrivals where there are jobs and room.</p>" : ""}
           </div>
           <div class="societyHeroStats">
             <div><span>Population</span><strong>${this.formatPopulation(population)}</strong></div>
-            <div><span>Happiness</span><strong>${Math.round(averageHappiness)}%</strong></div>
-            <div><span>Habitability</span><strong>${Math.round(averageHabitability)}%</strong></div>
+            <div><span>Happiness</span><strong>${population > 0 ? Math.round(averageHappiness) + "%" : "—"}</strong></div>
+            <div><span>Habitability</span><strong>${population > 0 ? Math.round(averageHabitability) + "%" : "—"}</strong></div>
           </div>
         </section>
         <section class="societyGrid">

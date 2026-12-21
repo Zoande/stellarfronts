@@ -1,0 +1,61 @@
+{
+  "source": "5c06178246aa27129c5b9a84ac953dff16031888+source:68e5bce63ab12f1d94d7a2508b7daec41e753b0133c1216aecc5fd33960ed78d",
+  "runtime": "v24.22.3",
+  "sourceHash": "76435ba927c6b1b92d6072d1a43c8085f8ff06085736a4f3222d8de4cfb053b8",
+  "seed": 139,
+  "profile": "sweep",
+  "activity": "regular",
+  "startDay": 72000,
+  "days": 360,
+  "initial": {
+    "countries": 4,
+    "stars": 48,
+    "ships": 293,
+    "fleets": 42,
+    "planets": 46
+  },
+  "final": {
+    "countries": 4,
+    "stars": 48,
+    "ships": 296,
+    "fleets": 44,
+    "planets": 46
+  },
+  "orderCount": 8,
+  "orderDigest": "815d71f89b2b2e13486a4cf853b3699bc92f85ce38d6912797c1b96f214b6f77",
+  "initialDigest": "0820ad5e0eea92d32144f4a690de47f735aca06c0e59e49336a7e54935a6ea5c",
+  "finalDigest": "2e5117ee364a059cc05935d7ca0cd1fd1b2a68b2d8e89d02fcc90b83b565b19b",
+  "runtimeMs": 3973.3650800000005,
+  "steps": [
+    [
+      24000,
+      "visit",
+      1338.3030019999997
+    ],
+    [
+      24000,
+      "visit",
+      958.644037
+    ],
+    [
+      2112000,
+      "accounting",
+      533.6179150000007
+    ],
+    [
+      2160000,
+      "accounting",
+      502.6300229999997
+    ],
+    [
+      2160000,
+      "accounting",
+      271.4311229999985
+    ],
+    [
+      2160000,
+      "sample",
+      367.8435989999998
+    ]
+  ]
+}

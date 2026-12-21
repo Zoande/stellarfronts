@@ -1,10 +1,11 @@
+import { projectChange } from "./ai-forecast";
 import { aiActionCost, aiResourceReserve } from "./passive";
 import { getAiCandidates } from "./ai-candidates";
-import { hasTradeLiquidity, tradeBudget } from "./active-trade";
-import { calculatePlanetEconomy, createPlanetBuildingState, DISTRICT_COSTS, DISTRICT_BUILD_DAYS, getEffectivePlanetDistrictLimits, getQueuedDistrictCount, getPlanetBuildingKind, getPlanetBuildingLevel, isBuildingCompatible, RESOURCE_KINDS } from "../../src/data/Economy";
-import type { PlanetState, ResourceKind } from "../../src/data/Economy";
+import { affordableImport, hasTradeLiquidity, marketCost, tradeBudget } from "./active-trade";
+import { DISTRICT_COSTS, DISTRICT_BUILD_DAYS, getEffectivePlanetDistrictLimits, getQueuedDistrictCount, getPlanetBuildingKind, RESOURCE_KINDS } from "../../src/data/Economy";
+import type { ResourceKind } from "../../src/data/Economy";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import type { AiCandidates } from "./ai-candidates";
 import type { GameAction } from "./actions";
 import type { PassiveEpisode } from "./types";
@@ -18,62 +19,18 @@ export const jobLockKey = (action: JobLock) => JSON.stringify([action.planetId, 
 
 /** Job locks retain the currently staffed species allocations, exactly as the
  * player command does. They cannot directly fill an empty job. */
-export function workforceForecast(observation: AiObservation, action: JobLock, next?: GameAction) {
-  const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
-  if (!entry) return;
-  const planet = structuredClone(entry.planetState), before = calculatePlanetEconomy(planet);
-  planet.jobLocks = planet.jobLocks.filter((lock) => lock.job !== action.job);
-  if (action.locked) {
-    const allocations = entry.planetState.economy.popGroups.filter((group) => group.job === action.job && group.population > 0)
-      .map(({ speciesId, population }) => ({ speciesId, population }));
-    if (!allocations.length) return;
-    planet.jobLocks.push({ job: action.job, allocations });
-  }
-  if (next?.type === "setPlanetBuildingEnabled") {
-    const slots = next.area === "urbanSubDistrict" ? planet.urbanSubDistricts[next.subDistrictIndex ?? -1]?.buildings : planet.buildings[next.area];
-    const slot = slots?.[next.slotIndex], kind = getPlanetBuildingKind(slot);
-    if (!slots || !kind) return;
-    slots[next.slotIndex] = createPlanetBuildingState(kind, getPlanetBuildingLevel(slot), next.enabled);
-  }
-  else if (next && !applyDevelopment(planet, next)) return;
-  const after = calculatePlanetEconomy(planet);
-  return Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, after.net[resource] - before.net[resource]])) as Record<ResourceKind, number>;
+export function workforceForecast(observation: PlannerObservation, action: JobLock, next?: GameAction) {
+  return projectChange(observation, action, next);
 }
 
-function applyDevelopment(planet: PlanetState, action: GameAction): boolean {
-  if (action.type === "buildDistrict") planet.builtDistricts[action.districtKind]++;
-  else if (action.type === "setUrbanSubDistrict") {
-    const sub = planet.urbanSubDistricts[action.subDistrictIndex];
-    if (!sub) return false;
-    sub.kind = action.subDistrictKind;
-    sub.buildings = sub.buildings.map((slot) => {
-      const kind = getPlanetBuildingKind(slot);
-      return kind && isBuildingCompatible(kind, "urbanSubDistrict", sub.kind) ? slot : null;
-    });
-  }
-  else if (action.type === "buildPlanetBuilding" || action.type === "upgradePlanetBuilding") {
-    const slots = action.area === "urbanSubDistrict" ? planet.urbanSubDistricts[action.subDistrictIndex ?? -1]?.buildings : planet.buildings[action.area];
-    if (!slots) return false;
-    const old = slots[action.slotIndex], kind = action.type === "buildPlanetBuilding" ? action.buildingKind : getPlanetBuildingKind(old);
-    if (!kind) return false;
-    slots[action.slotIndex] = createPlanetBuildingState(kind, action.type === "buildPlanetBuilding" ? 1 : getPlanetBuildingLevel(old) + 1);
-  } else return false;
-  return true;
-}
-
-export function developmentForecast(observation: AiObservation, action: GameAction) {
+export function developmentForecast(observation: PlannerObservation, action: GameAction) {
   if (action.type !== "buildDistrict" && action.type !== "buildPlanetBuilding" && action.type !== "upgradePlanetBuilding" && action.type !== "setUrbanSubDistrict") return;
-  const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
-  if (!entry) return;
-  const planet = structuredClone(entry.planetState), before = calculatePlanetEconomy(planet);
-  if (!applyDevelopment(planet, action)) return;
-  const after = calculatePlanetEconomy(planet);
-  return Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, after.net[resource] - before.net[resource]])) as Record<ResourceKind, number>;
+  return projectChange(observation, action);
 }
 
 /** Preserve essential staff before construction adds higher-priority job slots.
  * The next decision forecasts the project again with the accepted lock. */
-export function protectDevelopmentWorkforce(observation: AiObservation, project: GameAction): JobLock | undefined {
+export function protectDevelopmentWorkforce(observation: PlannerObservation, project: GameAction): JobLock | undefined {
   const estimate = developmentForecast(observation, project);
   if (!estimate || !("planetId" in project)) return;
   const economy = observation.snapshot.factionEconomies.find((item) => item.factionId === observation.factionId);
@@ -89,7 +46,7 @@ export function protectDevelopmentWorkforce(observation: AiObservation, project:
   }
 }
 
-export function improvesProduction(observation: AiObservation, action: GameAction, resource: ResourceKind): boolean {
+export function improvesProduction(observation: PlannerObservation, action: GameAction, resource: ResourceKind): boolean {
   const economy = observation.snapshot.factionEconomies.find((item) => item.factionId === observation.factionId);
   const change = developmentForecast(observation, action);
   return !!economy && !!change && change[resource] > 1 && BASIC.every((input) => change[input] >= 0
@@ -97,24 +54,18 @@ export function improvesProduction(observation: AiObservation, action: GameActio
     || economy.stockpiles[input] >= -(economy.monthlyDelta[input] + change[input]) * 6);
 }
 
-/** Marginal forecast from our own visible planet and public rules, not rival state.
- * Government/species modifiers can change the estimate; reserves provide a margin. */
-function toggleForecast(observation: AiObservation, action: Toggle) {
-  const entry = observation.planets.planets.find((item) => item.planetState.id === action.planetId);
-  if (!entry) return;
-  const planet = structuredClone(entry.planetState);
-  const before = calculatePlanetEconomy(planet);
+function toggleForecast(observation: PlannerObservation, action: Toggle) {
+  const planet = observation.planets.planets.find((item) => item.planetState.id === action.planetId)?.planetState;
+  if (!planet) return;
   const slots = action.area === "urbanSubDistrict" ? planet.urbanSubDistricts[action.subDistrictIndex ?? -1]?.buildings : planet.buildings[action.area];
-  const slot = slots?.[action.slotIndex], kind = getPlanetBuildingKind(slot);
-  if (!slots || !kind) return;
-  slots[action.slotIndex] = createPlanetBuildingState(kind, getPlanetBuildingLevel(slot), action.enabled);
-  const after = calculatePlanetEconomy(planet);
-  return { kind, change: Object.fromEntries(RESOURCE_KINDS.map((resource) => [resource, after.net[resource] - before.net[resource]])) as Record<ResourceKind, number> };
+  const kind = getPlanetBuildingKind(slots?.[action.slotIndex]);
+  const change = projectChange(observation, action);
+  return kind && change ? { kind, change } : undefined;
 }
 
 /** Preserve strategic output, fund lasting supply, and shed optional demand when
  * inputs run out. Only buildings paused by this episode may be restarted. */
-export function economicRecoveryAction(observation: AiObservation, episode: PassiveEpisode, candidates: AiCandidates): GameAction | undefined {
+export function economicRecoveryAction(observation: PlannerObservation, episode: PassiveEpisode, candidates: AiCandidates): GameAction | undefined {
   const economy = observation.snapshot.factionEconomies.find((item) => item.factionId === observation.factionId);
   if (!economy) return;
   const atWar = observation.diplomacy.countries.some((country) => country.atWar);
@@ -168,7 +119,7 @@ export function economicRecoveryAction(observation: AiObservation, episode: Pass
       && economy.stockpiles[resource] < Math.max(25, -economy.monthlyDelta[resource]) && change[resource] > 1)
     && change.food >= 0 && change.energy >= 0 && change.minerals >= 0
     && change.energy + change.minerals * (observation.market.resources.find((quote) => quote.resourceId === "minerals")?.buyPrice ?? 0)
-      > 2 * Math.max(0, -change.goods) * (observation.market.resources.find((quote) => quote.resourceId === "goods")?.buyPrice ?? Infinity);
+      > 1.5 * Math.max(0, -change.goods) * (observation.market.resources.find((quote) => quote.resourceId === "goods")?.buyPrice ?? Infinity);
   const helpsShortage = (change: Record<ResourceKind, number>) => change[urgent] > 1
     || change[urgent] >= -1 && needy.some((resource) => change[resource] > 1);
   // Empty industrial sub-districts still reserve jobs and reduce housing.
@@ -264,23 +215,22 @@ export function economicRecoveryAction(observation: AiObservation, episode: Pass
   // A full construction buffer can take months to finance. Keep people fed
   // while saving, using meaningful weekly batches rather than one-unit trades.
   if (economy.monthlyDelta.food < 0 && economy.stockpiles.food < Math.max(25, -economy.monthlyDelta.food / 3)) {
-    const foodQuote = observation.market.resources.find((entry) => entry.resourceId === "food");
     const batch = Math.ceil(Math.max(25, -economy.monthlyDelta.food * 7 / 30));
-    const budget = foodQuote ? Math.floor(Math.max(0, economy.stockpiles.energy - Math.max(100, -economy.monthlyDelta.energy)) / (foodQuote.buyPrice * 1.3)) : 0;
-    if (budget >= batch) return { type: "marketTrade", resourceId: "food", tradeType: "buy", amount: Math.min(budget, Math.max(batch, Math.ceil(-economy.monthlyDelta.food + 100 - economy.stockpiles.food))) };
+    const amount = affordableImport(observation, "food", economy.stockpiles.energy - Math.max(100, -economy.monthlyDelta.energy),
+      Math.max(batch, Math.ceil(-economy.monthlyDelta.food + 100 - economy.stockpiles.food)));
+    if (amount >= batch) return { type: "marketTrade", resourceId: "food", tradeType: "buy", amount };
   }
   if (funding !== "energy" && funding !== "research" && quote && economy.stockpiles[funding] < wanted) {
     const amount = Math.ceil(wanted - economy.stockpiles[funding]);
     const reserve = Math.max(500, -economy.monthlyDelta.energy * 6) + (cost?.energy ?? 0);
-    if (economy.stockpiles.energy >= reserve + amount * quote.buyPrice * 1.3) return { type: "marketTrade", resourceId: funding, tradeType: "buy", amount };
+    if (economy.stockpiles.energy >= reserve + marketCost(observation, funding, amount)) return { type: "marketTrade", resourceId: funding, tradeType: "buy", amount };
     const action = sell(); if (action) return action;
   }
   if (funding === "energy") { const action = sell(); if (action) return action; }
   if (urgent !== "energy") {
-    const inputQuote = observation.market.resources.find((entry) => entry.resourceId === urgent);
     const batch = Math.ceil(Math.max(25, -economy.monthlyDelta[urgent] * 7 / 30));
-    const budget = inputQuote ? Math.floor(Math.max(0, economy.stockpiles.energy - Math.max(500, -economy.monthlyDelta.energy * 6)) / (inputQuote.buyPrice * 1.3)) : 0;
-    const amount = Math.min(budget, Math.ceil(FLOORS[urgent] + Math.max(0, -economy.monthlyDelta[urgent]) * 2 - economy.stockpiles[urgent]));
+    const amount = affordableImport(observation, urgent, economy.stockpiles.energy - Math.max(500, -economy.monthlyDelta.energy * 6),
+      Math.ceil(FLOORS[urgent] + Math.max(0, -economy.monthlyDelta[urgent]) * 2 - economy.stockpiles[urgent]));
     if (amount >= batch) return { type: "marketTrade", resourceId: urgent, tradeType: "buy", amount };
   }
   return tradeBacked || exportBacked ? undefined : pause();

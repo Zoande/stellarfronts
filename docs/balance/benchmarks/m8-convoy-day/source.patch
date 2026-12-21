@@ -1,0 +1,37 @@
+diff --git a/server/balance-replay.ts b/server/balance-replay.ts
+index d4b04d0..1a7b415 100644
+--- a/server/balance-replay.ts
++++ b/server/balance-replay.ts
+@@ -54,7 +54,11 @@ while (game.now() - EPOCH_MS < stopMs) {
+   const { ms, reason } = nextStep(state, ex.profile, cursor, stop, distinct);
+   if (!Number.isSafeInteger(ms) || ms < 1) throw new Error("Invalid interval.");
+   const start = performance.now();
++  const cpu = process.cpuUsage();
++  console.error("begin",cursor / REAL_MS_PER_GAME_DAY, ms / REAL_MS_PER_GAME_DAY, reason, state.fleets.length);
+   game.step(ms);
++  const delta = process.cpuUsage(cpu);
++  console.error("end", game.now()-EPOCH_MS, (delta.system+delta.user)/1000, performance.now()-start);
+   steps.push([ms, reason, performance.now() - start]);
+ }
+ const runtimeMs = performance.now() - begin;
+diff --git a/server/game/fleet-combat.ts b/server/game/fleet-combat.ts
+index e6f69d5..8c9cb37 100644
+--- a/server/game/fleet-combat.ts
++++ b/server/game/fleet-combat.ts
+@@ -2651,8 +2651,16 @@ function processContinuousFleetCombatSteps(
+     const ships = ctx.state.ships;
+     const fleetCount = ctx.state.fleets.length;
+     const byId: Map<string, GameShip> = priorProfiles ?? new Map(ships.map((ship) => [ship.id, ship]));
++    const watch = Math.abs(totalHours - remaining - 50) < .02 || Math.abs(totalHours - remaining - 50.1) < .02;
++    const before = watch ? new Map(ctx.state.fleets.map(f=>[f.id, f.systemPosition])) : null;
+     const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory, byId, !!priorProfiles,
+       options.onProjectilesResolved);
++    if (watch) {
++      const flags = ctx.state.fleets.filter(f=>f.battleSnapshot||f.currentTargetId||f.currentTacticalOrder).map(f=>[f.id,!!f.battleSnapshot,f.currentTargetId,f.currentTacticalOrder?.type]);
++      const move = ctx.state.fleets.filter(f=>before?.get(f.id)?.x!==f.systemPosition.x||before?.get(f.id)?.z!==f.systemPosition.z)
++        .map(f=>[f.id,f.currentStarId,f.phase,!!f.movementPlan,!!f.orbitTargetPlanetId,f.stationaryPlanetId,f.stationaryStarbaseId,f.tacticalRadius,before?.get(f.id),f.systemPosition,getFleetAuthoritativeSystemPosition(ctx,f)]);
++      console.error("substep",JSON.stringify({result,flags,move}));
++    }
+     // Rebuild after destruction (replaces ships), a retreat detachment
+     // (adds a fleet), or capture (changes station and platform ownership).
+     priorProfiles = !options.disableDesignCache && ships === ctx.state.ships && fleetCount === ctx.state.fleets.length

@@ -1,0 +1,15 @@
+diff --git a/server/game/fleet-combat.ts b/server/game/fleet-combat.ts
+index 0d84151..034970f 100644
+--- a/server/game/fleet-combat.ts
++++ b/server/game/fleet-combat.ts
+@@ -2628,6 +2628,10 @@ function processContinuousFleetCombatSteps(
+     const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory);
+     for (const key of Object.keys(aggregate) as Array<keyof typeof aggregate>) aggregate[key] ||= result[key];
+     remaining -= stepHours;
++    if (Math.floor(remaining*10)%1600===0 && remaining>0) {
++      console.log("slow", cursorYear, totalHours, remaining, Object.keys(result).filter(k=>result[k as keyof typeof result]), ctx.state.ships.length, ctx.state.combatProjectiles.length,
++        ctx.state.fleets.filter(f=>f.currentTargetId||f.battleSnapshot||f.currentTacticalOrder||f.orderType==="attack").map(f=>[f.id,f.currentStarId,f.phase, f.combatStatus, f.currentTargetId, f.battleSnapshot?.startedAtYear, f.systemPosition.x,f.systemPosition.z]).map(e=>e.join(',')).join(' / '));
++    }
+     // With no mutations and no scheduled combat work, further substeps can
+     // only repeat the same idle computation. Economy and construction still
+     // run through the ordinary pipeline after this phase.

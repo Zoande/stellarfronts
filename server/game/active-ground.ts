@@ -3,13 +3,13 @@ import { ARMY_POPULATION_PER_CAP, ARMY_TOTAL_CREW_DEMAND, ARMY_TYPE_DEFINITIONS,
 import { countPlanetShipyards, getPlanetBuildingKind, isPlanetBuildingEnabled, RESOURCE_KINDS, type PlanetState } from "../../src/data/Economy";
 import { PlanetType } from "../../src/data/StarMap";
 import type { IntelEntityView } from "../../src/data/Intelligence";
-import type { AiObservation } from "./ai-observation";
+import type { PlannerObservation } from "./ai-observation";
 import type { ActiveEpisode } from "./types";
 import type { GameAction } from "./actions";
 import { isAiFleetReady, isAiOwnedStarbase, type AiCandidates } from "./ai-candidates";
 import { affordableWithReserve } from "./passive";
 import { hasTradeLiquidity } from "./active-trade";
-import { localWarOpportunities } from "./active-strategy";
+import { combatStrength, localWarOpportunities } from "./active-strategy";
 
 const ARMED = new Set(["corvette", "destroyer", "cruiser", "battleship", "defensePlatform"]);
 function value<T>(entity: IntelEntityView, key: string, fallback: T): T {
@@ -17,13 +17,36 @@ function value<T>(entity: IntelEntityView, key: string, fallback: T): T {
   return field && field.status !== "unknown" ? field.value as T : fallback;
 }
 
+/** Once a landing ends the player no longer sees enemy units. Retain the
+ * strongest defense personally encountered for two normal-speed days.
+ * A new owner or a successful takeover invalidates the report. */
+export function rememberGroundDefenses(view: PlannerObservation, episode: ActiveEpisode) {
+  const { snapshot, factionId } = view;
+  const year = snapshot.clock.year;
+  for (const [id, report] of Object.entries(episode.groundReports ?? {})) {
+    if (year >= report.expires || view.planets.planets.some(p => p.planetState.id === id && p.planetState.ownerId === factionId)) {
+      delete episode.groundReports![id];
+    }
+  }
+  for (const battle of snapshot.groundBattles) {
+    if (battle.attackerFactionId !== factionId) continue;
+    const ids = new Set(battle.defenderArmyIds);
+    const defense = snapshot.armies.filter(army => army.ownerId === battle.defenderFactionId && ids.has(army.id) && army.supported !== false)
+      .reduce((sum, army) => sum + getArmyCurrentPower(army).defense, 0);
+    if (!defense) continue;
+    const prior = episode.groundReports?.[battle.planetId];
+    if (prior?.ownerId === battle.defenderFactionId && prior.defense >= defense) continue;
+    (episode.groundReports ??= {})[battle.planetId] = { ownerId: battle.defenderFactionId, defense, expires: year + 20 };
+  }
+}
+
 /** These are estimates from player intelligence, never authoritative enemy armies.
  * A missing building observation is uncertainty, not proof of zero garrisons. */
-export function groundAssessment(observation: AiObservation, prepareConquests = false) {
+export function groundAssessment(observation: PlannerObservation, prepareConquests = false, reports?: ActiveEpisode["groundReports"]) {
   const { snapshot, factionId, fleets } = observation;
   const enemies = new Set(observation.diplomacy.countries.filter((country) => country.atWar).map((country) => country.faction.id));
   const navy = fleets.ships.filter((ship) => ship.ownerId === factionId && ARMED.has(ship.shipKind) && ship.shipKind !== "defensePlatform")
-    .reduce((sum, ship) => sum + ship.hull + ship.armor + ship.shield, 0);
+    .reduce((sum, ship) => sum + combatStrength(ship.shipKind, ship.hull + ship.armor + ship.shield), 0);
   // Prepare one achievable border expedition, rather than armies against every
   // peaceful neighbor. Treaty and unknown-defense targets are never candidates.
   const peacefulSystems = new Set(!enemies.size && prepareConquests ? localWarOpportunities(observation)
@@ -39,7 +62,10 @@ export function groundAssessment(observation: AiObservation, prepareConquests = 
       .filter((slot) => getPlanetBuildingKind(slot) === "fortress" && isPlanetBuildingEnabled(slot)).length;
     const current = entity.fields.buildings?.status === "current" && entity.fields.urbanSubDistricts?.status === "current";
     const estimatedGarrisons = Math.max(fortresses * GARRISONS_PER_FORTRESS, buildings ? width : width * 2);
-    const defense = estimatedGarrisons * ARMY_TYPE_DEFINITIONS.garrison.defensePower * (current ? 1.1 : 1.3);
+    const report = reports?.[entity.id];
+    const sighting = report && report.expires > snapshot.clock.year && report.ownerId === value<number>(entity, "ownerId", -1)
+      ? report.defense : 0;
+    const defense = Math.max(sighting, estimatedGarrisons * ARMY_TYPE_DEFINITIONS.garrison.defensePower * (current ? 1.1 : 1.3));
     return { planetId: entity.id, starId: value(entity, "starId", -1), ownerId: value(entity, "ownerId", -1), width,
       habitability: value(entity, "habitability", 40), observedFortresses: fortresses, current, estimatedDefense: defense,
       requiredAttack: defense * 1.5 + width * ARMY_TYPE_DEFINITIONS.lightInfantry.attackPower };
@@ -55,9 +81,9 @@ export function groundAssessment(observation: AiObservation, prepareConquests = 
 }
 
 /** All orders still pass the normal player command validators. */
-export function activeGroundOrders(observation: AiObservation, candidates: AiCandidates, occupied: Set<string>, prepareConquests = false, blockedRoutes: Record<string, number> = {}): GameAction[] {
+export function activeGroundOrders(observation: PlannerObservation, candidates: AiCandidates, occupied: Set<string>, prepareConquests = false, blockedRoutes: Record<string, number> = {}, reports?: ActiveEpisode["groundReports"]): GameAction[] {
   const { snapshot, factionId, fleets } = observation;
-  const assessment = groundAssessment(observation, prepareConquests), owners = new Map(snapshot.starOwnership);
+  const assessment = groundAssessment(observation, prepareConquests, reports), owners = new Map(snapshot.starOwnership);
   const enemies = new Set(observation.diplomacy.countries.filter((country) => country.atWar).map((country) => country.faction.id));
   const current = new Set(snapshot.intelligence.entities.filter((entity) => entity.kind === "fleet" && entity.fields.existence?.status === "current"
     && entity.fields.existence.value === true && entity.fields.currentStarId?.status === "current").map((entity) => entity.id));
@@ -69,6 +95,7 @@ export function activeGroundOrders(observation: AiObservation, candidates: AiCan
       return !ship || ARMED.has(ship.shipKind) && ship.hull > 0;
     }));
   const actions: GameAction[] = [];
+  const withdrawing = new Set<string>();
   const power = (units: ArmyUnit[], attack: boolean, width?: number) => units.filter((army) => army.supported !== false)
     .map((army) => getArmyCurrentPower(army)[attack ? "attack" : "defense"]).sort((a, b) => b - a)
     .slice(0, width ?? units.length).reduce((sum, value) => sum + value, 0);
@@ -79,7 +106,10 @@ export function activeGroundOrders(observation: AiObservation, candidates: AiCan
     // Compare both engaged forces and reserves; sheer army count cannot defeat
     // an overwhelming quality difference within the planet's combat width.
     if (power(ours, true) < power(theirs, false) * 0.65
-      || power(ours, true, width) < power(theirs, false, width) * 0.4) actions.push({ type: "withdrawGroundBattle", battleId: battle.id });
+      || power(ours, true, width) < power(theirs, false, width) * 0.4) {
+      withdrawing.add(battle.planetId);
+      actions.push({ type: "withdrawGroundBattle", battleId: battle.id });
+    }
   }
   const ready = (army: ArmyUnit) => army.hp >= army.maxHp * 0.9 && army.manpower >= army.maxManpower * 0.9;
   for (const { planetState: planet } of observation.planets.planets.filter(({ planetState }) => planetState.ownerId === factionId)) {
@@ -119,7 +149,7 @@ export function activeGroundOrders(observation: AiObservation, candidates: AiCan
       && reachable(fleet.id, fleet.currentStarId, planet.starId));
     const recovery = units.some((army) => !ready(army)) && observation.planets.planets.find(({ planetState: planet }) => planet.ownerId === factionId && safe(planet.starId)
       && !snapshot.groundBattles.some((battle) => battle.planetId === planet.id) && reachable(fleet.id, fleet.currentStarId, planet.starId));
-    const target = assessment.targets.find((target) => enemies.has(target.ownerId) && safe(target.starId) && reachable(fleet.id, fleet.currentStarId, target.starId)
+    const target = assessment.targets.find((target) => enemies.has(target.ownerId) && !withdrawing.has(target.planetId) && safe(target.starId) && reachable(fleet.id, fleet.currentStarId, target.starId)
       && !snapshot.groundBattles.some((battle) => battle.planetId === target.planetId && (battle.attackerFactionId !== factionId || !!battle.withdrawalDueYear))
       && (snapshot.groundBattles.some((battle) => battle.planetId === target.planetId && battle.attackerFactionId === factionId)
         || power(units, true) * getArmyHabitabilityMultiplier(target.habitability) >= target.requiredAttack));
@@ -140,9 +170,9 @@ export function activeGroundOrders(observation: AiObservation, candidates: AiCan
   return actions;
 }
 
-export function activeArmyRecruitment(observation: AiObservation, episode: ActiveEpisode, prepareConquests = false): GameAction | undefined {
+export function activeArmyRecruitment(observation: PlannerObservation, episode: ActiveEpisode, prepareConquests = false): GameAction | undefined {
   const { snapshot, factionId, fleets } = observation;
-  const assessment = groundAssessment(observation, prepareConquests);
+  const assessment = groundAssessment(observation, prepareConquests, episode.groundReports);
   if (!assessment.requiredAttack || snapshot.clock.year < (episode.nextArmyYear ?? -Infinity)) return;
   const targetMultiplier = getArmyHabitabilityMultiplier(assessment.targets[0]?.habitability ?? 40);
   if ((assessment.mobileAttack + assessment.pendingAttack) * targetMultiplier >= assessment.requiredAttack) return;

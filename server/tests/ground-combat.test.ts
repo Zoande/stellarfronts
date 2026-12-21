@@ -305,7 +305,9 @@ test("daily losses are simultaneous and a double wipe leaves the defender in con
       wars: [{ id: "war", attackerFactionId: 0, defenderFactionId: 1, startedAtYear: 0, preWarOwnership: [] }],
     },
   } as unknown as GameState;
-  assert.equal(processGroundBattles({ state } as RuntimeContext), true);
+  const outcomes: string[] = [];
+  assert.equal(processGroundBattles({ state } as RuntimeContext, (_, outcome) => outcomes.push(outcome)), true);
+  assert.deepEqual(outcomes, ["defended"]);
   assert.equal(state.armies.length, 0);
   assert.equal(state.groundBattles.length, 0);
   assert.equal(planet.ownerId, 1);

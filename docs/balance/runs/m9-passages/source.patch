@@ -1,0 +1,130 @@
+diff --git a/server/game/active-strategy.ts b/server/game/active-strategy.ts
+index db16e09..f1cdabb 100644
+--- a/server/game/active-strategy.ts
++++ b/server/game/active-strategy.ts
+@@ -75,12 +75,16 @@ export function localWarOpportunities(observation: PlannerObservation) {
+     const localShips = fleets.ships.filter((ship) => localFleets.some((fleet) => fleet.shipIds.includes(ship.id)));
+     const unknownShips = localFleets.reduce((sum, fleet) => sum + fleet.shipIds.filter((id) => !localShips.some((ship) => ship.id === id)).length, 0);
+     const unknownPower = unknownShips * 2 * (STARBASE_SHIP_DEFINITIONS.corvette.combat.maxHull + STARBASE_SHIP_DEFINITIONS.corvette.combat.maxArmor + STARBASE_SHIP_DEFINITIONS.corvette.combat.maxShield);
++    const knownTier = (base: typeof bases[number]) => entityById.get(base.id)?.fields.level?.status === "current";
+     const stationPower = bases.reduce((sum, base) => {
+       // The level can be fresher than the last detailed condition report.
+       // Use the published full strength of the observed tier after losing contact.
+       const current = entityById.get(base.id)?.fields.hull?.status === "current";
+       const tier = STARBASE_LEVEL_DEFINITIONS[base.level].combat;
+-      return sum + (current ? Math.max(0, base.hull) + Math.max(0, base.armor) + Math.max(0, base.shield)
++      // A reported tier without a condition report is enough to estimate a
++      // fully repaired station. Budget for an unseen six-corvette escort.
++      const reserve = base.maxHull <= 0 && knownTier(base) ? 6 * 354 : 0;
++      return sum + reserve + (current ? Math.max(0, base.hull) + Math.max(0, base.armor) + Math.max(0, base.shield)
+         : tier.maxHull + tier.maxArmor + tier.maxShield);
+     }, 0);
+     const defense = stationPower + localShips.reduce((sum, ship) => {
+@@ -96,7 +100,7 @@ export function localWarOpportunities(observation: PlannerObservation) {
+       || localShips.some(ship => ship.maxHull <= 0 || entityById.get(ship.id)?.fields.telemetry?.status !== "current");
+     const inhabited = snapshot.habitedPlanetSystemIds.includes(starId);
+     return { starId, targetFactionId, defense, requiredPower: assaultRequirement(defense, uncertain),
+-      reason: !country ? "unknown-country" : country.activeTreatyCount ? "treaty" : !bases.length || bases.some((base) => base.maxHull <= 0) ? "unknown-defenses"
++      reason: !country ? "unknown-country" : country.activeTreatyCount ? "treaty" : !bases.length || bases.some((base) => base.maxHull <= 0 && !knownTier(base)) ? "unknown-defenses"
+         : inhabited ? "requires-invasion" : bases.some((base) => base.level !== "outpost") ? "fortified-system" : "border-outpost" };
+   });
+ }
+diff --git a/server/game/ai-observation.ts b/server/game/ai-observation.ts
+index d203bc2..06156ab 100644
+--- a/server/game/ai-observation.ts
++++ b/server/game/ai-observation.ts
+@@ -80,7 +80,7 @@ export interface PlannerObservation extends Pick<AiObservation, "factionId" | "d
+ const PLANNER_KINDS = new Set<IntelEntityKind>(["fleet", "ship", "starbase", "planet", "system"]);
+ function compactMetadata(entity: IntelEntityView): IntelEntityView {
+   const keys = entity.kind === "planet" ? ["existence", "ownerId", "starId", "isHabited", "type", "features", "habitability", "buildings", "urbanSubDistricts"]
+-    : entity.kind === "starbase" ? ["existence", "ownerId", "hull"]
++    : entity.kind === "starbase" ? ["existence", "ownerId", "hull", "level"]
+     : entity.kind === "ship" ? ["existence", "ownerId", "telemetry"]
+     : ["existence", "ownerId", "currentStarId"];
+   const fields: IntelEntityView["fields"] = {};
+diff --git a/server/game/intelligence.ts b/server/game/intelligence.ts
+index 1d58e22..802a61b 100644
+--- a/server/game/intelligence.ts
++++ b/server/game/intelligence.ts
+@@ -55,6 +55,7 @@ interface SensorSource {
+   factionId: number;
+   starId: number;
+   suites: SensorSuiteId[];
++  readsBorderSignals?: boolean;
+ }
+ 
+ interface SourceSetCache {
+@@ -398,6 +399,7 @@ function collectSensorSources(state: GameState, shipsById: Map<string, GameState
+       }
+     }
+   }
++  const grids = new Set(state.factionTechnologies.filter(t => t.completedTechIds.includes("deep_space_sensor_grids")).map(t => t.factionId));
+   for (const starbase of state.starbases) {
+     if (starbase.status !== "online") continue;
+     const suites = new Set<SensorSuiteId>(["starbaseSensors"]);
+@@ -405,7 +407,8 @@ function collectSensorSources(state: GameState, shipsById: Map<string, GameState
+       if (!kind) continue;
+       for (const suiteId of STARBASE_BUILDING_DEFINITIONS[kind].sensorSuiteIds ?? []) suites.add(suiteId);
+     }
+-    if (suites.size > 0) sources.push({ id: `starbase:${starbase.id}`, factionId: starbase.ownerId, starId: starbase.starId, suites: Array.from(suites) });
++    if (suites.size > 0) sources.push({ id: `starbase:${starbase.id}`, factionId: starbase.ownerId, starId: starbase.starId,
++      suites: Array.from(suites), readsBorderSignals: grids.has(starbase.ownerId) });
+   }
+   for (const fleet of state.fleets) {
+     if (fleet.combatStatus === "destroyed" || fleet.retreatState?.status === "mia") continue;
+@@ -642,6 +645,8 @@ const contactBundles = new Set<IntelBundleId>([
+ const silhouetteBundles = new Set<IntelBundleId>();
+ const silhouetteFields = ["existence", "starId", "planetIndex", "orbitRadius", "diameter"];
+ const stellarBundles = new Set<IntelBundleId>(["stellar"]);
++const borderBundles = new Set<IntelBundleId>(["starbaseIdentity"]);
++const borderSignal = "border-signal:";
+ const localBundles = new Set<IntelBundleId>(["stellar", "planetPhysical", "starbaseIdentity"]);
+ 
+ const reusableGrants = new WeakMap<Disclosure[], boolean>();
+@@ -801,6 +806,21 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     for (const neighbor of state.adjacency[source.starId] ?? []) {
+       if (state.stars[source.starId]?.nebulaId !== undefined || state.stars[neighbor]?.nebulaId !== undefined) {
+         evaluation.currentLanes.add(intelLaneKey(source.starId, neighbor));
++        // Online stations transmit a lane identifier to the opposite end.
++        // Deep-space grids can read it through a nebula. This is not a
++        // sensor band and cannot relay, clear contacts or reveal a garrison.
++        if (source.readsBorderSignals) {
++          const station = truthByStar.get(neighbor)?.find(e => e.kind === "starbase"
++            && e.fields.status?.value === "online" && e.fields.ownerId?.value !== factionId);
++          const system = truth.get(intelEntityKey("system", neighbor));
++          const star = truth.get(intelEntityKey("star", neighbor));
++          if (station && system && star && system.fields.ownerId?.value === station.fields.ownerId.value) {
++            const signal = borderSignal + source.id;
++            grantEntityBundles(evaluation, star, silhouetteBundles, signal, ["existence", "type"]);
++            grantEntityBundles(evaluation, system, borderBundles, signal);
++            grantEntityBundles(evaluation, station, borderBundles, signal);
++          }
++        }
+       }
+     }
+     for (const suiteId of new Set(source.suites)) {
+@@ -884,8 +904,9 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+   for (const star of state.stars) {
+     const starKey = intelEntityKey("star", star.id);
+     const hasType = evaluation.disclosures
+-      ? evaluation.disclosures.get(starKey)?.some((g) => g.bundles.has("stellar") || g.explicitFields.includes("type"))
+-      : evaluation.fieldSources.get(starKey)?.has("type");
++      ? evaluation.disclosures.get(starKey)?.some((g) => !g.sourceId.startsWith(borderSignal)
++        && (g.bundles.has("stellar") || g.explicitFields.includes("type")))
++      : Array.from(evaluation.fieldSources.get(starKey)?.get("type") ?? []).some(id => !id.startsWith(borderSignal));
+     if (!hasType) continue;
+     const sourceId = "system-silhouette-scaffold";
+     for (const entity of truthByStar.get(star.id) ?? []) {
+diff --git a/src/data/Technology.ts b/src/data/Technology.ts
+index 34f9757..4060653 100644
+--- a/src/data/Technology.ts
++++ b/src/data/Technology.ts
+@@ -540,7 +540,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
+   {
+     id: "deep_space_sensor_grids",
+     name: "Deep-Space Sensor Grids",
+-    description: "High-order signal fusion extends planetary contact tracking across four hyperlane steps.",
++    description: "Extends planetary tracking to four jumps. Online starbases can identify an adjacent foreign station through a nebula, including its owner, tier and star type. Fleets and planetary details stay hidden.",
+     category: "computing",
+     tier: 3,
+     cost: 5200,

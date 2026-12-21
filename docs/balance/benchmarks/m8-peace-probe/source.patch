@@ -1,0 +1,12 @@
+diff --git a/server/game/fleet-combat.ts b/server/game/fleet-combat.ts
+index ab881b5..8a26b61 100644
+--- a/server/game/fleet-combat.ts
++++ b/server/game/fleet-combat.ts
+@@ -2622,6 +2622,7 @@ function processContinuousFleetCombatSteps(
+     visibilityChanged: false,
+   };
+   let remaining = totalHours;
++  let samples = 0;
+   while (remaining > 1e-9) {
+     const stepHours = Math.min(0.1, remaining);
+     cursorYear += stepHours / GAME_HOURS_PER_YEAR;

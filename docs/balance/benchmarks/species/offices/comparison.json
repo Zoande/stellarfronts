@@ -1,0 +1,1649 @@
+{
+  "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174+source:a3d7018017ee385f60c567839a26c491f30d5fabb132819a74174c2cf64aab0d",
+  "planets": 21,
+  "designs": 3399,
+  "presets": [
+    {
+      "name": "Humans",
+      "traitIds": [
+        "adaptive"
+      ],
+      "remaining": 1,
+      "all": {
+        "habitability": 6.19047619047619,
+        "stability": 2.376049835061849,
+        "crime": -3.1803780925762215,
+        "capacityPct": 0,
+        "growthPct": 0.6010079906707461,
+        "outputPct": 3.4265308969821433,
+        "net": 52.70787046322471,
+        "researchPct": 3.5977517900683265
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 10,
+        "stability": 4.401453044748287,
+        "crime": -5.803411099477188,
+        "capacityPct": 0,
+        "growthPct": 1.522509151340402,
+        "outputPct": 13.02397361341705,
+        "net": 15.138464298342967,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 10,
+        "stability": 2.550061232080296,
+        "crime": -3.921922128997984,
+        "capacityPct": 0,
+        "growthPct": 0.8970815517123824,
+        "outputPct": 9.092974273987082,
+        "net": 30.038012702610732,
+        "researchPct": 8.710296620370393
+      },
+      "major": {
+        "habitability": 6,
+        "stability": 3.0278950304312247,
+        "crime": -3.6322547603449538,
+        "capacityPct": 0,
+        "growthPct": 1.6580419239857613,
+        "outputPct": 4.79266324948681,
+        "net": 176.19657894459033,
+        "researchPct": 4.7840811147730875
+      }
+    },
+    {
+      "name": "Aurelians",
+      "traitIds": [
+        "intelligent",
+        "delicate"
+      ],
+      "remaining": 2,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -3.230013915529806,
+        "net": -33.93318949908945,
+        "researchPct": 10.000000000000016
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -3.3299228665439915,
+        "net": -42.32585562532654,
+        "researchPct": 10.000000000000009
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -0.6223576824364806,
+        "net": -0.3981633045723427,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -2.1169165319074468,
+        "net": -3.7203241050695937,
+        "researchPct": 10.000000000000009
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -3.3093606183396114,
+        "net": -87.60988173614214,
+        "researchPct": 10.00000000000003
+      }
+    },
+    {
+      "name": "Varkon",
+      "traitIds": [
+        "resilient",
+        "slowBreeders"
+      ],
+      "remaining": 3,
+      "all": {
+        "habitability": 0,
+        "stability": 2.5243448290176858,
+        "crime": -3.7906561310903513,
+        "capacityPct": 0,
+        "growthPct": -9.498845281831025,
+        "outputPct": 2.5713414262424026,
+        "net": 27.688231403995474,
+        "researchPct": 2.8425809723692574
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0.6000000000000085,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": -9.934648172735429,
+        "outputPct": 0.2863235480427166,
+        "net": 3.6393903529559566,
+        "researchPct": 0.2864771904417338
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 3.2467789460046887,
+        "crime": -5.192477429330772,
+        "capacityPct": 0,
+        "growthPct": -8.993482098904808,
+        "outputPct": 4.514925589811917,
+        "net": 3.1040029031472045,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 2.823971736617324,
+        "crime": -4.526633840604193,
+        "capacityPct": 0,
+        "growthPct": -9.123517627788322,
+        "outputPct": 1.870655832705782,
+        "net": 3.6980931978028195,
+        "researchPct": 1.2335773108333064
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 3.811497599252313,
+        "crime": -6.201644480644512,
+        "capacityPct": 0,
+        "growthPct": -8.757573935986482,
+        "outputPct": 3.887424845854461,
+        "net": 105.1212073722836,
+        "researchPct": 4.921762575235194
+      }
+    },
+    {
+      "name": "Pelagics",
+      "traitIds": [
+        "agrarian",
+        "communal"
+      ],
+      "remaining": 1,
+      "all": {
+        "habitability": 0,
+        "stability": 2.098201561021966,
+        "crime": -2.448098911145264,
+        "capacityPct": 2.3660507995375544,
+        "growthPct": 10.746623169816761,
+        "outputPct": 5.090544176723568,
+        "net": 54.068291127474026,
+        "researchPct": 3.005007544683066
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 1.3500000000000085,
+        "crime": 0,
+        "capacityPct": 5.85264840618576,
+        "growthPct": 12.031958323102685,
+        "outputPct": 3.0358378811020543,
+        "net": 38.5878114920971,
+        "researchPct": 0.6500045257060311
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 2.1632072619526994,
+        "crime": -2.4621917138235645,
+        "capacityPct": 0,
+        "growthPct": 0.8259339178840613,
+        "outputPct": 0.302679265084797,
+        "net": 0.2935318326913503,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0.8198293315487177,
+        "crime": -1.6648817925123005,
+        "capacityPct": 0,
+        "growthPct": 0.5457857800927705,
+        "outputPct": 0.6466833993917981,
+        "net": 1.3301556131958563,
+        "researchPct": 0.651884651900881
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 4.209409962790893,
+        "crime": -6.154941920474258,
+        "capacityPct": 0.7202905985734853,
+        "growthPct": 11.252704894201432,
+        "outputPct": 6.68509561649571,
+        "net": 179.15776149898693,
+        "researchPct": 5.125993036811192
+      }
+    },
+    {
+      "name": "Mycelians",
+      "traitIds": [
+        "conservationist",
+        "unruly"
+      ],
+      "remaining": 3,
+      "all": {
+        "habitability": 0,
+        "stability": -1.9258130433902139,
+        "crime": 3.8765694871557788,
+        "capacityPct": 0,
+        "growthPct": -0.4610869798766413,
+        "outputPct": -2.490906432299503,
+        "net": -18.95530056123573,
+        "researchPct": -2.628861266079835
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 8.46104959999991,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": -2.103870991459239,
+        "crime": 4.522727429330786,
+        "capacityPct": 0,
+        "growthPct": -0.8614659170401844,
+        "outputPct": -3.3243717357385876,
+        "net": -0.9819537953069783,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": -2.456237720632693,
+        "crime": 5.021681150928295,
+        "capacityPct": 0,
+        "growthPct": -0.9900784086613654,
+        "outputPct": -1.8730542398702155,
+        "net": -0.7673756644414453,
+        "researchPct": -1.019394314970997
+      },
+      "major": {
+        "habitability": 0,
+        "stability": -3.528306070146911,
+        "crime": 6.737183265795183,
+        "capacityPct": 0,
+        "growthPct": -1.224714787675002,
+        "outputPct": -3.946943515343291,
+        "net": -88.01619241744174,
+        "researchPct": -4.75653131779369
+      }
+    }
+  ],
+  "singles": [
+    {
+      "traitIds": [
+        "adaptive"
+      ],
+      "remaining": 1,
+      "all": {
+        "habitability": 6.19047619047619,
+        "stability": 2.376049835061849,
+        "crime": -3.1803780925762215,
+        "capacityPct": 0,
+        "growthPct": 0.6010079906707461,
+        "outputPct": 3.4265308969821433,
+        "net": 52.70787046322471,
+        "researchPct": 3.5977517900683265
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 10,
+        "stability": 4.401453044748287,
+        "crime": -5.803411099477188,
+        "capacityPct": 0,
+        "growthPct": 1.522509151340402,
+        "outputPct": 13.02397361341705,
+        "net": 15.138464298342967,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 10,
+        "stability": 2.550061232080296,
+        "crime": -3.921922128997984,
+        "capacityPct": 0,
+        "growthPct": 0.8970815517123824,
+        "outputPct": 9.092974273987082,
+        "net": 30.038012702610732,
+        "researchPct": 8.710296620370393
+      },
+      "major": {
+        "habitability": 6,
+        "stability": 3.0278950304312247,
+        "crime": -3.6322547603449538,
+        "capacityPct": 0,
+        "growthPct": 1.6580419239857613,
+        "outputPct": 4.79266324948681,
+        "net": 176.19657894459033,
+        "researchPct": 4.7840811147730875
+      }
+    },
+    {
+      "traitIds": [
+        "intelligent"
+      ],
+      "remaining": 1,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 10.000000000000016
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 10.000000000000009
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 10.000000000000009
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 10.00000000000003
+      }
+    },
+    {
+      "traitIds": [
+        "rapidBreeders"
+      ],
+      "remaining": 1,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 10.000007275342861,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 9.99999933041846,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 10.000037012499119,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 10.000080917091186,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 10.000003980956702,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      }
+    },
+    {
+      "traitIds": [
+        "industrious"
+      ],
+      "remaining": 2,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 2.8998722636866607,
+        "net": 30.46485792947152,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 3.0200874477869815,
+        "net": 38.387611489500046,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 3.4387300120534725,
+        "net": 6.043313452298179,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 2.86491656378995,
+        "net": 75.84395606408225,
+        "researchPct": 0
+      }
+    },
+    {
+      "traitIds": [
+        "agrarian"
+      ],
+      "remaining": 2,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 2.2769594156903232,
+        "net": 23.92079333245897,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 2.388833886481475,
+        "net": 30.363897977324882,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 2.418682937547572,
+        "net": 64.03065442353773,
+        "researchPct": 0
+      }
+    },
+    {
+      "traitIds": [
+        "ingenious"
+      ],
+      "remaining": 2,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 1.1595547780360975,
+        "net": 12.181802632023505,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 1.2460921572429577,
+        "net": 15.83878031326799,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 1.2146943022748455,
+        "net": 32.15703467857702,
+        "researchPct": 0
+      }
+    },
+    {
+      "traitIds": [
+        "communal"
+      ],
+      "remaining": 2,
+      "all": {
+        "habitability": 0,
+        "stability": 2.098201561021966,
+        "crime": -2.448098911145264,
+        "capacityPct": 2.3660507995375544,
+        "growthPct": 10.746623169816761,
+        "outputPct": 2.7410191730985107,
+        "net": 29.385153758457307,
+        "researchPct": 3.005007544683066
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 1.3500000000000085,
+        "crime": 0,
+        "capacityPct": 5.85264840618576,
+        "growthPct": 12.031958323102685,
+        "outputPct": 0.631439203872828,
+        "net": 8.026073170587097,
+        "researchPct": 0.6500045257060311
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 2.1632072619526994,
+        "crime": -2.4621917138235645,
+        "capacityPct": 0,
+        "growthPct": 0.8259339178840613,
+        "outputPct": 0.302679265084797,
+        "net": 0.2935318326913503,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0.8198293315487177,
+        "crime": -1.6648817925123005,
+        "capacityPct": 0,
+        "growthPct": 0.5457857800927705,
+        "outputPct": 0.6466833993917981,
+        "net": 1.3301556131958563,
+        "researchPct": 0.651884651900881
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 4.209409962790893,
+        "crime": -6.154941920474258,
+        "capacityPct": 0.7202905985734853,
+        "growthPct": 11.252704894201432,
+        "outputPct": 4.154434562457688,
+        "net": 112.1626705349288,
+        "researchPct": 5.125993036811192
+      }
+    },
+    {
+      "traitIds": [
+        "charismatic"
+      ],
+      "remaining": 2,
+      "all": {
+        "habitability": 0,
+        "stability": 1.0748073564481402,
+        "crime": -0.6163066152262484,
+        "capacityPct": 0,
+        "growthPct": 0.3858518508997577,
+        "outputPct": 1.7804758118618949,
+        "net": 18.864003234083327,
+        "researchPct": 2.047415183816569
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0.22500000000000853,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0.027379188910444205,
+        "outputPct": 0.10202391951955468,
+        "net": 1.2968017161299485,
+        "researchPct": 0.10725923244027433
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 1.4249850212072346,
+        "crime": -0.6765733828892309,
+        "capacityPct": 0,
+        "growthPct": 0.5231716750746673,
+        "outputPct": 3.277525370906573,
+        "net": 2.1173407002145055,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0.2325089089437853,
+        "crime": -0.30873051314189226,
+        "capacityPct": 0,
+        "growthPct": 0.09421061331687249,
+        "outputPct": 0.12014783273072244,
+        "net": 0.24444897947616795,
+        "researchPct": 0.27677384168385744
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 2.586696966931207,
+        "crime": -1.6031838879191156,
+        "capacityPct": 0,
+        "growthPct": 1.1533893135463924,
+        "outputPct": 2.8215763155691045,
+        "net": 75.31086184410333,
+        "researchPct": 3.7551572700229108
+      }
+    },
+    {
+      "traitIds": [
+        "conservationist"
+      ],
+      "remaining": 2,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 7.820452317577917,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 8.46104959999991,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 1.3538561470681998,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 2.8703096790813873,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 18.46847438767759,
+        "researchPct": 0
+      }
+    },
+    {
+      "traitIds": [
+        "resilient"
+      ],
+      "remaining": 2,
+      "all": {
+        "habitability": 0,
+        "stability": 2.5243448290176858,
+        "crime": -3.7906561310903513,
+        "capacityPct": 0,
+        "growthPct": 0.5568426176004666,
+        "outputPct": 2.5713414262424026,
+        "net": 27.688231403995474,
+        "researchPct": 2.8425809723692574
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0.6000000000000085,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0.07261611732300499,
+        "outputPct": 0.2863235480427166,
+        "net": 3.6393903529559566,
+        "researchPct": 0.2864771904417338
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 3.2467789460046887,
+        "crime": -5.192477429330772,
+        "capacityPct": 0,
+        "growthPct": 1.1185177234351933,
+        "outputPct": 4.514925589811917,
+        "net": 3.1040029031472045,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 2.823971736617324,
+        "crime": -4.526633840604193,
+        "capacityPct": 0,
+        "growthPct": 0.9738371925006006,
+        "outputPct": 1.870655832705782,
+        "net": 3.6980931978028195,
+        "researchPct": 1.2335773108333064
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 3.811497599252313,
+        "crime": -6.201644480644512,
+        "capacityPct": 0,
+        "growthPct": 1.3804763533162887,
+        "outputPct": 3.887424845854461,
+        "net": 105.1212073722836,
+        "researchPct": 4.921762575235194
+      }
+    },
+    {
+      "traitIds": [
+        "nonadaptive"
+      ],
+      "remaining": 4,
+      "all": {
+        "habitability": -9.523809523809533,
+        "stability": -4.334771100882335,
+        "crime": 6.325032290196932,
+        "capacityPct": 0,
+        "growthPct": -1.4006005068003926,
+        "outputPct": -13.621816872197556,
+        "net": -188.34248609151553,
+        "researchPct": -13.356582726762582
+      },
+      "opening": {
+        "habitability": -8.333333333333329,
+        "stability": -1.796256249999999,
+        "crime": 2.6927083333333335,
+        "capacityPct": 0,
+        "growthPct": -0.629346379281392,
+        "outputPct": -6.2547983309318615,
+        "net": -127.03961029459896,
+        "researchPct": -6.289655746679159
+      },
+      "small": {
+        "habitability": -10,
+        "stability": -3.877108585961878,
+        "crime": 4.876388943446145,
+        "capacityPct": 0,
+        "growthPct": -1.3378167807268542,
+        "outputPct": -11.855448292607356,
+        "net": -14.063399223345797,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": -10,
+        "stability": -2.8906134919858317,
+        "crime": 4.903121757303051,
+        "capacityPct": 0,
+        "growthPct": -1.017185634210818,
+        "outputPct": -9.342395879116994,
+        "net": -30.51420453004728,
+        "researchPct": -8.313017920124985
+      },
+      "major": {
+        "habitability": -10,
+        "stability": -9.28280904575805,
+        "crime": 13.554374918077917,
+        "capacityPct": 0,
+        "growthPct": -3.0216124812015908,
+        "outputPct": -18.193180161043163,
+        "net": -594.0133054774535,
+        "researchPct": -19.2453254629717
+      }
+    },
+    {
+      "traitIds": [
+        "slowBreeders"
+      ],
+      "remaining": 4,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": -9.999991107914278,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": -9.99999263460313,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": -10.000037012499131,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": -9.999965321246634,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": -9.999990711101038,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      }
+    },
+    {
+      "traitIds": [
+        "wasteful"
+      ],
+      "remaining": 4,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": -11.73067847636679,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": -12.691574400000036,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": -2.030784220602307,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": -4.3054645186221165,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": -27.70271158151604,
+        "researchPct": 0
+      }
+    },
+    {
+      "traitIds": [
+        "unruly"
+      ],
+      "remaining": 4,
+      "all": {
+        "habitability": 0,
+        "stability": -1.9258130433902139,
+        "crime": 3.8765694871557788,
+        "capacityPct": 0,
+        "growthPct": -0.4610869798766413,
+        "outputPct": -2.490906432299503,
+        "net": -26.794691299843237,
+        "researchPct": -2.628861266079835
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": -2.103870991459239,
+        "crime": 4.522727429330786,
+        "capacityPct": 0,
+        "growthPct": -0.8614659170401844,
+        "outputPct": -3.3243717357385876,
+        "net": -2.342326988818776,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": -2.456237720632693,
+        "crime": 5.021681150928295,
+        "capacityPct": 0,
+        "growthPct": -0.9900784086613654,
+        "outputPct": -1.8730542398702155,
+        "net": -3.6484727079995025,
+        "researchPct": -1.019394314970997
+      },
+      "major": {
+        "habitability": 0,
+        "stability": -3.528306070146911,
+        "crime": 6.737183265795183,
+        "capacityPct": 0,
+        "growthPct": -1.224714787675002,
+        "outputPct": -3.946943515343291,
+        "net": -106.54690376252393,
+        "researchPct": -4.75653131779369
+      }
+    },
+    {
+      "traitIds": [
+        "delicate"
+      ],
+      "remaining": 4,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -3.230013915529806,
+        "net": -33.93318949908945,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -3.3299228665439915,
+        "net": -42.32585562532654,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -0.6223576824364806,
+        "net": -0.3981633045723427,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -2.1169165319074468,
+        "net": -3.7203241050695937,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": -3.3093606183396114,
+        "net": -87.60988173614214,
+        "researchPct": 0
+      }
+    }
+  ],
+  "options": [
+    {
+      "traitIds": [
+        "adaptive",
+        "ingenious"
+      ],
+      "remaining": 0,
+      "all": {
+        "habitability": 6.19047619047619,
+        "stability": 2.376049835061849,
+        "crime": -3.1803780925762215,
+        "capacityPct": 0,
+        "growthPct": 0.6010079906707461,
+        "outputPct": 4.631240086121526,
+        "net": 65.36404665175854,
+        "researchPct": 3.5977517900683265
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 1.2460921572429577,
+        "net": 15.83878031326799,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 10,
+        "stability": 4.401453044748287,
+        "crime": -5.803411099477188,
+        "capacityPct": 0,
+        "growthPct": 1.522509151340402,
+        "outputPct": 13.02397361341705,
+        "net": 15.138464298342967,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 10,
+        "stability": 2.550061232080296,
+        "crime": -3.921922128997984,
+        "capacityPct": 0,
+        "growthPct": 0.8970815517123824,
+        "outputPct": 9.092974273987082,
+        "net": 30.038012702610732,
+        "researchPct": 8.710296620370393
+      },
+      "major": {
+        "habitability": 6,
+        "stability": 3.0278950304312247,
+        "crime": -3.6322547603449538,
+        "capacityPct": 0,
+        "growthPct": 1.6580419239857613,
+        "outputPct": 6.082616953644,
+        "net": 210.34598256051095,
+        "researchPct": 4.7840811147730875
+      }
+    },
+    {
+      "traitIds": [
+        "intelligent",
+        "industrious"
+      ],
+      "remaining": 0,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 2.8998722636866607,
+        "net": 30.46485792947152,
+        "researchPct": 10.000000000000016
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 3.0200874477869815,
+        "net": 38.387611489500046,
+        "researchPct": 10.000000000000009
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 0,
+        "net": 0,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 3.4387300120534725,
+        "net": 6.043313452298179,
+        "researchPct": 10.000000000000009
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0,
+        "outputPct": 2.86491656378995,
+        "net": 75.84395606408225,
+        "researchPct": 10.00000000000003
+      }
+    },
+    {
+      "traitIds": [
+        "industrious",
+        "ingenious",
+        "resilient"
+      ],
+      "remaining": 0,
+      "all": {
+        "habitability": 0,
+        "stability": 2.5243448290176858,
+        "crime": -3.7906561310903513,
+        "capacityPct": 0,
+        "growthPct": 0.5568426176004666,
+        "outputPct": 6.717413963087931,
+        "net": 71.24515368018677,
+        "researchPct": 2.8425809723692574
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0.6000000000000085,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 0.07261611732300499,
+        "outputPct": 4.564717897464754,
+        "net": 58.02104085941164,
+        "researchPct": 0.2864771904417338
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 3.2467789460046887,
+        "crime": -5.192477429330772,
+        "capacityPct": 0,
+        "growthPct": 1.1185177234351933,
+        "outputPct": 4.514925589811917,
+        "net": 3.1040029031472045,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 2.823971736617324,
+        "crime": -4.526633840604193,
+        "capacityPct": 0,
+        "growthPct": 0.9738371925006006,
+        "outputPct": 5.411428551239665,
+        "net": 9.92073915326948,
+        "researchPct": 1.2335773108333064
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 3.811497599252313,
+        "crime": -6.201644480644512,
+        "capacityPct": 0,
+        "growthPct": 1.3804763533162887,
+        "outputPct": 8.097637070354034,
+        "net": 216.57965436907352,
+        "researchPct": 4.921762575235194
+      }
+    },
+    {
+      "traitIds": [
+        "agrarian",
+        "communal",
+        "charismatic"
+      ],
+      "remaining": 0,
+      "all": {
+        "habitability": 0,
+        "stability": 3.1608849746118963,
+        "crime": -2.802977243698809,
+        "capacityPct": 2.3660507995375544,
+        "growthPct": 11.153250166463886,
+        "outputPct": 6.098627062448267,
+        "net": 64.77598312876017,
+        "researchPct": 3.995262991467634
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 1.95000000000001,
+        "crime": 0,
+        "capacityPct": 5.85264840618576,
+        "growthPct": 12.113272304547642,
+        "outputPct": 3.332538325768956,
+        "net": 42.35910010394855,
+        "researchPct": 0.9327480086893754
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 3.588192283159948,
+        "crime": -3.1387650967127954,
+        "capacityPct": 0,
+        "growthPct": 1.349105592958742,
+        "outputPct": 3.5802046359913695,
+        "net": 2.410872532905863,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0.9295507404924948,
+        "crime": -1.7503623056541926,
+        "capacityPct": 0,
+        "growthPct": 0.5677489905592806,
+        "outputPct": 0.6876069611241145,
+        "net": 1.4353738007822798,
+        "researchPct": 0.7923163476249654
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 6.4179738697175,
+        "crime": -6.883377021168016,
+        "capacityPct": 0.7202905985734853,
+        "growthPct": 12.383999898087515,
+        "outputPct": 8.112409589945319,
+        "net": 217.3819626823663,
+        "researchPct": 6.787156546735711
+      }
+    },
+    {
+      "traitIds": [
+        "rapidBreeders",
+        "conservationist"
+      ],
+      "remaining": 0,
+      "all": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 10.000007275342861,
+        "outputPct": 0,
+        "net": 7.820452317577917,
+        "researchPct": 0
+      },
+      "opening": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 9.99999933041846,
+        "outputPct": 0,
+        "net": 8.46104959999991,
+        "researchPct": 0
+      },
+      "small": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 10.000037012499119,
+        "outputPct": 0,
+        "net": 1.3538561470681998,
+        "researchPct": null
+      },
+      "established": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 10.000080917091186,
+        "outputPct": 0,
+        "net": 2.8703096790813873,
+        "researchPct": 0
+      },
+      "major": {
+        "habitability": 0,
+        "stability": 0,
+        "crime": 0,
+        "capacityPct": 0,
+        "growthPct": 10.000003980956702,
+        "outputPct": 0,
+        "net": 18.46847438767759,
+        "researchPct": 0
+      }
+    }
+  ],
+  "leaders": {
+    "net": [
+      {
+        "traitIds": [
+          "adaptive",
+          "industrious",
+          "communal",
+          "slowBreeders"
+        ],
+        "remaining": 0,
+        "value": 111.28663742606744
+      },
+      {
+        "traitIds": [
+          "adaptive",
+          "industrious",
+          "resilient",
+          "slowBreeders"
+        ],
+        "remaining": 0,
+        "value": 109.10879137444175
+      },
+      {
+        "traitIds": [
+          "adaptive",
+          "industrious",
+          "agrarian",
+          "slowBreeders"
+        ],
+        "remaining": 0,
+        "value": 108.7576986203182
+      },
+      {
+        "traitIds": [
+          "adaptive",
+          "agrarian",
+          "communal",
+          "slowBreeders"
+        ],
+        "remaining": 0,
+        "value": 104.65748002820561
+      },
+      {
+        "traitIds": [
+          "adaptive",
+          "agrarian",
+          "resilient",
+          "slowBreeders"
+        ],
+        "remaining": 0,
+        "value": 102.45097057092988
+      }
+    ],
+    "growthPct": [
+      {
+        "traitIds": [
+          "adaptive",
+          "rapidBreeders",
+          "communal",
+          "wasteful",
+          "delicate"
+        ],
+        "remaining": 0,
+        "value": 22.396856049500133
+      },
+      {
+        "traitIds": [
+          "rapidBreeders",
+          "communal",
+          "resilient",
+          "wasteful"
+        ],
+        "remaining": 0,
+        "value": 22.340003286838233
+      },
+      {
+        "traitIds": [
+          "rapidBreeders",
+          "communal",
+          "resilient",
+          "wasteful",
+          "delicate"
+        ],
+        "remaining": 1,
+        "value": 22.340003286838233
+      },
+      {
+        "traitIds": [
+          "rapidBreeders",
+          "communal",
+          "resilient",
+          "delicate"
+        ],
+        "remaining": 0,
+        "value": 22.340003286838233
+      },
+      {
+        "traitIds": [
+          "rapidBreeders",
+          "communal",
+          "charismatic",
+          "wasteful"
+        ],
+        "remaining": 0,
+        "value": 22.26857154543885
+      }
+    ],
+    "outputPct": [
+      {
+        "traitIds": [
+          "industrious",
+          "agrarian",
+          "ingenious",
+          "communal",
+          "slowBreeders"
+        ],
+        "remaining": 0,
+        "value": 9.243077565540256
+      },
+      {
+        "traitIds": [
+          "industrious",
+          "agrarian",
+          "ingenious",
+          "communal",
+          "wasteful"
+        ],
+        "remaining": 0,
+        "value": 9.243077565540256
+      },
+      {
+        "traitIds": [
+          "industrious",
+          "agrarian",
+          "communal",
+          "charismatic",
+          "slowBreeders"
+        ],
+        "remaining": 0,
+        "value": 9.084011641054062
+      },
+      {
+        "traitIds": [
+          "industrious",
+          "agrarian",
+          "communal",
+          "charismatic",
+          "wasteful"
+        ],
+        "remaining": 0,
+        "value": 9.084011641054062
+      },
+      {
+        "traitIds": [
+          "industrious",
+          "agrarian",
+          "ingenious",
+          "resilient",
+          "slowBreeders"
+        ],
+        "remaining": 0,
+        "value": 9.059551284871887
+      }
+    ],
+    "researchPct": [
+      {
+        "traitIds": [
+          "adaptive",
+          "intelligent",
+          "communal",
+          "slowBreeders",
+          "wasteful"
+        ],
+        "remaining": 0,
+        "value": 16.756639892044216
+      },
+      {
+        "traitIds": [
+          "adaptive",
+          "intelligent",
+          "communal",
+          "slowBreeders",
+          "delicate"
+        ],
+        "remaining": 0,
+        "value": 16.756639892044216
+      },
+      {
+        "traitIds": [
+          "adaptive",
+          "intelligent",
+          "communal",
+          "wasteful",
+          "delicate"
+        ],
+        "remaining": 0,
+        "value": 16.756639892044216
+      },
+      {
+        "traitIds": [
+          "adaptive",
+          "intelligent",
+          "resilient",
+          "slowBreeders",
+          "wasteful"
+        ],
+        "remaining": 0,
+        "value": 16.56160244792724
+      },
+      {
+        "traitIds": [
+          "adaptive",
+          "intelligent",
+          "resilient",
+          "slowBreeders",
+          "delicate"
+        ],
+        "remaining": 0,
+        "value": 16.56160244792724
+      }
+    ]
+  }
+}

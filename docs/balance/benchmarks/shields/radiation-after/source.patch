@@ -1,0 +1,80 @@
+diff --git a/server/game/economy-tick.ts b/server/game/economy-tick.ts
+index f47a442..ac37f02 100644
+--- a/server/game/economy-tick.ts
++++ b/server/game/economy-tick.ts
+@@ -426,20 +426,37 @@ export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0)
+   let starbasesChanged = false;
+   const { nebulaByStar, fraction } = shieldLimitsForPass(ctx);
+   const fleetById = new Map(ctx.state.fleets.map((fleet) => [fleet.id, fleet] as const));
++  const shelter = new Map<string, boolean>();
++  const sheltered = (fleet: GameFleet) => {
++    if (fleet.hyperlanePosition || fleet.phase === "missingInAction" || fleet.stationaryPlanetId) return true;
++    const known = shelter.get(fleet.id);
++    if (known !== undefined) return known;
++    // The usual shield support area also covers radiation. A field crew
++    // must be able to finish a repair away from port without losing the
++    // restored plating again before the next stage.
++    const covered = ctx.state.starbases.some(base => base.starId === fleet.currentStarId
++      && canFactionUseRepairStarbase(ctx, fleet.ownerId, base)) || ctx.state.fleets.some(builder =>
++      builder.repairOrder?.targetFleetId === fleet.id && builder.currentStarId === fleet.currentStarId
++      && canConstructionAssist(ctx, builder.ownerId, fleet.ownerId));
++    shelter.set(fleet.id, covered);
++    return covered;
++  };
+ 
+   for (const ship of ctx.state.ships) {
+     const fleet = fleetById.get(ship.fleetId) ?? null;
+     const nebula = fleet ? nebulaByStar.get(fleet.currentStarId) : undefined;
+     const nebulaDef = nebula ? NEBULA_DEFINITIONS[nebula.kind] : undefined;
+ 
+-    // Radiation nebulas corrode hull/armor each tick (floored at 1 so they harass
+-    // rather than annihilate). Applies even once shields are already down.
+-    if (nebulaDef?.hullDamagePerTick && elapsedDays > 0 && ship.maxHull > 0 && ship.hull > 1) {
+-      let remaining = nebulaDef.hullDamagePerTick * elapsedDays;
++    if (nebulaDef?.corrosionFractionPerDay && elapsedDays > 0 && ship.maxHull > 0 && ship.hull > 0
++      && (ship.armor > 0 || ship.hull > 1) && fleet && !sheltered(fleet)) {
++      let remaining = (ship.maxArmor + ship.maxHull) * nebulaDef.corrosionFractionPerDay * elapsedDays;
+       const armorAbsorbed = Math.min(ship.armor, remaining);
+       ship.armor = Math.max(0, ship.armor - armorAbsorbed);
+       remaining -= armorAbsorbed;
+-      if (remaining > 0) ship.hull = Math.max(1, ship.hull - remaining);
++      if (remaining > 0 && ship.hull > 1) {
++        ship.hull = Math.max(1, ship.hull - remaining);
++        ship.hp = ship.hull;
++      }
+       shipsChanged = true;
+     }
+ 
+diff --git a/src/data/Nebula.ts b/src/data/Nebula.ts
+index 786a1b7..15fd131 100644
+--- a/src/data/Nebula.ts
++++ b/src/data/Nebula.ts
+@@ -53,8 +53,8 @@ export interface NebulaDefinition {
+   enablesStarbaseBuilding?: StarbaseBuildingKind;
+   /** Ships & starbases inside cannot hold shields (cap forced to 0). */
+   forcesShieldsToZero?: boolean;
+-  /** Hull/armor damage applied per economy tick to ships inside. */
+-  hullDamagePerTick?: number;
++  /** Fraction of maximum armor plus hull lost per exposed game day. */
++  corrosionFractionPerDay?: number;
+   /** Fleet transit speed multiplier through this nebula (< 1 slows). */
+   fleetSpeedMultiplier?: number;
+   /**
+@@ -134,7 +134,7 @@ export const NEBULA_DEFINITIONS: Record<NebulaKind, NebulaDefinition> = {
+   radiation: {
+     kind: "radiation",
+     label: "Radiation Nebula",
+-    description: "A pulsar's glare bathes the region in hard radiation — a research bonanza that slowly corrodes ship hulls.",
++    description: "Radiation boosts research but erodes exposed ships. At normal speed, 12 hours costs 25% of total armor and hull. A friendly online starbase or a construction ship on repair duty provides shelter.",
+     // Hot crimson bleeding to ember orange — an angry, irradiated red.
+     color: [0.88, 0.20, 0.36],
+     accentColor: [1.0, 0.46, 0.26],
+@@ -142,7 +142,7 @@ export const NEBULA_DEFINITIONS: Record<NebulaKind, NebulaDefinition> = {
+       mod("nebula-radiation-research", "Exotic radiation", "jobOutput:researcher:research", "multiply", 0.4),
+       mod("nebula-radiation-happiness", "Radiation sickness", "happiness", "add", -10),
+     ],
+-    hullDamagePerTick: 40,
++    corrosionFractionPerDay: 1 / 7200,
+     spawnWeight: 1.5,
+   },
+   stellarNursery: {

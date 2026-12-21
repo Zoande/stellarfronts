@@ -10,7 +10,7 @@ import type { LeaderClass } from "./Leaders";
  * member here and a case in the server applier.
  */
 export type GameEffect =
-  | { type: "addResource"; resource: ResourceKind; amount: number }
+  | { type: "addResource"; resource: ResourceKind; amount: number; minimum?: boolean }
   | { type: "factionModifier"; id: string; label: string; modifiers: PlanetModifier[]; durationDays?: number }
   | { type: "clearFactionModifier"; id: string }
   | { type: "triggerEvent"; eventId: string }
@@ -19,7 +19,7 @@ export type GameEffect =
   | { type: "adjustSituation"; situationId: string; delta: number }
   | { type: "notify"; message: string; severity?: IndicatorSeverity }
   /** Randomly removes `fraction` (0–1) of the faction's ships and cleans up fleet rosters. */
-  | { type: "disbandShipsFraction"; fraction: number }
+  | { type: "disbandShipsFraction"; fraction: number; combatOnly?: boolean }
   /** Removes the situation that fired this effect, identified via event context.situationId. */
   | { type: "clearContextSituation" };
 

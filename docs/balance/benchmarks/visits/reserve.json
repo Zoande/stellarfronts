@@ -1,0 +1,862 @@
+[
+  {
+    "name": "m10-reserve-control",
+    "seats": 8,
+    "retained": 8,
+    "shortageSeats": 2,
+    "shortageHours": 66,
+    "famineHours": 0,
+    "gaps": 24,
+    "shortageGaps": 3,
+    "shortageDuringGaps": 61.2,
+    "medians": {
+      "systems": 9.5,
+      "colonies": 11.5,
+      "populationBillions": 62.254,
+      "warships": 57.5,
+      "technologies": 35.5,
+      "visits": 69,
+      "accepted": 337.5,
+      "rejected": 2.5,
+      "trades": 5.5
+    },
+    "rows": [
+      {
+        "seed": 353,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 0,
+        "strategy": "balanced",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 349,
+        "rejected": 8,
+        "trades": 1,
+        "colonies": 16,
+        "systems": 22,
+        "warships": 51,
+        "populationBillions": 65.646,
+        "technologies": 35,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      },
+      {
+        "seed": 353,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 1,
+        "strategy": "frontier",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 293,
+        "rejected": 2,
+        "trades": 8,
+        "colonies": 11,
+        "systems": 10,
+        "warships": 60,
+        "populationBillions": 57.677,
+        "technologies": 36,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      },
+      {
+        "seed": 353,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 2,
+        "strategy": "industry",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 410,
+        "rejected": 10,
+        "trades": 0,
+        "colonies": 8,
+        "systems": 6,
+        "warships": 92,
+        "populationBillions": 62.844,
+        "technologies": 35,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      },
+      {
+        "seed": 353,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 3,
+        "strategy": "science",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 362,
+        "rejected": 4,
+        "trades": 7,
+        "colonies": 10,
+        "systems": 10,
+        "warships": 72,
+        "populationBillions": 64.884,
+        "technologies": 36,
+        "shortageHours": 16.2,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 16.2,
+            "famineHours": 0,
+            "depleted": [
+              {
+                "kind": "energy",
+                "hours": 16.2,
+                "initialStock": 701.016,
+                "initialMonthlyNet": 17.714,
+                "minimumMonthlyNet": -27.108
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "seed": 359,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 0,
+        "strategy": "balanced",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 326,
+        "rejected": 3,
+        "trades": 11,
+        "colonies": 14,
+        "systems": 9,
+        "warships": 51,
+        "populationBillions": 69.414,
+        "technologies": 37,
+        "shortageHours": 49.8,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 28.2,
+            "famineHours": 0,
+            "depleted": [
+              {
+                "kind": "goods",
+                "hours": 28.2,
+                "initialStock": 4273.641,
+                "initialMonthlyNet": -20.467,
+                "minimumMonthlyNet": -62.822
+              },
+              {
+                "kind": "minerals",
+                "hours": 5.4,
+                "initialStock": 962.712,
+                "initialMonthlyNet": 38.298,
+                "minimumMonthlyNet": -57.797
+              }
+            ]
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 16.8,
+            "famineHours": 0,
+            "depleted": [
+              {
+                "kind": "minerals",
+                "hours": 16.8,
+                "initialStock": 1074.553,
+                "initialMonthlyNet": 35.223,
+                "minimumMonthlyNet": -216.211
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "seed": 359,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 1,
+        "strategy": "frontier",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 298,
+        "rejected": 0,
+        "trades": 4,
+        "colonies": 12,
+        "systems": 14,
+        "warships": 55,
+        "populationBillions": 59.933,
+        "technologies": 35,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      },
+      {
+        "seed": 359,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 2,
+        "strategy": "industry",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 280,
+        "rejected": 2,
+        "trades": 7,
+        "colonies": 13,
+        "systems": 7,
+        "warships": 53,
+        "populationBillions": 61.663,
+        "technologies": 34,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      },
+      {
+        "seed": 359,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 3,
+        "strategy": "science",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 384,
+        "rejected": 0,
+        "trades": 2,
+        "colonies": 6,
+        "systems": 4,
+        "warships": 87,
+        "populationBillions": 58.818,
+        "technologies": 38,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "m10-reserve-pilot",
+    "seats": 8,
+    "retained": 8,
+    "shortageSeats": 5,
+    "shortageHours": 77.2,
+    "famineHours": 0,
+    "gaps": 24,
+    "shortageGaps": 5,
+    "shortageDuringGaps": 66.6,
+    "medians": {
+      "systems": 10,
+      "colonies": 12,
+      "populationBillions": 65.708,
+      "warships": 57,
+      "technologies": 35,
+      "visits": 69,
+      "accepted": 352,
+      "rejected": 3.5,
+      "trades": 12.5
+    },
+    "rows": [
+      {
+        "seed": 353,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 0,
+        "strategy": "balanced",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 352,
+        "rejected": 8,
+        "trades": 5,
+        "colonies": 15,
+        "systems": 21,
+        "warships": 52,
+        "populationBillions": 67.596,
+        "technologies": 37,
+        "shortageHours": 12,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 12,
+            "famineHours": 0,
+            "depleted": [
+              {
+                "kind": "minerals",
+                "hours": 12,
+                "initialStock": 4066.393,
+                "initialMonthlyNet": 17.459,
+                "minimumMonthlyNet": -79.664
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "seed": 353,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 1,
+        "strategy": "frontier",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 300,
+        "rejected": 2,
+        "trades": 37,
+        "colonies": 11,
+        "systems": 10,
+        "warships": 47,
+        "populationBillions": 65.635,
+        "technologies": 35,
+        "shortageHours": 34,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 25.8,
+            "famineHours": 0,
+            "depleted": [
+              {
+                "kind": "minerals",
+                "hours": 25.2,
+                "initialStock": 3479.033,
+                "initialMonthlyNet": 18.462,
+                "minimumMonthlyNet": -115.885
+              },
+              {
+                "kind": "goods",
+                "hours": 22.8,
+                "initialStock": 1190.677,
+                "initialMonthlyNet": 9.4,
+                "minimumMonthlyNet": -39.846
+              }
+            ]
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      },
+      {
+        "seed": 353,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 2,
+        "strategy": "industry",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 415,
+        "rejected": 10,
+        "trades": 2,
+        "colonies": 8,
+        "systems": 6,
+        "warships": 94,
+        "populationBillions": 61.624,
+        "technologies": 34,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      },
+      {
+        "seed": 353,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 3,
+        "strategy": "science",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 367,
+        "rejected": 6,
+        "trades": 8,
+        "colonies": 10,
+        "systems": 10,
+        "warships": 71,
+        "populationBillions": 69.877,
+        "technologies": 35,
+        "shortageHours": 14.4,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 14.4,
+            "famineHours": 0,
+            "depleted": [
+              {
+                "kind": "energy",
+                "hours": 14.4,
+                "initialStock": 6000.127,
+                "initialMonthlyNet": -31.727,
+                "minimumMonthlyNet": -125.274
+              },
+              {
+                "kind": "minerals",
+                "hours": 10.2,
+                "initialStock": 5737.38,
+                "initialMonthlyNet": 6.709,
+                "minimumMonthlyNet": -154.665
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "seed": 359,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 0,
+        "strategy": "balanced",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 352,
+        "rejected": 3,
+        "trades": 31,
+        "colonies": 13,
+        "systems": 9,
+        "warships": 55,
+        "populationBillions": 68.641,
+        "technologies": 35,
+        "shortageHours": 6,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 3.6,
+            "famineHours": 0,
+            "depleted": [
+              {
+                "kind": "minerals",
+                "hours": 3,
+                "initialStock": 7557.573,
+                "initialMonthlyNet": 36.179,
+                "minimumMonthlyNet": -129.525
+              },
+              {
+                "kind": "energy",
+                "hours": 0.6,
+                "initialStock": 5130.405,
+                "initialMonthlyNet": -21.246,
+                "minimumMonthlyNet": -42.143
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "seed": 359,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 1,
+        "strategy": "frontier",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 317,
+        "rejected": 3,
+        "trades": 17,
+        "colonies": 14,
+        "systems": 13,
+        "warships": 59,
+        "populationBillions": 65.781,
+        "technologies": 35,
+        "shortageHours": 10.8,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 10.8,
+            "famineHours": 0,
+            "depleted": [
+              {
+                "kind": "minerals",
+                "hours": 10.8,
+                "initialStock": 7165.872,
+                "initialMonthlyNet": -13.407,
+                "minimumMonthlyNet": -179.422
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "seed": 359,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 2,
+        "strategy": "industry",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 299,
+        "rejected": 4,
+        "trades": 22,
+        "colonies": 13,
+        "systems": 22,
+        "warships": 40,
+        "populationBillions": 59.709,
+        "technologies": 33,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      },
+      {
+        "seed": 359,
+        "source": "1ecf5432b8901f85d20d7bd0b4b24e589fb9f174",
+        "id": 3,
+        "strategy": "science",
+        "activity": "absent",
+        "days": 21,
+        "visits": 69,
+        "accepted": 396,
+        "rejected": 0,
+        "trades": 4,
+        "colonies": 6,
+        "systems": 4,
+        "warships": 92,
+        "populationBillions": 61.458,
+        "technologies": 37,
+        "shortageHours": 0,
+        "famineHours": 0,
+        "gaps": [
+          {
+            "firstDay": 6,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 12,
+            "scheduledHours": 57,
+            "sampledHours": 55.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          },
+          {
+            "firstDay": 20,
+            "scheduledHours": 33,
+            "sampledHours": 31.2,
+            "shortageHours": 0,
+            "famineHours": 0,
+            "depleted": []
+          }
+        ]
+      }
+    ]
+  }
+]

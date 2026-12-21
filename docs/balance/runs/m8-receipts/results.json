@@ -1,0 +1,35 @@
+{
+  "runtimeMs": 780824.110858,
+  "workers": 2,
+  "results": [
+    {
+      "seed": 41,
+      "runtimeMs": 182149.83805700002,
+      "steps": 2919,
+      "actualStars": 48,
+      "accepted": 869,
+      "rejected": 55,
+      "warCounts": {
+        "started": 3,
+        "ended": 2,
+        "active": 1
+      },
+      "digest": "2c38c879b02f0558e5d9e6f5bfc17f1a434030b092cb5aace2602d6308fa7d4d"
+    },
+    {
+      "seed": 53,
+      "runtimeMs": 779139.3391549999,
+      "steps": 8454,
+      "actualStars": 48,
+      "accepted": 1123,
+      "rejected": 47,
+      "warCounts": {
+        "started": 3,
+        "ended": 2,
+        "active": 1
+      },
+      "digest": "3a5d41237e34e2df51c0a4de2a7adc816ee81b8bfefe86f47535bf9f596375cd"
+    }
+  ],
+  "failures": []
+}

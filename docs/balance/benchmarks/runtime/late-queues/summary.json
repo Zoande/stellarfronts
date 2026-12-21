@@ -1,0 +1,30 @@
+{
+  "source": "fc0db5d0fe29933aa25a5d785858ab03fdafa8c7+source:306d10ec4270484919a8ad8cf9453bad8d8d2fc83fe7a8a451d427618434adfd",
+  "node": "v24.22.3",
+  "seed": 313,
+  "days": 0.25,
+  "stars": 48,
+  "seats": 4,
+  "input": "late-313",
+  "start": {
+    "year": 2629.9999999999995,
+    "ships": 973,
+    "fleets": 139,
+    "colonies": 69
+  },
+  "fixtureDigest": "5f54f176f9485434e57c8b03e94fe0171745706554001c68a009db47a51e2a3f",
+  "active": 4,
+  "passive": 0,
+  "aiWars": true,
+  "ticks": 60,
+  "orders": 0,
+  "refused": 0,
+  "initial": "e0cc9c55add185618b76d2695a6367fc3b581f00562b52cb16a76133ce1359a3",
+  "final": "4ba059363bb2ec3c323f53a2e3aa869f79b5be395064b65d836c7221a65599ff",
+  "orderDigest": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+  "cpuMs": 17399.245,
+  "medianMs": 220.77,
+  "p99Ms": 2737.911,
+  "worstMs": 2737.911,
+  "over100": 60
+}

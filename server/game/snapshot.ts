@@ -8,7 +8,8 @@
 
 import { StarType } from "../../src/data/StarMap";
 import type { StarData } from "../../src/data/StarMap";
-import type { PlanetState } from "../../src/data/Economy";
+import { createEmptyResourceCounts, RESOURCE_KINDS, type PlanetState } from "../../src/data/Economy";
+import { remainingYardPayments } from "../../src/data/Starbase";
 import type { IntelEntityView, IntelValue, IntelEntityKind } from "../../src/data/Intelligence";
 import type { GalaxyPerspective } from "../../src/data/Factions";
 import { getBorderPolicy, areFactionsAtWar } from "../../src/data/Diplomacy";
@@ -30,6 +31,7 @@ import {
   getGalaxyIntelligenceView,
   getIntelEntityView,
   getKnownDiscreteEntityViews,
+  hasKnownHabitation,
   getKnownLanePairs,
   getKnownStarIds,
   getKnownSystemOwner,
@@ -115,7 +117,9 @@ function materializeIntelFleet(source: Pick<ServerFleet, "id">, view: IntelEntit
   const shipCountField = view.fields.shipCount as IntelValue<number> | undefined;
   const placeholderShipCount = shipCountField && shipCountField.status !== "unknown" ? Math.max(0, Number(shipCountField.value) || 0) : 1;
   return {
-    id: source.id, ownerId: readIntel(view, "ownerId", -1), stationaryStarbaseId: readIntel(view, "stationaryStarbaseId", null), shipIds: Array.from({ length: placeholderShipCount }, (_, index) => `unknown:${source.id}:${index}`), formation: readIntel(view, "formation", "line"),
+    id: source.id, ownerId: readIntel(view, "ownerId", -1), stationaryStarbaseId: readIntel(view, "stationaryStarbaseId", null),
+    stationaryPlanetId: readIntel(view, "stationaryPlanetId", null),
+    shipIds: Array.from({ length: placeholderShipCount }, (_, index) => `unknown:${source.id}:${index}`), formation: readIntel(view, "formation", "line"),
     currentStarId: readIntel(view, "currentStarId", -1), targetStarId: null, phase: "idle", phaseStartedAtYear: 0,
     phaseDurationDays: 0, route: [], routeIndex: 0, phaseProgress: 0, orderType: null, speed: 0,
     combatStance: "passive", retreatState: null, systemPosition: { x: 0, y: 0, z: 0 },
@@ -200,8 +204,7 @@ export function createHabitedPlanetSystemIds(ctx: RuntimeContext, perspective: G
     if (perspective.mode === "observer") {
       if (!planetState.isHabited) continue;
     } else {
-      const habitation = getIntelEntityView(ctx.state, perspective.factionId, "planet", planetState.id)?.fields.isHabited;
-      if (!habitation || habitation.status === "unknown" || habitation.value !== true) continue;
+      if (!hasKnownHabitation(ctx.state, perspective.factionId, planetState.id)) continue;
     }
     systemIds.add(planetState.starId);
   }
@@ -237,7 +240,7 @@ export function createDiplomacyMovementPayload(ctx: RuntimeContext, perspective:
 
 type VisibleState = Omit<GameSnapshot, "type" | "protocolVersion" | "perspective" | "intelligence" | "stars">;
 
-function createVisibleClock(ctx: RuntimeContext): GameSnapshot["clock"] {
+export function createVisibleClock(ctx: RuntimeContext): GameSnapshot["clock"] {
   return {
     year: ctx.state.clock.year,
     speedMultiplier: ctx.state.clock.speedMultiplier,
@@ -248,13 +251,42 @@ function createVisibleClock(ctx: RuntimeContext): GameSnapshot["clock"] {
   };
 }
 
-function createVisibleFactionEconomies(
+export function createVisibleFactionEconomies(
   ctx: RuntimeContext,
   perspective: GalaxyPerspective,
 ): GameSnapshot["factionEconomies"] {
-  return perspective.mode === "faction"
-    ? ctx.state.factionEconomies.filter((economy) => economy.factionId === perspective.factionId)
-    : [];
+  if (perspective.mode !== "faction") return [];
+  const { factionId } = perspective;
+  const economy = ctx.state.factionEconomies.find(row => row.factionId === factionId);
+  if (!economy) return [];
+  const queues = ctx.state.starbases.filter(base => base.ownerId === factionId).map(base => base.shipQueue);
+  const planetProduction = createEmptyResourceCounts();
+  for (const planet of ctx.state.planetStates) {
+    if (!planet.isHabited || planet.ownerId !== factionId) continue;
+    queues.push(planet.defense.shipQueue);
+    for (const kind of RESOURCE_KINDS) planetProduction[kind] += Math.max(0, planet.economy.production[kind]);
+  }
+  return [{ ...economy, planning: { yardPayments: remainingYardPayments(queues), planetProduction } }];
+}
+
+export function createVisibleGroundForces(ctx: RuntimeContext, perspective: GalaxyPerspective) {
+  return {
+    // Persistent unit records contain exact manpower, HP, species, and
+    // transport identity. Never leak them merely because a system was once
+    // discovered: non-participants use the existing planet-defense/fleet intel
+    // fields, which carry current/stale/unknown status instead.
+    armies: perspective.mode === "observer"
+      ? ctx.state.armies
+      : (() => {
+        const participantArmyIds = new Set(ctx.state.groundBattles
+          .filter((battle) => battle.attackerFactionId === perspective.factionId || battle.defenderFactionId === perspective.factionId)
+          .flatMap((battle) => [...battle.attackerArmyIds, ...battle.defenderArmyIds]));
+        return ctx.state.armies.filter((army) => army.ownerId === perspective.factionId || participantArmyIds.has(army.id));
+      })(),
+    groundBattles: perspective.mode === "observer"
+      ? ctx.state.groundBattles
+      : ctx.state.groundBattles.filter((battle) => battle.attackerFactionId === perspective.factionId || battle.defenderFactionId === perspective.factionId),
+  };
 }
 
 export function createVisibleState(ctx: RuntimeContext, perspective: GalaxyPerspective): VisibleState {
@@ -383,21 +415,7 @@ export function createVisibleState(ctx: RuntimeContext, perspective: GalaxyPersp
     situations,
     events,
     tradeAlerts,
-    // Persistent unit records contain exact manpower, HP, species, and
-    // transport identity. Never leak them merely because a system was once
-    // discovered: non-participants use the existing planet-defense/fleet intel
-    // fields, which carry current/stale/unknown status instead.
-    armies: perspective.mode === "observer"
-      ? ctx.state.armies
-      : (() => {
-        const participantArmyIds = new Set(ctx.state.groundBattles
-          .filter((battle) => battle.attackerFactionId === perspective.factionId || battle.defenderFactionId === perspective.factionId)
-          .flatMap((battle) => [...battle.attackerArmyIds, ...battle.defenderArmyIds]));
-        return ctx.state.armies.filter((army) => army.ownerId === perspective.factionId || participantArmyIds.has(army.id));
-      })(),
-    groundBattles: perspective.mode === "observer"
-      ? ctx.state.groundBattles
-      : ctx.state.groundBattles.filter((battle) => battle.attackerFactionId === perspective.factionId || battle.defenderFactionId === perspective.factionId),
+    ...createVisibleGroundForces(ctx, perspective),
   };
 }
 

@@ -7,6 +7,7 @@
 // consistent. createInitialState / loadState stay in index.ts and call these.
 // =============================================================================
 
+import { DARK_MATTER_FLEET_SPEED_MULTIPLIER, LEGACY_FLEET_BOOST_MULTIPLIER } from "../../src/game/DarkMatter";
 import {
   createEmptyResourceCounts,
   addResourceCounts,
@@ -62,7 +63,7 @@ import type {
   ServerStarbase,
   ShipTransitPhase,
 } from "../../src/game/GameProtocol";
-import { getFleetTacticalRadius } from "../../src/game/tacticalFormation";
+import { BASE_FLEET_COMMAND, getFleetTacticalRadius } from "../../src/game/tacticalFormation";
 import { isFleetFormation, normalizeCombatStance } from "./validators";
 import { systemCenterPosition, scaleResourceCounts } from "./pure-helpers";
 import {
@@ -308,6 +309,9 @@ export function normalizeFleet(
     hyperlanePosition: fleet.hyperlanePosition ?? null,
     movementPlan: fleet.movementPlan ?? null,
     darkMatterBoostActive: fleet.darkMatterBoostActive === true,
+    darkMatterBoostMultiplier: fleet.darkMatterBoostActive === true &&
+      (fleet.darkMatterBoostMultiplier === undefined || fleet.darkMatterBoostMultiplier === LEGACY_FLEET_BOOST_MULTIPLIER)
+      ? LEGACY_FLEET_BOOST_MULTIPLIER : DARK_MATTER_FLEET_SPEED_MULTIPLIER,
     darkMatterBoostPaidUntilYear: Number.isFinite(fleet.darkMatterBoostPaidUntilYear)
       ? fleet.darkMatterBoostPaidUntilYear!
       : null,
@@ -356,7 +360,7 @@ export function normalizeFleet(
       }
       : null,
     commandUsed: Math.max(0, Number(fleet.commandUsed) || 0),
-    commandCapacity: Math.max(1, Number(fleet.commandCapacity) || 20),
+    commandCapacity: Math.max(1, Number(fleet.commandCapacity) || BASE_FLEET_COMMAND),
     commandAccuracyMultiplier: Math.max(0.6, Math.min(1, Number(fleet.commandAccuracyMultiplier) || 1)),
     commandCooldownMultiplier: Math.max(1, Math.min(1.5, Number(fleet.commandCooldownMultiplier) || 1)),
     commandCoordinationMultiplier: Math.max(0.5, Math.min(1, Number(fleet.commandCoordinationMultiplier) || 1)),
@@ -684,7 +688,16 @@ export function normalizeSpeciesRightsForFactions(nextState: GameState, rawRight
 export function assignFoundingSpeciesToOwnedPops(nextState: GameState): boolean {
   let changed = false;
   const factionById = new Map(nextState.factions.map((faction) => [faction.id, faction]));
+  const nativeSpecies = new Map(nextState.factions.map((faction) =>
+    [faction.homeStarId, faction.foundingSpeciesId ?? getFactionFoundingSpeciesId(faction.id)]));
   nextState.planetStates = nextState.planetStates.map((planetState) => {
+    if (planetState.features.includes("homePlanet")) {
+      const homeSpeciesId = nativeSpecies.get(planetState.starId);
+      if (homeSpeciesId && homeSpeciesId !== planetState.homeSpeciesId) {
+        planetState = { ...planetState, homeSpeciesId };
+        changed = true;
+      }
+    }
     if (!planetState.isHabited) return planetState;
     const ownerId = planetState.ownerId ?? -1;
     const faction = factionById.get(ownerId);
@@ -742,8 +755,15 @@ function addInferredTechIdsFromShipDesign(techIds: Set<TechId>, design: ShipDesi
 
 export function inferCompletedTechIdsFromExistingAssets(nextState: GameState, factionId: number): TechId[] {
   const techIds = new Set<TechId>();
+  // For a missing ledger only, recover evidence of deployed/ordered designs.
+  // Every faction has a template for every hull from its first day.
+  const used = new Set(nextState.ships.filter((s) => s.ownerId === factionId).map((s) => s.designId));
   for (const planetState of nextState.planetStates) {
     if (planetState.ownerId !== factionId) continue;
+    for (const order of planetState.defense.shipQueue) {
+      const id = order.targetDesignId ?? order.designId;
+      if (id) used.add(id);
+    }
     for (const building of Object.values(planetState.buildings).flat()) {
       const buildingKind = getPlanetBuildingKind(building);
       if (buildingKind) addInferredTechIdsFromBuilding(techIds, buildingKind, getPlanetBuildingLevel(building));
@@ -760,6 +780,10 @@ export function inferCompletedTechIdsFromExistingAssets(nextState: GameState, fa
   }
   for (const starbase of nextState.starbases) {
     if (starbase.ownerId !== factionId) continue;
+    for (const order of starbase.shipQueue) {
+      const id = order.targetDesignId ?? order.designId;
+      if (id) used.add(id);
+    }
     for (const buildingKind of starbase.buildingSlots) {
       if (buildingKind) addInferredTechIdsFromStarbaseBuilding(techIds, buildingKind);
     }
@@ -768,7 +792,7 @@ export function inferCompletedTechIdsFromExistingAssets(nextState: GameState, fa
     }
   }
   for (const design of nextState.shipDesigns) {
-    if (design.ownerId === factionId) addInferredTechIdsFromShipDesign(techIds, design);
+    if (design.ownerId === factionId && used.has(design.id)) addInferredTechIdsFromShipDesign(techIds, design);
   }
   return Array.from(techIds);
 }
@@ -777,7 +801,9 @@ export function normalizeFactionTechnologies(nextState: Omit<GameState, "faction
   const byFaction = new Map((nextState.factionTechnologies ?? []).map((techState) => [techState.factionId, techState]));
   return nextState.factions.map((faction) => {
     const raw = byFaction.get(faction.id);
-    const inferred = inferCompletedTechIdsFromExistingAssets(nextState as GameState, faction.id);
+    // A starting capital or captured infrastructure can exceed the owner's
+    // research. Never infer extra unlocks when a research record exists.
+    const inferred = raw ? [] : inferCompletedTechIdsFromExistingAssets(nextState as GameState, faction.id);
     return normalizeFactionTechState(faction.id, raw, inferred);
   });
 }

@@ -1,0 +1,191 @@
+diff --git a/server/game-runtime.ts b/server/game-runtime.ts
+index 16daa31..2868ac7 100644
+--- a/server/game-runtime.ts
++++ b/server/game-runtime.ts
+@@ -2609,13 +2609,11 @@ function advanceState(now: number): Set<ServerUpdateField> {
+   ctx.state.clock.syncedAtMs = now;
+   changed.add("clock");
+ 
+-  // Batch experiments still refresh on travel, command effects and before
+-  // a decision. A quiet accounting interval has no client requesting a map.
+-  // A second refresh always follows active travel. When every moving
+-  // fleet merely updates interpolation in its existing segment, coverage
+-  // at targetYear is identical on both sides. Preserve all transitions.
+-  if (!coarseLab || (ctx.state.diplomacy.wars.some((war) => !war.endedAtYear)
+-    && !onlyInterpolatingFleets(ctx.state.fleets, targetYear))) refreshDiscovery();
++  // Active travel always refreshes again before combat. Pure interpolation
++  // cannot change coverage at targetYear, including point-blank contacts,
++  // which already use the movement plan. Keep both observations at transitions.
++  const observeBeforeTravel = !coarseLab || ctx.state.diplomacy.wars.some(war => !war.endedAtYear);
++  if (observeBeforeTravel && !onlyInterpolatingFleets(ctx.state.fleets, targetYear)) refreshDiscovery();
+ 
+   // Resting orbits do not advance in advanceFleet. Counting them as movement
+   // rebuilt every faction's field-level intelligence twice on every tick,
+diff --git a/server/game/intelligence.ts b/server/game/intelligence.ts
+index 7a0a228..6916501 100644
+--- a/server/game/intelligence.ts
++++ b/server/game/intelligence.ts
+@@ -67,7 +67,7 @@ interface Disclosure {
+   explicitFields: readonly IntelFieldId[];
+ }
+ interface FactionEvaluation {
+-  permissions?: LabPermissions;
++  permissions?: SensorPermissions;
+   rootsOnly?: boolean;
+   disclosures?: Map<string, Disclosure[]>;
+   reused?: Set<string>;
+@@ -83,6 +83,16 @@ interface FactionEvaluation {
+ }
+ 
+ const evaluationCache = new WeakMap<GameState, Map<number, FactionEvaluation>>();
++// Only the loader can supply an old ledger with private war maps. New
++// observations strip those maps in buildTruth. Check each loaded fields
++// object before using it, including after a store replacement.
++const screenedLedgers = new WeakSet<object>();
++// An unchanged grant map keeps the same detached observations. Touching a
++// dense list avoids thousands of string lookups on every 100 ms tick.
++const timestampTargets = new WeakMap<Map<IntelFieldId, Set<string>>, {
++  fields: Record<IntelFieldId, IntelObservation>;
++  rows: IntelObservation[];
++}>();
+ // A synchronous, read-only payload assembly asks for the same large entity
+ // many times. Reuse detached views only within that assembly, never across a
+ // command, refresh, faction observation, or simulation update.
+@@ -671,15 +681,18 @@ function visitVisualContacts(state: GameState, factionId: number, truth: Map<str
+   }
+ }
+ 
+-// The compact lab resolves only grant roots. A long engagement can change
+-// values every hour without changing which observers see which fields.
++// In transit and during combat values can change every tick without
++// changing which bundles are granted to which observers.
+ // Compare detached inputs, including their order, never hashes or live rows.
+-interface LabPermissions {
++interface SensorPermissions {
+   layout: readonly unknown[];
+   contacts: string[];
+   partners: number[];
+ }
+-function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): readonly unknown[] {
++function sensorLayout(state: GameState, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>): readonly unknown[] {
++  const prior = evaluationCache.get(state)?.values().next().value;
++  const last = prior?.permissions?.layout;
++  let sameFields = !!last;
+   const values: unknown[] = [state.stars.length, state.hyperlanes.length, index.sensorSources, truth.size];
+   for (const star of state.stars) {
+     const lanes = state.adjacency[star.id] ?? [];
+@@ -689,16 +702,27 @@ function labLayout(state: GameState, truth: Map<string, TruthEntity>, index: Ret
+   for (const [key, entity] of truth) {
+     const roots = entity.rootIds ??= Object.keys(entity.fields);
+     values.push(key, entity.starId, entity.fields.ownerId?.value, entity.fields.shipKind?.value,
+-      entity.kind === "fleet" && index.militaryFleets.has(entity.id), roots.length);
+-    for (const id of roots) values.push(id, entity.fields[id].bundle);
++      entity.kind === "fleet" && index.militaryFleets.has(entity.id));
++    // Field names and their disclosure bundles are immutable within a
++    // projection. Compare them in place, keeping scalar game data detached.
++    // Do not append a second copy of every planet's schema every tick.
++    if (!sameFields) continue;
++    const before = prior?.truth.get(key);
++    if (before?.rootIds?.length !== roots.length) { sameFields = false; continue; }
++    for (let i = 0; i < roots.length; i++) {
++      const id = roots[i];
++      if (before.rootIds[i] !== id || before.fields[id].bundle !== entity.fields[id].bundle) {
++        sameFields = false;
++        break;
++      }
++    }
+   }
+-  const last = evaluationCache.get(state)?.values().next().value?.permissions?.layout;
+-  return last && sameObservedValue(last, values) ? last : values;
++  return sameFields && last && sameObservedValue(last, values) ? last : values;
+ }
+ 
+ function createEvaluation(state: GameState, factionId: number, truth: Map<string, TruthEntity>, index: ReturnType<typeof spatialIndex>, shareSources: boolean, incremental: boolean, layout?: readonly unknown[]): FactionEvaluation {
+   const partners = getActiveTreatyPartnersForArticle(state.diplomacy, factionId, TRADE_PRIVILEGE_ARTICLE_ID);
+-  const inputs: LabPermissions | undefined = layout && { layout, contacts: [], partners };
++  const inputs: SensorPermissions | undefined = layout && { layout, contacts: [], partners };
+   if (inputs) {
+     // Planet orbits, moving fleets and direct visual sightings must be
+     // resolved even if all long-distance coverage is unchanged.
+@@ -707,7 +731,16 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     const prior = evaluationCache.get(state)?.get(factionId);
+     if (prior?.permissions?.layout === inputs.layout && sameObservedValue(prior.permissions.contacts, inputs.contacts)
+       && sameObservedValue(prior.permissions.partners, partners)) {
+-      return { ...prior, truth, reused: new Set(prior.fieldSources.keys()) };
++      if (prior.rootsOnly) return { ...prior, truth, reused: new Set(prior.fieldSources.keys()) };
++      // The sensor bands are identical. A fleet may still have gained a
++      // ship, or a colony a job, so resolve all field paths against
++      // detached values again before reusing any observations.
++      const current: FactionEvaluation = {
++        ...prior, truth, reused: new Set(), fieldSources: new Map(),
++        sourceSetCache: { singletons: new Map(), extensions: new WeakMap() },
++      };
++      resolveDisclosures(state, current);
++      return current;
+     }
+   }
+   const evaluation: FactionEvaluation = {
+@@ -947,7 +980,7 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
+   const index = spatialIndex(state, truth);
+   const copies = new WeakMap<object, unknown>();
+   const incremental = !preserveObservations && !options.disableIncremental && !options.disableSharedSources;
+-  const layout = incremental && compactLaboratories.has(state) ? labLayout(state, truth, index) : undefined;
++  const layout = incremental ? sensorLayout(state, truth, index) : undefined;
+   for (const faction of state.factions) {
+     const evaluation = createEvaluation(state, faction.id, truth, index, !options.disableSharedSources,
+       incremental, layout);
+@@ -966,19 +999,22 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
+         if (fieldId.startsWith("leaders.") && !Object.hasOwn(ledgerTruth.fields, fieldId)) delete ledger.fields[fieldId];
+       }
+     }
+-    if (ledger) for (const [fieldId, observation] of Object.entries(ledger.fields)) {
+-      if (!fieldId.startsWith("diplomacy")) continue;
+-      if (fieldId.endsWith(".preWarOwnership.length")) { observation.value = 0; continue; }
+-      if (fieldId.includes(".preWarOwnership.")) { delete ledger.fields[fieldId]; continue; }
+-      if (fieldId.endsWith(".preWarOwnership")) { observation.value = []; continue; }
+-      const clearWarMaps = (value: unknown): void => {
+-        if (!value || typeof value !== "object") return;
+-        for (const [key, child] of Object.entries(value)) {
+-          if (key === "preWarOwnership") (value as Record<string, unknown>)[key] = [];
+-          else if (child && typeof child === "object") clearWarMaps(child);
+-        }
+-      };
+-      clearWarMaps(observation.value);
++    if (ledger && (preserveObservations || !screenedLedgers.has(ledger.fields))) {
++      for (const [fieldId, observation] of Object.entries(ledger.fields)) {
++        if (!fieldId.startsWith("diplomacy")) continue;
++        if (fieldId.endsWith(".preWarOwnership.length")) { observation.value = 0; continue; }
++        if (fieldId.includes(".preWarOwnership.")) { delete ledger.fields[fieldId]; continue; }
++        if (fieldId.endsWith(".preWarOwnership")) { observation.value = []; continue; }
++        const clearWarMaps = (value: unknown): void => {
++          if (!value || typeof value !== "object") return;
++          for (const [key, child] of Object.entries(value)) {
++            if (key === "preWarOwnership") (value as Record<string, unknown>)[key] = [];
++            else if (child && typeof child === "object") clearWarMaps(child);
++          }
++        };
++        clearWarMaps(observation.value);
++      }
++      screenedLedgers.add(ledger.fields);
+     }
+     const absent: string[] = [];
+     // A former owner knows a ship has left its own complete roster even
+@@ -1009,8 +1045,17 @@ export function refreshIntelligence(state: GameState, preserveObservations = fal
+       if (!entity) continue;
+       if (evaluation.reused?.has(entityKey)) {
+         const fields = store.entities[entityKey].fields;
++        if (!evaluation.rootsOnly) {
++          let targets = timestampTargets.get(fieldMap);
++          if (targets?.fields !== fields) {
++            targets = { fields, rows: Array.from(fieldMap.keys(), id => fields[id]) };
++            timestampTargets.set(fieldMap, targets);
++          }
++          for (const observation of targets.rows) observation.observedAtYear = state.clock.year;
++          continue;
++        }
+         for (const [fieldId, sources] of fieldMap) {
+-          if (evaluation.rootsOnly && !sameObservedValue(entity.fields[fieldId].value, fields[fieldId]?.value)) {
++          if (!sameObservedValue(entity.fields[fieldId].value, fields[fieldId]?.value)) {
+             rememberObservation(store, entity, fieldId, entity.fields[fieldId].value, state.clock.year, sources, copies, true);
+           } else fields[fieldId].observedAtYear = state.clock.year;
+         }

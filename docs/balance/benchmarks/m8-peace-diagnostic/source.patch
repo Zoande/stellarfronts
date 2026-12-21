@@ -1,0 +1,23 @@
+diff --git a/server/game/fleet-combat.ts b/server/game/fleet-combat.ts
+index ab881b5..d2eab0c 100644
+--- a/server/game/fleet-combat.ts
++++ b/server/game/fleet-combat.ts
+@@ -2622,11 +2622,18 @@ function processContinuousFleetCombatSteps(
+     visibilityChanged: false,
+   };
+   let remaining = totalHours;
++  let samples = 0;
+   while (remaining > 1e-9) {
+     const stepHours = Math.min(0.1, remaining);
+     cursorYear += stepHours / GAME_HOURS_PER_YEAR;
+     ctx.state.clock.year = cursorYear;
++    samples++;
++    const snapshot = samples === 500 ? ctx.state.fleets.map(f=>[f.id, f.systemPosition]) : undefined;
+     const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory);
++    if (snapshot) {
++      console.log(JSON.stringify({totalHours, year:cursorYear, result, moved:ctx.state.fleets.flatMap((f,i)=> f.systemPosition===snapshot[i]?.[1]?[]:[{key:f.id, star:f.currentStarId,orbit:f.orbitTargetPlanetId,order:f.currentTacticalOrder, path:f.movementPlan?.segments.length,phase:f.phase,previous:snapshot[i]?.[1], position:f.systemPosition}])}));
++      if (!ctx.state.diplomacy.wars.length && result.fleetsChanged) break;
++    }
+     for (const key of Object.keys(aggregate) as Array<keyof typeof aggregate>) aggregate[key] ||= result[key];
+     remaining -= stepHours;
+     // With no mutations and no scheduled combat work, further substeps can

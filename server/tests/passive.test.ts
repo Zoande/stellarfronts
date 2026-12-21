@@ -3,6 +3,7 @@ import test from "node:test";
 import { createHeadlessGame, createMemoryAuth, type GameCheckpoint } from "../game/headless-game";
 import { createGameCore } from "../game-runtime";
 import { CARETAKER_AFK_MS } from "../game/caretaker";
+import { createActiveEpisode, recordActiveAcceptance } from "../game/active";
 import { PASSIVE_AFK_MS, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "../game/passive";
 import { getAiCandidates } from "../game/ai-candidates";
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
@@ -28,7 +29,7 @@ function healthyObservation() {
   return observation;
 }
 
-test("unclaimed countries start passive and stay passive beyond the future 72-hour active boundary", () => {
+test("an explicitly passive-only fixture keeps unclaimed countries passive", () => {
   const game = createHeadlessGame({ checkpoint: checkpoint(), enablePassiveAi: true });
   game.advanceRealTime(0);
   assert.ok(game.diagnosticState().passiveEpisodes?.[0]);
@@ -115,6 +116,53 @@ test("military reserve is capped by recurring production and includes queued shi
   episode.queuedShips.a = { fleetId: episode.fleets[0].fleetId, shipKind: "corvette", designId: design.id };
   episode.queuedShips.b = { fleetId: episode.fleets[0].fleetId, shipKind: "corvette", designId: design.id };
   assert.equal(decidePassive(observation, episode).some(({ action }) => action.type === "buildStarbaseShip"), false);
+});
+
+test("a short active visit can fill two slots only with an overnight reserve", () => {
+  const view = healthyObservation();
+  const episode = createActiveEpisode(view, null, 0, 0);
+  const economy = view.snapshot.factionEconomies.find((row) => row.factionId === 0)!;
+  const candidates = getAiCandidates(view);
+  candidates.expansion = [];
+  view.snapshot.hyperlanes = [];
+  const build = () => decidePassive(view, episode, true, candidates, false).find(({ action }) => action.type === "buildStarbaseShip")?.action;
+  const first = build();
+  assert.ok(first?.type === "buildStarbaseShip");
+  recordActiveAcceptance(episode, first, view.snapshot.clock.year);
+  episode.queuedShips.a = { fleetId: episode.fleets[0].fleetId, shipKind: first.shipKind, designId: first.designId! };
+  assert.equal(build(), undefined);
+  view.snapshot.clock.year += 1 / GAME_DAYS_PER_YEAR;
+  assert.ok(build());
+  economy.monthlyDelta.food = -20;
+  economy.stockpiles.food = 800;
+  assert.equal(build(), undefined);
+  economy.stockpiles.food = 2000;
+  assert.ok(build());
+  episode.queuedShips.b = { ...episode.queuedShips.a };
+  assert.equal(build(), undefined);
+});
+
+test("a wiped fleet cannot permanently fill the construction queue with past deliveries", () => {
+  const view = healthyObservation();
+  const episode = createPassiveEpisode(view, null, 0, 0);
+  const fleet = view.fleets.fleets.find((f) => f.ownerId === 0)!;
+  const entry = { fleetId: fleet.id, shipKind: "corvette" as const, designId: "design-0-corvette-default" };
+  episode.reinforcements.lostA = { ...entry };
+  episode.reinforcements.lostB = { ...entry };
+  const orders = () => decidePassive(view, episode).filter(({ action }) => action.type === "buildStarbaseShip");
+  assert.equal(orders().length, 0);
+  assert.equal(orders().length, 0, "a second review at the same time does not imply a loss");
+  view.snapshot.clock.year += 0.1;
+  assert.ok(orders().length > 0);
+  assert.deepEqual(episode.reinforcements, {});
+  episode.reinforcements.delayed = { ...entry };
+  episode.queuedShips.construction = { ...entry };
+  orders();
+  fleet.shipIds.push("delayed");
+  view.snapshot.clock.year += 1;
+  orders();
+  assert.deepEqual(episode.reinforcements.delayed, entry);
+  assert.deepEqual(episode.queuedShips.construction, entry);
 });
 
 test("mineral deficits with insufficient reserves also pause colony expansion", () => {
@@ -291,4 +339,25 @@ test("passive observes no hidden truth, consumes no randomness on queries, and d
   assert.equal(first.digest(), before);
   const known = new Set(observation.snapshot.knownStarIds ?? []);
   for (const { action } of actions) if (action.type === "moveFleet" || action.type === "buildStarbase") assert.ok(known.has(action.targetStarId));
+});
+
+test("a remembered yard cannot block rebuilding at a surviving base or an orbital foundry", () => {
+  const view = healthyObservation();
+  const home = view.fleets.starbases.find((b) => b.ownerId === 0)!;
+  const lost = { ...structuredClone(home), id: "remembered" };
+  view.fleets.starbases.push(lost);
+  home.level = "outpost";
+  home.buildingSlots.fill(null);
+  home.buildingSlots[0] = "listeningStation";
+  const planet = view.planets.planets.find((p) => p.planetState.ownerId === 0 && p.planetState.isHabited)!.planetState;
+  planet.buildings.city[0] = createPlanetBuildingState("alloyFoundries");
+  const episode = createPassiveEpisode(view, null, 0, 0);
+  const replace = () => decidePassive(view, episode, false, getAiCandidates(view), false)
+    .find(({ action }) => action.type === "buildStarbaseBuilding" || action.type === "buildPlanetDefenseBuilding")?.action;
+  assert.deepEqual(replace(), { type: "buildStarbaseBuilding", starbaseId: home.id, slotIndex: 1, buildingKind: "shipyard" });
+  home.buildingSlots[1] = "logisticsDepot";
+  assert.deepEqual(replace(), { type: "buildPlanetDefenseBuilding", planetId: planet.id,
+    section: "shipyard", slotIndex: 0, buildingKind: "orbitalShipyard" });
+  planet.constructionQueue.push({ defenseBuildingKind: "orbitalShipyard" } as typeof planet.constructionQueue[number]);
+  assert.equal(replace(), undefined);
 });

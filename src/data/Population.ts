@@ -41,6 +41,8 @@ export interface PlanetPopulationGrowthFactors {
 
 export interface PlanetPopulationGrowth {
   capacity: number;
+  /** Absent on old snapshots. Both figures precede planet-wide capacity modifiers. */
+  support?: { housingLimit: number; employmentLimit: number };
   capacityPressure: number;
   ratePerWeek: number;
   netPerWeek: number;
@@ -119,26 +121,39 @@ function interpolate(value: number, fromMin: number, fromMax: number, toMin: num
   return toMin + (toMax - toMin) * fraction;
 }
 
+// Support is the point at which a world can no longer absorb new arrivals.
+// Births continue above it. At 105% population grows at ~7% of the base rate,
+// at 110% at <1%. A large catch-up step must respect the same outer bound.
+export const MAX_NATURAL_OVERFLOW = 0.15;
+
 export function calculatePopulationCapacityMultiplier(capacityPressure: number): number {
   const pressure = Math.max(0, Number(capacityPressure) || 0);
   if (pressure <= 0.5) return 1.3;
-  if (pressure <= 1) return interpolate(pressure, 0.5, 1, 1.3, 1);
-  if (pressure <= 1.5) return interpolate(pressure, 1, 1.5, 1, 0.2);
-  if (pressure <= 2) return interpolate(pressure, 1.5, 2, 0.2, 0.05);
-  return 0.05;
+  if (pressure <= 0.75) return interpolate(pressure, 0.5, 0.75, 1.3, 1);
+  if (pressure <= 0.9) return interpolate(pressure, 0.75, 0.9, 1, 0.7);
+  if (pressure < 1) return interpolate(pressure, 0.9, 1, 0.7, 0.25);
+  if (pressure >= 1 + MAX_NATURAL_OVERFLOW) return 0;
+  return 0.25 * (1 - (pressure - 1) / MAX_NATURAL_OVERFLOW) ** 3;
 }
 
-export function calculateBlendedPlanetCapacity(
-  potentialProductiveJobs: number,
-  potentialHousing: number,
-  currentVacantProductiveJobs: number,
-): number {
-  return Math.max(
-    0,
-    Math.max(0, potentialProductiveJobs) * 0.35
-      + Math.max(0, potentialHousing) * 0.35
-      + Math.max(0, currentVacantProductiveJobs) * 0.3,
-  );
+/** Crowding makes a less attractive destination worthwhile even for a
+ * worker with a job. A 5% overshoot offsets 10 points of attraction. */
+export function migrationPressure(population: number, capacity: number): number {
+  return clamp((population - capacity) / Math.max(1, capacity) * 200, 0, 30);
+}
+
+/** Modest spare capacity lets a new settlement grow beyond its founders
+ * and leaves some mobile labor without requiring mass unemployment. */
+export function developedPopulationSupport(housing: number, jobs: number, housingUse = 1) {
+  return {
+    housingLimit: Math.floor(Math.max(0, housing) * 1.05 / Math.max(0.1, housingUse)),
+    employmentLimit: Math.floor(Math.max(0, jobs) * 1.04 + 250_000_000),
+  };
+}
+
+export function remainingGrowth(capacity: number, population: number, expected: number): number {
+  const headroom = capacity + Math.floor(capacity * MAX_NATURAL_OVERFLOW) - population;
+  return Math.min(Math.max(0, Math.floor(headroom)), Math.max(0, Math.round(expected)));
 }
 
 export function calculateWeeklyNaturalGrowthRate(

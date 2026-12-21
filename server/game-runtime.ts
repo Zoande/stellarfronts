@@ -170,8 +170,8 @@ import type {
 import { normalizeCombatStance, isDistrictKind, isValidSlotIndex } from "./game/validators";
 import { computeSpeedMultiplier } from "./game/clock";
 import { saveState, acquireOwnership, releaseOwnership } from "./game/persistence";
-import { computeShortageSeverity, getLeaderDayIndex, getSpeciesRightsForFaction, getPlanetSpeciesContext, getPlanetDistrictLimitsFromState, getFactionSpeciesRightsState, getFactionTechnology, getPlanetTechnologyModifiers, getSpeciesLawSelections, getEmpireSpeciesIds, getPlanetState, getPlanetConfig, canAccessStar, canAccessPlanet, validateCommandPerspective } from "./game/state-queries";
-import { findShipDesign, findShipDesignById, getNewestActiveShipDesign } from "./game/ship-designs";
+import { computeShortageSeverity, getLeaderDayIndex, getSpeciesRightsForFaction, getPlanetSpeciesContext, getPlanetDistrictLimitsFromState, getFactionSpeciesRightsState, getFactionTechnology, getPlanetTechnologyModifiers, getSpeciesLawSelections, getManageableSpeciesIds, getPlanetState, getPlanetConfig, canAccessStar, canAccessPlanet, validateCommandPerspective } from "./game/state-queries";
+import { findShipDesign, findShipDesignById, getNewestActiveShipDesign, needsShipDesignRevision, retireShipDesign } from "./game/ship-designs";
 import { calculateFactionResourceFlow, calculateTradeQuote, refreshFactionEconomyDeltas as applyFactionEconomyDeltas, recalculatePlanetEconomies as applyRecalculatePlanetEconomies, getMarketPlayerStats, recordMarketTransaction, recordMarketTradeVolume } from "./game/economy-market";
 import { refreshDiscovery as applyRefreshDiscovery } from "./game/visibility";
 import { getKnownStarIds } from "./game/intelligence";
@@ -190,9 +190,9 @@ import {
   processPlanetShipQueues,
   processStarbaseShipQueues,
 } from "./game/economy-tick";
-import { normalizeResourceCounts, normalizeStarbase, syncFleetMembership, syncSystemOwnershipFromStarbases, fleetHasConstructionShip, getFleetColonizationShip, syncShipsForDesign, normalizeSpeciesRightsForFactions, assignFoundingSpeciesToOwnedPops, getFactionFoundingSpeciesId } from "./game/state-normalization";
+import { normalizeResourceCounts, normalizeStarbase, syncFleetMembership, syncSystemOwnershipFromStarbases, fleetHasConstructionShip, getFleetColonizationShip, normalizeSpeciesRightsForFactions, assignFoundingSpeciesToOwnedPops, getFactionFoundingSpeciesId } from "./game/state-normalization";
 import { decodeClientCommand } from "./game/client-command-codec";
-import { createAiObservation } from "./game/ai-observation";
+import { createAiObservation, createPlannerObservation } from "./game/ai-observation";
 import { CARETAKER_AFK_MS, createCaretakerEpisode, decideCaretaker } from "./game/caretaker";
 import {
   applyMutationEffects,
@@ -215,15 +215,19 @@ import {
 } from "./game/diplomacy-handlers";
 import { systemCenterPosition, gameDaysToYears } from "./game/pure-helpers";
 import { expireFactionModifiers, fireSituationThresholds, processRandomEvents, resolveActiveEvent, processEventTimeouts } from "./game/leaders-events";
+import { removeShipsFromRoster } from "./game/ship-roster";
+import { advanceReconstruction, reconstruction } from "./game/reconstruction";
+import { RELIEF_RESOURCES } from "../src/data/Reconstruction";
 import {
   processPopulationPeriods,
 } from "./game/population";
 import { processLeaderDays } from "./game/leader-lifecycle";
 import { isShipDesignUnlockedForFaction, getShipDesignMissingTechnologyName } from "./game/research";
 import { getFactionPlanetColonizationEligibility } from "./game/colonization";
-import { phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, rescaleFleetMovementPlan } from "./game/fleet-combat";
+import { blocksHyperlaneTravel, isStationaryFleet } from "../src/game/FleetMovement";
+import { onlyInterpolatingFleets, canFleetAcceptReplacementOrder, isFleetAvailableForOrders, phaseDurationDays, hyperlaneTravelDays, createStarbaseOrbitTarget, clearFleetOrbit, prepareFleetForReplacementOrder, applyFleetOrbitTarget, findRoute, startMoveOrder, startAttackSystemOrder, startBuildOrder, startOrbitOrder, startColonizationOrder, startMergeSourceOrder, isMergeSourceEligible, advanceFleet, processMissingInActionFleets, isHostileOwner, resolveFleetRetreatDestination, startFleetRetreat, retreatFleetByDoctrine, processContinuousFleetCombat, clearFleetMovementNow, clearTravelBoost, rescaleFleetMovementPlan } from "./game/fleet-combat";
 import { runSimulationPipeline } from "./game/simulation-pipeline";
-import { ACTIVE_AFK_MS, ACTIVE_UNCLAIMED_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
+import { ACTIVE_AFK_MS, createActiveEpisode, decideActive, recordActiveAcceptance, recordActiveRejection } from "./game/active";
 import { PASSIVE_AFK_MS, createPassiveEpisode, decidePassive, recordPassiveAcceptance } from "./game/passive";
 import type { PassiveEpisode } from "./game/types";
 import { beginPlanetInvasion, embarkPlanetArmies, getArmyRecruitmentCap, isArmyFleet, processArmyAndCrewReplenishment, processGroundBattles, reinforceOwnedPlanet, requestGroundWithdrawal } from "./game/ground-combat";
@@ -242,8 +246,9 @@ export interface GameCore {
 export function createGameCore(
   game: StoredGame,
   authStore: GameRuntimeAuthPort,
-  options: { now?: () => number; realNow?: () => number; simulationSeed?: number; initialState?: GameState; initialWorld?: { starCount: number; factionCount: number }; deferInitialState?: boolean; enablePassiveAi?: boolean; enableActiveAi?: boolean; activeFactionIds?: readonly number[]; allowAiPeace?: boolean; onAiDecision?: (record: AiDecisionRecord) => void; onAiObservation?: (observation: import("./game/ai-observation").AiObservation) => void } = {},
+  options: { laboratory?: import("./game/headless-game").LaboratoryPolicy; now?: () => number; realNow?: () => number; simulationSeed?: number; initialState?: GameState; initialWorld?: { starCount: number; factionCount: number }; deferInitialState?: boolean; enablePassiveAi?: boolean; enableActiveAi?: boolean; activeFactionIds?: readonly number[]; allowAiPeace?: boolean; onAiDecision?: (record: AiDecisionRecord) => void; onAiObservation?: (observation: import("./game/ai-observation").AiObservation) => void } = {},
 ): GameCore {
+const coarseLab = options.laboratory?.profile === "monthly" || options.laboratory?.profile === "sweep";
 let commandEffects: MutationEffects | null = null;
 let accountNotifications: Map<number, number> | null = null;
 const issuedActors = new WeakSet<object>();
@@ -305,7 +310,7 @@ function createRuntimeId(prefix: string, parts: Array<string | number | undefine
 
 function recalculatePlanetEconomies(nextState = ctx.state): void {
   if (commandEffects && nextState === ctx.state) { commandEffects.recalculatePlanets = true; return; }
-  applyRecalculatePlanetEconomies(nextState);
+  applyRecalculatePlanetEconomies(nextState, true);
 }
 
 function refreshFactionEconomyDeltas(nextState = ctx.state): void {
@@ -380,16 +385,6 @@ function broadcastAccountDarkMatter(accountId: number, darkMatter: number): void
 
 
 
-function isFleetAvailableForOrders(fleet: GameFleet): boolean {
-  return fleet.phase === "idle" || fleet.phase === "orbitingPlanet" || fleet.phase === "orbiting";
-}
-
-function canFleetAcceptReplacementOrder(fleet: GameFleet): boolean {
-  return !fleet.stationaryStarbaseId
-    && fleet.phase !== "missingInAction"
-    && fleet.combatStatus !== "destroyed"
-    && fleet.shipIds.length > 0;
-}
 
 
 
@@ -522,7 +517,7 @@ function handleColonizePlanet(reply: CommandReply, perspective: GalaxyPerspectiv
     targetState.starId !== fleet.currentStarId
     && fleet.shipIds.some((shipId) => {
       const ship = ctx.state.ships.find((candidate) => candidate.id === shipId);
-      return ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
+      return blocksHyperlaneTravel(ship);
     })
   ) {
     return reject(reply, "Fleet contains an engine-crippled ship that requires construction assistance.");
@@ -554,6 +549,7 @@ function handleMergeFleets(
   const targetFleet = ctx.state.fleets.find((fleet) => fleet.id === targetFleetId);
   if (!targetFleet) return reject(reply, "Target fleet not found.");
   if (targetFleet.ownerId !== factionId) return reject(reply, "You do not own that fleet.");
+  if (isStationaryFleet(targetFleet)) return reject(reply, "Defense platforms cannot merge with mobile fleets.");
   const targetIsArmy = isArmyFleet(ctx.state, targetFleet);
 
   const uniqueSourceIds = Array.from(new Set(sourceFleetIds)).filter((id) => id !== targetFleetId);
@@ -597,6 +593,7 @@ function handleStopFleet(reply: CommandReply, perspective: GalaxyPerspective, fl
   if (!fleet) return reject(reply, "Fleet not found.");
   if (fleet.ownerId !== factionId) return reject(reply, "You do not own that fleet.");
   if (fleet.phase === "missingInAction") return reject(reply, "Fleet is missing in action.");
+  if (isStationaryFleet(fleet)) return reject(reply, "Defense platforms are stationary.");
 
   clearFleetMovementNow(ctx, fleet);
   ctx.hasDirtyState = true;
@@ -619,9 +616,8 @@ function handleSetFleetDarkMatterBoost(
 
   if (!enabled) {
     if (!fleet.darkMatterBoostActive) return reject(session.reply, "Dark Matter boost is not active.");
-    rescaleFleetMovementPlan(ctx, fleet, DARK_MATTER_FLEET_SPEED_MULTIPLIER);
-    fleet.darkMatterBoostActive = false;
-    fleet.darkMatterBoostPaidUntilYear = null;
+    rescaleFleetMovementPlan(ctx, fleet, fleet.darkMatterBoostMultiplier ?? DARK_MATTER_FLEET_SPEED_MULTIPLIER);
+    clearTravelBoost(fleet);
     ctx.hasDirtyState = true;
     accept(session.reply, "Dark Matter fleet boost disabled.");
     broadcastUpdates(["clock", "fleets"]);
@@ -629,6 +625,7 @@ function handleSetFleetDarkMatterBoost(
   }
 
   if (fleet.darkMatterBoostActive) return reject(session.reply, "Dark Matter boost is already active.");
+  if (isStationaryFleet(fleet)) return reject(session.reply, "Defense platforms are stationary.");
   if (!fleet.movementPlan || ctx.state.clock.year >= fleet.movementPlan.endsAtYear) {
     return reject(session.reply, "The fleet must be moving to activate a Dark Matter boost.");
   }
@@ -640,11 +637,12 @@ function handleSetFleetDarkMatterBoost(
   if (balance === null) return reject(session.reply, "Not enough Dark Matter.");
 
   fleet.darkMatterBoostActive = true;
+  fleet.darkMatterBoostMultiplier = DARK_MATTER_FLEET_SPEED_MULTIPLIER;
   fleet.darkMatterBoostPaidUntilYear = ctx.state.clock.year + gameDaysToYears(1);
   rescaleFleetMovementPlan(ctx, fleet, 1 / DARK_MATTER_FLEET_SPEED_MULTIPLIER);
   ctx.hasDirtyState = true;
   broadcastAccountDarkMatter((session.actor as Extract<GameActor, { kind: "human" }>).accountId, balance);
-  accept(session.reply, "Dark Matter boost active: fleet movement is 10x faster.");
+  accept(session.reply, `Dark Matter boost active at ${DARK_MATTER_FLEET_SPEED_MULTIPLIER}× travel speed.`);
   broadcastUpdates(["clock", "fleets"]);
 }
 
@@ -655,6 +653,10 @@ function handleRetreatFleet(reply: CommandReply, perspective: GalaxyPerspective,
 }
 
 function validateRetreatTarget(reply: CommandReply, perspective: GalaxyPerspective, fleet: GameFleet, targetStarId: number, requireRoute: boolean): boolean {
+  if (isStationaryFleet(fleet)) {
+    reject(reply, "Defense platforms cannot retreat.");
+    return false;
+  }
   if (!Number.isInteger(targetStarId) || targetStarId < 0 || targetStarId >= ctx.state.stars.length) {
     reject(reply, "Invalid retreat target.");
     return false;
@@ -756,12 +758,7 @@ function handleEmergencyRetreatFleetTo(
   }
 
   const lostCount = lostShipIds.size;
-  if (lostCount > 0) {
-    const lostArmyIds = new Set(ctx.state.ships.filter((ship) => lostShipIds.has(ship.id) && ship.armyUnitId).map((ship) => ship.armyUnitId!));
-    if (lostArmyIds.size > 0) ctx.state.armies = ctx.state.armies.filter((army) => !lostArmyIds.has(army.id));
-    ctx.state.ships = ctx.state.ships.filter((ship) => !lostShipIds.has(ship.id));
-    syncFleetMembership(ctx, ctx.state);
-  }
+  if (lostCount > 0) removeShipsFromRoster(ctx, lostShipIds);
 
   const miaDays = estimateEmergencyMiaDays(fleet, targetStarId);
   fleet.retreatState = {
@@ -897,6 +894,7 @@ function handleIssueFleetTacticalOrder(
 ): void {
   const fleet = getOwnedFleetForCombatCommand(reply, perspective, command.fleetId);
   if (!fleet) return;
+  if (isStationaryFleet(fleet)) return reject(reply, "Defense platforms are stationary.");
   const order = normalizeFleetTacticalOrder({
     ...command.order,
     issuedAtYear: ctx.state.clock.year,
@@ -1471,7 +1469,7 @@ function handleBuildStarbaseShip(
     if (built + queued >= capacity) return reject(reply, "Defense platform capacity reached.");
   }
   const design = findShipDesign(ctx.state.shipDesigns, starbase.ownerId, shipKind, designId, false);
-  if (!design) return reject(reply, "Ship design is unavailable.");
+  if (!design || (designId && design.id !== designId)) return reject(reply, "Ship design is unavailable.");
   if (!isShipDesignUnlockedForFaction(ctx, starbase.ownerId, design)) {
     return reject(reply, `Requires ${getShipDesignMissingTechnologyName(ctx, starbase.ownerId, design) ?? "required technology"}.`);
   }
@@ -1527,7 +1525,7 @@ function handleBuildPlanetShip(
   }
 
   const design = findShipDesign(ctx.state.shipDesigns, planet.ownerId, shipKind, designId, false);
-  if (!design) return reject(reply, "Ship design is unavailable.");
+  if (!design || (designId && design.id !== designId)) return reject(reply, "Ship design is unavailable.");
   if (!isShipDesignUnlockedForFaction(ctx, planet.ownerId, design)) {
     return reject(reply, `Requires ${getShipDesignMissingTechnologyName(ctx, planet.ownerId, design) ?? "required technology"}.`);
   }
@@ -1751,11 +1749,13 @@ function handleBeginPlanetInvasion(reply: CommandReply, perspective: GalaxyPersp
   if (!fleet) return;
   const planet = ctx.state.planetStates.find((candidate) => candidate.id === planetId);
   if (!planet) return reject(reply, "Planet not found.");
+  let battle;
   try {
-    beginPlanetInvasion(ctx, fleet, planet);
+    battle = beginPlanetInvasion(ctx, fleet, planet);
   } catch (error) {
     return reject(reply, error instanceof Error ? error.message : "Invasion failed.");
   }
+  options.laboratory?.onGroundBattle?.(battle, "landing");
   ctx.hasDirtyState = true;
   ctx.queuePlanetDetailRefresh(planet.id);
   accept(reply, "Planetary invasion begun.");
@@ -1854,15 +1854,18 @@ function handleUpgradeShip(
     return reject(reply, "Ship is already using the newest available design.");
   }
 
-  const upgrade = isPlatformReactivation
-    ? (() => {
-      const stats = calculateShipDesignStats(currentDesign);
-      const cost = createEmptyResourceCounts();
-      for (const resource of RESOURCE_KINDS) cost[resource] = stats.cost[resource] * 0.15;
-      const totalDays = Math.max(1, Math.ceil(stats.buildDays * 0.25));
-      return { cost, totalDays, alloyUpkeepPerDay: cost.alloys / totalDays };
-    })()
-    : calculateShipUpgradePlan(currentDesign, targetDesign);
+  const upgrade = calculateShipUpgradePlan(currentDesign, targetDesign);
+  if (isPlatformReactivation) {
+    // Bringing a disabled platform back online cannot substitute for fitting a
+    // different loadout. Charge both when the submitted order does both jobs.
+    const stats = calculateShipDesignStats(currentDesign);
+    const refit = targetDesign.id !== currentDesign.id;
+    for (const resource of RESOURCE_KINDS) {
+      upgrade.cost[resource] = (refit ? upgrade.cost[resource] : 0) + stats.cost[resource] * 0.15;
+    }
+    upgrade.totalDays = (refit ? upgrade.totalDays : 0) + Math.max(1, Math.ceil(stats.buildDays * 0.25));
+    upgrade.alloyUpkeepPerDay = upgrade.cost.alloys / upgrade.totalDays;
+  }
   const targetCrewCapacity = Math.max(0, Math.round(calculateShipDesignStats(targetDesign).crewDemand));
   const reservedCrewGrowth = Math.max(0, targetCrewCapacity - ship.crewCapacity);
   const item = createStarbaseShipQueueItem(ship.shipKind, {
@@ -1913,7 +1916,8 @@ function handleSaveShipDesign(
   const current = command.designId
     ? ctx.state.shipDesigns.find((design) => design.id === command.designId && design.ownerId === factionId)
     : null;
-  if (command.designId && !current) return reject(reply, "Ship design not found.");
+  if (command.designId && (!current || current.status !== "active")) return reject(reply, "Ship design is no longer available.");
+  if (current && command.shipKind !== current.shipKind) return reject(reply, "Save a different hull as a new ship design.");
 
   const raw: Partial<ShipDesign> = {
     id: current?.id ?? createRuntimeId("design", [factionId, command.shipKind]),
@@ -1944,15 +1948,20 @@ function handleSaveShipDesign(
   ) {
     return reject(reply, "Ship design slots are invalid.");
   }
-  if (current) {
-    ctx.state.shipDesigns = ctx.state.shipDesigns.map((design) => (design.id === current.id ? nextDesign : design));
+  let shipsChanged = false;
+  if (current && needsShipDesignRevision(ctx, current, nextDesign)) {
+    nextDesign.id = createRuntimeId("design", [factionId, command.shipKind]);
+    nextDesign.createdAtYear = ctx.state.clock.year;
+    shipsChanged = retireShipDesign(ctx, current, nextDesign);
+    ctx.state.shipDesigns.push(nextDesign);
+  } else if (current) {
+    Object.assign(current, nextDesign);
   } else {
     ctx.state.shipDesigns.push(nextDesign);
   }
-  const shipsChanged = syncShipsForDesign(ctx, ctx.state, nextDesign);
   ctx.hasDirtyState = true;
   accept(reply, "Ship design saved.");
-  broadcastUpdates(shipsChanged ? ["shipDesigns", "ships", "fleets"] : ["shipDesigns"]);
+  broadcastUpdates(shipsChanged ? ["shipDesigns", "ships"] : ["shipDesigns"]);
 }
 
 function handleDecommissionShipDesign(
@@ -1965,68 +1974,12 @@ function handleDecommissionShipDesign(
   const design = ctx.state.shipDesigns.find((candidate) => candidate.id === designId && candidate.ownerId === factionId);
   if (!design) return reject(reply, "Ship design not found.");
   if (design.status === "decommissioned") return reject(reply, "Ship design is already decommissioned.");
-  const activeCount = ctx.state.shipDesigns.filter((candidate) => (
-    candidate.ownerId === factionId
-    && candidate.shipKind === design.shipKind
-    && candidate.status === "active"
-  )).length;
-  if (activeCount <= 1) return reject(reply, "At least one active design is required.");
-  design.status = "decommissioned";
-  design.updatedAtYear = ctx.state.clock.year;
-  const targetDesign = getNewestActiveShipDesign(ctx.state.shipDesigns, factionId, design.shipKind);
-  let shipsChanged = false;
-  let starbasesChanged = false;
-  if (targetDesign) {
-    for (const ship of ctx.state.ships) {
-      if (
-        ship.ownerId !== factionId
-        || ship.shipKind !== design.shipKind
-        || (ship.designId !== design.id && ship.targetDesignId !== design.id)
-      ) {
-        continue;
-      }
-      ship.targetDesignId = targetDesign.id;
-      shipsChanged = true;
-    }
-    ctx.state.starbases = ctx.state.starbases.map((starbase) => {
-      let queueChanged = false;
-      const shipQueue = starbase.shipQueue.map((item) => {
-        if (item.kind !== "upgrade" || item.targetDesignId !== design.id) return item;
-        const ship = item.shipId ? ctx.state.ships.find((candidate) => candidate.id === item.shipId) : null;
-        const currentDesign = ship
-          ? findShipDesignById(ctx.state.shipDesigns, ship.ownerId, ship.shipKind, ship.designId, true)
-          : design;
-        const upgrade = currentDesign ? calculateShipUpgradePlan(currentDesign, targetDesign) : null;
-        const replacement = upgrade ? createStarbaseShipQueueItem(item.shipKind, {
-          ...item,
-          cost: upgrade.cost,
-          totalDays: upgrade.totalDays,
-          remainingDays: Math.min(item.remainingDays, upgrade.totalDays),
-          alloyUpkeepPerDay: upgrade.alloyUpkeepPerDay,
-        }, item.id) : null;
-        queueChanged = true;
-        return {
-          ...item,
-          targetDesignId: targetDesign.id,
-          cost: upgrade?.cost ?? item.cost,
-          upfrontCost: replacement?.upfrontCost ?? item.upfrontCost,
-          resourceUpkeepPerDay: replacement?.resourceUpkeepPerDay ?? item.resourceUpkeepPerDay,
-          totalDays: upgrade?.totalDays ?? item.totalDays,
-          remainingDays: Math.min(item.remainingDays, upgrade?.totalDays ?? item.remainingDays),
-          alloyUpkeepPerDay: upgrade?.alloyUpkeepPerDay ?? item.alloyUpkeepPerDay,
-        };
-      });
-      if (!queueChanged) return starbase;
-      starbasesChanged = true;
-      return normalizeStarbase({ ...starbase, shipQueue });
-    });
-  }
+  const target = getNewestActiveShipDesign(ctx.state.shipDesigns.filter((other) => other !== design), factionId, design.shipKind);
+  if (!target) return reject(reply, "At least one active design is required.");
+  const shipsChanged = retireShipDesign(ctx, design, target);
   ctx.hasDirtyState = true;
   accept(reply, "Ship design decommissioned.");
-  const changed: ServerUpdateField[] = ["shipDesigns"];
-  if (shipsChanged) changed.push("ships");
-  if (starbasesChanged) changed.push("starbases");
-  broadcastUpdates(changed);
+  broadcastUpdates(shipsChanged ? ["shipDesigns", "ships"] : ["shipDesigns"]);
 }
 
 function handleBuildDistrict(
@@ -2446,19 +2399,28 @@ function processSituations(elapsedGameDays: number): boolean {
     const factionId = faction.id;
     const flows = calculateFactionResourceFlow(ctx.state, factionId);
     const economy = ctx.state.factionEconomies.find((e) => e.factionId === factionId);
+    const plan = reconstruction(ctx.state, factionId);
+    const previousProgress = plan?.progress;
+    const covered = plan ? advanceReconstruction(ctx.state, plan, elapsedGameDays) : 0;
+    if (plan && (plan.progress !== previousProgress || !ctx.state.situations.includes(plan))) changed = true;
 
     for (const resource of SHORTAGE_SITUATION_RESOURCES) {
+      const exposedDays = elapsedGameDays - (covered && RELIEF_RESOURCES.some((r) => r === resource) ? covered : 0);
+      if (exposedDays < 1e-8) continue;
       const stockpile = economy?.stockpiles[resource] ?? 0;
       const production = flows.production[resource] ?? 0;
       const consumption = flows.consumption[resource] ?? 0;
-      const monthlyDelta = (production - consumption) * 30;
+      // Resource flow and upkeep are both per game month. Multiplying only
+      // the deficit by days per month made a 1/30 shortfall as severe as
+      // producing nothing at all.
+      const monthlyDelta = production - consumption;
       const severity = computeShortageSeverity(stockpile, monthlyDelta, consumption);
 
       const instanceId = situationInstanceId(SHORTAGE_SITUATION_ID, factionId, resource);
       const existing = ctx.state.situations.find((candidate) => candidate.id === instanceId);
 
       if (severity > 0) {
-        const delta = SHORTAGE_PROGRESS_RISE_PER_DAY * elapsedGameDays * severity;
+        const delta = SHORTAGE_PROGRESS_RISE_PER_DAY * exposedDays * severity;
         if (existing) {
           const previous = existing.progress;
           existing.progress = Math.min(100, existing.progress + delta);
@@ -2550,6 +2512,7 @@ function fleetUpdateSignature(): string {
     retreatState: fleet.retreatState,
     movementPlan: fleet.movementPlan,
     darkMatterBoostActive: fleet.darkMatterBoostActive,
+    darkMatterBoostMultiplier: fleet.darkMatterBoostMultiplier,
     darkMatterBoostPaidUntilYear: fleet.darkMatterBoostPaidUntilYear,
     orbitTargetPlanetId: fleet.orbitTargetPlanetId,
     orbitOffset: fleet.orbitOffset,
@@ -2575,8 +2538,10 @@ function processFleetDarkMatterBoostBilling(targetYear: number): boolean {
     const plan = fleet.movementPlan;
     const paidUntil = fleet.darkMatterBoostPaidUntilYear;
     if (!plan || paidUntil === null || ctx.state.clock.year >= plan.endsAtYear) {
-      fleet.darkMatterBoostActive = false;
-      fleet.darkMatterBoostPaidUntilYear = null;
+      if (plan && paidUntil === null) {
+        rescaleFleetMovementPlan(ctx, fleet, fleet.darkMatterBoostMultiplier ?? DARK_MATTER_FLEET_SPEED_MULTIPLIER);
+      }
+      clearTravelBoost(fleet);
       changed = true;
       continue;
     }
@@ -2590,18 +2555,21 @@ function processFleetDarkMatterBoostBilling(targetYear: number): boolean {
       available,
     );
     if (billing.chargesDue === 0) continue;
+    let exhaustedAt = billing.exhaustedAtYear;
     if (accountId !== null && billing.darkMatterCost > 0) {
       const balance = authStore.spendPlayerDarkMatter(
         accountId,
         billing.darkMatterCost,
       );
-      if (balance !== null) broadcastAccountDarkMatter(accountId, balance);
+      // Another game can debit this account between the balance read and
+      // the conditional spend. Never grant travel time for a failed charge.
+      if (balance === null) exhaustedAt = paidUntil;
+      else broadcastAccountDarkMatter(accountId, balance);
     }
 
-    if (billing.exhaustedAtYear !== null) {
-      rescaleFleetMovementPlan(ctx, fleet, DARK_MATTER_FLEET_SPEED_MULTIPLIER, billing.exhaustedAtYear);
-      fleet.darkMatterBoostActive = false;
-      fleet.darkMatterBoostPaidUntilYear = null;
+    if (exhaustedAt !== null) {
+      rescaleFleetMovementPlan(ctx, fleet, fleet.darkMatterBoostMultiplier ?? DARK_MATTER_FLEET_SPEED_MULTIPLIER, exhaustedAt);
+      clearTravelBoost(fleet);
     } else {
       fleet.darkMatterBoostPaidUntilYear = billing.nextPaidUntilYear;
     }
@@ -2641,7 +2609,11 @@ function advanceState(now: number): Set<ServerUpdateField> {
   ctx.state.clock.syncedAtMs = now;
   changed.add("clock");
 
-  refreshDiscovery();
+  // Active travel always refreshes again before combat. Pure interpolation
+  // cannot change coverage at targetYear, including point-blank contacts,
+  // which already use the movement plan. Keep both observations at transitions.
+  const observeBeforeTravel = !coarseLab || ctx.state.diplomacy.wars.some(war => !war.endedAtYear);
+  if (observeBeforeTravel && !onlyInterpolatingFleets(ctx.state.fleets, targetYear, { ctx, scaledMs })) refreshDiscovery();
 
   // Resting orbits do not advance in advanceFleet. Counting them as movement
   // rebuilt every faction's field-level intelligence twice on every tick,
@@ -2673,7 +2645,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
   if (movingBefore || movingAfter) {
     refreshDiscovery();
   }
-  const combatResult = processContinuousFleetCombat(ctx, elapsedGameHours, elapsedGameDays);
+  const combatResult = processContinuousFleetCombat(ctx, elapsedGameHours, elapsedGameDays, { laboratory: coarseLab });
   if (combatResult.combatContactsChanged) {
     ctx.hasDirtyState = true;
     changed.add("combatContacts");
@@ -2777,7 +2749,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
   }
 
   const nextEconomyHour = gameYearToHourIndex(ctx.state.clock.year);
-  const economyResult = processEconomyHours(ctx, nextEconomyHour);
+  const economyResult = processEconomyHours(ctx, nextEconomyHour, !coarseLab);
   if (economyResult.economyChanged) {
     changed.add("factionEconomies");
   }
@@ -2785,7 +2757,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
     changed.add("technologies");
     changed.add("factionEconomies");
   }
-  const marketResult = processMarketTicks(ctx, nextEconomyHour);
+  const marketResult = processMarketTicks(ctx, nextEconomyHour, !coarseLab);
   if (marketResult.marketChanged || marketResult.economyChanged) {
     refreshFactionEconomyDeltas();
   }
@@ -2807,12 +2779,12 @@ function advanceState(now: number): Set<ServerUpdateField> {
 
   const nextPopulationWeek = gameYearToWeekIndex(ctx.state.clock.year);
   const nextPopulationMonth = gameYearToMonthIndex(ctx.state.clock.year);
-  if (processPopulationPeriods(ctx, nextPopulationWeek, nextPopulationMonth)) {
+  if (processPopulationPeriods(ctx, nextPopulationWeek, nextPopulationMonth, options.laboratory?.profile === "sweep", options.laboratory?.onMigration)) {
     changed.add("factionEconomies");
     changed.add("habitedPlanetSystems");
   }
 
-  if (processGroundBattles(ctx)) {
+  if (processGroundBattles(ctx, options.laboratory?.onGroundBattle)) {
     ctx.hasDirtyState = true;
     refreshFactionEconomyDeltas();
     for (const field of ["armies", "groundBattles", "planetStates", "factionEconomies", "leaders", "fleets", "ships"] as ServerUpdateField[]) changed.add(field);
@@ -2841,7 +2813,7 @@ function advanceState(now: number): Set<ServerUpdateField> {
     {
       name: "event-timeouts",
       run: () => processEventTimeouts(ctx)
-        ? { changed: ["events", "factionEconomies", "leaders"] }
+        ? { changed: ["events", "factionEconomies", "leaders", "situations", "ships", "fleets", "armies", "visibility"] }
         : {},
     },
   ]);
@@ -2975,7 +2947,7 @@ function handleResolveEvent(
   // grant resources, adjust a situation, lose a fleet, ...). Broadcast every scope
   // those can touch so the change reaches ctx.clients live â€” otherwise the resolved
   // event's notification lingers until a full reload (the leader-offer bug).
-  broadcastUpdates(["events", "leaders", "situations", "fleets", "factionEconomies", "planetStates"]);
+  broadcastUpdates(["events", "leaders", "situations", "ships", "fleets", "armies", "visibility", "factionEconomies", "planetStates"]);
   accept(reply, "Decision recorded.");
 }
 
@@ -3025,8 +2997,8 @@ function handleSetSpeciesRights(
   if (factionId === null) return reject(reply, "Observer mode is read-only.");
   const species = ctx.state.species.find((candidate) => candidate.id === speciesId);
   if (!species) return reject(reply, "Species not found.");
-  if (!getEmpireSpeciesIds(ctx.state, factionId).includes(species.id)) {
-    return reject(reply, "That species does not live in your empire.");
+  if (!getManageableSpeciesIds(ctx.state, factionId).includes(species.id)) {
+    return reject(reply, "That species must live here or be the founding species of an active migration partner.");
   }
 
   let rightsState = ctx.state.speciesRights.find((candidate) => candidate.factionId === factionId);
@@ -3618,6 +3590,7 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
   const passiveEpisodes = ctx.state.passiveEpisodes ?? (options.enablePassiveAi ? ctx.state.passiveEpisodes = {} : {});
   const activeEpisodes = ctx.state.activeEpisodes ?? (options.enableActiveAi ? ctx.state.activeEpisodes = {} : {});
   const memberships = new Map(caretakerMemberships.map((membership) => [membership.factionId, membership]));
+  let observationsReady = !coarseLab;
   const currentFactions = new Set(ctx.state.factions.map((faction) => String(faction.id)));
   for (const store of [episodes, passiveEpisodes, activeEpisodes]) for (const id of Object.keys(store)) {
     if (!currentFactions.has(id)) { delete store[id]; ctx.hasDirtyState = true; }
@@ -3630,7 +3603,7 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
     const afkMs = realNow - lastActivityAt;
     const active = options.enableActiveAi && (options.activeFactionIds !== undefined
       ? !membership && options.activeFactionIds.includes(factionId)
-      : membership ? afkMs >= ACTIVE_AFK_MS : realNow - game.createdAt >= ACTIVE_UNCLAIMED_MS);
+      : !membership || afkMs >= ACTIVE_AFK_MS);
     const mode = active ? "active" : options.enablePassiveAi && (!membership || afkMs >= PASSIVE_AFK_MS) ? "passive"
       : membership && afkMs >= CARETAKER_AFK_MS ? "caretaker" : null;
     const handoff = mode === "active" ? passiveEpisodes[factionId] ?? episodes[factionId] : mode === "passive" ? activeEpisodes[factionId] ?? episodes[factionId] : undefined;
@@ -3650,13 +3623,22 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
     }
     const previous = mode === "active" ? activeEpisodes[factionId] : mode === "passive" ? passiveEpisodes[factionId] : episodes[factionId];
     if (previous && ctx.state.clock.year + 1e-9 < previous.nextDecisionYear) continue;
-    const observation = createAiObservation(ctx, factionId);
-    options.onAiObservation?.(observation);
+    const limit = options.laboratory?.orderLimit(factionId, ctx.services.now()) ?? Infinity;
+    if (limit <= 0) continue;
+    if (!observationsReady) {
+      refreshDiscovery();
+      observationsReady = true;
+    }
+    const fullObservation = options.onAiObservation && createAiObservation(ctx, factionId);
+    if (fullObservation) options.onAiObservation?.(fullObservation);
+    const observation = fullObservation ?? createPlannerObservation(ctx, factionId);
     const episode = previous ?? (mode === "active"
       ? activeEpisodes[factionId] = createActiveEpisode(observation, membership ? accountId : null, lastActivityAt, realNow)
       : mode === "passive"
       ? passiveEpisodes[factionId] = createPassiveEpisode(observation, membership ? accountId : null, lastActivityAt, realNow)
       : episodes[factionId] = createCaretakerEpisode(observation, accountId, lastActivityAt, realNow));
+    const strategy = options.laboratory?.strategies?.[factionId];
+    if (mode === "active" && !previous && strategy) activeEpisodes[factionId].strategy = strategy;
     if (!previous && handoff && handoff.accountId === accountId) {
       episode.queuedShips = handoff.queuedShips; episode.reinforcements = handoff.reinforcements; episode.repairOrders = handoff.repairOrders;
       if ("nextDevelopmentYear" in episode && "nextDevelopmentYear" in handoff) {
@@ -3669,14 +3651,15 @@ function processAiControllers(): Array<{ factionId: number; mode: "caretaker" | 
     episode.nextDecisionYear = ctx.state.clock.year + 1 / GAME_DAYS_PER_YEAR;
     ctx.hasDirtyState = true;
     const actor = issueActor({ kind: "ai" as const, factionId, controllerId: `${mode}-${factionId}` });
-    const decisions = mode === "active" ? decideActive(observation, activeEpisodes[factionId], ctx.state.aiSettings?.allowWarDeclarations === true, options.allowAiPeace !== false) : mode === "passive" ? decidePassive(observation, passiveEpisodes[factionId]) : decideCaretaker(observation, episode);
-    if (options.onAiDecision) options.onAiDecision(aiDecisionRecord(observation, mode, decisions.map(({ action }) => action), ctx.state.aiSettings?.allowWarDeclarations === true, episode));
-    for (const decision of decisions) {
+    const decisions = mode === "active" ? decideActive(observation, activeEpisodes[factionId], ctx.state.aiSettings?.allowWarDeclarations === true, options.allowAiPeace !== false, limit) : mode === "passive" ? decidePassive(observation, passiveEpisodes[factionId]) : decideCaretaker(observation, episode);
+    const attempts = decisions.length > limit ? decisions.slice(0, limit) : decisions;
+    if (options.onAiDecision) options.onAiDecision(aiDecisionRecord(observation, mode, attempts.map(({ action }) => action), ctx.state.aiSettings?.allowWarDeclarations === true, episode));
+    for (const decision of attempts) {
       const queuedBefore = decision.replacementForFleetId ? shipQueueIds(factionId) : null;
       const result = executeGameCommand(actor, decision.action);
       records.push({ factionId, mode, action: decision.action, outcome: result });
       if (result.ok && mode === "active") recordActiveAcceptance(activeEpisodes[factionId], decision.action, ctx.state.clock.year);
-      if (!result.ok && mode === "active") recordActiveRejection(activeEpisodes[factionId], decision.action, ctx.state.clock.year, result.message);
+      if (!result.ok && mode === "active") recordActiveRejection(activeEpisodes[factionId], decision.action, ctx.state.clock.year, result.message, observation);
       if (result.ok && mode === "passive") recordPassiveAcceptance(passiveEpisodes[factionId], decision.action, ctx.state.clock.year);
       if (result.ok && decision.action.type === "repairFleet") {
         (episode.repairOrders ??= {})[decision.action.constructionFleetId] = {

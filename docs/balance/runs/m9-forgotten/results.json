@@ -1,0 +1,21 @@
+{
+  "runtimeMs": 926512.4346939999,
+  "workers": 1,
+  "results": [
+    {
+      "seed": 11,
+      "runtimeMs": 6891164.864183999,
+      "steps": 8067,
+      "actualStars": 80,
+      "accepted": 2421,
+      "rejected": 152,
+      "warCounts": {
+        "started": 10,
+        "ended": 8,
+        "active": 2
+      },
+      "digest": "95dadc130f2f6db8fcef0bace89dea5ff4745a0d0f9e43469f7228bfff658fd8"
+    }
+  ],
+  "failures": []
+}

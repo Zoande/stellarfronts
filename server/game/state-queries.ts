@@ -1,3 +1,4 @@
+import { getActiveTreatyPartnersForArticle, MIGRATION_PACT_ARTICLE_ID } from "../../src/data/Diplomacy";
 import { createEmptyResourceCounts, getEffectivePlanetDistrictLimits, RESOURCE_KINDS } from "../../src/data/Economy";
 import type { FactionEconomyState, PlanetModifier, PlanetState, ResourceCounts, ResourceKind, PlanetEconomySpeciesContext } from "../../src/data/Economy";
 import { createInitialGovernmentState, getGovernmentPositionDefinition, getSelectedGovernmentLawOptions } from "../../src/data/Government";
@@ -395,9 +396,9 @@ export function getFleetAttackMultiplier(nextState: GameState, fleet: Pick<Serve
     * getGovernmentFleetEffects(nextState, fleet.ownerId).attackMultiplier;
 }
 
-export function getFleetShieldMultiplier(nextState: GameState, fleet: Pick<ServerFleet, "id" | "ownerId">): number {
-  return getFactionFleetShortageEffects(nextState, fleet.ownerId).shieldMultiplier
-    * getFleetLeaderEffects(nextState, fleet.id).shieldMultiplier
+/** Damage absorbed per charged shield point. Shortages limit charge separately. */
+export function getFleetShieldEndurance(nextState: GameState, fleet: Pick<ServerFleet, "id" | "ownerId">): number {
+  return getFleetLeaderEffects(nextState, fleet.id).shieldMultiplier
     * getGovernmentFleetEffects(nextState, fleet.ownerId).shieldMultiplier;
 }
 
@@ -509,19 +510,41 @@ export function getNebulaPlanetModifiers(nextState: GameState, planetState: Plan
   }));
 }
 
-export function getPlanetTechnologyModifiers(nextState: GameState, planetState: PlanetState): PlanetModifier[] {
-  const ownerId = planetState.ownerId ?? -1;
-  const nebulaModifiers = getNebulaPlanetModifiers(nextState, planetState);
-  return ownerId >= 0
-    ? [
-      ...getTechnologyPlanetModifiers(nextState, ownerId),
-      ...getGovernmentPlanetModifiers(nextState, ownerId),
-      ...getFactionShortagePlanetModifiers(nextState, ownerId),
-      ...getActiveFactionPlanetModifiers(nextState, ownerId),
-      ...getPlanetLeaderModifiers(nextState, planetState, ownerId),
-      ...nebulaModifiers,
-    ]
-    : nebulaModifiers;
+function empirePlanetModifiers(state: GameState, owner: number): PlanetModifier[] {
+  return [
+    ...getTechnologyPlanetModifiers(state, owner),
+    ...getGovernmentPlanetModifiers(state, owner),
+    ...getFactionShortagePlanetModifiers(state, owner),
+    ...getActiveFactionPlanetModifiers(state, owner),
+  ];
+}
+
+export function getPlanetTechnologyModifiers(state: GameState, planet: PlanetState, shared?: PlanetModifier[]): PlanetModifier[] {
+  const owner = planet.ownerId ?? -1;
+  const nebula = getNebulaPlanetModifiers(state, planet);
+  return owner < 0 ? nebula : [
+    ...(shared ?? empirePlanetModifiers(state, owner)),
+    ...getPlanetLeaderModifiers(state, planet, owner),
+    ...nebula,
+  ];
+}
+
+/** One synchronous traversal with fixed laws, technology, rights and shortages.
+ * Never retain across commands or ticks. Governors and nebulae are local. */
+export function planetEconomyBatch(state: GameState) {
+  const common = new Map<number, { modifiers: PlanetModifier[]; species: PlanetEconomySpeciesContext | undefined }>();
+  return (planet: PlanetState) => {
+    const owner = planet.ownerId ?? -1;
+    let inputs = common.get(owner);
+    if (!inputs) {
+      inputs = {
+        modifiers: owner < 0 ? [] : empirePlanetModifiers(state, owner),
+        species: getPlanetSpeciesContext(state, planet),
+      };
+      common.set(owner, inputs);
+    }
+    return { modifiers: getPlanetTechnologyModifiers(state, planet, inputs.modifiers), species: inputs.species };
+  };
 }
 
 export function getFactionEconomy(nextState: GameState, factionId: number): FactionEconomyState | null {
@@ -553,6 +576,18 @@ export function getEmpireSpeciesIds(nextState: GameState, factionId: number): Sp
   const foundingSpeciesId = nextState.factions.find((faction) => faction.id === factionId)?.foundingSpeciesId;
   if (foundingSpeciesId && ids.size === 0) ids.add(foundingSpeciesId);
   return Array.from(ids).sort((a, b) => a.localeCompare(b));
+}
+
+/** Founding species are identified by diplomacy. Residents alone would
+ * make first contact migration impossible under default internal rights.
+ * No foreign census, minor species, or foreign rights are exposed here. */
+export function getManageableSpeciesIds(state: GameState, factionId: number): SpeciesId[] {
+  const ids = new Set(getEmpireSpeciesIds(state, factionId));
+  for (const partner of getActiveTreatyPartnersForArticle(state.diplomacy, factionId, MIGRATION_PACT_ARTICLE_ID)) {
+    const species = state.factions.find((faction) => faction.id === partner)?.foundingSpeciesId;
+    if (species) ids.add(species);
+  }
+  return [...ids].sort((a, b) => a.localeCompare(b));
 }
 
 export function getPlanetState(ctx: RuntimeContext, planetId: string): PlanetState | null {

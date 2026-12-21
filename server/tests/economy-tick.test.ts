@@ -58,6 +58,7 @@ function tickContext(): RuntimeContext {
     ships: [],
     fleets: [],
     shipDesigns: [],
+    situations: [],
     recentCombatContacts: [],
   } as unknown as GameState;
   return {

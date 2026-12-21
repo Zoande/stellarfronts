@@ -1,5 +1,6 @@
-import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
-import { TECHNOLOGY_BY_ID } from "../../src/data/Technology";
+import { GAME_DAYS_PER_YEAR, GAME_HOURS_PER_DAY } from "../../src/game/GameTime";
+import { getGovernmentResearchSpeedMultiplier } from "./state-queries";
+import { MAX_TECH_RESEARCH_MULTIPLIER, researchRatePerHour, TECHNOLOGY_BY_ID } from "../../src/data/Technology";
 import type { GameState } from "./types";
 
 /** Peace skips wall-clock waiting, not AI decisions or travel/project boundaries.
@@ -21,8 +22,12 @@ export function campaignStep(state: Readonly<GameState>, maximumMs: number, msPe
   for (const site of [...state.planetStates, ...state.starbases]) for (const item of [...site.constructionQueue, ...("defense" in site ? site.defense.shipQueue : site.shipQueue)]) boundary(item.remainingDays, "project-boundary");
   for (const technology of state.factionTechnologies) {
     const id = technology.activeTechId;
-    const rate = state.factionEconomies.find((economy) => economy.factionId === technology.factionId)?.monthlyDelta.research ?? 0;
-    if (id && rate > 0) boundary((TECHNOLOGY_BY_ID[id].cost - (technology.progressByTechId[id]?.totalProgress ?? 0)) / rate * 30, "research-boundary");
+    if (!id) continue;
+    const output = state.factionEconomies.find((economy) => economy.factionId === technology.factionId)?.monthlyDelta.research ?? 0;
+    // Bound the earliest possible completion even at maximum affinity.
+    const daily = researchRatePerHour(output, getGovernmentResearchSpeedMultiplier(state, technology.factionId))
+      * GAME_HOURS_PER_DAY * MAX_TECH_RESEARCH_MULTIPLIER;
+    if (daily > 0) boundary((TECHNOLOGY_BY_ID[id].cost - (technology.progressByTechId[id]?.totalProgress ?? 0)) / daily, "research-boundary");
   }
   return { ms, reason };
 }

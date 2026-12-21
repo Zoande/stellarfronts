@@ -19,6 +19,7 @@ import {
   getPlanetBuildingKind,
   getPlanetBuildingLevel,
   getHabitabilityProductionMultiplier,
+  getHabitabilityHappinessModifier,
   getHabitabilityUpkeepMultiplier,
   isBuildingCompatible,
   JOB_DEFINITIONS,
@@ -28,7 +29,7 @@ import {
   recalculatePlanetStateEconomy,
   STARTING_HABITED_POPULATION,
 } from "../../src/data/Economy";
-import type { DistrictCounts, PlanetBuildingSlot, PlanetEconomySpeciesContext } from "../../src/data/Economy";
+import type { DistrictCounts, PlanetBuildingSlot, PlanetEconomySpeciesContext, PlanetState } from "../../src/data/Economy";
 import type { SpeciesState } from "../../src/data/Species";
 import {
   dailyToRealMinute,
@@ -258,7 +259,7 @@ test("population growth increases managed planets under capacity", () => {
   assert.ok(next.population > planet.population);
 });
 
-test("housing pressure slows growth without fully stopping it alone", () => {
+test("a loss of housing slows growth without deleting current residents", () => {
   const planet = createHabitedPlanet();
   const baseline = recalculatePlanetStateEconomy(planet, DEFAULT_LIMITS);
   const cramped = recalculatePlanetStateEconomy({
@@ -269,7 +270,9 @@ test("housing pressure slows growth without fully stopping it alone", () => {
     },
   }, DEFAULT_LIMITS);
 
+  assert.ok(cramped.economy.populationGrowth.capacityPressure > 1);
   assert.ok(cramped.economy.populationGrowth.netPerWeek > 0);
+  assert.ok(applyPopulationGrowth(cramped, DEFAULT_LIMITS, 52).population > planet.population);
   assert.ok(cramped.economy.populationGrowth.netPerWeek < baseline.economy.populationGrowth.netPerWeek);
 });
 
@@ -318,7 +321,7 @@ test("existing habited population below starter value persists during normalizat
   assert.deepEqual(planet.speciesPopulations, [{ speciesId: "human", population: 8_500_000_000 }]);
 });
 
-test("home planet feature raises effective human habitability", () => {
+test("home planet feature raises native habitability, including legacy human homeworlds", () => {
   const planet = createPlanetStateFromSeed({
     id: "test-planet",
     starId: 1,
@@ -331,16 +334,19 @@ test("home planet feature raises effective human habitability", () => {
   });
 
   assert.equal(getEffectiveSpeciesHabitability(planet), 100);
-  assert.equal(PLANET_FEATURE_DEFINITIONS.homePlanet.modifiers[0].target, "habitability:human");
+  assert.equal(PLANET_FEATURE_DEFINITIONS.homePlanet.modifiers[0].target, "habitability:native");
 });
 
 test("habitability multipliers cover hostile, normal, and ideal worlds", () => {
   assert.equal(getHabitabilityProductionMultiplier(0), 0.5);
   assert.equal(getHabitabilityProductionMultiplier(80), 1);
-  assert.equal(getHabitabilityProductionMultiplier(100), 1.3);
+  assert.equal(getHabitabilityProductionMultiplier(100), 1.15);
   assert.equal(getHabitabilityUpkeepMultiplier(0), 1.5);
   assert.equal(getHabitabilityUpkeepMultiplier(80), 1);
-  assert.equal(getHabitabilityUpkeepMultiplier(100), 0.7);
+  assert.equal(getHabitabilityUpkeepMultiplier(100), 0.85);
+  assert.equal(getHabitabilityHappinessModifier(100), 15);
+  assert.equal(getHabitabilityHappinessModifier(80), 0);
+  assert.equal(getHabitabilityHappinessModifier(0), -30);
 });
 
 test("habitability, happiness, crime, and stability alter job throughput", () => {
@@ -404,7 +410,8 @@ test("planet modifiers alter job output, capacity, and growth", () => {
   assert.ok(modified.economy.production.food > baseline.economy.production.food);
   assert.ok(modified.economy.populationGrowth.capacity > baseline.economy.populationGrowth.capacity);
   assert.ok(modified.economy.populationGrowth.netPerWeek > baseline.economy.populationGrowth.netPerWeek);
-  assert.equal(modified.economy.activeModifiers.length, 3);
+  assert.equal(modified.economy.activeModifiers.length, baseline.economy.activeModifiers.length + 3);
+  assert.deepEqual(modified.economy.activeModifiers.filter((m) => m.source === "test").map((m) => m.id), planet.modifiers.map((m) => m.id));
 });
 
 test("construction queue completes districts and buildings over time", () => {
@@ -623,4 +630,35 @@ test("work eligibility filters job assignment by species rights", () => {
     laborOnly.economy.unemployedPopulation + (laborOnly.economy.popGroups.find((group) => group.job === "criminal")?.population ?? 0),
     300_000_000,
   );
+});
+
+test("terrain applies to all species while the cradle bonus stays with its founders", () => {
+  const planet: PlanetState = { ...createHabitedPlanet(), features: ["homePlanet", "hostileBiosphere"],
+    homeSpeciesId: "native-id", habitability: 80 };
+  assert.equal(getEffectiveSpeciesHabitability(planet, "native-id"), 88);
+  assert.equal(getEffectiveSpeciesHabitability(planet, "newcomer"), 68);
+  assert.equal(getEffectiveSpeciesHabitability(planet, "human"), 68);
+  planet.ownerId = 999;
+  assert.equal(getEffectiveSpeciesHabitability(planet, "native-id"), 88);
+});
+
+test("many modifiers preserve addition before multiplication and independent ordered summaries", () => {
+  const planet = createHabitedPlanet();
+  planet.modifiers = [];
+  planet.features = [];
+  const original = calculatePlanetEconomy(planet, DEFAULT_LIMITS);
+  const external: PlanetState["modifiers"] = [
+    { id: "mult", label: "Scale", source: "policy", operation: "multiply", target: "housing", value: 0.25 },
+    { id: "amenities", label: "Supply", source: "policy", operation: "add", target: "amenities", value: 12 },
+    { id: "housing", label: "Homes", source: "policy", operation: "add", target: "housing", value: 100 },
+    { id: "mult2", label: "Scale", source: "policy", operation: "multiply", target: "housing", value: 0.5 },
+    { id: "growth", label: "Growth", source: "policy", operation: "multiply", target: "populationGrowth", value: 0.6 },
+  ];
+  const improved = calculatePlanetEconomy(planet, DEFAULT_LIMITS, external);
+  assert.equal(improved.housing, Math.floor((original.housing + 100) * 1.25 * 1.5));
+  assert.deepEqual(improved.activeModifiers.filter(m => m.source === "policy"), external);
+  external[0].value = 0;
+  assert.equal(improved.activeModifiers.find(m => m.id === "mult")!.value, 0.25);
+  const another = calculatePlanetEconomy(planet, DEFAULT_LIMITS, external);
+  assert.equal(another.housing, Math.floor((original.housing + 100) * 1.5));
 });

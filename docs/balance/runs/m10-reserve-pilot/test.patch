@@ -1,0 +1,36 @@
+diff --git a/server/tests/active-development.test.ts b/server/tests/active-development.test.ts
+index 0038468..9f73b0d 100644
+--- a/server/tests/active-development.test.ts
++++ b/server/tests/active-development.test.ts
+@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
+ import test from "node:test";
+ import { createHeadlessGame } from "../game/headless-game";
+ import { createActiveEpisode, recordActiveAcceptance, recordActiveRejection } from "../game/active";
+-import { financeDevelopment, labProjectValue, planDevelopment, rankDevelopment } from "../game/active-development";
++import { financeDevelopment, labProjectValue, planDevelopment, rankDevelopment, supplyBuffer } from "../game/active-development";
+ import { marketCost } from "../game/active-trade";
+ import { aiActionCost, aiResourceReserve } from "../game/passive";
+ import { planetForecast } from "../game/ai-forecast";
+@@ -15,6 +15,22 @@ function fixture() {
+   return { view, episode, entry, economy: view.snapshot.factionEconomies.find((row) => row.factionId === 1)! };
+ }
+ 
++test("a slim surplus can still merit a supply purchase after setting aside yard payments", () => {
++  const { view, economy } = fixture();
++  Object.assign(economy.stockpiles, { food: 1e5, minerals: 2_000, alloys: 1e5, goods: 1e5, energy: 1e6 });
++  Object.assign(economy.monthlyDelta, { food: 100, minerals: 5, alloys: 100, goods: 100, energy: 100 });
++  const planning = economy.planning!;
++  planning.planetProduction.minerals = 400;
++  assert.equal(supplyBuffer(economy), undefined);
++  planning.yardPayments.minerals = 700;
++  const buy = financeDevelopment(view);
++  assert.ok(buy?.type === "marketTrade" && buy.tradeType === "buy" && buy.resourceId === "minerals");
++  economy.stockpiles.minerals += buy.amount;
++  assert.ok(economy.stockpiles.minerals - 700 > 35 * 45);
++  assert.equal(supplyBuffer(economy), undefined);
++  assert.equal(financeDevelopment(view), undefined);
++});
++
+ test("headquarters services let the first city recruit workers without imposing a job lock", () => {
+   const { view, episode, entry, economy } = fixture();
+   const { id, starId, planetIndex, speciesPopulations } = entry.planetState;

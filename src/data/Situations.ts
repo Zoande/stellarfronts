@@ -1,5 +1,6 @@
 import type { GameEffect, IndicatorSeverity } from "./GameEffects";
 import { SHORTAGE_CRISIS_EVENT_ID } from "./Events";
+import { RECONSTRUCTION_ID } from "./Reconstruction";
 
 export type SituationCategory = "economic" | "stability" | "anomaly" | "military";
 
@@ -39,6 +40,13 @@ export interface ActiveSituation {
 export const SHORTAGE_SITUATION_ID = "resourceShortage";
 
 export const SITUATION_DEFINITIONS: Record<string, SituationDefinition> = {
+  [RECONSTRUCTION_ID]: {
+    id: RECONSTRUCTION_ID,
+    title: "Economic Reconstruction",
+    icon: "+",
+    description: "Bankruptcy cleared all shortages and retired half of the military hulls. Emergency supplies cover operating deficits in food, minerals, energy and goods. The income display shows your underlying rates. Repair negative rates before the timer expires. Start with mines to fund new districts, then farms and generators. Research jobs produce 25% less. Alloys, construction and trades still cost resources.",
+    category: "economic", severity: "info", max: 100, thresholds: [],
+  },
   [SHORTAGE_SITUATION_ID]: {
     id: SHORTAGE_SITUATION_ID,
     title: "Resource Shortage",

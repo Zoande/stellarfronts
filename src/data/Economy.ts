@@ -19,7 +19,8 @@ import {
   MIN_HABITED_POPULATION,
   calculateFoodSupplyGrowthMultiplier,
   calculateFamineProjection,
-  calculateBlendedPlanetCapacity,
+  developedPopulationSupport,
+  remainingGrowth,
   calculateMigrationAttractiveness,
   calculateMigrationIntakeCapacity,
   calculatePopulationCapacityMultiplier,
@@ -351,6 +352,8 @@ export interface PlanetEconomySpeciesContext {
 }
 
 export interface PlanetState {
+  /** Cradle identity survives conquest. Derived from the original home system on load. */
+  homeSpeciesId?: SpeciesId;
   id: string;
   starId: number;
   planetIndex: number;
@@ -659,7 +662,7 @@ export const JOB_DEFINITIONS: Record<JobKind, JobDefinition> = {
     class: "lower",
     description: "Frontier settlers who maintain the first communal services and small local food plots while relying on the wider empire for development.",
     output: { food: 0.016 },
-    amenities: 0.75,
+    amenities: 0.25,
   },
   clerk: {
     kind: "clerk",
@@ -728,26 +731,32 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
   1: {
     level: 1,
     label: "Colony Headquarters",
-    description: "A prefabricated frontier hub that houses and organizes the first colonists while the settlement remains dependent on imperial supply.",
+    description: "A prefabricated frontier hub houses the founding population and supplies basic services even when colonizers take new jobs.",
     jobs: [
       { job: "colonizer", amount: 500_000_000 },
       { job: "sensorManager", amount: 1_000_000 },
     ],
     housing: 750_000_000,
-    modifiers: [],
+    // Cover the settlers' original needs even while the first factories,
+    // farms or mines recruit their workers. Full staffing still gives 375.
+    modifiers: [capitalTierModifier(1, "services", "Colony Headquarters", "amenities", "add", getAmenityNeed(NEW_COLONY_POPULATION))],
   },
   2: {
     level: 2,
     label: "Planetary Administration",
-    description: "A permanent seat of planetary government centered on a ruler-heavy civil administration.",
+    description: "The first permanent administration adds housing and raises job output by 2%. At this tier, ruler jobs use 60% less energy and consumer goods.",
     jobs: [
       { job: "ruler", amount: 500_000_000 },
       { job: "sensorManager", amount: 2_000_000 },
       { job: "enforcer", amount: 100_000_000 },
       { job: "entertainer", amount: 100_000_000 },
     ],
-    housing: 0,
-    modifiers: [],
+    housing: 1_000_000_000,
+    modifiers: [
+      capitalTierModifier(2, "organization", "Planetary Administration", "jobOutput", "multiply", 0.02),
+      capitalTierModifier(2, "ruler-goods", "Planetary Administration", "jobUpkeep:ruler:goods", "multiply", -0.6),
+      capitalTierModifier(2, "ruler-energy", "Planetary Administration", "jobUpkeep:ruler:energy", "multiply", -0.6),
+    ],
   },
   3: {
     level: 3,
@@ -759,8 +768,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
       { job: "enforcer", amount: 150_000_000 },
       { job: "entertainer", amount: 150_000_000 },
     ],
-    housing: 0,
+    housing: 2_000_000_000,
     modifiers: [
+      capitalTierModifier(3, "organization", "Planetary Capital", "jobOutput", "multiply", 0.02),
       capitalTierModifier(3, "stability", "Planetary Capital", "stability", "add", 5),
       capitalTierModifier(3, "construction", "Planetary Capital", "constructionSpeed", "multiply", 0.1),
     ],
@@ -775,8 +785,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
       { job: "enforcer", amount: 200_000_000 },
       { job: "entertainer", amount: 200_000_000 },
     ],
-    housing: 0,
+    housing: 3_500_000_000,
     modifiers: [
+      capitalTierModifier(4, "organization", "Planetary Directorate", "jobOutput", "multiply", 0.02),
       capitalTierModifier(4, "stability", "Planetary Directorate", "stability", "add", 8),
       capitalTierModifier(4, "construction", "Planetary Directorate", "constructionSpeed", "multiply", 0.15),
     ],
@@ -791,8 +802,9 @@ export const CAPITAL_TIER_DEFINITIONS: Record<number, CapitalTierDefinition> = {
       { job: "enforcer", amount: 250_000_000 },
       { job: "entertainer", amount: 250_000_000 },
     ],
-    housing: 0,
+    housing: 6_000_000_000,
     modifiers: [
+      capitalTierModifier(5, "organization", "Planetary Nexus", "jobOutput", "multiply", 0.02),
       capitalTierModifier(5, "stability", "Planetary Nexus", "stability", "add", 12),
       capitalTierModifier(5, "construction", "Planetary Nexus", "constructionSpeed", "multiply", 0.25),
     ],
@@ -1395,8 +1407,12 @@ export function clampBuildingLevel(level: unknown): number {
   return Math.max(1, Math.min(BUILDING_MAX_LEVEL, numeric));
 }
 
+const BUILDING_MAX_LEVELS = Object.fromEntries(
+  BUILDING_KINDS.map((kind) => [kind, Math.max(...Object.keys(BUILDING_LEVEL_DEFINITIONS[kind]).map(Number))]),
+) as Record<BuildingKind, number>;
+
 export function getBuildingMaxLevel(building: BuildingKind): number {
-  return Math.max(...Object.keys(BUILDING_LEVEL_DEFINITIONS[building]).map(Number));
+  return BUILDING_MAX_LEVELS[building];
 }
 
 function clampLevelForBuilding(building: BuildingKind, level: unknown): number {
@@ -1810,23 +1826,27 @@ export function sumSpeciesPopulation(populations: SpeciesPopulation[]): number {
   return populations.reduce((sum, entry) => sum + entry.population, 0);
 }
 
-export function getFeatureModifiers(features: PlanetFeatureKind[] | undefined): PlanetModifier[] {
+export function getFeatureModifiers(features: PlanetFeatureKind[] | undefined, homeSpeciesId: SpeciesId = HUMAN_SPECIES_ID): PlanetModifier[] {
   const modifiers: PlanetModifier[] = [];
   for (const feature of normalizePlanetFeatures(features)) {
-    modifiers.push(...PLANET_FEATURE_DEFINITIONS[feature].modifiers.map((modifier) => cloneModifier(modifier)));
+    for (const raw of PLANET_FEATURE_DEFINITIONS[feature].modifiers) {
+      const modifier = cloneModifier(raw);
+      if (modifier.target === "habitability:native") modifier.target = `habitability:${homeSpeciesId}`;
+      modifiers.push(modifier);
+    }
   }
   return modifiers;
 }
 
-function getActiveModifiers(
-  state: Pick<PlanetState, "features" | "modifiers"> & Partial<Pick<PlanetState, "buildings">>,
+export function getActiveModifiers(
+  state: Pick<PlanetState, "features" | "modifiers" | "homeSpeciesId"> & Partial<Pick<PlanetState, "buildings">>,
   externalModifiers: PlanetModifier[] = [],
 ): PlanetModifier[] {
   const capital = state.buildings?.city.find((building) => getPlanetBuildingKind(building) === CAPITAL_BUILDING_KIND);
   return [
-    ...normalizeModifiers(state.modifiers).map((modifier) => cloneModifier(modifier)),
-    ...normalizeModifiers(externalModifiers).map((modifier) => cloneModifier(modifier)),
-    ...getFeatureModifiers(state.features),
+    ...normalizeModifiers(state.modifiers),
+    ...normalizeModifiers(externalModifiers),
+    ...getFeatureModifiers(state.features, state.homeSpeciesId),
     ...(capital && isPlanetBuildingEnabled(capital)
       ? getBuildingLevelModifiers(CAPITAL_BUILDING_KIND, getPlanetBuildingLevel(capital))
       : []),
@@ -1845,7 +1865,24 @@ export function getEffectivePlanetDistrictLimits(
   return effective;
 }
 
-function applyModifiers(value: number, modifiers: PlanetModifier[], target: PlanetModifierTarget): number {
+type ModifierLookup = PlanetModifier[] | ReadonlyMap<PlanetModifierTarget, PlanetModifier[]>;
+
+/** One private index per calculation. Preserve the original modifier list
+ * in the economy summary and the exact operation order within each target. */
+function indexModifiers(modifiers: PlanetModifier[]): ModifierLookup {
+  if (modifiers.length < 4) return modifiers;
+  const byTarget = new Map<PlanetModifierTarget, PlanetModifier[]>();
+  for (const modifier of modifiers) {
+    const matches = byTarget.get(modifier.target);
+    if (matches) matches.push(modifier);
+    else byTarget.set(modifier.target, [modifier]);
+  }
+  return byTarget;
+}
+
+function applyModifiers(value: number, lookup: ModifierLookup, target: PlanetModifierTarget): number {
+  const modifiers = Array.isArray(lookup) ? lookup : lookup.get(target);
+  if (!modifiers) return value;
   let next = value;
   for (const modifier of modifiers) {
     if (modifier.target === target && modifier.operation === "add") next += modifier.value;
@@ -1902,29 +1939,34 @@ function interpolate(value: number, inputMin: number, inputMax: number, outputMi
 }
 
 export function getEffectiveSpeciesHabitability(
-  state: Pick<PlanetState, "habitability" | "features" | "modifiers">,
+  state: Pick<PlanetState, "habitability" | "features" | "modifiers" | "homeSpeciesId">,
   speciesId: SpeciesId = HUMAN_SPECIES_ID,
   context?: PlanetEconomySpeciesContext,
 ): number {
   const base = clamp(state.habitability ?? 0, 0, 100);
-  const modified = applyModifiers(base, getActiveModifiers(state), `habitability:${speciesId}`)
+  const effects = getActiveModifiers(state);
+  const local = applyModifiers(base, effects, "habitability:all");
+  const modified = applyModifiers(local, effects, `habitability:${speciesId}`)
     + getContextEffects(context, speciesId).habitabilityAdd;
   return clamp(Math.round(modified), 0, 100);
 }
 
+// Excellent conditions benefit production, upkeep and morale at once.
+// Keep a meaningful premium over an ordinary 80% world without letting
+// the three bonuses compound into a self-funding opening.
 export function getHabitabilityProductionMultiplier(habitability: number): number {
   if (habitability <= 80) return interpolate(habitability, 0, 80, 0.5, 1);
-  return interpolate(habitability, 80, 100, 1, 1.3);
+  return interpolate(habitability, 80, 100, 1, 1.15);
 }
 
 export function getHabitabilityUpkeepMultiplier(habitability: number): number {
   if (habitability <= 80) return interpolate(habitability, 0, 80, 1.5, 1);
-  return interpolate(habitability, 80, 100, 1, 0.7);
+  return interpolate(habitability, 80, 100, 1, 0.85);
 }
 
-function getHabitabilityHappinessModifier(habitability: number): number {
+export function getHabitabilityHappinessModifier(habitability: number): number {
   if (habitability <= 80) return interpolate(habitability, 0, 80, -30, 0);
-  return interpolate(habitability, 80, 100, 0, 30);
+  return interpolate(habitability, 80, 100, 0, 15);
 }
 
 function normalizeConstructionQueueItem(
@@ -2139,6 +2181,7 @@ export function createPlanetStateFromSeed(
   const population = sumSpeciesPopulation(speciesPopulations);
   const state: PlanetState = {
     id: seed.id,
+    ...(existing?.homeSpeciesId && features.includes("homePlanet") ? { homeSpeciesId: existing.homeSpeciesId } : {}),
     starId: seed.starId,
     planetIndex: seed.planetIndex,
     ownerId: existing?.ownerId ?? seed.ownerId ?? null,
@@ -2221,7 +2264,7 @@ export function normalizePlanetJobLocks(locks: PlanetJobLock[] | undefined): Pla
     }));
 }
 
-function addJobCapacity(capacity: JobCapacity, job: JobKind, amount: number, modifiers: PlanetModifier[] = []): void {
+function addJobCapacity(capacity: JobCapacity, job: JobKind, amount: number, modifiers: ModifierLookup = []): void {
   const modifiedAmount = applyModifiers(amount, modifiers, `jobCapacity:${job}`);
   capacity[job] = Math.max(0, capacity[job] + modifiedAmount);
 }
@@ -2237,7 +2280,7 @@ function applyJobResourceEffect(
   jobClass: JobClass,
   speciesId: SpeciesId,
   population: number,
-  modifiers: PlanetModifier[],
+  modifiers: ModifierLookup,
   productionMultiplier: number,
   upkeepMultiplier: number,
   context?: PlanetEconomySpeciesContext,
@@ -2268,7 +2311,7 @@ function applyGoodsUpkeep(
   jobClass: JobClass,
   speciesId: SpeciesId,
   population: number,
-  modifiers: PlanetModifier[],
+  modifiers: ModifierLookup,
   upkeepMultiplier: number,
   perUnitOverride?: number,
   context?: PlanetEconomySpeciesContext,
@@ -2288,7 +2331,7 @@ function getJobAmenityEffect(
   job: JobKind,
   speciesId: SpeciesId,
   population: number,
-  modifiers: PlanetModifier[],
+  modifiers: ModifierLookup,
   productionMultiplier: number,
   context?: PlanetEconomySpeciesContext,
 ): number {
@@ -2312,7 +2355,7 @@ function applyBuildingEffect(
   building: PlanetBuildingSlot,
   capacity: JobCapacity,
   builtDistricts: DistrictCounts,
-  modifiers: PlanetModifier[] = [],
+  modifiers: ModifierLookup = [],
   context?: { housing: number },
 ): number {
   const buildingKind = getPlanetBuildingKind(building);
@@ -2415,7 +2458,7 @@ function calculateStabilityValue(
   amenityRatio: number,
   unemploymentRatio: number,
   highHappinessStability: number,
-  modifiers: PlanetModifier[],
+  modifiers: ModifierLookup,
 ): number {
   const housingShortfall = clamp(1 - housingRatio, 0, 1);
   const amenityShortfall = clamp(1 - amenityRatio, 0, 1);
@@ -2453,7 +2496,8 @@ export function calculatePlanetEconomy(
 ): PlanetEconomySummary {
   if (!state.isHabited) return createEmptyPlanetEconomySummary();
 
-  const activeModifiers = getActiveModifiers(state, externalModifiers);
+  const activeList = getActiveModifiers(state, externalModifiers);
+  const activeModifiers = indexModifiers(activeList);
   const capacity = emptyJobCapacity();
   const built = state.builtDistricts;
   let housing = built.city * 1_600_000_000;
@@ -2597,6 +2641,16 @@ export function calculatePlanetEconomy(
   }
   capacity.unemployed = unemployedPopulation;
 
+  // Every job and stability pass sees the same species and local modifiers.
+  const habitabilities = new Map<SpeciesId, number>();
+  const habitabilityFor = (speciesId: SpeciesId): number => {
+    let value = habitabilities.get(speciesId);
+    if (value === undefined) {
+      value = getEffectiveSpeciesHabitability(state, speciesId, speciesContext);
+      habitabilities.set(speciesId, value);
+    }
+    return value;
+  };
   const housingNeedPopulation = getSpeciesHousingNeedPopulation(speciesPopulations, speciesContext);
   const housingRatio = housingNeedPopulation > 0 ? housing / housingNeedPopulation : 1;
   const sharedHousingHappiness = getHousingHappinessModifier(housingRatio);
@@ -2605,7 +2659,7 @@ export function calculatePlanetEconomy(
     let assignmentCrimeReduction = 0;
     for (const assignment of sourceAssignments) {
       if (assignment.job === "unemployed") continue;
-      const habitability = getEffectiveSpeciesHabitability(state, assignment.speciesId, speciesContext);
+      const habitability = habitabilityFor(assignment.speciesId);
       const productionMultiplier = getHabitabilityProductionMultiplier(habitability);
       assignmentAmenities += getJobAmenityEffect(
         assignment.job,
@@ -2637,7 +2691,7 @@ export function calculatePlanetEconomy(
     let weightedHighHappinessStability = 0;
 
     for (const assignment of sourceAssignments) {
-      const habitability = getEffectiveSpeciesHabitability(state, assignment.speciesId, speciesContext);
+      const habitability = habitabilityFor(assignment.speciesId);
       const speciesEffects = getContextEffects(speciesContext, assignment.speciesId);
       const happiness = clamp(Math.round(applyModifiers(
         50
@@ -2765,7 +2819,7 @@ export function calculatePlanetEconomy(
   }
 
   for (const species of speciesPopulations) {
-    const habitability = getEffectiveSpeciesHabitability(state, species.speciesId, speciesContext);
+    const habitability = habitabilityFor(species.speciesId);
     addResource(upkeep, "food", applyModifiers(
       (species.population / PEOPLE_PER_MONTHLY_UNIT)
         * POP_FOOD_UPKEEP_PER_UNIT
@@ -2814,18 +2868,13 @@ export function calculatePlanetEconomy(
     happiness,
     crime,
     stability,
-    activeModifiers,
+    activeModifiers: activeList,
   };
 
+  const populationGrowth = populationGrowthFromModifiers(state, summaryWithoutDemographics, activeList, speciesContext);
   return {
     ...summaryWithoutDemographics,
-    populationGrowth: calculatePopulationGrowth(
-      state,
-      summaryWithoutDemographics,
-      districtLimits,
-      externalModifiers,
-      speciesContext,
-    ),
+    populationGrowth,
     populationDecline: calculateFamineProjection({
       population: state.population,
       groups: popGroups,
@@ -2833,7 +2882,7 @@ export function calculatePlanetEconomy(
       foodUpkeep: upkeep.food,
       shortageProgress: speciesContext?.foodShortageProgress ?? 0,
     }),
-    migration: calculatePlanetMigrationSummary(state, summaryWithoutDemographics),
+    migration: calculatePlanetMigrationSummary(state, summaryWithoutDemographics, populationGrowth.capacity),
   };
 }
 
@@ -2858,93 +2907,40 @@ export function calculateVacantProductiveJobs(economy: Pick<PlanetEconomySummary
   );
 }
 
-function getPotentialBuildingJobs(
-  area: BuildingSlotArea,
-  limits: DistrictCounts,
-  subDistrictKind?: UrbanSubDistrictKind,
-): number {
-  let best = 0;
-  for (const definition of Object.values(BUILDING_DEFINITIONS)) {
-    if (definition.kind === "planetaryCapital") continue;
-    const compatible = definition.compatibility.some((rule) => (
-      rule.area === area
-      && (
-        area !== "urbanSubDistrict"
-        || !rule.subDistrictKinds
-        || (subDistrictKind !== undefined && rule.subDistrictKinds.includes(subDistrictKind))
-      )
-    ));
-    if (!compatible) continue;
-    const jobs = (definition.jobs ?? []).reduce((total, effect) => {
-      if (effect.job === "criminal" || effect.job === "unemployed") return total;
-      return total + effect.amount * (effect.perDistrict ? limits[effect.perDistrict] : 1);
-    }, 0);
-    best = Math.max(best, jobs);
-  }
-  return best;
+type DevelopedEconomy = Pick<PlanetEconomySummary, "jobCapacity" | "housing">;
+
+function populationSupport(
+  state: PlanetState,
+  economy: DevelopedEconomy,
+  speciesContext?: PlanetEconomySpeciesContext,
+) {
+  const people = normalizeSpeciesPopulations(state.speciesPopulations, state.population, state.isHabited);
+  const averageHousingUse = state.population > 0 ? getSpeciesHousingNeedPopulation(people, speciesContext) / state.population : 1;
+  const eligible = new Set((["lower", "middle", "upper"] as const).filter((jobClass) =>
+    people.some((group) => group.population > 0 && canSpeciesWorkJob(group.speciesId, jobClass, speciesContext))));
+  const jobs = PRODUCTIVE_JOB_KINDS.reduce((total, job) => total +
+    (eligible.has(JOB_CLASS_BY_KIND[job]) ? economy.jobCapacity[job] : 0), 0);
+  return developedPopulationSupport(economy.housing, jobs, averageHousingUse);
 }
 
-function calculatePotentialProductiveJobs(state: PlanetState, limits: DistrictCounts): number {
-  let total = limits.agriculture * 1_000_000_000
-    + limits.mining * 1_000_000_000
-    + limits.generator * 1_000_000_000
-    + limits.city * 100_000_000;
-
-  const citySlots = Math.max(1, state.buildings.city.length);
-  total += 900_000_000;
-  total += Math.max(0, citySlots - 1) * getPotentialBuildingJobs("city", limits);
-  for (const area of ["generator", "mining", "agriculture"] as DistrictKind[]) {
-    total += state.buildings[area].length * getPotentialBuildingJobs(area, limits);
-  }
-
-  const subDistrictSlots = state.urbanSubDistricts[0]?.buildings.length ?? 3;
-  for (let index = 0; index < state.urbanSubDistricts.length; index += 1) {
-    let best = 0;
-    for (const kind of URBAN_SUB_DISTRICT_KINDS) {
-      let baseJobs = 0;
-      if (kind === "residential") baseJobs = limits.city * 100_000_000;
-      if (kind === "researchCampus") baseJobs = limits.city * 500_000_000;
-      if (kind === "mixedIndustry" || kind === "civilianIndustry" || kind === "heavyIndustry") {
-        baseJobs = limits.city * 500_000_000;
-      }
-      best = Math.max(
-        best,
-        baseJobs + subDistrictSlots * getPotentialBuildingJobs("urbanSubDistrict", limits, kind),
-      );
-    }
-    total += best;
-  }
-  return Math.max(0, total);
+function supportedCapacity(support: ReturnType<typeof populationSupport>, modifiers: PlanetModifier[]) {
+  const limiting = Math.min(support.housingLimit, support.employmentLimit);
+  return Math.max(MIN_HABITED_POPULATION, Math.floor(applyModifiers(limiting, modifiers, "planetCapacity")));
 }
 
-function calculatePotentialHousing(state: PlanetState, limits: DistrictCounts): number {
-  const citySlots = Math.max(1, state.buildings.city.length);
-  const cityHousing = limits.city * 1_600_000_000
-    + Math.max(0, citySlots - 1) * (BUILDING_DEFINITIONS.housingComplex.housing ?? 0);
-  const subDistrictSlots = state.urbanSubDistricts[0]?.buildings.length ?? 3;
-  const residentialHousing = limits.city * 1_100_000_000
-    + subDistrictSlots * (BUILDING_DEFINITIONS.housingComplex.housing ?? 0);
-  return Math.max(0, cityHousing + state.urbanSubDistricts.length * residentialHousing);
-}
-
+/** Vacant, unbuilt districts give no capacity. Keep the optional limits in
+ * the public signature for callers that also pass them to economy queries. */
 export function calculatePlanetCapacity(
   state: PlanetState,
   districtLimits?: DistrictCounts,
   externalModifiers: PlanetModifier[] = [],
-  currentEconomy?: Pick<PlanetEconomySummary, "jobCapacity" | "popGroups">,
+  currentEconomy?: DevelopedEconomy,
+  speciesContext?: PlanetEconomySpeciesContext,
 ): number {
   if (!state.isHabited) return 0;
-  const limits = districtLimits ?? state.builtDistricts;
-  const potentialJobs = calculatePotentialProductiveJobs(state, limits);
-  const potentialHousing = calculatePotentialHousing(state, limits);
-  const economy = currentEconomy ?? state.economy;
-  const vacantJobs = economy ? calculateVacantProductiveJobs(economy) : 0;
-  const modifiedCapacity = applyModifiers(
-    calculateBlendedPlanetCapacity(potentialJobs, potentialHousing, vacantJobs),
-    getActiveModifiers(state, externalModifiers),
-    "planetCapacity",
-  );
-  return Math.max(MIN_HABITED_POPULATION, Math.floor(modifiedCapacity));
+  if (!currentEconomy) return calculatePlanetEconomy(state, districtLimits, externalModifiers, speciesContext).populationGrowth.capacity;
+  const support = populationSupport(state, currentEconomy, speciesContext);
+  return supportedCapacity(support, getActiveModifiers(state, externalModifiers));
 }
 
 export function calculatePopulationGrowth(
@@ -2954,9 +2950,19 @@ export function calculatePopulationGrowth(
   externalModifiers: PlanetModifier[] = [],
   speciesContext?: PlanetEconomySpeciesContext,
 ): PlanetPopulationGrowth {
+  return populationGrowthFromModifiers(state, economy, getActiveModifiers(state, externalModifiers), speciesContext);
+}
+
+function populationGrowthFromModifiers(
+  state: PlanetState,
+  economy: PlanetEconomyDemographicInputs,
+  active: PlanetModifier[],
+  speciesContext?: PlanetEconomySpeciesContext,
+): PlanetPopulationGrowth {
   if (!state.isHabited || state.population <= 0) return createEmptyPopulationGrowth();
 
-  const capacity = calculatePlanetCapacity(state, districtLimits, externalModifiers, economy);
+  const support = populationSupport(state, economy, speciesContext);
+  const capacity = supportedCapacity(support, economy.activeModifiers);
   const capacityPressure = capacity > 0 ? state.population / capacity : 1;
   const speciesPopulations = normalizeSpeciesPopulations(state.speciesPopulations, state.population, state.isHabited);
   const housingNeedPopulation = getSpeciesHousingNeedPopulation(speciesPopulations, speciesContext);
@@ -2972,7 +2978,7 @@ export function calculatePopulationGrowth(
   const capacityMultiplier = calculatePopulationCapacityMultiplier(capacityPressure);
   const modifierMultiplier = Math.max(
     0,
-    getModifierMultiplier(getActiveModifiers(state, externalModifiers), "populationGrowth"),
+    getModifierMultiplier(active, "populationGrowth"),
   );
   const speciesMultiplier = Math.max(0, getWeightedSpeciesGrowthMultiplier(state.speciesPopulations, speciesContext));
   const foodSupplyMultiplier = calculateFoodSupplyGrowthMultiplier(speciesContext?.foodShortageProgress);
@@ -2990,7 +2996,7 @@ export function calculatePopulationGrowth(
     modifierMultiplier,
     speciesMultiplier,
   );
-  const netPerWeek = Math.max(0, Math.round(state.population * ratePerWeek));
+  const netPerWeek = remainingGrowth(capacity, state.population, state.population * ratePerWeek);
   const projectedPopulations = applyPopulationDeltaToSpecies(speciesPopulations, netPerWeek, speciesContext);
   const projectedBySpecies = new Map(projectedPopulations.map((entry) => [entry.speciesId, entry.population]));
   const currentBySpecies = new Map(speciesPopulations.map((entry) => [entry.speciesId, entry.population]));
@@ -3002,6 +3008,7 @@ export function calculatePopulationGrowth(
 
   return {
     capacity,
+    support,
     capacityPressure,
     ratePerWeek,
     netPerWeek,
@@ -3013,6 +3020,7 @@ export function calculatePopulationGrowth(
 function calculatePlanetMigrationSummary(
   state: PlanetState,
   economy: PlanetEconomyDemographicInputs,
+  capacity: number,
 ): PlanetMigrationSummary {
   if (!state.isHabited) return createEmptyMigrationSummary();
   const amenityNeed = getAmenityNeed(state.population);
@@ -3043,7 +3051,7 @@ function calculatePlanetMigrationSummary(
   return {
     attractiveness,
     factors: calculated.factors,
-    monthlyIntakeCapacity,
+    monthlyIntakeCapacity: Math.min(monthlyIntakeCapacity, Math.max(0, capacity - state.population)),
     lastMonthIntakeCapacity: ledger.intakeCapacity,
     lastMonthIndex: ledger.monthIndex,
     lastMonthInbound: ledger.inbound,
@@ -3115,6 +3123,7 @@ export function applyPopulationGrowth(
 
   for (let i = 0; i < weeks; i++) {
     const growth = next.economy.populationGrowth.netPerWeek;
+    if (!growth) break;
     const speciesPopulations = applyPopulationDeltaToSpecies(next.speciesPopulations, growth, speciesContext);
     next = recalculatePlanetStateEconomy({
       ...next,
@@ -3136,7 +3145,8 @@ export function applyPopulationGrowthFraction(
   const next = recalculatePlanetStateEconomy(state, districtLimits, externalModifiers, speciesContext);
   if (!next.isHabited || weekFraction <= 0) return next;
 
-  const growth = Math.round(next.economy.populationGrowth.netPerWeek * weekFraction);
+  const growth = remainingGrowth(next.economy.populationGrowth.capacity, next.population, next.economy.populationGrowth.netPerWeek * weekFraction);
+  if (!growth) return next;
   const speciesPopulations = applyPopulationDeltaToSpecies(next.speciesPopulations, growth, speciesContext);
   return recalculatePlanetStateEconomy({
     ...next,
@@ -3158,28 +3168,34 @@ export function applyPopulationDeltaToSpecies(
       : [];
   }
 
-  const targetTotal = Math.max(0, total + delta);
-  const growthWeights = delta > 0
-    ? populations.map((entry) => entry.population * getContextEffects(speciesContext, entry.speciesId).growthMultiplier)
-    : populations.map((entry) => entry.population);
-  const totalWeight = growthWeights.reduce((sum, weight) => sum + Math.max(0, weight), 0);
-  let runningTotal = 0;
-  const next = populations.map((entry, index) => {
-    const weight = totalWeight > 0 ? Math.max(0, growthWeights[index]) / totalWeight : entry.population / total;
-    const population = Math.max(0, Math.round(targetTotal * weight));
-    runningTotal += population;
-    return { speciesId: entry.speciesId, population };
+  const change = Math.max(-total, Math.round(delta));
+  if (populations.length === 1) return total + change > 0
+    ? [{ speciesId: populations[0].speciesId, population: total + change }] : [];
+
+  // Growth traits weight births only. Reweighting the whole population on
+  // every growth tick would convert existing residents into another species.
+  const weights = populations.map((entry) => entry.population * (change > 0
+    ? Math.max(0, getContextEffects(speciesContext, entry.speciesId).growthMultiplier) : 1));
+  const weightSum = weights.reduce((sum, weight) => sum + weight, 0);
+  const direction = Math.sign(change);
+  let remainder = Math.abs(change);
+  const shares = populations.map(({ speciesId, population }, index) => {
+    const fraction = weightSum > 0 ? weights[index] / weightSum : population / total;
+    const exact = Math.abs(change) * fraction;
+    const whole = Math.floor(exact);
+    remainder -= whole;
+    return { speciesId, population: population + direction * whole, fraction: exact - whole };
   });
-
-  let remainder = targetTotal - runningTotal;
-  for (let i = 0; remainder !== 0 && i < next.length; i++) {
-    const step = remainder > 0 ? 1 : -1;
-    if (step < 0 && next[i].population <= 0) continue;
-    next[i].population += step;
-    remainder -= step;
+  // Largest remainders preserve the integer census and avoid a permanent
+  // rounding advantage for whichever species happens to be listed first.
+  if (remainder > 0) {
+    for (const entry of [...shares].sort((a, b) => b.fraction - a.fraction || a.speciesId.localeCompare(b.speciesId))) {
+      if (direction < 0 && entry.population === 0) continue;
+      entry.population += direction;
+      if (--remainder === 0) break;
+    }
   }
-
-  return next.filter((entry) => entry.population > 0);
+  return shares.filter((entry) => entry.population > 0).map(({ speciesId, population }) => ({ speciesId, population }));
 }
 
 function createConstructionId(prefix: string, parts: Array<string | number | undefined>): string {

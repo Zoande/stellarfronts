@@ -4,6 +4,7 @@ import { createHeadlessGame } from "../game/headless-game";
 import { calculatePlanetEconomy, createPlanetBuildingState, DISTRICT_COSTS, DISTRICT_BUILD_DAYS, getPlanetBuildingKind, getPlanetBuildingLevel } from "../../src/data/Economy";
 import { createActiveEpisode, decideActive, recordActiveAcceptance } from "../game/active";
 import { activeRecoveryAction, buildingKey, developmentForecast, improvesProduction, jobLockKey, protectDevelopmentWorkforce, workforceForecast } from "../game/active-economy";
+import { planetForecast } from "../game/ai-forecast";
 import { getAiCandidates } from "../game/ai-candidates";
 import { getRequiredTechIdsForBuildingLevel } from "../../src/data/Technology";
 
@@ -60,6 +61,16 @@ test("cashless upstream recovery can pause downstream goods demand but retains w
   const { observation, planet, episode } = bankruptFixture(), p = planet.planetState;
   p.buildings.city[4] = createPlanetBuildingState("civilianFabricators");
   p.economy = calculatePlanetEconomy(p);
+  // Make both price regimes explicit. A thriving native home has lower
+  // mineral upkeep than the old test galaxy, so its opening quote no
+  // longer guarantees that closing a factory will be economical.
+  const minerals = observation.market.resources.find((quote) => quote.resourceId === "minerals")!;
+  const goods = observation.market.resources.find((quote) => quote.resourceId === "goods")!;
+  minerals.buyPrice = 0.6;
+  goods.buyPrice = 6;
+  assert.notEqual(activeRecoveryAction(observation, episode, getAiCandidates(observation))?.type, "setPlanetBuildingEnabled");
+  minerals.buyPrice = 3;
+  goods.buyPrice = 2;
   const action = activeRecoveryAction(observation, episode, getAiCandidates(observation));
   assert.equal(action?.type, "setPlanetBuildingEnabled");
   if (action?.type !== "setPlanetBuildingEnabled") return;
@@ -122,7 +133,10 @@ test("exhausted mine capacity funds a productive processing upgrade instead of d
   assert.ok(action.amount + economy.stockpiles.minerals >= 2700, "funds the 2,000 mineral upgrade and the retained buffer: " + JSON.stringify(action));
   economy.stockpiles.minerals += action.amount;
   const next = decideActive(observation, episode);
-  assert.ok(next.some(({ action }) => action.type === "upgradePlanetBuilding" && action.area === "mining" && action.slotIndex === 0), JSON.stringify(next));
+  // A stability improvement may now beat the mine. Require at least the
+  // same gain in monthly mineral output as the already-funded upgrade.
+  const gain = developmentForecast(observation, project)!.minerals;
+  assert.ok(next.some(({ action }) => (developmentForecast(observation, action)?.minerals ?? 0) >= gain), JSON.stringify(next));
 });
 
 test("an energy crisis can sell surplus output without shutting wartime alloy production", () => {
@@ -196,11 +210,12 @@ test("housing can be an energy recovery project when crowding suppresses product
   const { observation, planet, economy, episode } = fixture();
   // Existing urban buildings rule out empty-district residential rezoning.
   planet.planetState.urbanSubDistricts[1].buildings[0] = createPlanetBuildingState("civilianFabricators", 1, false);
-  planet.planetState.population = 12_000_000_000;
-  planet.planetState.speciesPopulations[0].population = 12_000_000_000;
+  planet.planetState.population = 13_000_000_000;
+  planet.planetState.speciesPopulations[0].population = 13_000_000_000;
   planet.planetState.economy.housing = 10_000_000_000;
   economy.stockpiles.minerals = 5000; economy.monthlyDelta.minerals = 100;
   economy.stockpiles.energy = 500; economy.monthlyDelta.energy = -100;
+  assert.ok(developmentForecast(observation, { type: "buildDistrict", districtKind: "city", planetId: planet.planetState.id })!.energy > 1);
   const action = activeRecoveryAction(observation, episode, getAiCandidates(observation));
   assert.equal(action?.type, "buildDistrict");
   if (action?.type === "buildDistrict") assert.equal(action.districtKind, "city");
@@ -293,4 +308,21 @@ test("active development does not build another factory to bypass a paused one",
   }
   economy.monthlyDelta.goods = -20;
   assert.equal(decideActive(observation, episode).some(({ action }) => action.type === "buildPlanetBuilding" && action.buildingKind === "civilianFabricators"), false);
+});
+
+test("species and external modifiers in an economic forecast match a real player toggle", () => {
+  const simulation = createHeadlessGame({ worldSeed: 41, initialWorld: { starCount: 48, factionCount: 4 } });
+  for (const id of [0, 1, 2, 3]) {
+    const access = simulation.controllerAccess(id), view = access.observe();
+    const planet = view.planets.planets.find((p) => p.planetState.ownerId === id && p.planetState.isHabited)!;
+    const model = planetForecast(view, planet);
+    assert.deepEqual(model.before.net, planet.planetState.economy.net);
+    const action = { type: "setPlanetBuildingEnabled", planetId: planet.planetState.id, area: "city", slotIndex: 3, enabled: false } as const;
+    const digest = simulation.digest(), estimate = model.after(action)!;
+    assert.equal(digest, simulation.digest());
+    assert.ok(access.executeGameCommand(action).ok);
+    const after = access.observe().planets.planets.find((p) => p.planetState.id === action.planetId)!;
+    assert.deepEqual(estimate.net, after.planetState.economy.net);
+    assert.deepEqual(estimate.popGroups, after.planetState.economy.popGroups);
+  }
 });

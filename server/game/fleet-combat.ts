@@ -1,4 +1,5 @@
 import { normalizeFleetTacticalOrder } from "./fleet-factory";
+import { blocksHyperlaneTravel, isStationaryFleet } from "../../src/game/FleetMovement";
 import { random } from "./determinism";
 // =============================================================================
 // Fleet routing, movement, and combat engine — extracted from server/index.ts
@@ -37,7 +38,7 @@ import {
   REAL_MS_PER_GAME_DAY,
 } from "../../src/game/GameTime";
 import { DARK_MATTER_FLEET_SPEED_MULTIPLIER } from "../../src/game/DarkMatter";
-import { getFleetTacticalRadius, hashTacticalId } from "../../src/game/tacticalFormation";
+import { BASE_FLEET_COMMAND, getShipCommandCost, getFleetTacticalRadius, hashTacticalId } from "../../src/game/tacticalFormation";
 import type {
   FleetFormation,
   FleetMovementPlan,
@@ -76,7 +77,7 @@ import { foundColony } from "./colonization";
 import {
   getFleetSpeedMultiplier,
   getFleetAttackMultiplier,
-  getFleetShieldMultiplier,
+  getFleetShieldEndurance,
   getFleetLeaderEffects,
   getGovernmentFleetEffects,
 } from "./state-queries";
@@ -86,7 +87,7 @@ import { getKnownOwnership } from "./visibility";
 import {
   getKnownLanePairs,
   getKnownStarIds,
-  getIntelEntityView,
+  firstObservedStatus,
 } from "./intelligence";
 import {
   DEPART_DURATION_MS,
@@ -105,6 +106,7 @@ import {
   FORMATION_EVASION_BONUS,
 } from "./constants";
 import { queueFactionEvent } from "./leaders-events";
+import { removeShipsFromRoster } from "./ship-roster";
 
 // ---------------------------------------------------------------------------
 // Local types
@@ -337,10 +339,13 @@ export function getFleetAuthoritativeSystemPosition(
   return getFleetSystemPosition(ctx.state, fleet, year);
 }
 
-/**
- * Re-times only the untravelled portion of a fleet's active route. A scale of
- * 0.1 activates the 10x boost; 10 restores normal speed without teleporting.
- */
+export function clearTravelBoost(fleet: GameFleet): void {
+  fleet.darkMatterBoostActive = false;
+  fleet.darkMatterBoostPaidUntilYear = null;
+  fleet.darkMatterBoostMultiplier = DARK_MATTER_FLEET_SPEED_MULTIPLIER;
+}
+
+/** Retime the untravelled portion only. Use 1/rate to start and the saved rate to stop. */
 export function rescaleFleetMovementPlan(
   ctx: RuntimeContext,
   fleet: GameFleet,
@@ -461,15 +466,14 @@ export function isFleetAvailableForOrders(fleet: GameFleet): boolean {
 }
 
 export function canFleetAcceptReplacementOrder(fleet: GameFleet): boolean {
-  return !fleet.stationaryStarbaseId
+  return !isStationaryFleet(fleet)
     && fleet.phase !== "missingInAction"
     && fleet.combatStatus !== "destroyed"
     && fleet.shipIds.length > 0;
 }
 
 export function isMergeSourceEligible(fleet: GameFleet): boolean {
-  return !fleet.stationaryStarbaseId
-    && !fleet.stationaryPlanetId
+  return !isStationaryFleet(fleet)
     && fleet.phase !== "missingInAction"
     && fleet.phase !== "buildingStarbase"
     && fleet.retreatState === null;
@@ -692,7 +696,7 @@ export function startPositionOrder(
 ): void {
   const engineBlocked = fleet.shipIds.some((shipId) => {
     const ship = ctx.state.ships.find((candidate) => candidate.id === shipId);
-    return ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
+    return blocksHyperlaneTravel(ship);
   });
   if (engineBlocked && targetStarId !== fleet.currentStarId) throw new Error("Fleet contains an engine-crippled ship that requires construction assistance.");
   const route = routeOverride ?? (targetStarId === fleet.currentStarId ? [fleet.currentStarId] : findRoute(ctx, fleet, targetStarId));
@@ -701,6 +705,7 @@ export function startPositionOrder(
   fleet.orderType = orderType;
   fleet.route = route;
   fleet.routeIndex = 0;
+  fleet.darkMatterBoostMultiplier = DARK_MATTER_FLEET_SPEED_MULTIPLIER;
   fleet.movementPlan = createFleetMovementPlan(ctx, fleet, route, orderType, targetPosition, orbitTarget, orbitTarget?.planetId ?? null);
   fleet.hyperlanePosition = null;
   applyFleetOrbitTarget(fleet, null);
@@ -720,8 +725,7 @@ export function startPositionOrder(
       ctx.setFleetPhase(fleet, "idle");
     }
     fleet.movementPlan = null;
-    fleet.darkMatterBoostActive = false;
-    fleet.darkMatterBoostPaidUntilYear = null;
+    clearTravelBoost(fleet);
     return;
   }
 
@@ -823,6 +827,11 @@ export function startOrbitOrder(ctx: RuntimeContext, fleet: GameFleet, planetId:
     planetId,
     position: orbitPosition,
   };
+  // The planet built this platform in situ. Don't send it from the
+  // system centre at the minimum speed reserved for damaged ships.
+  if (fleet.stationaryPlanetId === planetId && fleet.currentStarId === target.star.id) {
+    fleet.systemPosition = cloneSystemPosition(orbitPosition);
+  }
   startPositionOrder(ctx, fleet, target.star.id, "orbit", orbitPosition, orbitTarget, route);
 }
 
@@ -931,6 +940,13 @@ export function startMergeSourceOrder(ctx: RuntimeContext, sourceFleet: GameFlee
   sourceFleet.mergeTargetFleetId = targetFleet.id;
 }
 
+function nextRendezvousPosition(ctx: RuntimeContext, source: GameFleet, target: GameFleet, scaledMs: number) {
+  const elapsedDays = Math.max(0, scaledMs / REAL_MS_PER_GAME_DAY);
+  const fleetSpeed = getFleetSpeedMultiplier(ctx.state, source);
+  const distance = elapsedDays * SYSTEM_FLEET_SPEED_UNITS_PER_DAY * Math.max(0.15, source.speed * fleetSpeed);
+  return movePointToward(getFleetAuthoritativeSystemPosition(ctx, source), getFleetAuthoritativeSystemPosition(ctx, target), distance);
+}
+
 export function advanceMergeSourceFleet(ctx: RuntimeContext, sourceFleet: GameFleet, scaledMs: number): boolean {
   if (sourceFleet.orderType !== "merge" || !sourceFleet.mergeTargetFleetId) return false;
   const targetFleet = ctx.state.fleets.find((fleet) => fleet.id === sourceFleet.mergeTargetFleetId) as GameFleet | undefined;
@@ -942,12 +958,8 @@ export function advanceMergeSourceFleet(ctx: RuntimeContext, sourceFleet: GameFl
   if (completeMergeSourceFleet(ctx, sourceFleet)) return true;
 
   const targetPosition = getFleetAuthoritativeSystemPosition(ctx, targetFleet);
-  const sourcePosition = getFleetAuthoritativeSystemPosition(ctx, sourceFleet);
   if (sourceFleet.currentStarId === targetFleet.currentStarId && !sourceFleet.hyperlanePosition) {
-    const elapsedDays = Math.max(0, scaledMs / REAL_MS_PER_GAME_DAY);
-    const fleetSpeed = getFleetSpeedMultiplier(ctx.state, sourceFleet);
-    const maxDistance = elapsedDays * SYSTEM_FLEET_SPEED_UNITS_PER_DAY * Math.max(0.15, sourceFleet.speed * fleetSpeed);
-    const nextPosition = movePointToward(sourcePosition, targetPosition, maxDistance);
+    const nextPosition = nextRendezvousPosition(ctx, sourceFleet, targetFleet, scaledMs);
     sourceFleet.targetStarId = targetFleet.currentStarId;
     sourceFleet.route = [targetFleet.currentStarId];
     sourceFleet.routeIndex = 0;
@@ -1036,6 +1048,75 @@ export function completeFleetOrder(ctx: RuntimeContext, fleet: GameFleet): void 
   ctx.setFleetPhase(fleet, finalOrbitTarget?.kind === "planet" ? "orbitingPlanet" : (finalOrbitTarget ? "orbiting" : "idle"));
 }
 
+/** A tactical maneuver replaces the strategic route. Keep the tactical
+ * order, combat targets and battle snapshot, but never leave a movingSystem
+ * phase without a plan. The legacy phase loop cannot finish that phase. */
+function leaveTransitForTactics(ctx: RuntimeContext, fleet: GameFleet): void {
+  refundPendingStarbaseBuildCost(ctx, fleet);
+  clearFleetOrbit(fleet);
+  fleet.movementPlan = null;
+  fleet.hyperlanePosition = null;
+  clearTravelBoost(fleet);
+  fleet.route = [fleet.currentStarId];
+  fleet.routeIndex = 0;
+  fleet.targetStarId = null;
+  fleet.orderType = "move";
+  if (fleet.phase !== "idle") ctx.setFleetPhase(fleet, "idle");
+}
+
+// A local join follows the target directly. A step towards it cannot
+// change any long-range grant, but crossing visual range can leave a
+// last sighting. Keep both observations for that step and on arrival.
+function rendezvousKeepsContacts(ctx: RuntimeContext, source: GameFleet, scaledMs: number): boolean {
+  const state = ctx.state;
+  if (source.phase !== "movingSystem" || source.hyperlanePosition || source.movementPlan
+    || source.orbitTargetPlanetId || !source.mergeTargetFleetId) return false;
+  const target = state.fleets.find(f => f.id === source.mergeTargetFleetId);
+  if (!target || target.ownerId !== source.ownerId || target.currentStarId !== source.currentStarId
+    || !isFleetAvailableForOrders(target) || target.stationaryStarbaseId || target.stationaryPlanetId) return false;
+  const start = getFleetAuthoritativeSystemPosition(ctx, source);
+  const end = nextRendezvousPosition(ctx, source, target, scaledMs);
+  const goal = getFleetAuthoritativeSystemPosition(ctx, target);
+  if (isSameSystemPosition(start, goal) || isSameSystemPosition(end, goal)) return false;
+  const range = RANGE_BAND_SYSTEM_DISTANCE.pointBlank;
+  const crosses = ({ x, z }: { x: number; z: number }) =>
+    (Math.hypot(start.x - x, start.z - z) <= range) !== (Math.hypot(end.x - x, end.z - z) <= range);
+  for (const other of state.fleets) {
+    if (other === source || other.currentStarId !== source.currentStarId) continue;
+    if (other.orderType === "merge" || crosses(getFleetAuthoritativeSystemPosition(ctx, other))) return false;
+  }
+  if (state.starbases.some(base => base.starId === source.currentStarId && crosses(base.systemPosition))) return false;
+  const star = state.stars[source.currentStarId];
+  return !!star && !star.system.planets.some((planet, index) =>
+    crosses(getPlanetSystemPositionAt(star, planet, index, state.clock.year)));
+}
+
+/** Sensor positions already interpolate from a route at the new clock
+ * time. Updating its progress in the same segment changes no coverage.
+ * Transitions and arrivals may read intel or lose contacts. */
+export function onlyInterpolatingFleets(fleets: readonly GameFleet[], year: number, step?: { ctx: RuntimeContext; scaledMs: number }): boolean {
+  let moving = false;
+  for (const fleet of fleets) {
+    if (fleet.phase === "missingInAction") return false;
+    if (fleet.orderType === "merge") {
+      if (!step || !rendezvousKeepsContacts(step.ctx, fleet, step.scaledMs)) return false;
+      moving = true;
+      continue;
+    }
+    if (isFleetAvailableForOrders(fleet)) continue;
+    const plan = fleet.movementPlan;
+    if (!plan || year >= plan.endsAtYear) return false;
+    const segment = plan.segments.find(s => year >= s.startYear && year < s.endYear);
+    if (!segment) return false;
+    if (segment.kind === "hyperlane") {
+      if (fleet.phase !== "jumpingHyperlane" || !fleet.hyperlanePosition || fleet.currentStarId !== segment.fromStarId
+        || fleet.hyperlanePosition.fromStarId !== segment.fromStarId || fleet.hyperlanePosition.toStarId !== segment.toStarId) return false;
+    } else if (fleet.phase !== "movingSystem" || fleet.hyperlanePosition || fleet.currentStarId !== segment.toStarId) return false;
+    moving = true;
+  }
+  return moving;
+}
+
 export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: number): boolean {
   if (fleet.phase === "missingInAction") {
     return false;
@@ -1077,8 +1158,7 @@ export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: nu
     fleet.hyperlanePosition = null;
     fleet.systemPosition = plan.segments[plan.segments.length - 1]?.to ?? systemCenterPosition();
     fleet.movementPlan = null;
-    fleet.darkMatterBoostActive = false;
-    fleet.darkMatterBoostPaidUntilYear = null;
+    clearTravelBoost(fleet);
 
     if (fleet.orderType === "merge") {
       if (!completeMergeSourceFleet(ctx, fleet)) {
@@ -1143,6 +1223,14 @@ export function advanceFleet(ctx: RuntimeContext, fleet: GameFleet, scaledMs: nu
   }
 
   if (fleet.phase === "orbitingPlanet" || fleet.phase === "orbiting") {
+    return false;
+  }
+
+  // Repair a tactical interruption persisted by older versions. Local merge
+  // pursuit also lacks a plan, but is already handled by advanceMergeSourceFleet.
+  if (fleet.phase === "movingSystem" && !fleet.movementPlan) {
+    leaveTransitForTactics(ctx, fleet);
+    ctx.hasDirtyState = true;
     return false;
   }
 
@@ -1242,8 +1330,9 @@ export function isHostileOwner(ctx: RuntimeContext, ownerA: number, ownerB: numb
 export function applyWeaponHit(
   mount: WeaponMountDefinition,
   target: CombatLayerState,
+  shieldEndurance = 1,
 ): { destroyed: boolean; shieldDamage: number; armorDamage: number; hullDamage: number } {
-  return applyWeaponDamage(mount, target);
+  return applyWeaponDamage(mount, target, shieldEndurance);
 }
 
 export function applyFleetAttackShortagePenalty(
@@ -1286,6 +1375,36 @@ export function getFleetLivingShips(fleet: GameFleet, shipsById: Map<string, Gam
     .filter((ship): ship is GameShip => !!ship && ship.hull > 0);
 }
 
+/** Flush while the fleet and its owner still exist. A wipe or capture
+ * removes the opportunity to finish the report after the quiet period. */
+function closeFleetBattleReport(ctx: RuntimeContext, fleet: GameFleet): void {
+  if (!fleet.battleSnapshot) return;
+  const existingIds = new Set(ctx.state.ships.filter(ship => ship.hull > 0).map(ship => ship.id));
+  const participantFleetIds = (ctx.state.fleets as GameFleet[])
+    .filter((participant) => participant.currentStarId === fleet.currentStarId && participant.battleSnapshot)
+    .filter((participant) => Math.abs(participant.battleSnapshot!.startedAtYear - fleet.battleSnapshot!.startedAtYear) * GAME_HOURS_PER_YEAR <= 60)
+    .filter(participant => participant.ownerId === fleet.ownerId
+      || firstObservedStatus(ctx.state, fleet.ownerId, "fleet", participant.id, ["existence"]) === "current")
+    .map((participant) => participant.id);
+  ctx.state.combatReports.push({
+    id: ctx.createRuntimeId("combat-report", [fleet.ownerId, fleet.battleSnapshot.battleId]),
+    ownerId: fleet.ownerId,
+    starId: fleet.currentStarId,
+    startedAtYear: fleet.battleSnapshot.startedAtYear,
+    endedAtYear: ctx.state.clock.year,
+    participantFleetIds,
+    shipsLost: fleet.battleSnapshot.initialShipIds.filter((id) => !existingIds.has(id)),
+    projectilesIntercepted: fleet.battleSnapshot.projectilesIntercepted ?? 0,
+    strayHits: fleet.battleSnapshot.strayHits ?? 0,
+    subsystemCriticals: fleet.battleSnapshot.subsystemCriticals ?? 0,
+    capturedStarbaseIds: [...(fleet.battleSnapshot.capturedStarbaseIds ?? [])],
+    retreatedFleetIds: fleet.battleSnapshot.retreated ? [fleet.id] : [],
+    repairSpending: { ...(fleet.battleSnapshot.repairSpending ?? {}) },
+  });
+  ctx.state.combatReports = ctx.state.combatReports.slice(-200);
+  fleet.battleSnapshot = null;
+}
+
 export function getFleetHealthRatio(fleet: GameFleet, shipsById: Map<string, GameShip>): number {
   const ships = getFleetLivingShips(fleet, shipsById);
   const current = ships.reduce((total, ship) => total + ship.shield + ship.armor + ship.hull, 0);
@@ -1296,6 +1415,9 @@ export function getFleetHealthRatio(fleet: GameFleet, shipsById: Map<string, Gam
 }
 
 export function ensureFleetBattleSnapshot(ctx: RuntimeContext, fleet: GameFleet, shipsById: Map<string, GameShip>): void {
+  // An unarmed fleet under attack may never select its own target. Without
+  // this timestamp it closed and reopened a report every tactical substep.
+  fleet.lastCombatAtYear = ctx.state.clock.year;
   if (fleet.battleSnapshot) return;
   const ships = getFleetLivingShips(fleet, shipsById);
   fleet.battleSnapshot = {
@@ -1315,10 +1437,9 @@ export function ensureFleetBattleSnapshot(ctx: RuntimeContext, fleet: GameFleet,
 export function getFleetCommandProfile(ctx: RuntimeContext, fleet: GameFleet, shipsById: Map<string, GameShip>): {
   used: number; capacity: number; accuracyMultiplier: number; cooldownMultiplier: number; coordinationMultiplier: number;
 } {
-  const commandCost = (kind: GameShip["shipKind"]): number => kind === "defensePlatform" ? 0 : kind === "battleship" ? 8 : kind === "cruiser" ? 4 : kind === "destroyer" ? 2 : 1;
-  const used = getFleetLivingShips(fleet, shipsById).reduce((sum, ship) => sum + commandCost(ship.shipKind), 0);
+  const used = getFleetLivingShips(fleet, shipsById).reduce((sum, ship) => sum + getShipCommandCost(ship.shipKind), 0);
   const commander = ctx.state.leaders.find((leader) => leader.assignment?.kind === "fleet" && leader.assignment.targetId === fleet.id && leader.status === "recruited");
-  const capacity = 20 + 2 * Math.max(0, commander?.level ?? 0);
+  const capacity = BASE_FLEET_COMMAND + 2 * Math.max(0, commander?.level ?? 0);
   return { used, capacity, ...getCommanderOverageMultipliers(used, capacity) };
 }
 
@@ -1348,19 +1469,18 @@ export function computeStarbaseScreeningChance(platformStrength: number, levelCa
 
 export function getCombatTrackQuality(ctx: RuntimeContext, observerId: number, target: ContinuousCombatActor): CombatTrackQuality {
   if (observerId === target.ownerId) return "precise";
-  const view = getIntelEntityView(ctx.state, observerId, target.kind, target.id);
-  const existence = view?.fields.existence;
-  if (!existence || existence.status === "unknown") {
+  const existence = firstObservedStatus(ctx.state, observerId, target.kind, target.id, ["existence"]);
+  if (existence === "unknown") {
     const hasLocalStarbase = ctx.state.starbases.some((starbase) => starbase.ownerId === observerId && starbase.starId === target.starId && starbase.status === "online");
     if (hasLocalStarbase) return "precise";
     const hasLocalFleet = ctx.state.fleets.some((fleet) => fleet.ownerId === observerId && fleet.currentStarId === target.starId);
     return hasLocalFleet ? "rough" : "none";
   }
-  if (existence.status === "stale") return "rough";
-  const telemetry = view?.fields.systemPosition ?? view?.fields.combatStatus ?? view?.fields.shipIds;
-  if (telemetry?.status === "current") return "precise";
-  const classification = view?.fields.ownerId ?? view?.fields.formation;
-  return classification?.status === "current" ? "identified" : "rough";
+  if (existence === "stale") return "rough";
+  const telemetry = firstObservedStatus(ctx.state, observerId, target.kind, target.id, ["systemPosition", "combatStatus", "shipIds"]);
+  if (telemetry === "current") return "precise";
+  const classification = firstObservedStatus(ctx.state, observerId, target.kind, target.id, ["ownerId", "formation"]);
+  return classification === "current" ? "identified" : "rough";
 }
 
 export function getCombatTrackAccuracyMultiplier(quality: CombatTrackQuality): number {
@@ -1425,10 +1545,11 @@ export function isFleetAvailableForContinuousCombat(fleet: GameFleet, shipsById:
 export function buildContinuousCombatActors(
   ctx: RuntimeContext,
   shipsById: Map<string, GameShip>,
+  profilesReady = false,
 ): ContinuousCombatActor[] {
   const actors: ContinuousCombatActor[] = [];
   for (const fleet of ctx.state.fleets as GameFleet[]) {
-    updateFleetTacticalProfile(ctx, fleet, shipsById);
+    if (!profilesReady) updateFleetTacticalProfile(ctx, fleet, shipsById);
     if (!isFleetAvailableForContinuousCombat(fleet, shipsById)) continue;
     actors.push({
       kind: "fleet",
@@ -1550,12 +1671,13 @@ export function positionAtRangeFromTarget(
   currentPosition: { x: number; y: number; z: number },
   targetPosition: { x: number; y: number; z: number },
   desiredCenterDistance: number,
+  overlapDirection: 1 | -1 = 1,
 ): { x: number; y: number; z: number } {
   const dx = currentPosition.x - targetPosition.x;
   const dz = currentPosition.z - targetPosition.z;
   const distance = Math.hypot(dx, dz);
   if (distance <= 0.0001) {
-    return { x: targetPosition.x + desiredCenterDistance, y: SYSTEM_FLEET_Y, z: targetPosition.z };
+    return { x: targetPosition.x + overlapDirection * desiredCenterDistance, y: SYSTEM_FLEET_Y, z: targetPosition.z };
   }
   const scale = desiredCenterDistance / distance;
   return { x: targetPosition.x + dx * scale, y: SYSTEM_FLEET_Y, z: targetPosition.z + dz * scale };
@@ -1566,7 +1688,11 @@ export function positionAtEffectiveRangeFromTarget(
   target: ContinuousCombatActor,
   desiredEffectiveDistance: number,
 ): { x: number; y: number; z: number } {
-  return positionAtRangeFromTarget(source.position, target.position, desiredEffectiveDistance + source.radius + target.radius);
+  // An orbit can place two fleets at precisely the same point. Equal-speed
+  // ships choosing the same bearing never separate. Break this tie in
+  // opposite directions, independent of array order.
+  return positionAtRangeFromTarget(source.position, target.position, desiredEffectiveDistance + source.radius + target.radius,
+    target.kind === "fleet" && source.id < target.id ? -1 : 1);
 }
 
 export function findNearestFriendlyStarbase(ctx: RuntimeContext, fleet: GameFleet): ServerStarbase | null {
@@ -1635,7 +1761,6 @@ export function resolveFleetRetreatDestination(
 }
 
 export function startFleetRetreat(ctx: RuntimeContext, fleet: GameFleet): void {
-  if (fleet.battleSnapshot) fleet.battleSnapshot.retreated = true;
   const crippledShips = fleet.shipIds
     .map((shipId) => ctx.state.ships.find((ship) => ship.id === shipId))
     .filter((ship): ship is GameShip => !!ship && ship.subsystemState?.engineDisabled === true && ship.subsystemState.emergencyMobility !== true);
@@ -1645,6 +1770,7 @@ export function startFleetRetreat(ctx: RuntimeContext, fleet: GameFleet): void {
     const detachment: GameFleet = {
       ...fleet,
       id: detachmentId,
+      pendingStarbaseBuildCost: null,
       shipIds: [...crippledIds],
       route: [fleet.currentStarId],
       routeIndex: 0,
@@ -1674,7 +1800,8 @@ export function startFleetRetreat(ctx: RuntimeContext, fleet: GameFleet): void {
     return ship?.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility;
   })) {
     fleet.retreatState = null;
-    fleet.combatStatus = "engaging";
+    fleet.currentTacticalOrder = null;
+    fleet.combatStatus = fleet.currentTargetId ? "engaging" : "idle";
     return;
   }
   const targetStarId = fleet.retreatState?.mode === "system" ? fleet.retreatState.targetStarId : null;
@@ -1682,10 +1809,16 @@ export function startFleetRetreat(ctx: RuntimeContext, fleet: GameFleet): void {
     ? (targetStarId === fleet.currentStarId ? [fleet.currentStarId] : findRoute(ctx, fleet, targetStarId))
     : computeRetreatRoute(ctx, fleet);
   if (!route || route.length <= 1) {
+    // Already at the destination, or no legal way out. A standing
+    // "retreat" order would attempt the same journey every combat tick.
     resetFleetTacticalMovement(ctx, fleet);
     fleet.retreatState = null;
+    fleet.currentTacticalOrder = null;
+    fleet.combatStatus = fleet.currentTargetId ? "engaging" : "idle";
+    if (fleet.orderType === "retreat") fleet.orderType = null;
     return;
   }
+  if (fleet.battleSnapshot) fleet.battleSnapshot.retreated = true;
   fleet.route = route;
   fleet.routeIndex = 0;
   fleet.targetStarId = route[route.length - 1];
@@ -1712,7 +1845,7 @@ export function resetFleetTacticalMovement(ctx: RuntimeContext, fleet: GameFleet
 }
 
 export function retreatFleetByDoctrine(ctx: RuntimeContext, fleet: GameFleet): boolean {
-  if (fleet.retreatState) return false;
+  if (fleet.retreatState || isStationaryFleet(fleet)) return false;
   const destination = resolveFleetRetreatDestination(ctx, fleet);
   fleet.retreatState = {
     mode: "system",
@@ -1800,6 +1933,7 @@ export function captureStarbase(ctx: RuntimeContext, starbase: ServerStarbase, o
     }
   }
   for (const platformFleet of ctx.state.fleets.filter((fleet) => platformFleetIds.has(fleet.id))) {
+    closeFleetBattleReport(ctx, platformFleet);
     platformFleet.ownerId = ownerId;
     platformFleet.currentTargetId = null;
     platformFleet.currentTargetKind = null;
@@ -1831,14 +1965,17 @@ export function updateFleetCombatMovement(
   shipsById: Map<string, GameShip>,
 ): boolean {
   const fleet = actor.fleet;
-  if (fleet.stationaryStarbaseId) {
+  if (isStationaryFleet(fleet)) {
     fleet.currentTacticalOrder = null;
     fleet.combatStatus = target && actorIsInFleetWeaponRange(actor, target) ? "firing" : "idle";
     return false;
   }
   const retreatPreset = fleet.combatSettings.retreatPreset;
   const threshold = retreatPreset === "fightOn" ? 0 : retreatPreset === "balanced" ? 0.3 : retreatPreset === "preserveFleet" ? 0.5 : retreatPreset === "avoidLosses" ? 0.75 : (FLEET_RETREAT_THRESHOLDS[fleet.combatSettings.retreatPolicy] ?? 0);
-  if (threshold > 0 && getFleetHealthRatio(fleet, shipsById) <= threshold) {
+  // Low health alone (for example during repairs or a shortage) is not
+  // a reason to interrupt travel after a fleet has reached safety.
+  if (threshold > 0 && (target || ctx.state.combatProjectiles.some((p) =>
+    p.targetActorId === fleet.id && p.status === "inFlight")) && getFleetHealthRatio(fleet, shipsById) <= threshold) {
     return retreatFleetByDoctrine(ctx, fleet);
   }
   const order = fleet.currentTacticalOrder;
@@ -1848,13 +1985,19 @@ export function updateFleetCombatMovement(
   if ((order?.type === "move" || order?.type === "guard") && order.targetPosition) {
     destination = cloneSystemPosition(order.targetPosition);
   } else if ((fleet.combatSettings.engagementRule === "avoid" || fleet.combatStance === "evade") && target) {
-    destination = positionAtRangeFromTarget(actor.position, target.position, FLEET_EVADE_DISTANCE + actor.radius + target.radius);
+    destination = positionAtEffectiveRangeFromTarget(actor, target, FLEET_EVADE_DISTANCE);
   } else if (target && fleet.combatStance !== "holdPosition" && fleet.combatStance !== "passive") {
     const effectiveDistance = effectiveActorDistance(actor, target);
-    const desired = desiredEffectiveRangeForFleet(fleet);
-    if ((fleet.combatSettings.doctrine ?? fleet.combatSettings.behavior) === "artillery" && effectiveDistance < desired * 0.75) {
-      destination = positionAtEffectiveRangeFromTarget(actor, target, desired);
-    } else if (effectiveDistance < fleet.minWeaponRange || effectiveDistance > fleet.maxWeaponRange * 0.92) {
+    const preferred = desiredEffectiveRangeForFleet(fleet);
+    const doctrine = fleet.combatSettings.doctrine ?? fleet.combatSettings.behavior;
+    // The longest-ranged component is often only a small fraction of a
+    // fleet's firepower. Close to the output-weighted band. Leave a broad
+    // window so ships in that band do not constantly reverse course.
+    const inner = Math.max(fleet.minWeaponRange, preferred * (doctrine === "artillery" ? 0.75 : 0.4));
+    const outer = Math.min(fleet.maxWeaponRange, Math.max(inner + 1, preferred));
+    if (outer > 0 && (effectiveDistance < inner || effectiveDistance > outer)) {
+      // Aim just inside the window, clear of rounding and arrival tolerance.
+      const desired = effectiveDistance < inner ? inner + 0.1 * (outer - inner) : outer - 0.1 * (outer - inner);
       destination = positionAtEffectiveRangeFromTarget(actor, target, desired);
     }
   }
@@ -1871,16 +2014,14 @@ export function updateFleetCombatMovement(
   }, 1);
   const step = Math.max(0, elapsedDays) * SYSTEM_FLEET_SPEED_UNITS_PER_DAY * Math.max(0.05, fleet.speed * fleetSpeed * engineMultiplier);
   if (step <= 0) return false;
-  const next = movePointToward(actor.position, destination, step);
-  if (isSameSystemPosition(actor.position, next)) {
+  // An ordinary 0.1-hour step is smaller than the arrival tolerance. Test
+  // the remaining distance, otherwise slow fleets never leave their orbit.
+  if (isSameSystemPosition(actor.position, destination)) {
     if (order?.type === "move") fleet.currentTacticalOrder = null;
     return false;
   }
-  clearFleetOrbit(fleet);
-  fleet.movementPlan = null;
-  fleet.route = [fleet.currentStarId];
-  fleet.targetStarId = null;
-  fleet.orderType = "move";
+  const next = movePointToward(actor.position, destination, step);
+  leaveTransitForTactics(ctx, fleet);
   fleet.systemPosition = next;
   fleet.combatStatus = "maneuvering";
   return true;
@@ -1890,13 +2031,19 @@ export function applyFleetSoftSeparation(
   ctx: RuntimeContext,
   shipsById: Map<string, GameShip>,
 ): boolean {
-  let changed = false;
   const fleets = (ctx.state.fleets as GameFleet[]).filter((fleet) => isFleetAvailableForContinuousCombat(fleet, shipsById));
+  // Each nudge replaces the position object. Compare the net displacement
+  // after all pairs, as two neighbors can exactly cancel each other.
+  const before = fleets.map((fleet) => fleet.systemPosition);
+  // A plan or a planet orbit supplies the live position independently of
+  // systemPosition. Pushing that stored fallback would accumulate invisible
+  // drift on every substep. Nudge only the free neighbor in such a pair.
+  const anchored = fleets.map((fleet) => isStationaryFleet(fleet) || !!fleet.movementPlan || !!fleet.orbitTargetPlanetId);
   for (let i = 0; i < fleets.length; i += 1) {
     for (let j = i + 1; j < fleets.length; j += 1) {
       const left = fleets[i];
       const right = fleets[j];
-      if (left.currentStarId !== right.currentStarId) continue;
+      if (left.currentStarId !== right.currentStarId || (anchored[i] && anchored[j])) continue;
       const leftPos = getFleetAuthoritativeSystemPosition(ctx, left);
       const rightPos = getFleetAuthoritativeSystemPosition(ctx, right);
       const dx = rightPos.x - leftPos.x;
@@ -1904,27 +2051,31 @@ export function applyFleetSoftSeparation(
       const distance = Math.hypot(dx, dz);
       const minimum = (left.tacticalRadius + right.tacticalRadius) * 0.78;
       if (distance <= 0.001 || distance >= minimum) continue;
-      if (left.stationaryStarbaseId && right.stationaryStarbaseId) continue;
       const push = (minimum - distance) * FLEET_SOFT_SEPARATION_FACTOR;
       const ux = dx / distance;
       const uz = dz / distance;
-      const previousLeft = left.systemPosition;
-      const previousRight = right.systemPosition;
-      if (!left.stationaryStarbaseId) {
-        const amount = right.stationaryStarbaseId ? push : push / 2;
+      if (!anchored[i]) {
+        const amount = anchored[j] ? push : push / 2;
         left.systemPosition = { x: left.systemPosition.x - ux * amount, y: SYSTEM_FLEET_Y, z: left.systemPosition.z - uz * amount };
       }
-      if (!right.stationaryStarbaseId) {
-        const amount = left.stationaryStarbaseId ? push : push / 2;
+      if (!anchored[j]) {
+        const amount = anchored[i] ? push : push / 2;
         right.systemPosition = { x: right.systemPosition.x + ux * amount, y: SYSTEM_FLEET_Y, z: right.systemPosition.z + uz * amount };
       }
-      // Once floating-point positions have settled, a mathematically positive
-      // push can round to no movement. Do not report an idle pair as moving.
-      changed ||= previousLeft.x !== left.systemPosition.x || previousLeft.y !== left.systemPosition.y || previousLeft.z !== left.systemPosition.z
-        || previousRight.x !== right.systemPosition.x || previousRight.y !== right.systemPosition.y || previousRight.z !== right.systemPosition.z;
     }
   }
-  return changed;
+  let moved = false;
+  for (let i = 0; i < fleets.length; i++) {
+    const prior = before[i], after = fleets[i].systemPosition;
+    if (prior === after || prior.x === after.x && prior.y === after.y && prior.z === after.z) continue;
+    // Opposing pushes at equilibrium can alternate over a few last bits.
+    // Restore the exact previous position so an idle update is idempotent.
+    // Only separation uses this tolerance. Real movement is already in prior.
+    if (prior.y === after.y && Math.abs(prior.x - after.x) <= 1e-12 && Math.abs(prior.z - after.z) <= 1e-12) {
+      fleets[i].systemPosition = prior;
+    } else moved = true;
+  }
+  return moved;
 }
 
 function shipHullTier(ship: GameShip): number {
@@ -2140,11 +2291,20 @@ function incrementFleetBattleMetric(ctx: RuntimeContext, fleetId: string | null 
   snapshot[metric] = (snapshot[metric] ?? 0) + amount;
 }
 
+// A readiness timestamp is a cooldown, never a bank of unused turns.
+// Preserve fractional timing within this substep. Ships that re-enter contact
+// after a gap start at the moment of contact, just like fresh reinforcements.
+function firstLaunchYear(ready: number | undefined, now: number, stepHours: number): number {
+  return ready !== undefined && Number.isFinite(ready) && ready >= now - stepHours / GAME_HOURS_PER_YEAR
+    ? ready : now;
+}
+
 export function fireFleetWeaponsAtTarget(
   ctx: RuntimeContext,
   actor: Extract<ContinuousCombatActor, { kind: "fleet" }>,
   target: ContinuousCombatActor,
   shipsById: Map<string, GameShip>,
+  stepHours = 0,
 ): { shipsChanged: boolean; starbasesChanged: boolean; contactsChanged: boolean; factionEconomiesChanged: boolean } {
   const shipsChanged = false;
   const starbasesChanged = false;
@@ -2176,7 +2336,7 @@ export function fireFleetWeaponsAtTarget(
         ship.weaponReadyAtYears[cooldownKey] = Math.max(ship.weaponReadyAtYears[cooldownKey] ?? 0, ctx.state.clock.year);
         continue;
       }
-      let launchYear = ship.weaponReadyAtYears[cooldownKey] ?? ctx.state.clock.year;
+      let launchYear = firstLaunchYear(ship.weaponReadyAtYears[cooldownKey], ctx.state.clock.year, stepHours);
       const cooldownYears = getWeaponCooldownHours(mount) * command.cooldownMultiplier / GAME_HOURS_PER_YEAR;
       while (launchYear <= ctx.state.clock.year + 1e-10) {
         for (let barrel = 0; barrel < Math.max(1, Math.round(mount.barrels)); barrel += 1) {
@@ -2216,6 +2376,7 @@ export function fireStarbaseWeaponsAtTarget(
   actor: Extract<ContinuousCombatActor, { kind: "starbase" }>,
   target: ContinuousCombatActor,
   shipsById: Map<string, GameShip>,
+  stepHours = 0,
 ): { shipsChanged: boolean; contactsChanged: boolean } {
   const shipsChanged = false;
   let contactsChanged = false;
@@ -2230,7 +2391,7 @@ export function fireStarbaseWeaponsAtTarget(
       actor.starbase.weaponReadyAtYears[cooldownKey] = Math.max(actor.starbase.weaponReadyAtYears[cooldownKey] ?? 0, ctx.state.clock.year);
       continue;
     }
-    let launchYear = actor.starbase.weaponReadyAtYears[cooldownKey] ?? ctx.state.clock.year;
+    let launchYear = firstLaunchYear(actor.starbase.weaponReadyAtYears[cooldownKey], ctx.state.clock.year, stepHours);
     const cooldownYears = getWeaponCooldownHours(mount) / GAME_HOURS_PER_YEAR;
     while (launchYear <= ctx.state.clock.year + 1e-10) {
       for (let barrel = 0; barrel < Math.max(1, Math.round(mount.barrels)); barrel += 1) {
@@ -2259,12 +2420,17 @@ export function processCombatProjectiles(
     .filter((projectile) => projectile.status === "inFlight" && projectile.impactYear <= ctx.state.clock.year + 1e-10)
     .sort((a, b) => a.impactYear - b.impactYear || a.id.localeCompare(b.id));
 
+  // Index only when a counter actually needs a lookup. Keep live object
+  // references because a hit can invalidate a later event in this same pass.
+  let byId: Map<string, ServerCombatProjectile> | undefined;
+  const endurance = new Map<string, number>();
   for (const projectile of due) {
     if (projectile.status !== "inFlight") continue;
     contactsChanged = true;
     if (projectile.targetProjectileId) {
-      const targetProjectile = ctx.state.combatProjectiles.find((candidate) => candidate.id === projectile.targetProjectileId && candidate.status === "inFlight");
-      if (targetProjectile && projectile.lockedHit) {
+      byId ??= new Map(ctx.state.combatProjectiles.map((entry) => [entry.id, entry]));
+      const targetProjectile = byId.get(projectile.targetProjectileId);
+      if (targetProjectile?.status === "inFlight" && projectile.lockedHit) {
         targetProjectile.hp = Math.max(0, targetProjectile.hp - projectile.damage);
         if (targetProjectile.hp <= 0) {
           targetProjectile.status = "intercepted";
@@ -2319,7 +2485,6 @@ export function processCombatProjectiles(
         targetStarbase = null;
         targetShip = alternate.ship;
         stray = true;
-        incrementFleetBattleMetric(ctx, alternate.fleet.id, "strayHits");
       } else {
         projectile.status = "expired";
         continue;
@@ -2332,7 +2497,20 @@ export function processCombatProjectiles(
       continue;
     }
     const targetOwnerBeforeImpact = targetShip?.ownerId ?? targetStarbase?.ownerId ?? -1;
-    const result = applyWeaponHit(createProjectileMount(projectile), layer as CombatLayerState);
+    // Starbase fire, reacquired projectiles and stray hits can reach a
+    // support ship that never selected or was selected by a hostile fleet.
+    let shieldEndurance = 1;
+    if (targetShip) {
+      const victimId = targetShip.fleetId;
+      const victim = targetFleet?.id === victimId ? targetFleet : ctx.state.fleets.find(f => f.id === victimId);
+      if (victim) ensureFleetBattleSnapshot(ctx, victim, shipsById);
+      if (victim && targetShip.shield > 0) {
+        shieldEndurance = endurance.get(victimId) ?? getFleetShieldEndurance(ctx.state, victim);
+        endurance.set(victimId, shieldEndurance);
+      }
+      if (stray) incrementFleetBattleMetric(ctx, victimId, "strayHits");
+    }
+    const result = applyWeaponHit(createProjectileMount(projectile), layer as CombatLayerState, shieldEndurance);
     let destroyed = result.destroyed;
     if (targetShip) {
       targetShip.hp = targetShip.hull;
@@ -2388,10 +2566,24 @@ export function processCombatProjectiles(
   return { shipsChanged, starbasesChanged, contactsChanged, factionEconomiesChanged };
 }
 
+function actorsBySystem(actors: ContinuousCombatActor[]) {
+  const systems = new Map<number, ContinuousCombatActor[]>();
+  for (const actor of actors) {
+    const group = systems.get(actor.starId);
+    if (group) group.push(actor);
+    else systems.set(actor.starId, [actor]);
+  }
+  return systems;
+}
+
 function processContinuousFleetCombatStep(
   ctx: RuntimeContext,
   elapsedGameHours: number,
   elapsedGameDays: number,
+  deferDamageIntel = false,
+  shipsById = new Map(ctx.state.ships.map((ship) => [ship.id, ship])),
+  profilesReady = false,
+  onProjectilesResolved?: (count: number) => void,
 ): {
   combatContactsChanged: boolean;
   shipsChanged: boolean;
@@ -2406,28 +2598,32 @@ function processContinuousFleetCombatStep(
   let starbasesChanged = false;
   let factionEconomiesChanged = false;
   let visibilityChanged = false;
-  const shipsById = new Map(ctx.state.ships.map((ship) => [ship.id, ship]));
   decrementWeaponCooldowns(ctx, elapsedGameHours);
-  for (const fleet of ctx.state.fleets as GameFleet[]) {
-    if (updateFleetTacticalProfile(ctx, fleet, shipsById)) fleetsChanged = true;
+  if (!profilesReady) {
+    for (const fleet of ctx.state.fleets as GameFleet[]) {
+      if (updateFleetTacticalProfile(ctx, fleet, shipsById)) fleetsChanged = true;
+    }
   }
-  let actors = buildContinuousCombatActors(ctx, shipsById);
+  const priorFleetCount = ctx.state.fleets.length;
+  let actors = buildContinuousCombatActors(ctx, shipsById, true);
+  let systems = actorsBySystem(actors);
   for (const actor of actors.filter((candidate): candidate is Extract<ContinuousCombatActor, { kind: "fleet" }> => candidate.kind === "fleet")) {
-    const target = selectFleetCombatTarget(ctx, actor, actors, shipsById);
+    const target = selectFleetCombatTarget(ctx, actor, systems.get(actor.starId)!, shipsById);
     actor.fleet.currentTargetId = target?.id ?? null;
     actor.fleet.currentTargetKind = target?.kind ?? null;
     if (target) {
-      actor.fleet.lastCombatAtYear = ctx.state.clock.year;
       ensureFleetBattleSnapshot(ctx, actor.fleet, shipsById);
       if (target.kind === "fleet") ensureFleetBattleSnapshot(ctx, target.fleet, shipsById);
     }
     if (updateFleetCombatMovement(ctx, actor, target, elapsedGameDays, shipsById)) fleetsChanged = true;
   }
   if (applyFleetSoftSeparation(ctx, shipsById)) fleetsChanged = true;
-  actors = buildContinuousCombatActors(ctx, shipsById);
+  // Movement preserves profiles except when retreat splits off a stranded fleet.
+  actors = buildContinuousCombatActors(ctx, shipsById, ctx.state.fleets.length === priorFleetCount);
+  systems = actorsBySystem(actors);
   const targetByFleetId = new Map<string, ContinuousCombatActor | null>();
   for (const actor of actors.filter((candidate): candidate is Extract<ContinuousCombatActor, { kind: "fleet" }> => candidate.kind === "fleet")) {
-    targetByFleetId.set(actor.id, selectFleetCombatTarget(ctx, actor, actors, shipsById));
+    targetByFleetId.set(actor.id, selectFleetCombatTarget(ctx, actor, systems.get(actor.starId)!, shipsById));
   }
   for (const actor of actors) {
     if (actor.kind === "fleet") {
@@ -2437,7 +2633,7 @@ function processContinuousFleetCombatStep(
       actor.fleet.currentTargetId = target?.id ?? null;
       actor.fleet.currentTargetKind = target?.kind ?? null;
       if (!target || (!inbound && !actorIsInFleetWeaponRange(actor, target))) continue;
-      const result = fireFleetWeaponsAtTarget(ctx, actor, target, shipsById);
+      const result = fireFleetWeaponsAtTarget(ctx, actor, target, shipsById, elapsedGameHours);
       shipsChanged ||= result.shipsChanged;
       starbasesChanged ||= result.starbasesChanged;
       factionEconomiesChanged ||= result.factionEconomiesChanged;
@@ -2449,26 +2645,30 @@ function processContinuousFleetCombatStep(
       continue;
     }
     if (actor.ownerId !== actor.starbase.ownerId || actor.starbase.hull <= 0) continue;
-    const target = selectStarbaseCombatTarget(ctx, actor, actors, shipsById);
+    const target = selectStarbaseCombatTarget(ctx, actor, systems.get(actor.starId)!, shipsById);
     if (!target) continue;
-    const result = fireStarbaseWeaponsAtTarget(ctx, actor, target, shipsById);
+    const result = fireStarbaseWeaponsAtTarget(ctx, actor, target, shipsById, elapsedGameHours);
     shipsChanged ||= result.shipsChanged;
     combatContactsChanged ||= result.contactsChanged;
   }
+  const pending = ctx.state.combatProjectiles.length;
   const projectileResult = processCombatProjectiles(ctx, shipsById);
+  onProjectilesResolved?.(pending - ctx.state.combatProjectiles.length);
   shipsChanged ||= projectileResult.shipsChanged;
   starbasesChanged ||= projectileResult.starbasesChanged;
   factionEconomiesChanged ||= projectileResult.factionEconomiesChanged;
   combatContactsChanged ||= projectileResult.contactsChanged;
   const destroyedShipIds = new Set(ctx.state.ships.filter((ship) => ship.hull <= 0).map((ship) => ship.id));
   if (destroyedShipIds.size > 0) {
-    const destroyedArmyIds = new Set(ctx.state.ships.filter((ship) => destroyedShipIds.has(ship.id) && ship.armyUnitId).map((ship) => ship.armyUnitId!));
-    if (destroyedArmyIds.size > 0) ctx.state.armies = ctx.state.armies.filter((army) => !destroyedArmyIds.has(army.id));
-    ctx.state.ships = ctx.state.ships.filter((ship) => !destroyedShipIds.has(ship.id));
-    if (ctx.syncFleetMembership()) fleetsChanged = true;
+    for (const fleet of ctx.state.fleets) {
+      if (fleet.battleSnapshot && fleet.shipIds.length && fleet.shipIds.every(id => destroyedShipIds.has(id))) {
+        closeFleetBattleReport(ctx, fleet);
+      }
+    }
+    if (removeShipsFromRoster(ctx, destroyedShipIds)) fleetsChanged = true;
     shipsChanged = true;
   }
-  if (starbasesChanged) {
+  if (starbasesChanged && (!deferDamageIntel || factionEconomiesChanged)) {
     ctx.refreshDiscovery();
     visibilityChanged = true;
   }
@@ -2477,34 +2677,17 @@ function processContinuousFleetCombatStep(
     const hasProjectile = ctx.state.combatProjectiles.some((projectile) => projectile.status === "inFlight" && (projectile.sourceActorId === fleet.id || projectile.targetActorId === fleet.id));
     const quietHours = Number.isFinite(fleet.lastCombatAtYear) ? (ctx.state.clock.year - Number(fleet.lastCombatAtYear)) * GAME_HOURS_PER_YEAR : Number.POSITIVE_INFINITY;
     if (hasProjectile || quietHours < 60) continue;
-    const existingIds = new Set(ctx.state.ships.map((ship) => ship.id));
-    const participantFleetIds = (ctx.state.fleets as GameFleet[])
-      .filter((participant) => participant.currentStarId === fleet.currentStarId && participant.battleSnapshot)
-      .filter((participant) => Math.abs(participant.battleSnapshot!.startedAtYear - fleet.battleSnapshot!.startedAtYear) * GAME_HOURS_PER_YEAR <= 60)
-      .map((participant) => participant.id);
-    ctx.state.combatReports.push({
-      id: ctx.createRuntimeId("combat-report", [fleet.ownerId, fleet.battleSnapshot.battleId]),
-      ownerId: fleet.ownerId,
-      starId: fleet.currentStarId,
-      startedAtYear: fleet.battleSnapshot.startedAtYear,
-      endedAtYear: ctx.state.clock.year,
-      participantFleetIds,
-      shipsLost: fleet.battleSnapshot.initialShipIds.filter((id) => !existingIds.has(id)),
-      projectilesIntercepted: fleet.battleSnapshot.projectilesIntercepted ?? 0,
-      strayHits: fleet.battleSnapshot.strayHits ?? 0,
-      subsystemCriticals: fleet.battleSnapshot.subsystemCriticals ?? 0,
-      capturedStarbaseIds: [...(fleet.battleSnapshot.capturedStarbaseIds ?? [])],
-      retreatedFleetIds: fleet.battleSnapshot.retreated ? [fleet.id] : [],
-      repairSpending: { ...(fleet.battleSnapshot.repairSpending ?? {}) },
-    });
-    ctx.state.combatReports = ctx.state.combatReports.slice(-200);
-    fleet.battleSnapshot = null;
+    closeFleetBattleReport(ctx, fleet);
     fleetsChanged = true;
   }
   return { combatContactsChanged, shipsChanged, fleetsChanged, starbasesChanged, factionEconomiesChanged, visibilityChanged };
 }
 
 interface CombatStepOptions {
+  /** Count actual impacts and expirations, including those fired in the same step. */
+  onProjectilesResolved?: (count: number) => void;
+  /** A settled tactical order can wait until the next lab accounting boundary. */
+  laboratory?: boolean;
   disableIdleSkip?: boolean;
   onIdleSkip?: (hours: number) => void;
   /** Diagnostic equivalence path. Cache lifetime never crosses an update. */
@@ -2547,7 +2730,8 @@ function processContinuousFleetCombatSteps(
   visibilityChanged: boolean;
 } {
   const totalHours = Math.max(0, elapsedGameHours);
-  if (totalHours <= 0.100001) return processContinuousFleetCombatStep(ctx, totalHours, Math.max(0, elapsedGameDays));
+  if (totalHours <= 0.100001) return processContinuousFleetCombatStep(ctx, totalHours, Math.max(0, elapsedGameDays),
+    false, undefined, false, options.onProjectilesResolved);
   const endYear = ctx.state.clock.year;
   let cursorYear = endYear - totalHours / GAME_HOURS_PER_YEAR;
   const aggregate = {
@@ -2559,11 +2743,22 @@ function processContinuousFleetCombatSteps(
     visibilityChanged: false,
   };
   let remaining = totalHours;
+  // Designs and assignments cannot change during this synchronous loop.
+  // Keep the live ship objects, never their health, position or targets.
+  let priorProfiles: Map<string, GameShip> | undefined;
   while (remaining > 1e-9) {
     const stepHours = Math.min(0.1, remaining);
     cursorYear += stepHours / GAME_HOURS_PER_YEAR;
     ctx.state.clock.year = cursorYear;
-    const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24);
+    const ships = ctx.state.ships;
+    const fleetCount = ctx.state.fleets.length;
+    const byId: Map<string, GameShip> = priorProfiles ?? new Map(ships.map((ship) => [ship.id, ship]));
+    const result = processContinuousFleetCombatStep(ctx, stepHours, stepHours / 24, options.laboratory, byId, !!priorProfiles,
+      options.onProjectilesResolved);
+    // Rebuild after destruction (replaces ships), a retreat detachment
+    // (adds a fleet), or capture (changes station and platform ownership).
+    priorProfiles = !options.disableDesignCache && ships === ctx.state.ships && fleetCount === ctx.state.fleets.length
+      && !result.factionEconomiesChanged ? byId : undefined;
     for (const key of Object.keys(aggregate) as Array<keyof typeof aggregate>) aggregate[key] ||= result[key];
     remaining -= stepHours;
     // With no mutations and no scheduled combat work, further substeps can
@@ -2571,8 +2766,10 @@ function processContinuousFleetCombatSteps(
     // run through the ordinary pipeline after this phase.
     if (!options.disableIdleSkip && !Object.values(result).some(Boolean)
       && ctx.state.combatProjectiles.length === 0
-      && ctx.state.fleets.every((fleet) => !fleet.currentTargetId && !fleet.battleSnapshot && !fleet.retreatState
-        && !fleet.currentTacticalOrder && fleet.orderType !== "attack")
+      // Travel resolves MIA returns outside this loop. Pending reports on
+      // unavailable fleets must still close at the normal game hour.
+      && ctx.state.fleets.every((fleet) => !fleet.battleSnapshot && (fleet.phase === "missingInAction"
+        || (!fleet.currentTargetId && (options.laboratory || (!fleet.retreatState && !fleet.currentTacticalOrder && fleet.orderType !== "attack")))))
       && ctx.state.ships.every((ship) => Object.values(ship.weaponCooldowns ?? {}).every((value) => value <= 0))
       && ctx.state.starbases.every((base) => Object.values(base.weaponCooldowns ?? {}).every((value) => value <= 0))) {
       options.onIdleSkip?.(remaining);
@@ -2580,6 +2777,12 @@ function processContinuousFleetCombatSteps(
     }
   }
   ctx.state.clock.year = endYear;
+  // No controller intervenes during a coarse laboratory step. Ownership
+  // changes refresh immediately above. Coalesce only intermediate damage.
+  if (options.laboratory && aggregate.starbasesChanged) {
+    ctx.refreshDiscovery();
+    aggregate.visibilityChanged = true;
+  }
   return aggregate;
 }
 
@@ -2590,10 +2793,7 @@ function processContinuousFleetCombatSteps(
 export function removeDestroyedShips(ctx: RuntimeContext): boolean {
   const destroyed = new Set(ctx.state.ships.filter((ship) => ship.hull <= 0).map((ship) => ship.id));
   if (destroyed.size === 0) return false;
-  const destroyedArmyIds = new Set(ctx.state.ships.filter((ship) => destroyed.has(ship.id) && ship.armyUnitId).map((ship) => ship.armyUnitId!));
-  if (destroyedArmyIds.size > 0) ctx.state.armies = ctx.state.armies.filter((army) => !destroyedArmyIds.has(army.id));
-  ctx.state.ships = ctx.state.ships.filter((ship) => !destroyed.has(ship.id));
-  ctx.syncFleetMembership();
+  removeShipsFromRoster(ctx, destroyed);
   return true;
 }
 
@@ -2607,8 +2807,7 @@ export function clearFleetMovementNow(ctx: RuntimeContext, fleet: GameFleet): vo
   fleet.orderType = null;
   fleet.hyperlanePosition = null;
   fleet.movementPlan = null;
-  fleet.darkMatterBoostActive = false;
-  fleet.darkMatterBoostPaidUntilYear = null;
+  clearTravelBoost(fleet);
   fleet.mergeTargetFleetId = null;
   clearFleetOrbit(fleet);
   clearFleetCombatIntent(fleet);

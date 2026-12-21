@@ -105,7 +105,7 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "sensorManager", amount: 1_000_000 },
       ],
       housing: 750_000_000,
-      modifiers: [],
+      modifiers: [["amenities", "add", 250]],
       migration: 5_000_000,
     },
     {
@@ -116,8 +116,11 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "enforcer", amount: 100_000_000 },
         { job: "entertainer", amount: 100_000_000 },
       ],
-      housing: 0,
-      modifiers: [],
+      housing: 1_000_000_000,
+      modifiers: [
+        ["jobOutput", "multiply", 0.02], ["jobUpkeep:ruler:goods", "multiply", -0.6],
+        ["jobUpkeep:ruler:energy", "multiply", -0.6],
+      ],
       migration: 10_000_000,
     },
     {
@@ -128,8 +131,8 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "enforcer", amount: 150_000_000 },
         { job: "entertainer", amount: 150_000_000 },
       ],
-      housing: 0,
-      modifiers: [["stability", "add", 5], ["constructionSpeed", "multiply", 0.1]],
+      housing: 2_000_000_000,
+      modifiers: [["jobOutput", "multiply", 0.02], ["stability", "add", 5], ["constructionSpeed", "multiply", 0.1]],
       migration: 20_000_000,
     },
     {
@@ -140,8 +143,8 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "enforcer", amount: 200_000_000 },
         { job: "entertainer", amount: 200_000_000 },
       ],
-      housing: 0,
-      modifiers: [["stability", "add", 8], ["constructionSpeed", "multiply", 0.15]],
+      housing: 3_500_000_000,
+      modifiers: [["jobOutput", "multiply", 0.02], ["stability", "add", 8], ["constructionSpeed", "multiply", 0.15]],
       migration: 40_000_000,
     },
     {
@@ -152,8 +155,8 @@ test("all five capital tiers use authored totals and retain authored costs and s
         { job: "enforcer", amount: 250_000_000 },
         { job: "entertainer", amount: 250_000_000 },
       ],
-      housing: 0,
-      modifiers: [["stability", "add", 12], ["constructionSpeed", "multiply", 0.25]],
+      housing: 6_000_000_000,
+      modifiers: [["jobOutput", "multiply", 0.02], ["stability", "add", 12], ["constructionSpeed", "multiply", 0.25]],
       migration: 80_000_000,
     },
   ] as const;
@@ -216,7 +219,7 @@ test("homeworlds normalize to administration while ordinary new colonies remain 
 test("colonizers are lower-class frontier support workers in the intended fill position", () => {
   assert.equal(JOB_CLASS_BY_KIND.colonizer, "lower");
   assert.deepEqual(JOB_DEFINITIONS.colonizer.output, { food: 0.016 });
-  assert.equal(JOB_DEFINITIONS.colonizer.amenities, 0.75);
+  assert.equal(JOB_DEFINITIONS.colonizer.amenities, 0.25);
   assert.equal(Object.hasOwn(JOB_DEFINITIONS.colonizer.output ?? {}, "energy"), false);
   assert.equal(Object.hasOwn(JOB_DEFINITIONS.colonizer.output ?? {}, "minerals"), false);
   assert.equal(JOB_FILL_ORDER.indexOf("colonizer"), JOB_FILL_ORDER.indexOf("technician") + 1);
@@ -228,6 +231,18 @@ test("colonizers are lower-class frontier support workers in the intended fill p
   assert.equal(colony.economy.popGroups.find((group) => group.job === "colonizer")?.population, 499_000_000);
   assert.equal(colony.economy.production.energy, 0);
   assert.equal(colony.economy.production.minerals, 0);
+});
+
+test("headquarters provides basic services when the first district recruits the founding workers", () => {
+  const colony = makePlanet();
+  assert.ok(Math.abs(colony.economy.amenities - 374.75) < 0.01);
+  for (const district of ["city", "mining", "generator", "agriculture"]) {
+    const built = recalculatePlanetStateEconomy({
+      ...colony, builtDistricts: { ...colony.builtDistricts, [district]: 1 },
+    }, LIMITS);
+    assert.ok(built.economy.amenities >= 250, district);
+    assert.ok(built.economy.stability > 45, district + " " + built.economy.stability);
+  }
 });
 
 test("Frontier Settlement carries the complete authored effect set and expires at exactly ten years", () => {

@@ -6,6 +6,7 @@ import {
   STARBASE_SHIP_DEFINITIONS,
   STARBASE_SHIP_KINDS,
   countStarbaseShipyards,
+  stationRanges,
   getNextStarbaseLevel,
   hasQueuedStarbaseBuildingTarget,
 } from "../data/Starbase";
@@ -489,6 +490,7 @@ export class StarbasePanel {
   private renderDefenses(data: StarbasePanelData): string {
     const starbase = data.starbase;
     const definition = STARBASE_LEVEL_DEFINITIONS[starbase?.level ?? data.summary?.level ?? "outpost"] ?? STARBASE_LEVEL_DEFINITIONS.outpost;
+    const coverage = stationRanges(definition.level);
     const platformFleetIds = new Set((data.fleets ?? [])
       .filter((fleet) => fleet.stationaryStarbaseId === data.id)
       .map((fleet) => fleet.id));
@@ -510,6 +512,8 @@ export class StarbasePanel {
             <div><span>Defense Platforms</span><strong>${platforms.length} deployed${queuedPlatforms > 0 ? ` + ${queuedPlatforms} queued` : ""}</strong></div>
             <div class="sbDefenseCapacity"><span>${reservedCapacity} / ${definition.defensePlatformCapacity}</span><button type="button" data-sb-open-defense-designs ${shipyardCount > 0 && !atCapacity ? "" : "disabled"} aria-label="Add defense platform">+</button></div>
           </div>
+          <div class="sbStationRange">All ${coverage.total} station batteries cover ${coverage.fullFrom}–${coverage.fullTo} units from the hull.
+            Close passes and longer distances up to ${coverage.farthest} units are covered by ${coverage.distant} ${coverage.distant === 1 ? "battery" : "batteries"}.</div>
           <div class="sbDefensePlatformList">
             ${platforms.length === 0 ? '<div class="sbQueueEmpty">No defense platforms deployed.</div>' : platforms.map((platform) => {
               const design = (data.shipDesigns ?? []).find((candidate) => candidate.id === platform.designId);
@@ -1303,6 +1307,13 @@ export class StarbasePanel {
   border: 1px solid rgba(103, 255, 221, 0.26);
   background: rgba(5, 24, 25, 0.72);
   padding: 8px;
+}
+
+.sbStationRange {
+  margin-bottom: 8px;
+  color: #a4c9cc;
+  font-size: 12px;
+  line-height: 1.4;
 }
 
 .sbDefenseHeader {

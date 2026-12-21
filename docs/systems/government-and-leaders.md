@@ -42,9 +42,12 @@ active migration pact.
 on assignment. `LEADER_POOL_PER_CLASS` (3) governs the recruitable pool size; legendary trait sets
 exist via `getLegendaryClassTraits`.
 
-Commands: `recruitLeader`, `assignLeader`, `dismissLeader`. The server advances leader effects/XP on
+Use `recruitLeader`, `assignLeader` or `dismissLeader`. The server advances aging and XP on
 the daily leader index (`processLeaderDays` in
-[`server/game/leaders-events.ts`](../../server/game/leaders-events.ts), called from `advanceState`).
+[`server/game/leader-lifecycle.ts`](../../server/game/leader-lifecycle.ts), called from `advanceState`).
+Three candidates per class appear every 900 game days, six hours at normal speed. The
+game clock controls refreshes even during catch-up. Hiring takes the offer until the
+next refresh. Dismissal and reloading do not reopen it or replace a missing official.
 
 > **Maturity:** the law/position/assignment systems are mature; leader **pool generation and
 > legendary offers** are still being filled in.

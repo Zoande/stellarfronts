@@ -1,0 +1,10 @@
+{
+  "day": 50400,
+  "realDays": 14,
+  "runtimeMs": 5805886.723793999,
+  "accepted": 2344,
+  "rejected": 129,
+  "digest": "0da986b8f564baaac703dffa41dc4bd6e1c048ea4569faae348adef3fd5a322f",
+  "steps": 6570,
+  "journalBytes": 1090145
+}

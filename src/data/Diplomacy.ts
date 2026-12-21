@@ -110,7 +110,7 @@ export const TREATY_ARTICLE_DEFINITIONS: TreatyArticleDefinition[] = [
   {
     id: MIGRATION_PACT_ARTICLE_ID,
     name: "Migration Pact",
-    summary: "Authorizes voluntary population movement between both empires.",
+    summary: "Both sides must grant Free Migration in Society. Includes each partner’s founding species.",
     description: "Species with Free Migration rights in both countries may relocate through this pact. War suspends all movement until the pact becomes active again.",
     suspendOnWar: true,
     effects: [{ type: "migrationAccess" }],

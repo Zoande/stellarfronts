@@ -1,17 +1,18 @@
+import { affordableImport } from "./active-trade";
 import { countPlanetShipyards, DISTRICT_COSTS, RESOURCE_KINDS } from "../../src/data/Economy";
 import { countStarbaseShipyards, OUTPOST_CONSTRUCTION_COST } from "../../src/data/Starbase";
 import { getStarbaseShipConstructionCostMultiplier } from "../../src/data/Starbase";
 import { calculateShipDesignStats } from "../../src/data/ShipDesigns";
 import { GAME_DAYS_PER_YEAR } from "../../src/game/GameTime";
 import type { GameAction } from "./actions";
-import type { AiObservation } from "./ai-observation";
-import { getAiCandidates, isAiFleetAvailable, isAiFleetReady } from "./ai-candidates";
+import type { PlannerObservation } from "./ai-observation";
+import { getAiCandidates, isAiOwnedStarbase, isAiFleetAvailable, isAiFleetReady, strandedFleets } from "./ai-candidates";
 import type { CaretakerEpisode, RuntimeContext } from "./types";
 
 export const CARETAKER_AFK_MS = 48 * 60 * 60 * 1000;
 
 /** Owned, observed ships at activation are the hard replacement ceiling. */
-export function createCaretakerEpisode(observation: AiObservation, accountId: number, lastActivityAt: number, realNow: number): CaretakerEpisode {
+export function createCaretakerEpisode(observation: PlannerObservation, accountId: number, lastActivityAt: number, realNow: number): CaretakerEpisode {
   const ships = new Map(observation.fleets.ships.filter((ship) => ship.ownerId === observation.factionId).map((ship) => [ship.id, ship]));
   return {
     accountId, startedAt: realNow, lastActivityAt, nextDecisionYear: observation.snapshot.clock.year,
@@ -38,14 +39,14 @@ export function registerCaretakerShipCompletion(ctx: RuntimeContext, queueItemId
   }
 }
 
-function currentEnemyFleetIds(observation: AiObservation): Set<string> {
+function currentEnemyFleetIds(observation: PlannerObservation): Set<string> {
   return new Set(observation.snapshot.intelligence.entities
     .filter((entity) => entity.kind === "fleet" && entity.fields.existence?.status === "current" && entity.fields.existence.value === true
       && entity.fields.ownerId?.status === "current" && entity.fields.currentStarId?.status === "current")
     .map((entity) => entity.id));
 }
 
-function economyAction(observation: AiObservation, candidates: ReturnType<typeof getAiCandidates>): GameAction | null {
+function economyAction(observation: PlannerObservation, candidates: ReturnType<typeof getAiCandidates>): GameAction | null {
   const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId);
   if (!economy) return null;
   const needs = RESOURCE_KINDS
@@ -85,8 +86,8 @@ function economyAction(observation: AiObservation, candidates: ReturnType<typeof
         const constructionNeed = resource === "food" ? DISTRICT_COSTS.agriculture.food : 0;
         const wanted = Math.max(constructionNeed + 25, Math.ceil(-economy.monthlyDelta[resource] * 2), 50);
         const energyReserve = Math.max(500, -economy.monthlyDelta.energy * 2);
-        const budget = Math.floor(Math.max(0, economy.stockpiles.energy - energyReserve) * 0.4 / Math.max(1, quote.buyPrice * 1.3));
-        const amount = Math.min(500, budget, Math.ceil(wanted - economy.stockpiles[resource]));
+        const budget = Math.max(0, economy.stockpiles.energy - energyReserve) * 0.4;
+        const amount = affordableImport(observation, quote.resourceId, budget, Math.min(500, Math.ceil(wanted - economy.stockpiles[resource])));
         if (amount > 0) return { ...buy, amount };
       }
     }
@@ -99,7 +100,7 @@ function economyAction(observation: AiObservation, candidates: ReturnType<typeof
   return null;
 }
 
-function replacementAction(observation: AiObservation, episode: CaretakerEpisode): { action: GameAction; fleetId: string } | null {
+function replacementAction(observation: PlannerObservation, episode: CaretakerEpisode): { action: GameAction; fleetId: string } | null {
   const confirmedLost = new Set(observation.fleets.combatReports.filter((report) => report.ownerId === observation.factionId)
     .flatMap((report) => report.shipsLost));
   for (const entity of observation.snapshot.intelligence.entities) {
@@ -108,7 +109,19 @@ function replacementAction(observation: AiObservation, episode: CaretakerEpisode
   const current = new Set(observation.fleets.ships.filter((ship) => ship.ownerId === observation.factionId && !confirmedLost.has(ship.id)).map((ship) => ship.id));
   // Queue receipts are authoritative. An owner's observed shipyard queue can lag
   // its accepted command, so absence from a view is not proof of cancellation.
-  for (const id of Object.keys(episode.reinforcements)) if (confirmedLost.has(id)) delete episode.reinforcements[id];
+  // Completed ships are no longer queue reservations. The owner sees its
+  // own roster even when every member of a fleet was lost and no survivor
+  // could produce a report. Allow a day for a new delivery to appear and
+  // keep it if either the individual ship or its fleet still lists it.
+  const roster = new Set(observation.fleets.fleets
+    .filter((fleet) => fleet.ownerId === observation.factionId).flatMap((fleet) => fleet.shipIds));
+  const year = observation.snapshot.clock.year;
+  for (const [id, delivery] of Object.entries(episode.reinforcements)) {
+    if (confirmedLost.has(id)) delete episode.reinforcements[id];
+    else if (current.has(id) || roster.has(id)) delete delivery.absentSinceYear;
+    else if (delivery.absentSinceYear === undefined) delivery.absentSinceYear = year;
+    else if ((year - delivery.absentSinceYear) * GAME_DAYS_PER_YEAR >= 1 - 1e-8) delete episode.reinforcements[id];
+  }
   for (const baseline of episode.fleets) {
     for (const template of baseline.ships) {
       if (template.shipKind === "armyShip" || current.has(template.shipId)) continue;
@@ -125,7 +138,7 @@ function replacementAction(observation: AiObservation, episode: CaretakerEpisode
         + Object.entries(episode.reinforcements).filter(([id, assignment]) => !current.has(id)
           && assignment.shipKind === template.shipKind && assignment.designId === template.designId).length;
       const countryQueues = new Set([
-        ...observation.fleets.starbases.filter((base) => base.ownerId === observation.factionId).flatMap((base) => base.shipQueue),
+        ...observation.fleets.starbases.filter((base) => isAiOwnedStarbase(observation, base)).flatMap((base) => base.shipQueue),
         ...observation.planets.planets.filter((entry) => entry.planetState.ownerId === observation.factionId).flatMap((entry) => entry.planetState.defense.shipQueue),
       ].filter((item) => item.kind === "build" && item.shipKind === template.shipKind && (item.designId ?? null) === template.designId).map((item) => item.id));
       for (const [id, item] of Object.entries(episode.queuedShips)) {
@@ -138,7 +151,7 @@ function replacementAction(observation: AiObservation, episode: CaretakerEpisode
       const stats = calculateShipDesignStats(design);
       const economy = observation.snapshot.factionEconomies.find((entry) => entry.factionId === observation.factionId);
       if (!economy || economy.crewStockpile < stats.crewDemand) continue;
-      const yard = observation.fleets.starbases.find((base) => base.ownerId === observation.factionId && countStarbaseShipyards(base.buildingSlots) > 0);
+      const yard = observation.fleets.starbases.find((base) => isAiOwnedStarbase(observation, base) && base.status === "online" && countStarbaseShipyards(base.buildingSlots) > 0);
       if (yard && RESOURCE_KINDS.every((resource) => economy.stockpiles[resource] >= stats.cost[resource] * getStarbaseShipConstructionCostMultiplier(yard.buildingSlots) * 0.05)) {
         return { action: { type: "buildStarbaseShip", starbaseId: yard.id, shipKind: template.shipKind, designId: template.designId }, fleetId: baseline.fleetId };
       }
@@ -155,8 +168,9 @@ function replacementAction(observation: AiObservation, episode: CaretakerEpisode
 export interface CaretakerDecision { action: GameAction; replacementForFleetId?: string }
 
 /** A deterministic, deliberately conservative policy over detached faction information. */
-export function decideCaretaker(observation: AiObservation, episode: CaretakerEpisode, candidates = getAiCandidates(observation)): CaretakerDecision[] {
+export function decideCaretaker(observation: PlannerObservation, episode: CaretakerEpisode, candidates = getAiCandidates(observation), regroupDeliveries = true): CaretakerDecision[] {
   const { factionId, snapshot, fleets } = observation;
+  const shipsById = new Map(fleets.ships.map((ship) => [ship.id, ship]));
   const decisions: CaretakerDecision[] = [];
   const owners = new Map(snapshot.starOwnership);
   const visibleEnemies = currentEnemyFleetIds(observation);
@@ -164,7 +178,10 @@ export function decideCaretaker(observation: AiObservation, episode: CaretakerEp
     && visibleEnemies.has(fleet.id) && owners.get(fleet.currentStarId) === factionId
     && observation.diplomacy.countries.some((country) => country.faction.id === fleet.ownerId && country.atWar));
   const ownMilitary = fleets.fleets.filter((fleet) => fleet.ownerId === factionId
-    && fleet.shipIds.some((id) => fleets.ships.some((ship) => ship.id === id && !["scienceShip", "constructionShip", "colonizationShip", "armyShip", "defensePlatform"].includes(ship.shipKind)))
+    && fleet.shipIds.some((id) => {
+      const ship = shipsById.get(id);
+      return ship && !["scienceShip", "constructionShip", "colonizationShip", "armyShip", "defensePlatform"].includes(ship.shipKind);
+    })
     && !fleet.retreatState && !fleet.stationaryPlanetId && !fleet.stationaryStarbaseId);
   for (const enemy of enemies) {
     const defender = ownMilitary.find((fleet) => fleet.currentStarId === enemy.currentStarId && isAiFleetReady(fleet) && fleet.combatStatus === "idle");
@@ -180,7 +197,7 @@ export function decideCaretaker(observation: AiObservation, episode: CaretakerEp
   for (const [constructionId, receipt] of Object.entries(repairReceipts)) {
     const target = fleets.fleets.find((fleet) => fleet.id === receipt.targetFleetId && fleet.ownerId === factionId);
     const damaged = target?.shipIds.some((id) => {
-      const ship = fleets.ships.find((entry) => entry.id === id);
+      const ship = shipsById.get(id);
       return !!ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.shield < ship.maxShield
         || ship.subsystemState?.engineDisabled || (ship.subsystemState?.disabledWeaponKeys.length ?? 0) > 0);
     });
@@ -191,32 +208,41 @@ export function decideCaretaker(observation: AiObservation, episode: CaretakerEp
   }
   for (const id of Object.keys(repairReceipts)) busyFleetIds.add(id);
   for (const fleet of fleets.fleets) if (fleet.ownerId === factionId && fleet.repairOrder) busyFleetIds.add(fleet.id);
-  const repair = candidates.repairs.find((action) => action.type === "repairFleet" && !busyFleetIds.has(action.constructionFleetId)
-    && repairReceipts[action.constructionFleetId]?.targetFleetId !== action.targetFleetId);
-  if (repair) {
-    decisions.push({ action: repair });
-    if (repair.type === "repairFleet") busyFleetIds.add(repair.constructionFleetId);
-  } else {
-    const damaged = fleets.fleets.find((fleet) => fleet.ownerId === factionId && owners.get(fleet.currentStarId) === factionId
-      && fleet.shipIds.some((id) => {
-        const ship = fleets.ships.find((entry) => entry.id === id);
-        return !!ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.subsystemState?.engineDisabled);
-      }));
-    const repairShip = damaged && !enemies.some((enemy) => enemy.currentStarId === damaged.currentStarId)
-      && fleets.fleets.find((fleet) => fleet.ownerId === factionId && fleet.id !== damaged.id && !busyFleetIds.has(fleet.id)
-      && isAiFleetAvailable(fleet)
-      && fleet.shipIds.some((id) => fleets.ships.some((ship) => ship.id === id && ship.shipKind === "constructionShip"))
-      && candidates.movement.some((action) => action.type === "moveFleet" && action.fleetId === fleet.id && action.targetStarId === damaged.currentStarId));
-    if (repairShip && damaged) {
-      decisions.push({ action: { type: "moveFleet", fleetId: repairShip.id, targetStarId: damaged.currentStarId } });
-      busyFleetIds.add(repairShip.id);
+  const stranded = strandedFleets(observation);
+  const underRepair = new Set(fleets.fleets.flatMap(f => f.ownerId === factionId && f.repairOrder ? [f.repairOrder.targetFleetId] : []));
+  const repairs = candidates.repairs.filter((action): action is Extract<GameAction, { type: "repairFleet" }> =>
+    action.type === "repairFleet" && !busyFleetIds.has(action.constructionFleetId) && !underRepair.has(action.targetFleetId));
+  // Prioritize restoring mobility. A damaged but unreachable unit must
+  // never block dispatch to all other friendly systems.
+  function dispatch(emergency: boolean) {
+    for (const damaged of fleets.fleets) {
+      if (damaged.ownerId !== factionId || stranded.has(damaged.id) !== emergency || underRepair.has(damaged.id)
+        || damaged.stationaryPlanetId || damaged.stationaryStarbaseId || !isAiFleetReady(damaged)
+        || owners.get(damaged.currentStarId) !== factionId || enemies.some(e => e.currentStarId === damaged.currentStarId)) continue;
+      if (!emergency && !damaged.shipIds.some(id => {
+        const ship = shipsById.get(id);
+        return ship && (ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.subsystemState?.engineDisabled);
+      })) continue;
+      const builder = fleets.fleets.find(f => f.ownerId === factionId && f.id !== damaged.id && !busyFleetIds.has(f.id)
+        && isAiFleetReady(f) && f.shipIds.some(id => shipsById.get(id)?.shipKind === "constructionShip")
+        && candidates.movement.some(a => a.type === "moveFleet" && a.fleetId === f.id && a.targetStarId === damaged.currentStarId));
+      if (builder) return { type: "moveFleet" as const, fleetId: builder.id, targetStarId: damaged.currentStarId };
     }
   }
-  // Completed replacements assemble with their original fleet in friendly space.
-  for (const baseline of episode.fleets) {
+  const repair = repairs.find(action => stranded.has(action.targetFleetId))
+    ?? (stranded.size ? dispatch(true) : undefined) ?? repairs[0] ?? dispatch(false);
+  if (repair) {
+    decisions.push({ action: repair });
+    busyFleetIds.add(repair.type === "repairFleet" ? repair.constructionFleetId : repair.fleetId);
+  }
+  for (const id of stranded) busyFleetIds.add(id);
+  // Completed replacements assemble with the original fleet in friendly
+  // space. An active government instead organizes all ships together under
+  // the command limit, including new deliveries and inherited bookings.
+  if (regroupDeliveries) for (const baseline of episode.fleets) {
     const replacementFleetIds = new Set(Object.entries(episode.reinforcements)
-      .filter(([shipId, assignment]) => assignment.fleetId === baseline.fleetId && fleets.ships.some((ship) => ship.id === shipId))
-      .map(([shipId]) => fleets.ships.find((ship) => ship.id === shipId)?.fleetId)
+      .filter(([, assignment]) => assignment.fleetId === baseline.fleetId)
+      .map(([shipId]) => shipsById.get(shipId)?.fleetId)
       .filter((id): id is string => !!id));
     const original = fleets.fleets.find((fleet) => fleet.id === baseline.fleetId && fleet.ownerId === factionId);
     const target = original ?? fleets.fleets.find((fleet) => replacementFleetIds.has(fleet.id) && fleet.ownerId === factionId);

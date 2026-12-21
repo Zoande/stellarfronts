@@ -1,0 +1,1 @@
+This diagnostic trace starts from the [seed 53 checkpoint](../m7-battle-input/) at revision 44fa9d5 with the instrumentation in source.patch. The session stopped during the run, after the immobility had been reproduced. The [smaller reproduction](../m7-orbit-input/) isolates the remaining failure.

@@ -6,6 +6,7 @@ import {
   getLeaderBackgroundUrl,
   getLeaderTraitDefinition,
   leaderXpForLevel,
+  nextLeaderPoolMinutes,
 } from "../data/Leaders";
 import { getGovernmentPositionDefinition } from "../data/Government";
 import type { GovernmentPositionId } from "../data/Government";
@@ -31,7 +32,7 @@ export interface LeadersPanelData {
 type LeaderTab = "all" | "civilian" | "military";
 
 const STYLE_ID = "leaders-panel-style";
-const LEADERS_SCROLL_SELECTORS = [".leadersListPane", ".leaderDetailBody"] as const;
+const LEADERS_SCROLL_SELECTORS = [".leadersListPane", ".leaderDetailBody", ".leaderDetailPane"] as const;
 
 export class LeadersPanel {
   private root: HTMLDivElement;
@@ -231,6 +232,8 @@ export class LeadersPanel {
   private render(data: LeadersPanelData): string {
     const selected = this.getSelectedLeader(data);
     const recruited = this.getVisibleLeaders(data).filter((leader) => leader.status === "recruited");
+    const minutes = nextLeaderPoolMinutes(data.clockYear);
+    const refresh = [minutes >= 60 && Math.floor(minutes / 60) + "h", minutes % 60 > 0 && minutes % 60 + "m"].filter(Boolean).join(" ");
     const recruitable = this.getVisibleLeaders(data).filter((leader) => leader.status === "pool");
     const civilianCount = recruited.filter((leader) => leader.class === "civilian").length;
     const militaryCount = recruited.filter((leader) => leader.class === "military").length;
@@ -256,7 +259,7 @@ export class LeadersPanel {
         <main class="leadersBody">
           <section class="leadersListPane">
             ${this.renderSection("Your Leaders", recruited, data)}
-            ${this.renderSection("Recruitable Leaders", recruitable, data)}
+            ${this.renderSection("Recruitable Leaders", recruitable, data, `New candidates in ${refresh} at normal speed`)}
           </section>
           <aside class="leaderDetailPane">
             ${selected ? this.renderDetail(selected, data) : '<div class="leaderEmptyDetail">No leader selected</div>'}
@@ -275,10 +278,11 @@ export class LeadersPanel {
     `;
   }
 
-  private renderSection(label: string, leaders: LeaderState[], data: LeadersPanelData): string {
+  private renderSection(label: string, leaders: LeaderState[], data: LeadersPanelData, caption?: string): string {
     return `
       <div class="leadersSection">
         <div class="leadersSectionTitle">${this.escapeHtml(label)} <span>${leaders.length}</span></div>
+        ${caption ? `<div class="leadersPoolTime">${this.escapeHtml(caption)}</div>` : ""}
         <div class="leadersRows">
           ${leaders.length > 0
             ? leaders.map((leader) => this.renderLeaderRow(leader, data)).join("")
@@ -538,6 +542,11 @@ export class LeadersPanel {
   scrollbar-color: rgba(73, 214, 164, 0.6) rgba(0, 0, 0, 0.28);
 }
 
+.leadersPoolTime {
+  margin: 0 0 8px;
+  color: #a4bbcf;
+  font-size: 12px;
+}
 .leadersSection + .leadersSection {
   margin-top: 11px;
 }
@@ -852,6 +861,47 @@ export class LeadersPanel {
   color: #ff9ba6;
   border-color: rgba(255, 110, 126, 0.42);
 }
+@media (max-width: 930px) {
+  .leaderRow {
+    grid-template-columns: 42px minmax(0, 1fr) minmax(68px, 26%);
+    gap: 3px 8px;
+  }
+  .leaderRowPortrait { width: 40px; height: 45px; grid-row: 1 / 3; }
+  .leaderRowAssignment { grid-column: 2; grid-row: 2; }
+  .leaderRowAction { grid-column: 3; grid-row: 1 / 3; }
+  .leaderMiniButton { min-height: 36px; font-size: 10px; white-space: normal; }
+  .leaderRowMeta, .leaderRowTraits, .leaderRowAssignment { font-size: 10px; }
+}
+@media (max-width: 760px) {
+  .leadersPanel {
+    width: calc(100vw - 16px);
+    height: calc(100dvh - 16px);
+    top: 8px !important;
+    left: 8px !important;
+  }
+  .leadersBody {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 8px;
+    padding: 8px;
+  }
+  .leaderDetailActions button, .leadersTab { min-height: 36px; font-size: 11px; }
+  .leadersHeader { cursor: default; }
+}
+@media (max-width: 760px), (max-height: 600px) {
+  .leaderDetailPane { overflow: auto; grid-template-rows: auto auto auto minmax(68px, 1fr) auto; }
+  .leaderDetailHero {
+    min-height: 0;
+    grid-template-columns: 60px minmax(0, 1fr);
+    align-items: center;
+    padding: 8px 12px;
+  }
+  .leaderDetailIdentity { text-align: left; }
+  .leaderDetailPortrait { width: 48px; height: 52px; }
+  .leaderLevelPip { width: 23px; height: 23px; right: -7px; bottom: -3px; font-size: 11px; }
+  .leaderTraitCard strong, .leaderTraitCard span { font-size: 11px; }
+}
+
 `;
     document.head.appendChild(style);
   }

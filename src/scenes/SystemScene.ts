@@ -1,3 +1,5 @@
+import { fleetBoostPrompt } from "../game/DarkMatter";
+import { isStationaryFleet } from "../game/FleetMovement";
 import { STARBASE_MODEL_DEFINITIONS } from "../data/Starbase";
 import { applyPlanetStatesToStars, type PlanetConfig, type StarData } from "../data/StarMap";
 import type { NebulaRegion } from "../data/Nebula";
@@ -27,7 +29,7 @@ import type { LeaderState } from "../data/Leaders";
 import type { SpeciesState } from "../data/Species";
 import type { ArmyUnit, GroundBattleState } from "../data/Armies";
 import type { FactionInfo } from "../data/Factions";
-import { OUTPOST_CONSTRUCTION_COST, STARBASE_LEVEL_DEFINITIONS } from "../data/Starbase";
+import { OUTPOST_CONSTRUCTION_COST, STARBASE_LEVEL_DEFINITIONS, stationRanges } from "../data/Starbase";
 import { SHIP_HULL_DEFINITIONS } from "../data/ShipDesigns";
 import type { ShipDesign } from "../data/ShipDesigns";
 import type {
@@ -47,6 +49,7 @@ import { SelectionPanel } from "../ui/SelectionPanel";
 import type { FleetPanelState, FleetPolicyControl, FleetPolicyValue, SelectionData, SelectionShipData } from "../ui/SelectionPanel";
 import { StarbasePanel } from "../ui/StarbasePanel";
 import { computeFleetPower, computeStarbasePower } from "../game/combatPower";
+import { STARBASE_TACTICAL_RADIUS } from "../game/CombatTypes";
 import type { FleetDoctrine, FleetEngagementRule, FleetRetreatPreset } from "../game/CombatTypes";
 import { getClientIntelField } from "../game/ClientIntelligence";
 import { SystemViewStore } from "./system/SystemViewStore";
@@ -234,9 +237,13 @@ export class SystemScene {
     const alpha = smooth(6, 51, f.camera.radius) * mix;
     if (alpha > .01 && this.rangesVisible) {
       for (const base of this.starbases) {
-        const radius = this.getStarbaseMaxWeaponRange(base);
         const point = this.index.get("starbase", base.id);
-        if (point && radius > 0) f.circle(point.position, radius, [.36, .7, .95], .88, .21 * alpha, true);
+        if (!point || !STARBASE_LEVEL_DEFINITIONS[base.level]) continue;
+        const { fullFrom, fullTo, farthest } = stationRanges(base.level);
+        for (const radius of [fullFrom, fullTo, farthest]) {
+          f.circle(point.position, STARBASE_TACTICAL_RADIUS + radius, [.36, .7, .95], .88,
+            (radius === fullTo ? .42 : .2) * alpha, true);
+        }
       }
     }
     for (const fleet of this.serverFleets) {
@@ -406,13 +413,8 @@ export class SystemScene {
         return;
       }
       const enabled = fleet.darkMatterBoostActive !== true;
-      const confirmed = enabled
-        ? window.confirm(
-          "Activate Dark Matter fleet boost?\n\nEffect: 10x movement speed\nCost: 1 Dark Matter now, then 1 per in-game moving day\nThe boost stops automatically on arrival or when your balance is empty.",
-        )
-        : window.confirm(
-          "Disable the Dark Matter fleet boost?\n\nThe fleet will return to normal movement speed. Prepaid Dark Matter is not refunded.",
-        );
+      const confirmed = window.confirm(fleetBoostPrompt(enabled, fleet.darkMatterBoostMultiplier,
+        fleet.movementPlan.endsAtYear - this.clockYear));
       if (confirmed) {
         this.options.onFleetCommand?.({
           type: "setFleetDarkMatterBoost",
@@ -910,7 +912,7 @@ export class SystemScene {
   }
 
   private getFleetActions(fleet: ServerFleet): ShipAction[] {
-    if (fleet.stationaryStarbaseId) return [];
+    if (isStationaryFleet(fleet)) return [];
     const actions: ShipAction[] = ["move"];
     if (this.fleetCanBuildStarbase(fleet)) actions.push("build");
     if (this.fleetCanColonize(fleet)) actions.push("colonize");
@@ -932,7 +934,7 @@ export class SystemScene {
       type: "fleet",
       id: fleet.id,
       readoutId: this.formatFleetReadoutId(fleet),
-      name: fleet.stationaryStarbaseId
+      name: isStationaryFleet(fleet)
         ? `${owner?.name ?? "Unidentified"} Defense Platforms`
         : owner ? `${owner.name} Fleet` : "Unidentified Fleet",
       hp: defense.hull,
@@ -945,7 +947,7 @@ export class SystemScene {
       maxHull: defense.maxHull,
       shipCount,
       ships: this.createSelectionShipRows(fleet, owner),
-      class: fleet.stationaryStarbaseId ? `${shipCount} Stationary Platform${shipCount === 1 ? "" : "s"}` : shipCount === 1 ? "Single-Ship Fleet" : `${shipCount} Ships`,
+      class: isStationaryFleet(fleet) ? `${shipCount} Stationary Platform${shipCount === 1 ? "" : "s"}` : shipCount === 1 ? "Single-Ship Fleet" : `${shipCount} Ships`,
       status: fleet.combatStatus && fleet.combatStatus !== "idle" ? fleet.combatStatus : this.formatFleetStatus(fleet),
       detail: fleet.ownerId === this.playerFactionId
         ? doctrine
@@ -953,8 +955,8 @@ export class SystemScene {
       movement: this.createFleetMovementSelectionData(fleet),
       ownerName: owner?.name ?? "Unknown",
       ownerColor: owner?.color,
-      canCommand: fleet.ownerId === this.playerFactionId && !fleet.stationaryStarbaseId,
-      actions: fleet.ownerId === this.playerFactionId && !fleet.stationaryStarbaseId ? actions : undefined,
+      canCommand: fleet.ownerId === this.playerFactionId && !isStationaryFleet(fleet),
+      actions: fleet.ownerId === this.playerFactionId && !isStationaryFleet(fleet) ? actions : undefined,
       engagementRule: fleet.combatSettings.engagementRule ?? "defendSystem",
       doctrine: fleet.combatSettings.doctrine ?? "line",
       retreatPreset: fleet.combatSettings.retreatPreset ?? "preserveFleet",
@@ -979,6 +981,7 @@ export class SystemScene {
       startedYear: fleet.movementPlan.startedAtYear,
       arrivalYear: fleet.movementPlan.endsAtYear,
       darkMatterBoostActive: fleet.darkMatterBoostActive === true,
+      darkMatterBoostMultiplier: fleet.darkMatterBoostMultiplier,
     };
   }
 
@@ -1225,31 +1228,6 @@ export class SystemScene {
       hash = (hash * 31 + value.charCodeAt(i)) >>> 0;
     }
     return hash;
-  }
-
-  private getStarbaseMaxWeaponRange(starbase: ServerStarbaseSummary): number {
-    const mounts = STARBASE_LEVEL_DEFINITIONS[starbase.level]?.combat.weaponMounts ?? [];
-    return mounts.reduce((max, mount) => {
-      const range = this.rangeBandToSystemDistance(mount.maxRangeBand ?? "close");
-      return Math.max(max, Number.isFinite(range) ? range : 0);
-    }, 0);
-  }
-
-  private rangeBandToSystemDistance(rangeBand: string): number {
-    switch (rangeBand) {
-      case "pointBlank":
-        return 6;
-      case "close":
-        return 16;
-      case "medium":
-        return 30;
-      case "long":
-        return 46;
-      case "extreme":
-        return 64;
-      default:
-        return 16;
-    }
   }
 
   private resolvePointerTarget(ev: PointerEvent): PointerTarget {

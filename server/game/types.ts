@@ -52,7 +52,7 @@ export interface CaretakerEpisode {
   /** Queue reservations are tied to one baseline fleet, even after a restart. */
   queuedShips: Record<string, { fleetId: string; shipKind: import("../../src/data/Starbase").StarbaseShipKind; designId: string | null }>;
   /** Completed replacements are assigned to their original fleet until merged. */
-  reinforcements: Record<string, { fleetId: string; shipKind: import("../../src/data/Starbase").StarbaseShipKind; designId: string | null }>;
+  reinforcements: Record<string, { fleetId: string; shipKind: import("../../src/data/Starbase").StarbaseShipKind; designId: string | null; absentSinceYear?: number }>;
   repairOrders?: Record<string, { targetFleetId: string; issuedAtYear: number }>;
 }
 
@@ -67,16 +67,44 @@ export interface PassiveEpisode extends CaretakerEpisode {
   managedJobLocks?: string[];
 }
 
+export interface EconomicPlan {
+  /** A reservation in the planner only. Authoritative funds are never moved. */
+  project: import("./actions").GameAction;
+  purpose: "housing" | "supply" | "investment";
+  reserve: Partial<import("../../src/data/Economy").ResourceCounts>;
+  sinceYear: number;
+  expiresYear: number;
+}
+
 export interface ActiveEpisode extends PassiveEpisode {
+  strategy?: import("./active-policy").Strategy;
+  chosenTechId?: string;
+  economicPlan?: EconomicPlan;
+  nextReviewYear?: number;
+  nextZoningYear?: Record<string, number>;
   nextWarYear: number;
   nextDiplomacyYear: number;
+  offerAfterYear?: Record<string, number>;
+  observedWars?: Record<string, number>;
+  truceUntilYear?: Record<string, number>;
   /** Prevent scouts from endlessly alternating between equally useful systems. */
   exploredStarIds: number[];
   militaryOrdersSinceOutpost?: number;
   blockedScoutTargets?: Record<string, number>;
+  /** Only the two endpoints of a refused order are known to the player. */
+  routeRefusals?: Array<{ from: number; to: number; attempts: number; year: number }>;
+  scoutRetryYearByStar?: Record<string, number>;
+  rejectedSurveyByStar?: Record<string, string>;
+  occupiedSiteYearByStar?: Record<string, number>;
+  scoutFailuresByStar?: Record<string, number>;
+  outpostRetryYearByStar?: Record<string, number>;
   warBaselineSystems?: Record<string, number[]>;
   nextInvestmentYear?: number;
   nextArmyYear?: number;
+  /** Strongest defense seen while participating in a recent ground battle. */
+  groundReports?: Record<string, { ownerId: number; defense: number; expires: number }>;
+  nextCouncilYear?: number;
+  nextStationYear?: number;
 }
 
 export interface GameState {

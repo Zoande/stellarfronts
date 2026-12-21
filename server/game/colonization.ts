@@ -86,6 +86,16 @@ export function foundColony(
     { starterInfrastructure: false, startingPopulation: NEW_COLONY_POPULATION },
   );
 
+  // Founding is the owner's confirmation that this hull was consumed.
+  // Never infer that from a missing report or an order still in transit.
+  for (const episodes of [ctx.state.caretakerEpisodes, ctx.state.passiveEpisodes, ctx.state.activeEpisodes]) {
+    const controller = episodes?.[fleet.ownerId];
+    if (!controller) continue;
+    delete controller.reinforcements[colonizationShip.id];
+    for (const baseline of controller.fleets) {
+      baseline.ships = baseline.ships.filter((ship) => ship.shipId !== colonizationShip.id);
+    }
+  }
   ctx.state.ships = ctx.state.ships.filter((ship) => ship.id !== colonizationShip.id);
   syncFleetMembership(ctx, ctx.state);
   ctx.state.planetStates = ctx.state.planetStates.map((candidate) => (

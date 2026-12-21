@@ -1000,6 +1000,7 @@ export class FleetManagerPanel {
           <div class="fmControlStack">
             <button type="button" data-fm-clear-design>Auto-complete</button>
             <button type="button" data-fm-save-design>Save</button>
+            <div class="fmStatsNote">Changes apply to new orders. Existing ships keep their equipment until you upgrade them at a shipyard.</div>
             <button type="button" data-fm-decommission-design ${draft.id && activeDesignCount > 1 ? "" : "disabled"}>Decommission</button>
           </div>
           ${this.renderCombatReports(data)}
@@ -1152,7 +1153,7 @@ export class FleetManagerPanel {
     const selected = this.selectedDesignId
       ? data.shipDesigns.find((design) => design.id === this.selectedDesignId)
       : null;
-    const selectedIsUnlocked = selected ? this.isShipHullUnlocked(data, selected.shipKind) : false;
+    const selectedIsUnlocked = selected?.status === "active" ? this.isShipHullUnlocked(data, selected.shipKind) : false;
     if (
       this.designerDraft
       && (!this.selectedDesignId || (selected && selectedIsUnlocked))
@@ -1160,7 +1161,11 @@ export class FleetManagerPanel {
     ) {
       return;
     }
-    const design = selectedIsUnlocked ? selected : available[0] ?? null;
+    const replacement = selected?.status === "decommissioned"
+      ? [...available].reverse().find((candidate) => candidate.shipKind === selected.shipKind && candidate.name === this.designerDraft?.name)
+        ?? available.find((candidate) => candidate.shipKind === selected.shipKind)
+      : null;
+    const design = selectedIsUnlocked ? selected : replacement ?? available[0] ?? null;
     this.selectedDesignId = design?.id ?? null;
     this.designerDraft = design ? this.cloneDesign(design) : null;
   }
@@ -1230,6 +1235,7 @@ export class FleetManagerPanel {
     const currentDesign = this.getDesignById(data, ship.designId);
     const assignedTarget = this.getDesignById(data, ship.targetDesignId);
     if (assignedTarget?.status === "active" && assignedTarget.id !== currentDesign?.id) return assignedTarget;
+    if (ship.disabled && ship.shipKind === "defensePlatform" && currentDesign?.status === "active") return currentDesign;
     const newest = this.getNewestActiveDesign(data, ship.ownerId, ship.shipKind);
     if (newest && newest.id !== currentDesign?.id && currentDesign?.status === "decommissioned") return newest;
     return null;

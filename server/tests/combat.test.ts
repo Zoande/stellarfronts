@@ -15,10 +15,10 @@ import {
   weaponCanFireAtDistance,
   weaponCanFireAtRange,
 } from "../game/combat";
-import type { WeaponMountDefinition } from "../../src/data/Starbase";
+import { STARBASE_LEVEL_DEFINITIONS, stationRanges, type WeaponMountDefinition } from "../../src/data/Starbase";
 import { createSeededRandom } from "../game/combat-simulator";
 import { calculateShipDesignStats, createDefaultShipDesign, getShipModuleDefinition } from "../../src/data/ShipDesigns";
-import { computeWeaponSustainedOutput } from "../../src/game/combatPower";
+import { computeFleetPower, computeShipPower, computeWeaponSustainedOutput } from "../../src/game/combatPower";
 import { normalizeShip } from "../game/state-normalization";
 import {
   computeFleetScreeningChance,
@@ -45,6 +45,19 @@ function weapon(overrides: Partial<WeaponMountDefinition> = {}): WeaponMountDefi
     ...overrides,
   };
 }
+
+test("endurance absorbs more of a hit while respecting penetration and overflow", () => {
+  const ship = { shield: 30, maxShield: 100, armor: 100, maxArmor: 100, hull: 100, maxHull: 100 };
+  // 20 penetrates and the remaining 80 encounters 30 * 1.25 effective shields.
+  const result = applyWeaponDamage(weapon({ shieldPenetration: 0.2 }), ship, 1.25);
+  assert.equal(result.shieldDamage, 30);
+  assert.equal(result.armorDamage, 62.5);
+  assert.equal(ship.shield, 0);
+  const weak = { ...ship, shield: 100 };
+  const hit = applyWeaponDamage(weapon({ damage: 20, shieldDamageMultiplier: 1.5 }), weak, 0.75);
+  assert.equal(hit.shieldDamage, 40);
+  assert.equal(hit.armorDamage, 0);
+});
 
 test("weapon damage applies shield and armor penetration with overflow", () => {
   const target = {
@@ -103,6 +116,18 @@ test("accuracy miss and evasion dodge are separate rolls", () => {
     accuracyMiss: false,
     dodged: false,
   });
+});
+
+test("a point-defense screen covers a line ship without forcing the whole group to close", () => {
+  const screen = getShipModuleDefinition("weapon_point_defense")!.weaponMount!;
+  const line = getShipModuleDefinition("weapon_laser_cannon_medium")!.weaponMount!;
+  assert.equal(getPreferredRangeBand([screen]), "close");
+  assert.equal(getPreferredRangeBand([screen, line]), "medium");
+  assert.equal(screen.counterClass, "pointDefense");
+  assert.deepEqual(screen.intercepts, ["missile", "torpedo"]);
+  assert.equal(screen.damage, 0.8);
+  assert.equal(getWeaponCooldownHours(screen), 0.5);
+  assert.ok(computeWeaponSustainedOutput([screen]) < computeWeaponSustainedOutput([line]));
 });
 
 test("range bands gate weapon fire and preferred range", () => {
@@ -249,12 +274,42 @@ test("save normalization preserves zero-valued combat layers", () => {
   assert.equal(ship.hp, 0);
 });
 
+test("shared design power respects individual damage, crew and subsequent refits", () => {
+  const design = createDefaultShipDesign(0, "corvette", 2100);
+  const first = normalizeShip({
+    id: "first", ownerId: 0, fleetId: "fleet", shipKind: "corvette", designId: design.id,
+    shield: 50, armor: 80, hull: 90, hp: 90, crew: 30, crewCapacity: 30,
+    maxShield: 100, maxArmor: 100, maxHull: 100, maxHp: 100,
+  }, "fleet", [design]);
+  const damaged = { ...first, id: "damaged", crew: 3, hull: 25,
+    subsystemState: { engineDisabled: false, disabledWeaponKeys: ["0"], emergencyMobility: false } };
+  const combined = () => computeFleetPower([first, damaged], 0, 3, [design]);
+  const individual = () => computeShipPower(first, 3, [design]) + computeShipPower(damaged, 3, [design]);
+  const before = combined();
+  assert.equal(before, individual());
+  assert.ok(computeShipPower(first, 3, [design]) > computeShipPower(damaged, 3, [design]));
+  design.weaponModuleIds = [];
+  assert.ok(combined() < before);
+  assert.equal(combined(), individual());
+});
+
 test("baseline mobile hulls sit in the three-to-six minute sustained duel envelope", () => {
   for (const kind of ["corvette", "destroyer", "cruiser", "battleship"] as const) {
     const stats = calculateShipDesignStats(createDefaultShipDesign(0, kind, 2100));
     const durability = stats.combat.maxShield + stats.combat.maxArmor + stats.combat.maxHull;
     const realMinutes = durability / computeWeaponSustainedOutput(stats.combat.weaponMounts) / 60;
     assert.equal(realMinutes >= 3 && realMinutes <= 6, true, `${kind}: ${realMinutes.toFixed(2)} minutes`);
+  }
+});
+
+test("plasma projectors can make progress on armor while leaving room for their later upgrade", () => {
+  for (const size of ["medium", "large"]) {
+    const early = getShipModuleDefinition("weapon_plasma_projector_" + size)!.weaponMount!;
+    const late = getShipModuleDefinition("weapon_fusion_plasma_" + size)!.weaponMount!;
+    assert.equal(getWeaponCooldownHours(early), 24);
+    assert.equal(getWeaponCooldownHours(late), 24);
+    assert.ok(early.armorDamageMultiplier! > early.shieldDamageMultiplier!);
+    assert.ok(computeWeaponSustainedOutput([late]) > computeWeaponSustainedOutput([early]));
   }
 });
 
@@ -268,4 +323,20 @@ test("specialized layer counters stay in the forty-to-sixty percent effectivenes
   assert.equal(rail.armorDamageMultiplier! >= 0.85, true);
   assert.equal(laser.shieldDamageMultiplier! >= 0.85, true);
   assert.equal(plasma.shieldDamageMultiplier! >= 0.85, true);
+});
+
+test("stations can respond to a distant or overlapping fleet with a fraction of their usual output", () => {
+  for (const { level, combat } of Object.values(STARBASE_LEVEL_DEFINITIONS)) {
+    const firing = (range: number) => combat.weaponMounts.filter(w => weaponCanFireAtDistance(w, range)).length;
+    assert.equal(firing(20), combat.weaponMounts.length);
+    assert.ok(firing(0) > 0 && firing(0) < firing(20));
+    assert.equal(firing(64), Math.round(firing(20) / 3));
+    assert.equal(firing(65), 0);
+    const coverage = stationRanges(level);
+    assert.equal(firing(coverage.fullFrom), coverage.total);
+    assert.equal(firing(coverage.fullTo), coverage.total);
+    assert.equal(firing(coverage.farthest), coverage.distant);
+    assert.equal(firing(coverage.fullFrom - 0.01), coverage.distant);
+    assert.equal(firing(coverage.fullTo + 0.01), coverage.distant);
+  }
 });

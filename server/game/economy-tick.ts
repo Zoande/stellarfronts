@@ -31,7 +31,9 @@ import {
 } from "../../src/data/Starbase";
 import type { StarbaseShipKind, StarbaseShipQueueItem } from "../../src/data/Starbase";
 import { registerCaretakerShipCompletion } from "./caretaker";
+import { coverOperatingLosses, reconstruction } from "./reconstruction";
 import { NEBULA_DEFINITIONS, buildNebulaByStarId } from "../../src/data/Nebula";
+import { blocksHyperlaneTravel } from "../../src/game/FleetMovement";
 import { applyPlanetStatesToStars } from "../../src/data/StarMap";
 import { getSystemStarbaseOrbitPosition } from "../../src/data/SystemCoordinates";
 import { GAME_HOURS_PER_MONTH, GAME_HOURS_PER_YEAR, gameYearToMonthIndex, elapsedHoursToGameYear } from "../../src/game/GameTime";
@@ -48,7 +50,7 @@ import {
 import { scaleResourceCounts } from "./pure-helpers";
 import {
   getFactionEconomy,
-  getFleetShieldMultiplier,
+  getFactionTechnology,
   getFactionFleetShortageEffects,
   getPlanetDistrictLimitsFromState,
   getPlanetTechnologyModifiers,
@@ -57,6 +59,7 @@ import {
 } from "./state-queries";
 import {
   calculateFactionMonthlyDelta,
+  isDormantPlanet,
   calculateTradeQuote,
   getMarketPlayerStats,
   recordMarketTransaction,
@@ -77,7 +80,11 @@ function getPlanetDetailSignature(planetState: PlanetState): string {
 function queueChangedPlanetDetailRefreshes(ctx: RuntimeContext, previousSignatures: Map<string, string>): boolean {
   let changed = false;
   for (const planetState of ctx.state.planetStates) {
-    if (previousSignatures.get(planetState.id) === getPlanetDetailSignature(planetState)) continue;
+    // Keep an entry for planets that had a modifier at the start of this
+    // update, even if its expiry left an otherwise dormant planet.
+    const previous = previousSignatures.get(planetState.id);
+    if (previous === undefined && isDormantPlanet(planetState)) continue;
+    if (previous === getPlanetDetailSignature(planetState)) continue;
     ctx.queuePlanetDetailRefresh(planetState.id);
     changed = true;
   }
@@ -179,12 +186,13 @@ export function recruitPlanetCrew(ctx: RuntimeContext, factionId: number, elapse
   return recruitedTotal;
 }
 
-export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { economyChanged: boolean; technologiesChanged: boolean } {
-  const previousPlanetSignatures = new Map(
-    ctx.state.planetStates.map((planetState) => [planetState.id, getPlanetDetailSignature(planetState)]),
-  );
+export function processEconomyHours(ctx: RuntimeContext, targetHour: number, trackDetails = true): { economyChanged: boolean; technologiesChanged: boolean } {
+  const previousPlanetSignatures = trackDetails ? new Map(
+    ctx.state.planetStates.filter((planet) => !isDormantPlanet(planet)).map((planetState) => [planetState.id, getPlanetDetailSignature(planetState)]),
+  ) : null;
   let expiredModifiers = false;
   ctx.state.planetStates = ctx.state.planetStates.map((planetState) => {
+    if (!planetState.modifiers?.length) return planetState;
     const result = removeExpiredPlanetModifiers(planetState, ctx.state.clock.year);
     expiredModifiers = expiredModifiers || result.changed;
     return result.state;
@@ -193,6 +201,8 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { 
   ctx.refreshFactionEconomyDeltas();
   let economyChanged = expiredModifiers;
   let technologiesChanged = false;
+  let unlocked = false;
+  let populationChanged = false;
   for (const economy of ctx.state.factionEconomies) {
     const processedHour = economy.lastProcessedHour ?? targetHour;
     const elapsedHours = Math.max(0, targetHour - processedHour);
@@ -202,16 +212,28 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { 
     const recruitedCrew = recruitPlanetCrew(ctx, economy.factionId, elapsedMonths);
     if (recruitedCrew > 0) {
       economy.crewStockpile += recruitedCrew;
-      ctx.recalculatePlanetEconomies();
-      ctx.refreshFactionEconomyDeltas();
+      // Recruitment already recalculated every affected colony. A previous
+      // country's new unlock can still affect prices for a later trade partner.
+      populationChanged = true;
+      if (unlocked) ctx.recalculatePlanetEconomies();
+      if (unlocked || ctx.state.market.autoTrades.length) {
+        ctx.refreshFactionEconomyDeltas();
+      } else {
+        economy.monthlyDelta = calculateFactionMonthlyDelta(ctx.state, economy.factionId);
+      }
     }
+    const tech = getFactionTechnology(ctx.state, economy.factionId);
+    const completed = tech?.completedTechIds.length;
     const researchPerHour = getFactionResearchPerHour(ctx, economy.factionId);
     technologiesChanged = applyTechnologyResearchForFaction(ctx, economy.factionId, elapsedHours, researchPerHour) || technologiesChanged;
+    unlocked ||= tech?.completedTechIds.length !== completed;
     const resourceGain = scaleResourceCounts(
       calculateFactionMonthlyDelta(ctx.state, economy.factionId),
       elapsedHours / GAME_HOURS_PER_MONTH,
     );
     resourceGain.research = 0;
+    const relief = reconstruction(ctx.state, economy.factionId);
+    if (relief) coverOperatingLosses(relief, resourceGain, processedHour, targetHour);
     economy.stockpiles = addResourceCounts(
       economy.stockpiles,
       resourceGain,
@@ -226,11 +248,13 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { 
     economy.lastProcessedMonth = targetMonth;
     economyChanged = true;
   }
-  if (technologiesChanged) {
+  if (unlocked) {
     ctx.recalculatePlanetEconomies();
     ctx.refreshFactionEconomyDeltas();
+  } else if (populationChanged) {
+    applyPlanetStatesToStars(ctx.state.stars, ctx.state.planetStates);
   }
-  const planetDetailsChanged = queueChangedPlanetDetailRefreshes(ctx, previousPlanetSignatures);
+  const planetDetailsChanged = previousPlanetSignatures && queueChangedPlanetDetailRefreshes(ctx, previousPlanetSignatures);
   if (economyChanged || technologiesChanged) {
     ctx.hasDirtyState = true;
   }
@@ -238,7 +262,7 @@ export function processEconomyHours(ctx: RuntimeContext, targetHour: number): { 
   return { economyChanged, technologiesChanged };
 }
 
-export function processMarketTicks(ctx: RuntimeContext, targetHour: number): { marketChanged: boolean; economyChanged: boolean } {
+export function processMarketTicks(ctx: RuntimeContext, targetHour: number, recordHistory = true): { marketChanged: boolean; economyChanged: boolean } {
   const processedHour = Number.isFinite(ctx.state.market.lastProcessedHour)
     ? ctx.state.market.lastProcessedHour
     : targetHour;
@@ -265,7 +289,7 @@ export function processMarketTicks(ctx: RuntimeContext, targetHour: number): { m
     ? ctx.state.market.lastSnapshotHour
     : targetHour;
   if (targetHour - snapshotHour >= MARKET_PRICE_SNAPSHOT_INTERVAL_HOURS) {
-    appendMarketPriceSnapshots(ctx, ctx.state.clock.year);
+    if (recordHistory) appendMarketPriceSnapshots(ctx, ctx.state.clock.year);
     ctx.state.market.lastSnapshotHour = targetHour;
     marketChanged = true;
   }
@@ -378,48 +402,74 @@ function recordTradeAlert(ctx: RuntimeContext, order: MarketAutoTradeOrder, elap
   }
 }
 
+// The same physical charge limit applies to stations, shipyards and field
+// repairs. A suppressed shield cannot absorb energy. Doctrine and command
+// change the damage each charged point absorbs at impact.
+function shieldLimitsForPass(ctx: RuntimeContext) {
+  const nebulaByStar = buildNebulaByStarId(ctx.state.nebulae);
+  const values = new Map<number, number>();
+  const fraction = (ownerId: number, starId?: number) => {
+    const region = starId === undefined ? undefined : nebulaByStar.get(starId);
+    if (region && NEBULA_DEFINITIONS[region.kind].forcesShieldsToZero) return 0;
+    let value = values.get(ownerId);
+    if (value === undefined) {
+      value = getFactionFleetShortageEffects(ctx.state, ownerId).shieldMultiplier;
+      values.set(ownerId, value);
+    }
+    return value;
+  };
+  return { nebulaByStar, fraction };
+}
+
 export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0): { shipsChanged: boolean; starbasesChanged: boolean } {
   let shipsChanged = false;
   let starbasesChanged = false;
-  const nebulaByStar = buildNebulaByStarId(ctx.state.nebulae);
+  const { nebulaByStar, fraction } = shieldLimitsForPass(ctx);
   const fleetById = new Map(ctx.state.fleets.map((fleet) => [fleet.id, fleet] as const));
+  const shelter = new Map<string, boolean>();
+  const sheltered = (fleet: GameFleet) => {
+    if (fleet.hyperlanePosition || fleet.phase === "missingInAction" || fleet.stationaryPlanetId) return true;
+    const known = shelter.get(fleet.id);
+    if (known !== undefined) return known;
+    // The usual shield support area also covers radiation. A field crew
+    // must be able to finish a repair away from port without losing the
+    // restored plating again before the next stage.
+    const covered = ctx.state.starbases.some(base => base.starId === fleet.currentStarId
+      && canFactionUseRepairStarbase(ctx, fleet.ownerId, base)) || ctx.state.fleets.some(builder =>
+      builder.repairOrder?.targetFleetId === fleet.id && builder.currentStarId === fleet.currentStarId
+      && canConstructionAssist(ctx, builder.ownerId, fleet.ownerId));
+    shelter.set(fleet.id, covered);
+    return covered;
+  };
 
   for (const ship of ctx.state.ships) {
     const fleet = fleetById.get(ship.fleetId) ?? null;
     const nebula = fleet ? nebulaByStar.get(fleet.currentStarId) : undefined;
     const nebulaDef = nebula ? NEBULA_DEFINITIONS[nebula.kind] : undefined;
 
-    // Radiation nebulas corrode hull/armor each tick (floored at 1 so they harass
-    // rather than annihilate). Applies even once shields are already down.
-    if (nebulaDef?.hullDamagePerTick && elapsedDays > 0 && ship.maxHull > 0 && ship.hull > 1) {
-      let remaining = nebulaDef.hullDamagePerTick * elapsedDays;
+    if (nebulaDef?.corrosionFractionPerDay && elapsedDays > 0 && ship.maxHull > 0 && ship.hull > 0
+      && (ship.armor > 0 || ship.hull > 1) && fleet && !sheltered(fleet)) {
+      let remaining = (ship.maxArmor + ship.maxHull) * nebulaDef.corrosionFractionPerDay * elapsedDays;
       const armorAbsorbed = Math.min(ship.armor, remaining);
       ship.armor = Math.max(0, ship.armor - armorAbsorbed);
       remaining -= armorAbsorbed;
-      if (remaining > 0) ship.hull = Math.max(1, ship.hull - remaining);
+      if (remaining > 0 && ship.hull > 1) {
+        ship.hull = Math.max(1, ship.hull - remaining);
+        ship.hp = ship.hull;
+      }
       shipsChanged = true;
     }
 
     if (ship.maxShield <= 0 || ship.shield <= 0) continue;
     // Electric/ion nebulas collapse shields entirely; otherwise the usual cap applies.
-    const shieldMultiplier = nebulaDef?.forcesShieldsToZero
-      ? 0
-      : (fleet ? getFleetShieldMultiplier(ctx.state, fleet) : getFactionFleetShortageEffects(ctx.state, ship.ownerId).shieldMultiplier);
-    const shieldCap = ship.maxShield * shieldMultiplier;
+    const shieldCap = ship.maxShield * fraction(ship.ownerId, fleet?.currentStarId);
     if (ship.shield <= shieldCap) continue;
     ship.shield = Math.max(0, shieldCap);
     shipsChanged = true;
   }
   for (const starbase of ctx.state.starbases) {
     if (starbase.status !== "online" || starbase.maxShield <= 0 || starbase.shield <= 0) continue;
-    const nebulaDef = (() => {
-      const nebula = nebulaByStar.get(starbase.starId);
-      return nebula ? NEBULA_DEFINITIONS[nebula.kind] : undefined;
-    })();
-    const shieldMultiplier = nebulaDef?.forcesShieldsToZero
-      ? 0
-      : getFactionFleetShortageEffects(ctx.state, starbase.ownerId).shieldMultiplier;
-    const shieldCap = starbase.maxShield * shieldMultiplier;
+    const shieldCap = starbase.maxShield * fraction(starbase.ownerId, starbase.starId);
     if (starbase.shield <= shieldCap) continue;
     starbase.shield = Math.max(0, shieldCap);
     starbasesChanged = true;
@@ -488,11 +538,16 @@ function addRepairRequest(
 export function processShipRepairs(ctx: RuntimeContext, elapsedDays: number): boolean {
   if (elapsedDays <= 0) return false;
   const requestsByOwner = new Map<number, ShipRepairRequest[]>();
+  const { fraction } = shieldLimitsForPass(ctx);
   const fleetsById = new Map((ctx.state.fleets as GameFleet[]).map((fleet) => [fleet.id, fleet]));
   for (const ship of ctx.state.ships) {
     if (ship.hull <= 0 || ship.disabled) continue;
     const fleet = fleetsById.get(ship.fleetId);
     if (!fleet || fleet.phase === "jumpingHyperlane" || fleet.phase === "missingInAction") continue;
+    const shieldCap = ship.maxShield * fraction(ship.ownerId, fleet.currentStarId);
+    // A shipyard can still clear a disabled subsystem at full hull strength.
+    if (ship.shield >= shieldCap && ship.armor >= ship.maxArmor && ship.hull >= ship.maxHull
+      && !ship.subsystemState?.engineDisabled && !ship.subsystemState?.disabledWeaponKeys.length) continue;
     const requests = requestsByOwner.get(ship.ownerId) ?? [];
     requestsByOwner.set(ship.ownerId, requests);
     const fighting = fleetIsActivelyFighting(ctx, fleet);
@@ -500,8 +555,7 @@ export function processShipRepairs(ctx: RuntimeContext, elapsedDays: number): bo
     const shieldSupport = systemStarbases.length > 0;
     const shieldDelaySatisfied = !Number.isFinite(ship.lastShieldDamageAtYear)
       || (ctx.state.clock.year - Number(ship.lastShieldDamageAtYear)) * GAME_HOURS_PER_YEAR >= SHIELD_DAMAGE_DELAY_HOURS;
-    if (shieldSupport && shieldDelaySatisfied && ship.maxShield > 0) {
-      const shieldCap = ship.maxShield * getFleetShieldMultiplier(ctx.state, fleet);
+    if (shieldSupport && shieldDelaySatisfied && ship.shield < shieldCap) {
       addRepairRequest(requests, ship, "shield", Math.min(shieldCap - ship.shield, shieldCap * elapsedDays / SHIELD_FULL_REPAIR_DAYS), { energy: 0.015 });
     }
 
@@ -619,7 +673,8 @@ function canConstructionAssist(ctx: RuntimeContext, constructionOwnerId: number,
 }
 
 export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: number): boolean {
-  if (elapsedDays <= 0) return false;
+  if (elapsedDays <= 0 || !ctx.state.fleets.some(fleet => fleet.repairOrder)) return false;
+  const { fraction } = shieldLimitsForPass(ctx);
   let changed = false;
   const shipsById = new Map(ctx.state.ships.map((ship) => [ship.id, ship]));
   for (const repairFleet of ctx.state.fleets as GameFleet[]) {
@@ -634,7 +689,7 @@ export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: num
     }
     if (fleetIsActivelyFighting(ctx, repairFleet) || fleetIsActivelyFighting(ctx, targetFleet)) continue;
     const targets = targetFleet.shipIds.map((id) => shipsById.get(id)).filter((ship): ship is GameShip => !!ship && ship.hull > 0 && ship.shipKind !== "defensePlatform");
-    const stranded = targets.find((ship) => ship.subsystemState?.engineDisabled && !ship.subsystemState.emergencyMobility);
+    const stranded = targets.find(blocksHyperlaneTravel);
     if (stranded) {
       if (order.targetShipId !== stranded.id || order.stage !== "emergencyMobility") {
         order.targetShipId = stranded.id;
@@ -666,7 +721,8 @@ export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: num
       changed = true;
       continue;
     }
-    const layerTarget = targets.find((ship) => ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.shield < ship.maxShield);
+    const shieldFraction = fraction(targetFleet.ownerId, targetFleet.currentStarId);
+    const layerTarget = targets.find((ship) => ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.shield < ship.maxShield * shieldFraction);
     if (!layerTarget) {
       repairFleet.repairOrder = null;
       changed = true;
@@ -686,9 +742,10 @@ export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: num
       const restored = spendFieldRepair(ctx, targetFleet.ownerId, desired, { minerals: 0.03, alloys: 0.0525 });
       layerTarget.armor += restored;
       changed ||= restored > 0;
-    } else if (layerTarget.shield < layerTarget.maxShield) {
+    } else if (layerTarget.shield < layerTarget.maxShield * shieldFraction) {
       order.stage = "shield";
-      const desired = Math.min(layerTarget.maxShield - layerTarget.shield, layerTarget.maxShield * elapsedDays / (SHIELD_FULL_REPAIR_DAYS * 2));
+      const cap = layerTarget.maxShield * shieldFraction;
+      const desired = Math.min(cap - layerTarget.shield, cap * elapsedDays / (SHIELD_FULL_REPAIR_DAYS * 2));
       const restored = spendFieldRepair(ctx, targetFleet.ownerId, desired, { energy: 0.0225 });
       layerTarget.shield += restored;
       changed ||= restored > 0;
@@ -761,6 +818,7 @@ function trySpendStarbaseRepairResources(ctx: RuntimeContext, ownerId: number, r
 
 export function processStarbaseRepairs(ctx: RuntimeContext, elapsedDays: number): boolean {
   if (elapsedDays <= 0) return false;
+  const { fraction } = shieldLimitsForPass(ctx);
   let changed = false;
   ctx.state.starbases = ctx.state.starbases.map((starbase) => {
     if (starbase.status !== "online") return starbase;
@@ -768,7 +826,7 @@ export function processStarbaseRepairs(ctx: RuntimeContext, elapsedDays: number)
     const recentlyHit = Number.isFinite(next.lastShieldDamageAtYear)
       && (ctx.state.clock.year - Number(next.lastShieldDamageAtYear)) * GAME_HOURS_PER_YEAR < SHIELD_DAMAGE_DELAY_HOURS;
     const activelyTargeted = ctx.state.combatProjectiles.some((projectile) => projectile.status === "inFlight" && (projectile.targetActorId === next.id || projectile.sourceActorId === next.id));
-    const usableShield = next.maxShield * getFactionFleetShortageEffects(ctx.state, next.ownerId).shieldMultiplier;
+    const usableShield = next.maxShield * fraction(next.ownerId, next.starId);
     if (next.shield < usableShield && !recentlyHit) {
       const repair = Math.min(usableShield - next.shield, usableShield * elapsedDays / SHIELD_FULL_REPAIR_DAYS);
       if (trySpendStarbaseRepairResources(ctx, next.ownerId, repair, 0, 0, STARBASE_REPAIR_ENERGY_COST_PER_POINT)) {

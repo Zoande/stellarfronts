@@ -1,5 +1,7 @@
 import {
   RANGE_BAND_INDEX,
+  RANGE_BAND_SYSTEM_DISTANCE,
+  RANGE_BAND_MIN_SYSTEM_DISTANCE,
   rangeBandFromIndex,
   type RangeBand,
   type CombatAttackClass,
@@ -117,23 +119,7 @@ export function weaponCanFireAtRange(mount: WeaponMountDefinition, rangeBand: Ra
   return range >= RANGE_BAND_INDEX[getWeaponMinRangeBand(mount)] && range <= RANGE_BAND_INDEX[getWeaponMaxRangeBand(mount)];
 }
 
-export const RANGE_BAND_SYSTEM_DISTANCE: Record<RangeBand, number> = {
-  pointBlank: 6,
-  close: 16,
-  medium: 30,
-  long: 46,
-  extreme: 64,
-  outOfRange: Number.POSITIVE_INFINITY,
-};
-
-export const RANGE_BAND_MIN_SYSTEM_DISTANCE: Record<RangeBand, number> = {
-  pointBlank: 0,
-  close: RANGE_BAND_SYSTEM_DISTANCE.pointBlank,
-  medium: RANGE_BAND_SYSTEM_DISTANCE.close,
-  long: RANGE_BAND_SYSTEM_DISTANCE.medium,
-  extreme: RANGE_BAND_SYSTEM_DISTANCE.long,
-  outOfRange: RANGE_BAND_SYSTEM_DISTANCE.extreme,
-};
+export { RANGE_BAND_SYSTEM_DISTANCE, RANGE_BAND_MIN_SYSTEM_DISTANCE } from "../../src/game/CombatTypes";
 
 export function getWeaponMinSystemRange(mount: WeaponMountDefinition): number {
   return RANGE_BAND_MIN_SYSTEM_DISTANCE[getWeaponMinRangeBand(mount)] ?? 0;
@@ -178,7 +164,13 @@ export function getLegacyWeaponRange(mount: WeaponMountDefinition): number {
 
 export function getPreferredRangeBand(mounts: WeaponMountDefinition[]): RangeBand {
   if (mounts.length === 0) return "close";
-  const weights = mounts.map((mount) => Math.max(0.001, mount.damage * mount.barrels * clamp(mount.accuracy, 0, 1) / getWeaponCooldownHours(mount)));
+  const weights = mounts.map((mount) => {
+    // Interception is useful at any engagement distance. Weight a screen's
+    // contribution to closing range by its direct damage against ships.
+    const direct = mount.kind === "pointDefense" ? ((mount.shieldDamageMultiplier ?? 1)
+      + (mount.armorDamageMultiplier ?? 1) + (mount.hullDamageMultiplier ?? 1)) / 3 : 1;
+    return Math.max(0.001, mount.damage * mount.barrels * direct * clamp(mount.accuracy, 0, 1) / getWeaponCooldownHours(mount));
+  });
   const weightTotal = weights.reduce((sum, weight) => sum + weight, 0);
   const average = mounts.reduce((total, mount, index) => total + RANGE_BAND_INDEX[getWeaponOptimalRangeBand(mount)] * weights[index], 0) / weightTotal;
   return rangeBandFromIndex(average);
@@ -202,11 +194,14 @@ export function rollWeaponShot(
 export function applyWeaponDamage(
   mount: WeaponMountDefinition,
   target: CombatLayerState,
+  shieldEndurance = 1,
 ): WeaponDamageResult {
   const shieldPen = clamp(mount.shieldPenetration, 0, 1);
   const armorPen = clamp(mount.armorPenetration, 0, 1);
   const damage = Math.max(0, mount.damage * mount.barrels);
-  const shieldMultiplier = Math.max(0.01, mount.shieldDamageMultiplier ?? 1);
+  // Use the effective rate for both loss and overflow. Penetrating damage
+  // bypasses the shield unchanged, even if a single hit breaks the layer.
+  const shieldMultiplier = Math.max(0.01, mount.shieldDamageMultiplier ?? 1) / Math.max(0.01, shieldEndurance);
   const armorMultiplier = Math.max(0.01, mount.armorDamageMultiplier ?? 1);
   const hullMultiplier = Math.max(0.01, mount.hullDamageMultiplier ?? 1);
 

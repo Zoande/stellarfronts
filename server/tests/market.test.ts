@@ -49,14 +49,45 @@ test("the same purchase moves a shallow market more than a productive market", (
   assert.ok(shallowTrade.priceAfter - shallowTrade.priceBefore > 0.5);
 });
 
-test("bulk slippage uses endpoint average and round trips lose the two fees", () => {
+test("bulk slippage integrates the marginal price and round trips lose both fees", () => {
   const initial = calculateMarketPricingState("goods", 20, 20, 0);
   const buy = calculateBulkMarketQuote(initial, "buy", 100);
-  assert.equal(buy.averageUnitPrice, (buy.priceBefore + buy.priceAfter) / 2);
+  assert.ok(Math.abs(buy.averageUnitPrice - 3.2 * (2 / 3) * (2 ** 1.5 - 1)) < 1e-10);
   const afterBuy = calculateMarketPricingState("goods", 20, 20, buy.postTradeBalance);
   const sell = calculateBulkMarketQuote(afterBuy, "sell", 100);
   assert.equal(sell.postTradeBalance, 0);
   assert.ok(buy.totalEnergy > sell.totalEnergy);
+  assert.ok(Math.abs(buy.totalEnergy - sell.totalEnergy - buy.feePaid - sell.feePaid) < 1e-10);
+});
+
+test("splitting trades cannot change the cost across the floor, zero or either side of the book", () => {
+  for (const [production, demand] of [[250, 240], [0, 0], [300, 1], [1, 200]]) {
+    for (const start of [-8000, -250, 0, 2500, 25000]) {
+      for (const side of ["buy", "sell"] as const) {
+        const price = (balance: number) => calculateMarketPricingState("food", production, demand, balance);
+        const whole = calculateBulkMarketQuote(price(start), side, 12000);
+        let total = 0, balance = start;
+        for (const amount of [0.25, 16, 179, 1750, 10054.75]) {
+          const part = calculateBulkMarketQuote(price(balance), side, amount);
+          total += part.totalEnergy;
+          balance = part.postTradeBalance;
+        }
+        assert.equal(balance, whole.postTradeBalance);
+        assert.ok(Math.abs(total - whole.totalEnergy) < 1e-10 * total);
+        assert.ok(whole.averageUnitPrice >= Math.min(whole.priceBefore, whole.priceAfter) - 1e-9);
+        assert.ok(whole.averageUnitPrice <= Math.max(whole.priceBefore, whole.priceAfter) + 1e-9);
+      }
+    }
+  }
+});
+
+test("zero amount previews keep the current price with no fee or pressure", () => {
+  const market = calculateMarketPricingState("alloys", 80, 10, 300);
+  const zero = calculateBulkMarketQuote(market, "sell", 0);
+  assert.equal(zero.averageUnitPrice, market.currentPrice);
+  assert.equal(zero.feePaid, 0);
+  assert.equal(zero.totalEnergy, 0);
+  assert.equal(zero.postTradeBalance, market.tradeBalance);
 });
 
 test("five monthly buckets remain active and the sixth expires", () => {

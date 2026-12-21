@@ -177,10 +177,12 @@ function createMount(
     : kind === "railgun"
       ? { attackClass: "kinetic", travelSpeed: 48, tracking: 0.05, shieldDamageMultiplier: 1.4, armorDamageMultiplier: 0.9, hullDamageMultiplier: 0.95 }
       : kind === "plasma"
-        ? { attackClass: "plasma", travelSpeed: 16, tracking: 0.05, shieldDamageMultiplier: 0.9, armorDamageMultiplier: 1.45, hullDamageMultiplier: 1.2 }
+        ? { attackClass: "plasma", cooldownHours: 24, travelSpeed: 16, tracking: 0.05, shieldDamageMultiplier: 0.9, armorDamageMultiplier: 1.45, hullDamageMultiplier: 1.2 }
         : kind === "missile"
           ? { attackClass: torpedo ? "torpedo" : "missile", travelSpeed: torpedo ? 6 : 9, tracking: 0.35, shieldDamageMultiplier: 1, armorDamageMultiplier: 1, hullDamageMultiplier: 1.1, interceptableBy: ["pointDefense"], projectileHp: torpedo ? 5 + ordnanceSize * 2 : 2 + ordnanceSize, projectileEvasion: (torpedo ? 0.62 : 0.78) - ordnanceSize * 0.04, guided: true }
-          : { attackClass: "pointDefense", travelSpeed: 720, tracking: 0.7, shieldDamageMultiplier: 0.25, armorDamageMultiplier: 0.25, hullDamageMultiplier: 0.2, counterClass: "pointDefense", intercepts: ["missile", "torpedo"] };
+          // Interception uses the full per-shot damage. Only direct hits on
+          // combatants use these lower multipliers for the rapid-fire mounts.
+          : { attackClass: "pointDefense", travelSpeed: 720, tracking: 0.7, shieldDamageMultiplier: 0.07, armorDamageMultiplier: 0.07, hullDamageMultiplier: 0.055, counterClass: "pointDefense", intercepts: ["missile", "torpedo"] };
   return {
     ...attackDefaults,
     ...mount,
@@ -839,7 +841,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
   weapon_point_defense: {
     id: "weapon_point_defense",
     label: "S Point Defense",
-    description: "Small short-range rapid-fire weapon with excellent accuracy.",
+    description: "Intercepts missiles and torpedoes. Deals light damage to ships at close range.",
     slotType: "weapon",
     weaponKind: "pointDefense",
     weaponSize: "small",
@@ -859,7 +861,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
   weapon_point_defense_medium: {
     id: "weapon_point_defense_medium",
     label: "M Flak Battery",
-    description: "Medium rapid-fire flak system with broad defensive coverage.",
+    description: "Rapidly intercepts missiles and torpedoes. Deals light damage to ships at close range.",
     slotType: "weapon",
     weaponKind: "pointDefense",
     weaponSize: "medium",
@@ -879,7 +881,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
   weapon_point_defense_large: {
     id: "weapon_point_defense_large",
     label: "L Flak Array",
-    description: "Large rapid-fire array that saturates close range targets.",
+    description: "Heavy interception against missiles and torpedoes. Deals light damage to ships at close range.",
     slotType: "weapon",
     weaponKind: "pointDefense",
     weaponSize: "large",
@@ -969,7 +971,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
       id: "plasma-projector-medium",
       label: "M Plasma Projector",
       barrels: 1,
-      damage: 24,
+      damage: 28,
       shieldPenetration: 0.08,
       armorPenetration: 0.55,
       accuracy: 0.76,
@@ -990,7 +992,7 @@ export const SHIP_MODULE_DEFINITIONS: Record<string, ShipModuleDefinition> = {
       id: "plasma-projector-large",
       label: "L Plasma Lance",
       barrels: 1,
-      damage: 42,
+      damage: 49,
       shieldPenetration: 0.08,
       armorPenetration: 0.62,
       accuracy: 0.72,
@@ -1575,10 +1577,9 @@ const DEFAULT_WEAPON_BY_SIZE: Record<WeaponSlotSize, string> = {
   large: "weapon_missile_rack_large",
 };
 
+// A line destroyer can enter service without any optional research.
 const DEFAULT_WEAPON_MODULES_BY_KIND: Partial<Record<StarbaseShipKind, string[]>> = {
-  // The baseline destroyer is deliberately an escort: useful direct kinetic
-  // output plus one high-throughput flak battery for missile screening.
-  destroyer: ["weapon_railgun_medium", "weapon_point_defense_medium", "weapon_phase_laser_small"],
+  destroyer: ["weapon_laser_cannon_medium", "weapon_laser_cannon_medium", "weapon_missile_rack_small"],
 };
 
 const DEFAULT_DEFENSE_MODULES = [
@@ -1779,6 +1780,8 @@ export function createDefaultShipDesign(
   );
   return {
     ...draftForLayout,
+    // The starter template must work with the hull's own prerequisites.
+    // More specialized designs can use optional technologies as they unlock.
     weaponModuleIds: normalizeComponentModuleIds(DEFAULT_WEAPON_MODULES_BY_KIND[hull.kind], hull.kind, layout.weaponSlots),
     defenseModuleIds: normalizeComponentModuleIds([], hull.kind, layout.defenseSlots),
     utilityModuleIds,
@@ -1958,7 +1961,9 @@ export function calculateShipDesignStats(design: ShipDesign): ShipDesignStats {
     buildDays: Math.max(1, Math.round(totals.buildDays * SHIP_BUILD_TIME_MULTIPLIERS[hull.kind])),
     alloyUpkeepPerDay: Math.max(0, totals.alloyUpkeepPerDay),
     crewDemand: Math.max(0, Math.round(totals.crewDemand)),
-    cost: scaleResources(cost, 1.5),
+    // Fixed emplacements trade mobility for a 20% lower construction bill.
+    // Keep the relative price of armament and defensive options intact.
+    cost: scaleResources(cost, hull.kind === "defensePlatform" ? 1.2 : 1.5),
     upkeep: scaleResources(upkeep, 0.5),
     combat: {
       maxShield: design.shipKind === "armyShip" ? 0 : Math.max(0, totals.maxShield),

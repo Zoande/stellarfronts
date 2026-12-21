@@ -1,0 +1,9 @@
+{
+  "runtimeMs": 192078.42475600002,
+  "workers": 2,
+  "results": [],
+  "failures": [
+    "Seed 11: Error: Worker exit null\n    at ChildProcess.<anonymous> (/workspace/work/stellarfronts/server/balance-cli.ts:100:74)\n    at ChildProcess.wrapper (node:events:639:12)\n    at ChildProcess.emit (node:events:514:28)\n    at ChildProcess._handle.onexit (node:internal/child_process:324:12)",
+    "Seed 23: Error: Worker exit null\n    at ChildProcess.<anonymous> (/workspace/work/stellarfronts/server/balance-cli.ts:100:74)\n    at ChildProcess.wrapper (node:events:639:12)\n    at ChildProcess.emit (node:events:514:28)\n    at ChildProcess._handle.onexit (node:internal/child_process:324:12)"
+  ]
+}

@@ -1,0 +1,248 @@
+diff --git a/server/game/combat.ts b/server/game/combat.ts
+index 6a16668..362c8c8 100644
+--- a/server/game/combat.ts
++++ b/server/game/combat.ts
+@@ -194,11 +194,14 @@ export function rollWeaponShot(
+ export function applyWeaponDamage(
+   mount: WeaponMountDefinition,
+   target: CombatLayerState,
++  shieldEndurance = 1,
+ ): WeaponDamageResult {
+   const shieldPen = clamp(mount.shieldPenetration, 0, 1);
+   const armorPen = clamp(mount.armorPenetration, 0, 1);
+   const damage = Math.max(0, mount.damage * mount.barrels);
+-  const shieldMultiplier = Math.max(0.01, mount.shieldDamageMultiplier ?? 1);
++  // Use the effective rate for both loss and overflow. Penetrating damage
++  // bypasses the shield unchanged, even if a single hit breaks the layer.
++  const shieldMultiplier = Math.max(0.01, mount.shieldDamageMultiplier ?? 1) / Math.max(0.01, shieldEndurance);
+   const armorMultiplier = Math.max(0.01, mount.armorDamageMultiplier ?? 1);
+   const hullMultiplier = Math.max(0.01, mount.hullDamageMultiplier ?? 1);
+ 
+diff --git a/server/game/economy-tick.ts b/server/game/economy-tick.ts
+index 6562c52..86d906f 100644
+--- a/server/game/economy-tick.ts
++++ b/server/game/economy-tick.ts
+@@ -50,7 +50,6 @@ import { scaleResourceCounts } from "./pure-helpers";
+ import {
+   getFactionEconomy,
+   getFactionTechnology,
+-  getFleetShieldMultiplier,
+   getFactionFleetShortageEffects,
+   getPlanetDistrictLimitsFromState,
+   getPlanetTechnologyModifiers,
+@@ -402,24 +401,29 @@ function recordTradeAlert(ctx: RuntimeContext, order: MarketAutoTradeOrder, elap
+   }
+ }
+ 
+-// A leader or shortage can change between passes, never between ships in one pass.
+-function fleetShieldsForPass(ctx: RuntimeContext) {
+-  const values = new Map<string, number>();
+-  return (fleet: Pick<GameFleet, "id" | "ownerId">) => {
+-    let value = values.get(fleet.id);
++// The same physical charge limit applies to stations, shipyards and field
++// repairs. A suppressed shield cannot absorb energy. Doctrine and command
++// change the damage each charged point absorbs at impact.
++function shieldLimitsForPass(ctx: RuntimeContext) {
++  const nebulaByStar = buildNebulaByStarId(ctx.state.nebulae);
++  const values = new Map<number, number>();
++  const fraction = (ownerId: number, starId?: number) => {
++    const region = starId === undefined ? undefined : nebulaByStar.get(starId);
++    if (region && NEBULA_DEFINITIONS[region.kind].forcesShieldsToZero) return 0;
++    let value = values.get(ownerId);
+     if (value === undefined) {
+-      value = getFleetShieldMultiplier(ctx.state, fleet);
+-      values.set(fleet.id, value);
++      value = getFactionFleetShortageEffects(ctx.state, ownerId).shieldMultiplier;
++      values.set(ownerId, value);
+     }
+     return value;
+   };
++  return { nebulaByStar, fraction };
+ }
+ 
+ export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0): { shipsChanged: boolean; starbasesChanged: boolean } {
+   let shipsChanged = false;
+   let starbasesChanged = false;
+-  const fleetShields = fleetShieldsForPass(ctx);
+-  const nebulaByStar = buildNebulaByStarId(ctx.state.nebulae);
++  const { nebulaByStar, fraction } = shieldLimitsForPass(ctx);
+   const fleetById = new Map(ctx.state.fleets.map((fleet) => [fleet.id, fleet] as const));
+ 
+   for (const ship of ctx.state.ships) {
+@@ -440,24 +444,14 @@ export function processShipShortageEffects(ctx: RuntimeContext, elapsedDays = 0)
+ 
+     if (ship.maxShield <= 0 || ship.shield <= 0) continue;
+     // Electric/ion nebulas collapse shields entirely; otherwise the usual cap applies.
+-    const shieldMultiplier = nebulaDef?.forcesShieldsToZero
+-      ? 0
+-      : (fleet ? fleetShields(fleet) : getFactionFleetShortageEffects(ctx.state, ship.ownerId).shieldMultiplier);
+-    const shieldCap = ship.maxShield * shieldMultiplier;
++    const shieldCap = ship.maxShield * fraction(ship.ownerId, fleet?.currentStarId);
+     if (ship.shield <= shieldCap) continue;
+     ship.shield = Math.max(0, shieldCap);
+     shipsChanged = true;
+   }
+   for (const starbase of ctx.state.starbases) {
+     if (starbase.status !== "online" || starbase.maxShield <= 0 || starbase.shield <= 0) continue;
+-    const nebulaDef = (() => {
+-      const nebula = nebulaByStar.get(starbase.starId);
+-      return nebula ? NEBULA_DEFINITIONS[nebula.kind] : undefined;
+-    })();
+-    const shieldMultiplier = nebulaDef?.forcesShieldsToZero
+-      ? 0
+-      : getFactionFleetShortageEffects(ctx.state, starbase.ownerId).shieldMultiplier;
+-    const shieldCap = starbase.maxShield * shieldMultiplier;
++    const shieldCap = starbase.maxShield * fraction(starbase.ownerId, starbase.starId);
+     if (starbase.shield <= shieldCap) continue;
+     starbase.shield = Math.max(0, shieldCap);
+     starbasesChanged = true;
+@@ -526,15 +520,16 @@ function addRepairRequest(
+ export function processShipRepairs(ctx: RuntimeContext, elapsedDays: number): boolean {
+   if (elapsedDays <= 0) return false;
+   const requestsByOwner = new Map<number, ShipRepairRequest[]>();
+-  const fleetShields = fleetShieldsForPass(ctx);
++  const { fraction } = shieldLimitsForPass(ctx);
+   const fleetsById = new Map((ctx.state.fleets as GameFleet[]).map((fleet) => [fleet.id, fleet]));
+   for (const ship of ctx.state.ships) {
+     if (ship.hull <= 0 || ship.disabled) continue;
+-    // A shipyard can still clear a disabled subsystem at full hull strength.
+-    if (ship.shield >= ship.maxShield && ship.armor >= ship.maxArmor && ship.hull >= ship.maxHull
+-      && !ship.subsystemState?.engineDisabled && !ship.subsystemState?.disabledWeaponKeys.length) continue;
+     const fleet = fleetsById.get(ship.fleetId);
+     if (!fleet || fleet.phase === "jumpingHyperlane" || fleet.phase === "missingInAction") continue;
++    const shieldCap = ship.maxShield * fraction(ship.ownerId, fleet.currentStarId);
++    // A shipyard can still clear a disabled subsystem at full hull strength.
++    if (ship.shield >= shieldCap && ship.armor >= ship.maxArmor && ship.hull >= ship.maxHull
++      && !ship.subsystemState?.engineDisabled && !ship.subsystemState?.disabledWeaponKeys.length) continue;
+     const requests = requestsByOwner.get(ship.ownerId) ?? [];
+     requestsByOwner.set(ship.ownerId, requests);
+     const fighting = fleetIsActivelyFighting(ctx, fleet);
+@@ -542,8 +537,7 @@ export function processShipRepairs(ctx: RuntimeContext, elapsedDays: number): bo
+     const shieldSupport = systemStarbases.length > 0;
+     const shieldDelaySatisfied = !Number.isFinite(ship.lastShieldDamageAtYear)
+       || (ctx.state.clock.year - Number(ship.lastShieldDamageAtYear)) * GAME_HOURS_PER_YEAR >= SHIELD_DAMAGE_DELAY_HOURS;
+-    if (shieldSupport && shieldDelaySatisfied && ship.maxShield > 0) {
+-      const shieldCap = ship.maxShield * fleetShields(fleet);
++    if (shieldSupport && shieldDelaySatisfied && ship.shield < shieldCap) {
+       addRepairRequest(requests, ship, "shield", Math.min(shieldCap - ship.shield, shieldCap * elapsedDays / SHIELD_FULL_REPAIR_DAYS), { energy: 0.015 });
+     }
+ 
+@@ -661,7 +655,8 @@ function canConstructionAssist(ctx: RuntimeContext, constructionOwnerId: number,
+ }
+ 
+ export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: number): boolean {
+-  if (elapsedDays <= 0) return false;
++  if (elapsedDays <= 0 || !ctx.state.fleets.some(fleet => fleet.repairOrder)) return false;
++  const { fraction } = shieldLimitsForPass(ctx);
+   let changed = false;
+   const shipsById = new Map(ctx.state.ships.map((ship) => [ship.id, ship]));
+   for (const repairFleet of ctx.state.fleets as GameFleet[]) {
+@@ -708,7 +703,8 @@ export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: num
+       changed = true;
+       continue;
+     }
+-    const layerTarget = targets.find((ship) => ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.shield < ship.maxShield);
++    const shieldFraction = fraction(targetFleet.ownerId, targetFleet.currentStarId);
++    const layerTarget = targets.find((ship) => ship.hull < ship.maxHull || ship.armor < ship.maxArmor || ship.shield < ship.maxShield * shieldFraction);
+     if (!layerTarget) {
+       repairFleet.repairOrder = null;
+       changed = true;
+@@ -728,9 +724,10 @@ export function processConstructionRepairs(ctx: RuntimeContext, elapsedDays: num
+       const restored = spendFieldRepair(ctx, targetFleet.ownerId, desired, { minerals: 0.03, alloys: 0.0525 });
+       layerTarget.armor += restored;
+       changed ||= restored > 0;
+-    } else if (layerTarget.shield < layerTarget.maxShield) {
++    } else if (layerTarget.shield < layerTarget.maxShield * shieldFraction) {
+       order.stage = "shield";
+-      const desired = Math.min(layerTarget.maxShield - layerTarget.shield, layerTarget.maxShield * elapsedDays / (SHIELD_FULL_REPAIR_DAYS * 2));
++      const cap = layerTarget.maxShield * shieldFraction;
++      const desired = Math.min(cap - layerTarget.shield, cap * elapsedDays / (SHIELD_FULL_REPAIR_DAYS * 2));
+       const restored = spendFieldRepair(ctx, targetFleet.ownerId, desired, { energy: 0.0225 });
+       layerTarget.shield += restored;
+       changed ||= restored > 0;
+@@ -803,6 +800,7 @@ function trySpendStarbaseRepairResources(ctx: RuntimeContext, ownerId: number, r
+ 
+ export function processStarbaseRepairs(ctx: RuntimeContext, elapsedDays: number): boolean {
+   if (elapsedDays <= 0) return false;
++  const { fraction } = shieldLimitsForPass(ctx);
+   let changed = false;
+   ctx.state.starbases = ctx.state.starbases.map((starbase) => {
+     if (starbase.status !== "online") return starbase;
+@@ -810,7 +808,7 @@ export function processStarbaseRepairs(ctx: RuntimeContext, elapsedDays: number)
+     const recentlyHit = Number.isFinite(next.lastShieldDamageAtYear)
+       && (ctx.state.clock.year - Number(next.lastShieldDamageAtYear)) * GAME_HOURS_PER_YEAR < SHIELD_DAMAGE_DELAY_HOURS;
+     const activelyTargeted = ctx.state.combatProjectiles.some((projectile) => projectile.status === "inFlight" && (projectile.targetActorId === next.id || projectile.sourceActorId === next.id));
+-    const usableShield = next.maxShield * getFactionFleetShortageEffects(ctx.state, next.ownerId).shieldMultiplier;
++    const usableShield = next.maxShield * fraction(next.ownerId, next.starId);
+     if (next.shield < usableShield && !recentlyHit) {
+       const repair = Math.min(usableShield - next.shield, usableShield * elapsedDays / SHIELD_FULL_REPAIR_DAYS);
+       if (trySpendStarbaseRepairResources(ctx, next.ownerId, repair, 0, 0, STARBASE_REPAIR_ENERGY_COST_PER_POINT)) {
+diff --git a/server/game/fleet-combat.ts b/server/game/fleet-combat.ts
+index 95e0fca..334e9b8 100644
+--- a/server/game/fleet-combat.ts
++++ b/server/game/fleet-combat.ts
+@@ -77,7 +77,7 @@ import { foundColony } from "./colonization";
+ import {
+   getFleetSpeedMultiplier,
+   getFleetAttackMultiplier,
+-  getFleetShieldMultiplier,
++  getFleetShieldEndurance,
+   getFleetLeaderEffects,
+   getGovernmentFleetEffects,
+ } from "./state-queries";
+@@ -1330,8 +1330,9 @@ export function isHostileOwner(ctx: RuntimeContext, ownerA: number, ownerB: numb
+ export function applyWeaponHit(
+   mount: WeaponMountDefinition,
+   target: CombatLayerState,
++  shieldEndurance = 1,
+ ): { destroyed: boolean; shieldDamage: number; armorDamage: number; hullDamage: number } {
+-  return applyWeaponDamage(mount, target);
++  return applyWeaponDamage(mount, target, shieldEndurance);
+ }
+ 
+ export function applyFleetAttackShortagePenalty(
+@@ -2422,6 +2423,7 @@ export function processCombatProjectiles(
+   // Index only when a counter actually needs a lookup. Keep live object
+   // references because a hit can invalidate a later event in this same pass.
+   let byId: Map<string, ServerCombatProjectile> | undefined;
++  const endurance = new Map<string, number>();
+   for (const projectile of due) {
+     if (projectile.status !== "inFlight") continue;
+     contactsChanged = true;
+@@ -2497,13 +2499,18 @@ export function processCombatProjectiles(
+     const targetOwnerBeforeImpact = targetShip?.ownerId ?? targetStarbase?.ownerId ?? -1;
+     // Starbase fire, reacquired projectiles and stray hits can reach a
+     // support ship that never selected or was selected by a hostile fleet.
++    let shieldEndurance = 1;
+     if (targetShip) {
+       const victimId = targetShip.fleetId;
+       const victim = targetFleet?.id === victimId ? targetFleet : ctx.state.fleets.find(f => f.id === victimId);
+       if (victim) ensureFleetBattleSnapshot(ctx, victim, shipsById);
++      if (victim && targetShip.shield > 0) {
++        shieldEndurance = endurance.get(victimId) ?? getFleetShieldEndurance(ctx.state, victim);
++        endurance.set(victimId, shieldEndurance);
++      }
+       if (stray) incrementFleetBattleMetric(ctx, victimId, "strayHits");
+     }
+-    const result = applyWeaponHit(createProjectileMount(projectile), layer as CombatLayerState);
++    const result = applyWeaponHit(createProjectileMount(projectile), layer as CombatLayerState, shieldEndurance);
+     let destroyed = result.destroyed;
+     if (targetShip) {
+       targetShip.hp = targetShip.hull;
+diff --git a/server/game/state-queries.ts b/server/game/state-queries.ts
+index 88d294e..368e51c 100644
+--- a/server/game/state-queries.ts
++++ b/server/game/state-queries.ts
+@@ -396,9 +396,9 @@ export function getFleetAttackMultiplier(nextState: GameState, fleet: Pick<Serve
+     * getGovernmentFleetEffects(nextState, fleet.ownerId).attackMultiplier;
+ }
+ 
+-export function getFleetShieldMultiplier(nextState: GameState, fleet: Pick<ServerFleet, "id" | "ownerId">): number {
+-  return getFactionFleetShortageEffects(nextState, fleet.ownerId).shieldMultiplier
+-    * getFleetLeaderEffects(nextState, fleet.id).shieldMultiplier
++/** Damage absorbed per charged shield point. Shortages limit charge separately. */
++export function getFleetShieldEndurance(nextState: GameState, fleet: Pick<ServerFleet, "id" | "ownerId">): number {
++  return getFleetLeaderEffects(nextState, fleet.id).shieldMultiplier
+     * getGovernmentFleetEffects(nextState, fleet.ownerId).shieldMultiplier;
+ }
+ 

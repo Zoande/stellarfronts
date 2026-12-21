@@ -1,0 +1,124 @@
+diff --git a/server/game/intelligence.ts b/server/game/intelligence.ts
+index 9b564a5..e4e0d24 100644
+--- a/server/game/intelligence.ts
++++ b/server/game/intelligence.ts
+@@ -569,13 +569,37 @@ function grantEntityBundles(
+   evaluation.disclosures.set(key, grants);
+ }
+ 
++// These keys describe sensor definitions, never which stars or objects
++// a country sees. Intern them so comparing identical bands on hundreds of
++// targets is a pointer check. Explicit fields are still checked separately.
++const bandSets = new Map<string, ReadonlySet<IntelBundleId>>();
++function sensorBundles(ids: IntelBundleId[]): ReadonlySet<IntelBundleId> {
++  const key = ids.join(",");
++  let bundles = bandSets.get(key);
++  if (!bundles) {
++    bundles = new Set(ids);
++    bandSets.set(key, bundles);
++  }
++  return bundles;
++}
++const contactBundles = new Set<IntelBundleId>([
++  "planetPhysical", "planetIdentity", "starbaseIdentity",
++  "fleetContact", "fleetClassification", "fleetTelemetry",
++]);
++const silhouetteBundles = new Set<IntelBundleId>();
++const silhouetteFields = ["existence", "starId", "planetIndex", "orbitRadius", "diameter"];
++const stellarBundles = new Set<IntelBundleId>(["stellar"]);
++const localBundles = new Set<IntelBundleId>(["stellar", "planetPhysical", "starbaseIdentity"]);
++
+ function sameGrants(a: Disclosure[], b: Disclosure[]): boolean {
+   if (a.length !== b.length) return false;
+   for (let i = 0; i < a.length; i++) {
+     const grant = a[i], other = b[i];
+     if (grant.sourceId !== other.sourceId || grant.bundles.size !== other.bundles.size
+       || grant.explicitFields.length !== other.explicitFields.length) return false;
+-    for (const id of grant.bundles) if (!other.bundles.has(id)) return false;
++    if (grant.bundles !== other.bundles) {
++      for (const id of grant.bundles) if (!other.bundles.has(id)) return false;
++    }
+     for (let j = 0; j < grant.explicitFields.length; j++) {
+       const id = grant.explicitFields[j];
+       if (id !== other.explicitFields[j] || id.includes(".")) return false;
+@@ -637,12 +661,13 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     for (const suiteId of new Set(source.suites)) {
+       const coverage = computeCoverage(state, source, suiteId, evaluation);
+       const suite = SENSOR_SUITE_DEFINITIONS[suiteId];
++      const sourceId = `${source.id}:${suiteId}`;
+       for (const [starId, distance] of coverage) {
+         const band = suite.bands[distance];
+         if (!band) continue;
+         evaluation.coveredStars.add(starId);
+         evaluation.sourceBands.push({ sourceId: source.id, suiteId, starId, distance });
+-        const bundles = new Set(band.bundles);
++        const bundles = sensorBundles(band.bundles);
+         for (const entity of truthByStar.get(starId) ?? []) {
+           if (band.fleetDetection === "militaryOnly") {
+             if (entity.kind === "ship" && !MILITARY_SENSOR_TARGET_KINDS.has(String(entity.fields.shipKind?.value))) continue;
+@@ -652,8 +677,8 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+             evaluation,
+             entity,
+             bundles,
+-            `${source.id}:${suiteId}`,
+-            [...(band.fields ?? []), ...(band.fieldsByKind?.[entity.kind] ?? [])],
++            sourceId,
++            band.fieldsByKind?.[entity.kind] ? [...(band.fields ?? []), ...band.fieldsByKind[entity.kind]!] : band.fields,
+           );
+         }
+       }
+@@ -673,18 +698,14 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     if (entity.starId !== null && (entity.kind === "planet" || entity.kind === "starbase")) {
+       evaluation.coveredStars.add(entity.starId);
+       const star = truth.get(intelEntityKey("star", entity.starId));
+-      if (star) grantEntityBundles(evaluation, star, new Set(["stellar"]), sourceId);
++      if (star) grantEntityBundles(evaluation, star, stellarBundles, sourceId);
+       const system = truth.get(intelEntityKey("system", entity.starId));
+-      if (system) grantEntityBundles(evaluation, system, new Set(["stellar", "planetPhysical", "starbaseIdentity"]), sourceId);
++      if (system) grantEntityBundles(evaluation, system, localBundles, sourceId);
+     }
+   }
+ 
+   // Direct visual contact needs no sensor module. Only the nearby object is
+   // revealed; sharing a system alone grants no sight or planetary private data.
+-  const contactBundles = new Set<IntelBundleId>([
+-    "planetPhysical", "planetIdentity", "starbaseIdentity",
+-    "fleetContact", "fleetClassification", "fleetTelemetry",
+-  ]);
+   for (const fleet of state.fleets) {
+     if (fleet.ownerId !== factionId || fleet.hyperlanePosition || fleet.phase === "missingInAction"
+       || fleet.combatStatus === "destroyed" || !fleet.shipIds.some((id) => (shipsById.get(id)?.hull ?? 0) > 0)) continue;
+@@ -707,8 +728,13 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+       if (target.currentStarId !== fleet.currentStarId || target.hyperlanePosition
+         || target.phase === "missingInAction" || target.combatStatus === "destroyed") continue;
+       const targetPosition = getFleetSystemPosition(state, target);
+-      reveal("fleet", target.id, targetPosition);
+-      for (const shipId of target.shipIds) reveal("ship", shipId, targetPosition);
++      if (Math.hypot(position.x - targetPosition.x, position.z - targetPosition.z) > RANGE_BAND_SYSTEM_DISTANCE.pointBlank) continue;
++      const fleetEntity = truth.get(intelEntityKey("fleet", target.id));
++      if (fleetEntity) grantEntityBundles(evaluation, fleetEntity, contactBundles, sourceId);
++      for (const shipId of target.shipIds) {
++        const shipEntity = truth.get(intelEntityKey("ship", shipId));
++        if (shipEntity) grantEntityBundles(evaluation, shipEntity, contactBundles, sourceId);
++      }
+     }
+   }
+ 
+@@ -731,7 +757,7 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+       );
+       if (entity.starId !== null) {
+         const star = truth.get(intelEntityKey("star", entity.starId));
+-        if (star) grantEntityBundles(evaluation, star, new Set(["stellar"]), `trade-privilege:${partnerId}`);
++        if (star) grantEntityBundles(evaluation, star, stellarBundles, `trade-privilege:${partnerId}`);
+       }
+     }
+   }
+@@ -747,7 +773,7 @@ function createEvaluation(state: GameState, factionId: number, truth: Map<string
+     const sourceId = "system-silhouette-scaffold";
+     for (const entity of truthByStar.get(star.id) ?? []) {
+       if (entity.kind !== "planet") continue;
+-      grantEntityBundles(evaluation, entity, new Set(), sourceId, ["existence", "starId", "planetIndex", "orbitRadius", "diameter"]);
++      grantEntityBundles(evaluation, entity, silhouetteBundles, sourceId, silhouetteFields);
+     }
+   }
+   resolveDisclosures(state, evaluation);

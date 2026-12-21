@@ -1,7 +1,7 @@
 import { getPlanetBuildingKind, PEOPLE_PER_MONTHLY_UNIT } from "../../src/data/Economy";
 import { computeFleetPower } from "../../src/game/combatPower";
 import {
-  BASELINE_RESEARCH_PER_HOUR,
+  researchRatePerHour,
   createEmptyTechProgress,
   evaluateTechnologyResearch,
   getFirstRequiredTechName,
@@ -25,7 +25,6 @@ import type {
 } from "../../src/data/Technology";
 import type { ShipDesign } from "../../src/data/ShipDesigns";
 import type { GalaxyPerspective } from "../../src/data/Factions";
-import { GAME_HOURS_PER_MONTH } from "../../src/game/GameTime";
 import {
   getGovernmentResearchAllocation,
   getGovernmentResearchSpeedMultiplier,
@@ -165,8 +164,14 @@ function applyActiveResearchPool(
       continue;
     }
     const progress = techState.progressByTechId[techId] ?? createEmptyTechProgress();
-    const evaluation = evaluateTechnologyResearch(tech, context);
+    // Older saves can have a fully funded project without the completion
+    // flag. Resolve it before computing a zero gain, retaining the whole pool.
     const remainingProgress = Math.max(0, tech.cost - progress.totalProgress);
+    if (remainingProgress <= 0.000001) {
+      changed = completeTechnology(techState, techId) || changed;
+      continue;
+    }
+    const evaluation = evaluateTechnologyResearch(tech, context);
     const poolToComplete = remainingProgress / Math.max(0.000001, evaluation.multiplier);
     const consumedPool = Math.min(pool, poolToComplete);
     const gainedProgress = consumedPool * evaluation.multiplier;
@@ -214,8 +219,14 @@ function applyPassiveResearchPool(
     if (gain <= 0) continue;
     entry.progress.passiveProgress += gain;
     entry.progress.totalProgress = Math.min(entry.tech.cost, entry.progress.totalProgress + gain);
-    entry.progress.completed = false;
     techState.progressByTechId[entry.tech.id] = entry.progress;
+    // Both pools belong to this update. Mixed funding can finish the active
+    // subject, but switching away cannot grant an inactive unlock.
+    const mixed = techState.activeTechId === entry.tech.id && entry.progress.activeProgress > 0;
+    if ((mixed || entry.tech.passiveResearchRules?.allowPassiveCompletion)
+      && entry.progress.totalProgress >= entry.tech.cost - 0.000001) {
+      completeTechnology(techState, entry.tech.id);
+    }
     changed = true;
   }
   return changed;
@@ -223,13 +234,14 @@ function applyPassiveResearchPool(
 
 export function getFactionResearchPerHour(ctx: RuntimeContext, factionId: number): number {
   const economy = getFactionEconomy(ctx.state, factionId);
-  const base = BASELINE_RESEARCH_PER_HOUR + Math.max(0, (economy?.monthlyDelta.research ?? 0) / GAME_HOURS_PER_MONTH);
-  return base * getGovernmentResearchSpeedMultiplier(ctx.state, factionId);
+  return researchRatePerHour(economy?.monthlyDelta.research ?? 0, getGovernmentResearchSpeedMultiplier(ctx.state, factionId));
 }
 
 export function applyTechnologyResearchForFaction(ctx: RuntimeContext, factionId: number, elapsedHours: number, researchPerHour: number): boolean {
   const techState = getFactionTechnology(ctx.state, factionId);
   if (!techState || elapsedHours <= 0) return false;
+  if (!techState.activeTechId && techState.completedTechIds.length >= TECHNOLOGY_DEFINITIONS.length
+    && TECHNOLOGY_DEFINITIONS.every((tech) => isTechnologyCompleted(techState, tech.id))) return false;
   const context = buildResearchContext(ctx, factionId);
   let changed = ensureActiveTechnology(techState);
   const researchPool = Math.max(0, researchPerHour) * elapsedHours;
@@ -253,6 +265,7 @@ export function createFactionTechnologyView(ctx: RuntimeContext, factionId: numb
     activeTechId: techState.activeTechId,
     completedTechIds: [...techState.completedTechIds],
     researchPerHour,
+    monthlyLabOutput: context.researchIncome,
     activeResearchPerHour: researchPerHour * allocation.activeFraction,
     passiveResearchPerHour: researchPerHour * allocation.passiveFraction,
     technologies: TECHNOLOGY_DEFINITIONS.map((tech) => {

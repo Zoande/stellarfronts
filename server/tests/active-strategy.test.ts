@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHeadlessGame } from "../game/headless-game";
-import { createActiveEpisode, recordActiveAcceptance } from "../game/active";
+import { createActiveEpisode, recordActiveAcceptance, recordActiveRejection } from "../game/active";
+import { reviewFrontiers } from "../game/active-scouting";
 import { decidePassive } from "../game/passive";
 import { getAiCandidates } from "../game/ai-candidates";
 import { hasPeaceExpansionGoal, hasVisibleMilitaryThreat } from "../game/active-strategy";
@@ -84,4 +85,89 @@ test("a stronger currently visible border force overrides expansion savings", ()
   assert.equal(hasVisibleMilitaryThreat(observation), true);
   assert.equal(hasPeaceExpansionGoal(observation), false);
   assert.ok(decidePassive(observation, episode, true).some(({ action }) => military(action)));
+});
+
+test("failed claims no longer consume the next visit or keep the navy saving for an occupied site", () => {
+  const { observation, episode } = fixture();
+  const candidates = getAiCandidates(observation);
+  const claims = candidates.expansion.filter((action) => action.type === "buildStarbase");
+  assert.ok(claims.length);
+  const before = structuredClone(observation);
+  for (const action of claims) recordActiveRejection(episode, action, observation.snapshot.clock.year, "System already has a starbase.");
+  assert.deepEqual(observation, before);
+  const saved = structuredClone(episode);
+  observation.snapshot.clock.year += 5;
+  assert.ok(!decidePassive(observation, saved, true).some((d) => d.action.type === "buildStarbase"));
+  assert.equal(hasPeaceExpansionGoal(observation, saved.outpostRetryYearByStar), false);
+  observation.snapshot.clock.year += 100;
+  // The last report of an empty frontier predates the rejected claim.
+  reviewFrontiers(observation, saved);
+  assert.equal(hasPeaceExpansionGoal(observation, saved.outpostRetryYearByStar), false);
+  const owners = new Map(observation.snapshot.starOwnership);
+  const target = claims.find(c => observation.snapshot.hyperlanes.some(([a, b]) =>
+    a === c.targetStarId && owners.get(b) === 0 || b === c.targetStarId && owners.get(a) === 0))!.targetStarId;
+  const intelligence = observation.snapshot.intelligence;
+  intelligence.entities = intelligence.entities.filter(e => e.kind !== "system" || e.id !== String(target));
+  const fresh = { status: "current" as const, value: -1, observedAtYear: observation.snapshot.clock.year, sourceIds: ["survey"] };
+  intelligence.entities.push({ kind: "system", id: String(target), fields: { ownerId: fresh } });
+  reviewFrontiers(observation, saved);
+  assert.equal(saved.outpostRetryYearByStar?.[target], undefined);
+  assert.equal(hasPeaceExpansionGoal(observation, saved.outpostRetryYearByStar), true);
+});
+
+test("repeated survey refusals wait for fresh access and never reveal hidden owners", () => {
+  const { observation, episode } = fixture();
+  const year = observation.snapshot.clock.year;
+  const survey = { type: "moveFleet" as const, fleetId: "science-1", targetStarId: 1000 };
+  const fail = () => recordActiveRejection(episode, survey, observation.snapshot.clock.year,
+    "No discovered safe route to target.", observation);
+  const owners = structuredClone(observation.snapshot.starOwnership);
+  fail();
+  observation.snapshot.clock.year += 11;
+  reviewFrontiers(observation, episode);
+  assert.equal(episode.scoutRetryYearByStar?.[1000], undefined);
+  fail();
+  const saved = JSON.parse(JSON.stringify(episode));
+  observation.snapshot.clock.year = year + 200;
+  reviewFrontiers(observation, saved);
+  assert.ok(saved.scoutRetryYearByStar[1000] > year + 200);
+  const origin = observation.fleets.fleets.find(f => f.ownerId === observation.factionId)!.currentStarId;
+  observation.snapshot.hyperlanes.push([origin, 1000]);
+  reviewFrontiers(observation, saved);
+  assert.equal(saved.scoutRetryYearByStar[1000], undefined);
+  assert.deepEqual(observation.snapshot.starOwnership, owners);
+  const other = observation.diplomacy.countries.find(c => !c.isSelf)
+    ?? { ...observation.diplomacy.countries[0], isSelf: false, faction: { ...observation.diplomacy.countries[0].faction, id: 1 } };
+  observation.diplomacy.countries = [other];
+  other.theirBorderPolicy = "closed";
+  other.atWar = false;
+  fail();
+  other.theirBorderPolicy = "open";
+  reviewFrontiers(observation, episode);
+  assert.ok(episode.scoutRetryYearByStar![1000] > observation.snapshot.clock.year, "unrelated access is not a new approach");
+  other.theirBorderPolicy = "closed";
+  observation.snapshot.starOwnership.push([1000, other.faction.id]);
+  fail();
+  other.theirBorderPolicy = "open";
+  reviewFrontiers(observation, episode);
+  assert.equal(episode.scoutRetryYearByStar?.[1000], undefined, "a known owner's permission unlocks the route");
+});
+
+test("waiting for a builder reserves the next outpost without leaving substantial naval funds idle", () => {
+  const { observation, economy, episode } = fixture();
+  episode.militaryOrdersSinceOutpost = 1;
+  episode.nextOutpostYear = observation.snapshot.clock.year + 2;
+  const decide = () => decidePassive(observation, structuredClone(episode), true);
+  assert.ok(hasPeaceExpansionGoal(observation));
+  assert.ok(decide().some(({ action }) => military(action)), "surplus can fund a ship while construction waits");
+  // Reserving just the 2,000 minerals is insufficient. Leave the 550
+  // mineral working balance intact too, plus the ship's entire cost.
+  economy.stockpiles.minerals = 2550;
+  assert.ok(!decide().some(({ action }) => military(action)));
+  economy.stockpiles.minerals = 10000;
+  economy.stockpiles.alloys = 700;
+  assert.ok(!decide().some(({ action }) => military(action)));
+  economy.stockpiles.alloys = 10000;
+  episode.nextOutpostYear = observation.snapshot.clock.year;
+  assert.ok(decide().some(({ action }) => action.type === "buildStarbase"), "funded outposts still get priority");
 });

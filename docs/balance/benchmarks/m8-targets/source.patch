@@ -1,0 +1,149 @@
+diff --git a/src/data/Economy.ts b/src/data/Economy.ts
+index 3dbd7d6..84e4e91 100644
+--- a/src/data/Economy.ts
++++ b/src/data/Economy.ts
+@@ -1837,8 +1837,8 @@ export function getActiveModifiers(
+ ): PlanetModifier[] {
+   const capital = state.buildings?.city.find((building) => getPlanetBuildingKind(building) === CAPITAL_BUILDING_KIND);
+   return [
+-    ...normalizeModifiers(state.modifiers).map((modifier) => cloneModifier(modifier)),
+-    ...normalizeModifiers(externalModifiers).map((modifier) => cloneModifier(modifier)),
++    ...normalizeModifiers(state.modifiers),
++    ...normalizeModifiers(externalModifiers),
+     ...getFeatureModifiers(state.features, state.homeSpeciesId),
+     ...(capital && isPlanetBuildingEnabled(capital)
+       ? getBuildingLevelModifiers(CAPITAL_BUILDING_KIND, getPlanetBuildingLevel(capital))
+@@ -1858,7 +1858,24 @@ export function getEffectivePlanetDistrictLimits(
+   return effective;
+ }
+ 
+-function applyModifiers(value: number, modifiers: PlanetModifier[], target: PlanetModifierTarget): number {
++type ModifierLookup = PlanetModifier[] | ReadonlyMap<PlanetModifierTarget, PlanetModifier[]>;
++
++/** One private index per calculation. Preserve the original modifier list
++ * in the economy summary and the exact operation order within each target. */
++function indexModifiers(modifiers: PlanetModifier[]): ModifierLookup {
++  if (modifiers.length < 4) return modifiers;
++  const byTarget = new Map<PlanetModifierTarget, PlanetModifier[]>();
++  for (const modifier of modifiers) {
++    const matches = byTarget.get(modifier.target);
++    if (matches) matches.push(modifier);
++    else byTarget.set(modifier.target, [modifier]);
++  }
++  return byTarget;
++}
++
++function applyModifiers(value: number, lookup: ModifierLookup, target: PlanetModifierTarget): number {
++  const modifiers = Array.isArray(lookup) ? lookup : lookup.get(target);
++  if (!modifiers) return value;
+   let next = value;
+   for (const modifier of modifiers) {
+     if (modifier.target === target && modifier.operation === "add") next += modifier.value;
+@@ -2240,7 +2257,7 @@ export function normalizePlanetJobLocks(locks: PlanetJobLock[] | undefined): Pla
+     }));
+ }
+ 
+-function addJobCapacity(capacity: JobCapacity, job: JobKind, amount: number, modifiers: PlanetModifier[] = []): void {
++function addJobCapacity(capacity: JobCapacity, job: JobKind, amount: number, modifiers: ModifierLookup = []): void {
+   const modifiedAmount = applyModifiers(amount, modifiers, `jobCapacity:${job}`);
+   capacity[job] = Math.max(0, capacity[job] + modifiedAmount);
+ }
+@@ -2256,7 +2273,7 @@ function applyJobResourceEffect(
+   jobClass: JobClass,
+   speciesId: SpeciesId,
+   population: number,
+-  modifiers: PlanetModifier[],
++  modifiers: ModifierLookup,
+   productionMultiplier: number,
+   upkeepMultiplier: number,
+   context?: PlanetEconomySpeciesContext,
+@@ -2287,7 +2304,7 @@ function applyGoodsUpkeep(
+   jobClass: JobClass,
+   speciesId: SpeciesId,
+   population: number,
+-  modifiers: PlanetModifier[],
++  modifiers: ModifierLookup,
+   upkeepMultiplier: number,
+   perUnitOverride?: number,
+   context?: PlanetEconomySpeciesContext,
+@@ -2307,7 +2324,7 @@ function getJobAmenityEffect(
+   job: JobKind,
+   speciesId: SpeciesId,
+   population: number,
+-  modifiers: PlanetModifier[],
++  modifiers: ModifierLookup,
+   productionMultiplier: number,
+   context?: PlanetEconomySpeciesContext,
+ ): number {
+@@ -2331,7 +2348,7 @@ function applyBuildingEffect(
+   building: PlanetBuildingSlot,
+   capacity: JobCapacity,
+   builtDistricts: DistrictCounts,
+-  modifiers: PlanetModifier[] = [],
++  modifiers: ModifierLookup = [],
+   context?: { housing: number },
+ ): number {
+   const buildingKind = getPlanetBuildingKind(building);
+@@ -2434,7 +2451,7 @@ function calculateStabilityValue(
+   amenityRatio: number,
+   unemploymentRatio: number,
+   highHappinessStability: number,
+-  modifiers: PlanetModifier[],
++  modifiers: ModifierLookup,
+ ): number {
+   const housingShortfall = clamp(1 - housingRatio, 0, 1);
+   const amenityShortfall = clamp(1 - amenityRatio, 0, 1);
+@@ -2472,7 +2489,8 @@ export function calculatePlanetEconomy(
+ ): PlanetEconomySummary {
+   if (!state.isHabited) return createEmptyPlanetEconomySummary();
+ 
+-  const activeModifiers = getActiveModifiers(state, externalModifiers);
++  const activeList = getActiveModifiers(state, externalModifiers);
++  const activeModifiers = indexModifiers(activeList);
+   const capacity = emptyJobCapacity();
+   const built = state.builtDistricts;
+   let housing = built.city * 1_600_000_000;
+@@ -2843,16 +2861,10 @@ export function calculatePlanetEconomy(
+     happiness,
+     crime,
+     stability,
+-    activeModifiers,
++    activeModifiers: activeList,
+   };
+ 
+-  const populationGrowth = calculatePopulationGrowth(
+-    state,
+-    summaryWithoutDemographics,
+-    districtLimits,
+-    externalModifiers,
+-    speciesContext,
+-  );
++  const populationGrowth = populationGrowthFromModifiers(state, summaryWithoutDemographics, activeList, speciesContext);
+   return {
+     ...summaryWithoutDemographics,
+     populationGrowth,
+@@ -2930,6 +2942,15 @@ export function calculatePopulationGrowth(
+   districtLimits?: DistrictCounts,
+   externalModifiers: PlanetModifier[] = [],
+   speciesContext?: PlanetEconomySpeciesContext,
++): PlanetPopulationGrowth {
++  return populationGrowthFromModifiers(state, economy, getActiveModifiers(state, externalModifiers), speciesContext);
++}
++
++function populationGrowthFromModifiers(
++  state: PlanetState,
++  economy: PlanetEconomyDemographicInputs,
++  active: PlanetModifier[],
++  speciesContext?: PlanetEconomySpeciesContext,
+ ): PlanetPopulationGrowth {
+   if (!state.isHabited || state.population <= 0) return createEmptyPopulationGrowth();
+ 
+@@ -2950,7 +2971,7 @@ export function calculatePopulationGrowth(
+   const capacityMultiplier = calculatePopulationCapacityMultiplier(capacityPressure);
+   const modifierMultiplier = Math.max(
+     0,
+-    getModifierMultiplier(getActiveModifiers(state, externalModifiers), "populationGrowth"),
++    getModifierMultiplier(active, "populationGrowth"),
+   );
+   const speciesMultiplier = Math.max(0, getWeightedSpeciesGrowthMultiplier(state.speciesPopulations, speciesContext));
+   const foodSupplyMultiplier = calculateFoodSupplyGrowthMultiplier(speciesContext?.foodShortageProgress);

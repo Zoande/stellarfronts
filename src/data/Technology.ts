@@ -1,3 +1,4 @@
+import { GAME_HOURS_PER_MONTH } from "../game/GameTime";
 import type { BuildingKind, JobKind, PlanetDefenseBuildingKind, ResourceKind } from "./Economy";
 import type { PlanetFeatureKind } from "./PlanetFeatures";
 import type { StarbaseBuildingKind, StarbaseShipKind } from "./Starbase";
@@ -130,6 +131,8 @@ export interface FactionTechnologyView {
   factionId: number;
   activeTechId?: TechId;
   completedTechIds: TechId[];
+  /** Raw economy production, before returns and government effects. */
+  monthlyLabOutput?: number;
   researchPerHour: number;
   activeResearchPerHour: number;
   passiveResearchPerHour: number;
@@ -142,6 +145,20 @@ export const DEFAULT_PASSIVE_RESEARCH_CAP_FRACTION = 0.8;
 export const MIN_TECH_RESEARCH_MULTIPLIER = 1;
 export const MAX_TECH_RESEARCH_MULTIPLIER = 2;
 export const BASELINE_RESEARCH_PER_HOUR = 0.01;
+export const RESEARCH_SCALE_PER_MONTH = 5.25;
+
+/** Overlapping work reduces the marginal contribution of a second lab.
+ * Every positive increase still helps. Apply empire-wide speed bonuses
+ * afterwards, then allocate to active and passive projects as usual. */
+export function effectiveLabResearch(monthlyProduction: number): number {
+  const output = Number.isFinite(monthlyProduction) ? Math.max(0, monthlyProduction) : 0;
+  return RESEARCH_SCALE_PER_MONTH * Math.log1p(output / RESEARCH_SCALE_PER_MONTH);
+}
+
+export function researchRatePerHour(monthlyProduction: number, governmentMultiplier: number): number {
+  return (BASELINE_RESEARCH_PER_HOUR + effectiveLabResearch(monthlyProduction) / GAME_HOURS_PER_MONTH)
+    * governmentMultiplier;
+}
 
 const passive = (baseWeight = 0.1): TechnologyPassiveResearchRules => ({
   baseWeight,
@@ -341,7 +358,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Crop chemistry and soil microbiome management improve agricultural throughput.",
     category: "agriculture",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 0 },
     passiveResearchRules: passive(0.15),
@@ -429,7 +446,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Standardized mining tools and plant automation increase mineral output.",
     category: "industry",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 1 },
     passiveResearchRules: passive(0.15),
@@ -477,7 +494,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Power routing algorithms stabilize and improve technician output.",
     category: "energy",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 4 },
     passiveResearchRules: passive(0.15),
@@ -493,7 +510,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Repeatable lab protocols increase researcher throughput.",
     category: "computing",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 5 },
     passiveResearchRules: passive(0.15),
@@ -539,7 +556,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Factory planning models improve advanced goods production.",
     category: "industry",
     tier: 1,
-    cost: 1200,
+    cost: 900,
     prerequisites: ["planetary_infrastructure"],
     positionInTree: { x: 1, y: 1.7 },
     passiveResearchRules: passive(0.12),
@@ -555,7 +572,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
     description: "Shared construction ledgers reduce waste and idle time in planetary projects.",
     category: "logistics",
     tier: 1,
-    cost: 1300,
+    cost: 975,
     prerequisites: ["orbital_operations"],
     positionInTree: { x: 1, y: 3.2 },
     passiveResearchRules: passive(0.1),
@@ -1158,16 +1175,17 @@ export function normalizeFactionTechState(
   for (const tech of TECHNOLOGY_DEFINITIONS) {
     const progress = rawProgress[tech.id];
     const isCompleted = completed.has(tech.id) || progress?.completed === true || tech.cost <= 0;
-    progressByTechId[tech.id] = {
-      totalProgress: isCompleted ? tech.cost : Math.max(0, Math.min(tech.cost, Number(progress?.totalProgress) || 0)),
-      activeProgress: Math.max(0, Math.min(tech.cost, Number(progress?.activeProgress) || 0)),
-      passiveProgress: Math.max(0, Math.min(getPassiveProgressCap(tech), Number(progress?.passiveProgress) || 0)),
-      completed: isCompleted,
-    };
-    if (isCompleted) {
-      progressByTechId[tech.id].totalProgress = tech.cost;
-      completed.add(tech.id);
-    }
+    // Earlier prices may have allowed more passive funding. Keep active
+    // investment first and never turn passive overflow into a free completion.
+    // A legacy ledger with only a total still retains its progress.
+    const activeProgress = Math.max(0, Math.min(tech.cost, Number(progress?.activeProgress) || 0));
+    const priorPassive = Math.max(0, Number(progress?.passiveProgress) || 0);
+    const passiveProgress = Math.min(getPassiveProgressCap(tech), priorPassive, tech.cost - activeProgress);
+    const savedTotal = Math.max(0, Number(progress?.totalProgress) || 0);
+    const limit = priorPassive > getPassiveProgressCap(tech) ? activeProgress + passiveProgress : tech.cost;
+    const totalProgress = isCompleted ? tech.cost : Math.min(limit, savedTotal);
+    progressByTechId[tech.id] = { totalProgress, activeProgress, passiveProgress, completed: isCompleted };
+    if (isCompleted) completed.add(tech.id);
   }
 
   const activeTechId = raw?.activeTechId && validTechIds.has(raw.activeTechId)
@@ -1235,67 +1253,76 @@ export function evaluateTechnologyResearch(
   return { multiplier, bonus: multiplier - 1, passiveScore, breakdown };
 }
 
-function requiredTechIdsForEffect(predicate: (effect: TechnologyEffect) => boolean): TechId[] {
-  return TECHNOLOGY_DEFINITIONS
-    .filter((tech) => tech.effects.some(predicate))
-    .map((tech) => tech.id);
+// A planner can ask for the same building on dozens of worlds. Index the
+// authored effects once, preserving definition order and one result per
+// technology. Callers still get a fresh list, including for unknown items.
+const unlocks = new Map<string, TechId[]>();
+for (const tech of TECHNOLOGY_DEFINITIONS) {
+  for (const effect of tech.effects) {
+    let key: string;
+    switch (effect.type) {
+      case "unlock_building":
+      case "unlock_planet_defense_building":
+      case "unlock_starbase_building": key = effect.type + ":" + effect.building; break;
+      case "unlock_building_level":
+      case "unlock_planet_defense_building_level": key = effect.type + ":" + effect.building + ":" + effect.level; break;
+      case "unlock_planet_feature_removal": key = effect.type + ":" + effect.feature; break;
+      case "unlock_ship_module": key = effect.type + ":" + effect.moduleId; break;
+      case "unlock_ship_section": key = effect.type + ":" + effect.sectionModuleId; break;
+      case "unlock_ship_hull": key = effect.type + ":" + effect.shipKind; break;
+      case "unlock_army_type": key = effect.type + ":" + effect.armyTypeId; break;
+      default: continue;
+    }
+    const ids = unlocks.get(key) ?? [];
+    if (!ids.includes(tech.id)) ids.push(tech.id);
+    unlocks.set(key, ids);
+  }
+}
+
+function requiredTechIdsForEffect(type: TechnologyEffect["type"], key: string): TechId[] {
+  return unlocks.get(type + ":" + key)?.slice() ?? [];
 }
 
 export function getRequiredTechIdsForBuilding(building: BuildingKind): TechId[] {
-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_building" && effect.building === building);
+  return requiredTechIdsForEffect("unlock_building", building);
 }
 
 export function getRequiredTechIdsForBuildingLevel(building: BuildingKind, level: number): TechId[] {
   if (level <= 1) return getRequiredTechIdsForBuilding(building);
-  return requiredTechIdsForEffect((effect) => (
-    effect.type === "unlock_building_level"
-    && effect.building === building
-    && effect.level === level
-  ));
+  return requiredTechIdsForEffect("unlock_building_level", building + ":" + level);
 }
 
 export function getRequiredTechIdsForStarbaseBuilding(building: StarbaseBuildingKind): TechId[] {
-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_starbase_building" && effect.building === building);
+  return requiredTechIdsForEffect("unlock_starbase_building", building);
 }
 
 export function getRequiredTechIdsForPlanetDefenseBuilding(building: PlanetDefenseBuildingKind): TechId[] {
-  return requiredTechIdsForEffect((effect) => (
-    effect.type === "unlock_planet_defense_building" && effect.building === building
-  ));
+  return requiredTechIdsForEffect("unlock_planet_defense_building", building);
 }
 
-export function getRequiredTechIdsForPlanetDefenseBuildingLevel(
-  building: PlanetDefenseBuildingKind,
-  level: number,
-): TechId[] {
+export function getRequiredTechIdsForPlanetDefenseBuildingLevel(building: PlanetDefenseBuildingKind, level: number): TechId[] {
   if (level <= 1) return getRequiredTechIdsForPlanetDefenseBuilding(building);
-  return requiredTechIdsForEffect((effect) => (
-    effect.type === "unlock_planet_defense_building_level"
-    && effect.building === building
-    && effect.level === level
-  ));
+  return requiredTechIdsForEffect("unlock_planet_defense_building_level", building + ":" + level);
 }
 
 export function getRequiredTechIdsForPlanetFeatureRemoval(feature: PlanetFeatureKind): TechId[] {
-  return requiredTechIdsForEffect((effect) => (
-    effect.type === "unlock_planet_feature_removal" && effect.feature === feature
-  ));
+  return requiredTechIdsForEffect("unlock_planet_feature_removal", feature);
 }
 
 export function getRequiredTechIdsForShipModule(moduleId: string): TechId[] {
-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_ship_module" && effect.moduleId === moduleId);
+  return requiredTechIdsForEffect("unlock_ship_module", moduleId);
 }
 
 export function getRequiredTechIdsForShipSection(sectionModuleId: string): TechId[] {
-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_ship_section" && effect.sectionModuleId === sectionModuleId);
+  return requiredTechIdsForEffect("unlock_ship_section", sectionModuleId);
 }
 
 export function getRequiredTechIdsForShipHull(shipKind: StarbaseShipKind): TechId[] {
-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_ship_hull" && effect.shipKind === shipKind);
+  return requiredTechIdsForEffect("unlock_ship_hull", shipKind);
 }
 
 export function getRequiredTechIdsForArmyType(armyTypeId: ArmyTypeId): TechId[] {
-  return requiredTechIdsForEffect((effect) => effect.type === "unlock_army_type" && effect.armyTypeId === armyTypeId);
+  return requiredTechIdsForEffect("unlock_army_type", armyTypeId);
 }
 
 export function isUnlockedByAnyRequiredTech(state: FactionTechState | undefined, requiredTechIds: TechId[]): boolean {

@@ -1,8 +1,9 @@
+import { rankDevelopment } from "../game/active-development";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createHeadlessGame } from "../game/headless-game";
 import { createActiveEpisode, decideActive } from "../game/active";
-import { activeAllocationAction, activeInvestmentProject, fundActiveProject, resourceAllocation } from "../game/active-investment";
+import { activeAllocationAction, fundActiveProject, resourceAllocation } from "../game/active-investment";
 import { calculatePlanetEconomy, createPlanetBuildingState } from "../../src/data/Economy";
 import { getRequiredTechIdsForBuildingLevel } from "../../src/data/Technology";
 import { jobLockKey, workforceForecast } from "../game/active-economy";
@@ -74,13 +75,14 @@ test("healthy economies with exceptional mineral abundance develop another resou
   planet.economy = calculatePlanetEconomy(planet);
   planet.economy.production.energy = planet.economy.production.alloys = 10000;
   observation.snapshot.technologies.find((entry) => entry.factionId === 0)!.completedTechIds.push(...getRequiredTechIdsForBuildingLevel("researchLabs", 2));
-  const project = activeInvestmentProject(observation, episode);
+  const project = rankDevelopment(observation, episode)?.project;
   assert.ok(project, "a positive economy still has a development goal");
-  assert.ok(project?.type === "buildDistrict" || project?.type === "buildPlanetBuilding" || project?.type === "upgradePlanetBuilding", JSON.stringify(project));
+  assert.ok(project?.type === "buildDistrict" || project?.type === "buildPlanetBuilding" || project?.type === "upgradePlanetBuilding"
+    || project?.type === "setUrbanSubDistrict" && project.subDistrictKind === "researchCampus", JSON.stringify(project));
   if (project?.type === "buildDistrict") assert.notEqual(project.districtKind, "mining");
   if (project?.type === "buildPlanetBuilding") assert.notEqual(project.buildingKind, "mineralPurificationPlant");
   episode.nextInvestmentYear = observation.snapshot.clock.year + 1;
-  assert.notDeepEqual(activeInvestmentProject(observation, episode), project, "optional development has a cooldown so naval investment can continue");
+  assert.notDeepEqual(rankDevelopment(observation, episode)?.project, project, "optional development has a cooldown so naval investment can continue");
 });
 
 test("healthy allocation releases only AI worker locks when excess output can become research", () => {

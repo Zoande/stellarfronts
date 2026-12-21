@@ -1,0 +1,67 @@
+diff --git a/src/data/Technology.ts b/src/data/Technology.ts
+index e628be4..ab9a6b7 100644
+--- a/src/data/Technology.ts
++++ b/src/data/Technology.ts
+@@ -145,7 +145,7 @@ export const DEFAULT_PASSIVE_RESEARCH_CAP_FRACTION = 0.8;
+ export const MIN_TECH_RESEARCH_MULTIPLIER = 1;
+ export const MAX_TECH_RESEARCH_MULTIPLIER = 2;
+ export const BASELINE_RESEARCH_PER_HOUR = 0.01;
+-export const RESEARCH_SCALE_PER_MONTH = 7;
++export const RESEARCH_SCALE_PER_MONTH = 5.25;
+ 
+ /** Overlapping work reduces the marginal contribution of a second lab.
+  * Every positive increase still helps. Apply empire-wide speed bonuses
+@@ -358,7 +358,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
+     description: "Crop chemistry and soil microbiome management improve agricultural throughput.",
+     category: "agriculture",
+     tier: 1,
+-    cost: 1200,
++    cost: 900,
+     prerequisites: ["planetary_infrastructure"],
+     positionInTree: { x: 1, y: 0 },
+     passiveResearchRules: passive(0.15),
+@@ -446,7 +446,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
+     description: "Standardized mining tools and plant automation increase mineral output.",
+     category: "industry",
+     tier: 1,
+-    cost: 1200,
++    cost: 900,
+     prerequisites: ["planetary_infrastructure"],
+     positionInTree: { x: 1, y: 1 },
+     passiveResearchRules: passive(0.15),
+@@ -494,7 +494,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
+     description: "Power routing algorithms stabilize and improve technician output.",
+     category: "energy",
+     tier: 1,
+-    cost: 1200,
++    cost: 900,
+     prerequisites: ["planetary_infrastructure"],
+     positionInTree: { x: 1, y: 4 },
+     passiveResearchRules: passive(0.15),
+@@ -510,7 +510,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
+     description: "Repeatable lab protocols increase researcher throughput.",
+     category: "computing",
+     tier: 1,
+-    cost: 1200,
++    cost: 900,
+     prerequisites: ["planetary_infrastructure"],
+     positionInTree: { x: 1, y: 5 },
+     passiveResearchRules: passive(0.15),
+@@ -556,7 +556,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
+     description: "Factory planning models improve advanced goods production.",
+     category: "industry",
+     tier: 1,
+-    cost: 1200,
++    cost: 900,
+     prerequisites: ["planetary_infrastructure"],
+     positionInTree: { x: 1, y: 1.7 },
+     passiveResearchRules: passive(0.12),
+@@ -572,7 +572,7 @@ export const TECHNOLOGY_DEFINITIONS: TechnologyDefinition[] = [
+     description: "Shared construction ledgers reduce waste and idle time in planetary projects.",
+     category: "logistics",
+     tier: 1,
+-    cost: 1300,
++    cost: 975,
+     prerequisites: ["orbital_operations"],
+     positionInTree: { x: 1, y: 3.2 },
+     passiveResearchRules: passive(0.1),

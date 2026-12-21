@@ -1,6 +1,8 @@
-import type { GameClock } from "../game/GameProtocol";
+import type { FactionEconomyView, GameClock } from "../game/GameProtocol";
+import { RECONSTRUCTION_ID } from "../data/Reconstruction";
+import { OUTPUT_DROP_PERCENT, PLANNING_HOURS, reserveTime, supplyOutlook } from "../game/SupplyOutlook";
 import { RESOURCE_KINDS, RESOURCE_LABELS } from "../data/Economy";
-import type { FactionEconomyState, ResourceCounts, ResourceKind } from "../data/Economy";
+import type { ResourceCounts, ResourceKind } from "../data/Economy";
 import {
   gameYearToDateTime,
   estimateClockYear,
@@ -38,7 +40,7 @@ export interface HudState {
   canExitSystem: boolean;
   connectedSystems: HudConnectedSystem[];
   clock?: GameClock;
-  economy?: FactionEconomyState | null;
+  economy?: FactionEconomyView | null;
   darkMatter?: number;
   resourcePlanets?: HudResourcePlanetSummary[];
   flagDesign?: FlagDesign | null;
@@ -296,6 +298,23 @@ const HUD_STYLE = `
   padding: 3px 8px 3px 7px;
   cursor: help;
 }
+
+.spaceHudResourceItem:focus-visible {
+  outline: 1px solid #87ffe1;
+  outline-offset: -2px;
+}
+
+.spaceHudResourceItem.shortReserve {
+  box-shadow: inset 0 -2px #ff9279;
+}
+
+.spaceHudResourceItem.shortReserve .spaceHudResourceValue::before {
+  content: "! ";
+  color: #ff9279;
+}
+
+.spaceHudTooltip .supplyWarning { color: #ffae91; }
+.spaceHudTooltip .supplyCaution { color: #ffe989; }
 
 .spaceHudResourceIcon {
   width: 22px;
@@ -655,6 +674,52 @@ const HUD_STYLE = `
   text-align: right;
 }
 
+/* Keep all six planning tooltips reachable beside the clock. */
+@media (max-width: 1420px) {
+  #spaceHudResources, #spaceHudClock { transform: none; }
+  #spaceHudResources { max-width: calc(100vw - 308px); }
+  #spaceHudClock { min-width: 240px; }
+  .spaceHudResourceItem { min-width: 126px; }
+}
+@media (max-width: 1130px) {
+  #spaceHudResources {
+    box-sizing: border-box;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    max-width: none;
+    width: 100%;
+    padding-left: 52px;
+  }
+  .spaceHudResourceItem { min-width: 0; gap: 4px; padding: 4px 6px; }
+  .spaceHudFactionFlag, .spaceHudFactionFlag svg { width: 38px; height: 38px; }
+  .spaceHudFactionFlag { top: 0; }
+  #spaceHudClock, #spaceHudDarkMatter { top: 38px; }
+  #spaceHudClock { min-height: 0; padding: 4px 8px; }
+  #spaceHudDarkMatter { min-width: 0; left: 52px; transform: none; }
+  .spaceHudClockLabel { display: none; }
+}
+@media (max-width: 835px) {
+  #spaceHudResources { grid-template-columns: repeat(3, minmax(0, 1fr)); padding-left: 0; }
+  .spaceHudFactionFlag { display: none; }
+  .spaceHudResourceItem { min-height: 34px; box-sizing: border-box; }
+  #spaceHudClock, #spaceHudDarkMatter { top: 69px; }
+  #spaceHudDarkMatter { left: 0; }
+  #spaceHudNotifications { top: 102px; left: 56px; max-width: calc(100vw - 68px); }
+  #spaceHudSidebar { top: 110px; }
+}
+@media (max-width: 540px) {
+  .spaceHudDarkMatterLabel { display: none; }
+  #spaceHudDarkMatter { padding: 3px 4px; gap: 4px; }
+  #spaceHudClock { min-width: 0; padding: 5px 6px; }
+  .spaceHudClockGrid { grid-template-columns: auto auto; gap: 5px; }
+  .spaceHudClockValue, .spaceHudClockTime { font-size: 10px; letter-spacing: 0; }
+  .spaceHudResourceItem { grid-template-columns: 16px minmax(0, 1fr); gap: 3px; padding: 3px; }
+  .spaceHudResourceIcon { width: 16px; height: 16px; }
+  .spaceHudResourceText { column-gap: 2px; }
+  .spaceHudResourceValue { font-size: 10px; }
+  .spaceHudResourceDelta { font-size: 8px; }
+}
+
 @media (max-width: 760px) {
   #spaceHudSidebar {
     top: 112px;
@@ -865,7 +930,11 @@ export class HudOverlay {
         });
         this.resourceSignature = "";
       }
+      const economy = state.economy;
+      const relief = state.situations?.find(s => s.defId === RECONSTRUCTION_ID && s.factionId === economy.factionId);
       const nextResourceSignature = JSON.stringify({
+        planning: economy.planning,
+        relief: relief?.progress,
         stockpiles: state.economy.stockpiles,
         monthlyDelta: state.economy.monthlyDelta,
         marketMonthlyDelta: state.economy.marketMonthlyDelta ?? null,
@@ -877,8 +946,10 @@ export class HudOverlay {
           const stockpile = state.economy?.stockpiles[resource] ?? 0;
           const monthlyDelta = state.economy?.monthlyDelta[resource] ?? 0;
           const delta = monthlyToRealMinute(monthlyDelta);
+          const outlook = supplyOutlook(economy, resource, relief?.progress);
+          const label = RESOURCE_LABELS[resource] + (outlook?.urgent ? ", low reserves" : "");
           return `
-            <div class="spaceHudResourceItem" data-hud-tooltip="${escapeHtml(this.renderResourceTooltip(resource, stockpile, monthlyDelta, state.economy?.marketMonthlyDelta?.[resource] ?? 0, state.resourcePlanets ?? []))}">
+            <div class="spaceHudResourceItem${outlook?.urgent ? " shortReserve" : ""}" tabindex="0" aria-label="${escapeHtml(label)}" data-hud-tooltip="${escapeHtml(this.renderResourceTooltip(resource, stockpile, monthlyDelta, economy.marketMonthlyDelta?.[resource] ?? 0, state.resourcePlanets ?? [], outlook))}">
               <span class="spaceHudResourceIcon has-image" aria-hidden="true"><img src="${RESOURCE_ICON_URLS[resource]}" alt="" loading="eager" decoding="async" /></span>
               <span class="spaceHudResourceText">
                 <span class="spaceHudResourceLabel">${RESOURCE_LABELS[resource]}</span>
@@ -995,6 +1066,7 @@ export class HudOverlay {
     monthlyDelta: number,
     marketMonthlyDelta: number,
     planets: HudResourcePlanetSummary[],
+    outlook: ReturnType<typeof supplyOutlook>,
   ): string {
     const minuteDelta = monthlyToRealMinute(monthlyDelta);
     const hasMarketDelta = Math.abs(marketMonthlyDelta) > 0.0001;
@@ -1003,23 +1075,46 @@ export class HudOverlay {
       .sort((a, b) => Math.abs(b.net[resource]) - Math.abs(a.net[resource]));
     return `
       <div class="spaceHudTooltipTitle">${escapeHtml(RESOURCE_LABELS[resource])}</div>
-      <p>Faction stockpile and projected income from owned planets${hasMarketDelta ? " plus automatic market trades" : ""}.</p>
+      <p>Net income at normal speed.${hasMarketDelta ? " Assumes automatic trades fill at current prices." : ""}</p>
       <div class="spaceHudTooltipGrid">
         ${this.renderTooltipGridItem("Stockpile", formatCompactNumber(stockpile))}
         ${this.renderTooltipGridItem("Net", formatDelta(minuteDelta))}
         ${hasMarketDelta ? this.renderTooltipGridItem("Market Auto", formatDelta(monthlyToRealMinute(marketMonthlyDelta))) : ""}
-        ${this.renderTooltipGridItem("Planets", String(planetRows.length))}
+        ${outlook ? this.renderTooltipGridItem("Owed to yards", formatCompactNumber(outlook.reserved)) : ""}
+        ${outlook ? this.renderTooltipGridItem("Free stock", formatCompactNumber(outlook.free)) : ""}
       </div>
-      <div class="spaceHudTooltipSectionTitle">Planet Net</div>
-      <div class="spaceHudTooltipList">
-        ${planetRows.length
-          ? planetRows.map((planet) => this.renderTooltipListRow(
+      ${outlook ? this.renderSupplyOutlook(outlook) : ""}
+      ${planetRows.length ? `
+        <div class="spaceHudTooltipSectionTitle">Planet Net</div>
+        <div class="spaceHudTooltipList">
+          ${planetRows.map((planet) => this.renderTooltipListRow(
             `${planet.name} (${planet.starName})`,
             `${formatSignedCompactNumber(monthlyToRealMinute(planet.net[resource]))}${RESOURCE_RATE_LABEL}`,
             this.renderPlanetResourceTooltip(resource, planet),
-          )).join("")
-          : '<span>No known planet contribution</span>'}
+          )).join("")}
+        </div>
+      ` : ""}
+    `;
+  }
+
+  private renderSupplyOutlook(outlook: NonNullable<ReturnType<typeof supplyOutlook>>): string {
+    const { free, ordinary, reduced, covered, urgent, sensitive } = outlook;
+    const balance = (amount: number) => amount < 0
+      ? formatCompactNumber(-amount) + " short" : formatCompactNumber(amount);
+    const warning = free < 0 ? "Current stock cannot cover all queued orders."
+      : urgent ? "Free stock runs out within this window."
+      : sensitive ? "A drop in production could exhaust reserves." : "";
+    return `
+      <div class="spaceHudTooltipSectionTitle">Next ${PLANNING_HOURS} hours</div>
+      <p>Estimates set aside every unpaid yard installment. Future jobs, upkeep and new orders can change the result.</p>
+      ${covered > 0 ? `<p>Operating relief included for ${reserveTime(covered)}.</p>` : ""}
+      <div class="spaceHudTooltipGrid">
+        ${this.renderTooltipGridItem("At current rates", balance(ordinary.end))}
+        ${this.renderTooltipGridItem("Free stock lasts", free < 0 ? "Underfunded" : reserveTime(ordinary.minutes))}
+        ${this.renderTooltipGridItem("Planet output −" + OUTPUT_DROP_PERCENT + "%", balance(reduced.end))}
+        ${this.renderTooltipGridItem("At lower output", free < 0 ? "Underfunded" : reserveTime(reduced.minutes))}
       </div>
+      ${warning ? `<p class="${urgent ? "supplyWarning" : "supplyCaution"}">${warning}</p>` : ""}
     `;
   }
 

@@ -218,7 +218,53 @@ export function buildHyperlanePairs(
     }
   }
 
-  return hyperlanes;
+  // The local candidate pools can leave one or more entire arms unreachable.
+  // Join their nearest available endpoints without changing an already connected map.
+  while (true) {
+    const parents = stars.map((_, i) => i);
+    const root = (i: number) => {
+      while (i !== parents[i]) {
+        parents[i] = parents[parents[i]];
+        i = parents[i];
+      }
+      return i;
+    };
+    const redundant: number[] = [];
+    for (const [index, [a, b]] of hyperlanes.entries()) {
+      const ra = root(a), rb = root(b);
+      if (ra === rb) redundant.push(index);
+      else parents[rb] = ra;
+    }
+    const region = stars.map((_, i) => root(i));
+    const full = new Set(region);
+    if (full.size === 1) return hyperlanes;
+
+    // Every region with degree three everywhere contains a cycle. Free a slot
+    // there by removing one non-tree edge, leaving both its endpoints at two.
+    for (const [i, id] of region.entries()) if (degree[i] < HYPERLANE_MAX_CONNECTIONS) full.delete(id);
+    for (const index of redundant.reverse()) {
+      const [a, b] = hyperlanes[index];
+      if (!full.delete(region[a])) continue;
+      hyperlanes.splice(index, 1);
+      edges.delete(edgeKey(a, b));
+      degree[a]--;
+      degree[b]--;
+    }
+    let best = Infinity, from = -1, to = -1;
+    for (let i = 0; i < stars.length; i++) {
+      if (degree[i] >= HYPERLANE_MAX_CONNECTIONS) continue;
+      for (let j = i + 1; j < stars.length; j++) {
+        if (region[i] === region[j] || degree[j] >= HYPERLANE_MAX_CONNECTIONS) continue;
+        const distance = (stars[i].x - stars[j].x) ** 2 + (stars[i].z - stars[j].z) ** 2;
+        if (distance < best) {
+          best = distance;
+          from = i;
+          to = j;
+        }
+      }
+    }
+    if (from < 0 || !connect(from, to)) throw new Error("Cannot connect galaxy regions.");
+  }
 }
 
 export function buildHyperlaneAdjacency(

@@ -8,6 +8,8 @@ export interface HeadlessCombatSimulationOptions {
   stepHours?: number;
   maxHours?: number;
   starId?: number;
+  /** Coalesce intermediate visibility refreshes in isolated tactical trials. */
+  laboratory?: boolean;
 }
 
 export interface HeadlessCombatSimulationResult {
@@ -30,33 +32,40 @@ export function simulateHeadlessCombat(
   ctx: RuntimeContext,
   options: HeadlessCombatSimulationOptions,
 ): HeadlessCombatSimulationResult {
-  const stepHours = Math.max(0.01, options.stepHours ?? 1);
-  const maxHours = Math.max(stepHours, options.maxHours ?? 24 * 60);
+  const stepHours = options.stepHours ?? 1;
+  const maxHours = options.maxHours ?? 24 * 60;
+  if (![stepHours, maxHours].every((n) => Number.isFinite(n) && n > 0) || !Number.isSafeInteger(options.seed)) {
+    throw new Error("Combat trials need a finite positive interval and horizon and an integer seed.");
+  }
   const reportsBefore = ctx.state.combatReports.length;
   let projectilesResolved = 0;
   let elapsedHours = 0;
   let steps = 0;
-  ctx.state.determinism ??= createDeterministicState(options.seed);
-  {
-    while (elapsedHours < maxHours) {
-      const before = ctx.state.combatProjectiles.length;
-      ctx.state.clock.year += stepHours / GAME_HOURS_PER_YEAR;
-      processContinuousFleetCombat(ctx, stepHours, stepHours / 24);
-      const after = ctx.state.combatProjectiles.length;
-      projectilesResolved += Math.max(0, before - after);
-      elapsedHours += stepHours;
-      steps += 1;
-      const owners = new Set(ctx.state.fleets
-        .filter((fleet) => options.starId === undefined || fleet.currentStarId === options.starId)
-        .filter((fleet) => fleet.shipIds.some((id) => ctx.state.ships.some((ship) => ship.id === id && ship.hull > 0)))
-        .map((fleet) => fleet.ownerId));
-      if (owners.size <= 1 && ctx.state.combatProjectiles.length === 0) break;
+  // Generated worlds already have deterministic state. Vary only the combat
+  // stream and retain the runtime ID sequence and the other streams.
+  const deterministic = ctx.state.determinism ??= createDeterministicState(options.seed);
+  deterministic.streams.combat = options.seed >>> 0;
+  const owners = new Set<number>();
+  const inScope = (id: number) => options.starId === undefined || id === options.starId;
+  const onProjectilesResolved = (count: number) => { projectilesResolved += count; };
+  while (elapsedHours < maxHours) {
+    const duration = Math.min(stepHours, maxHours - elapsedHours);
+    ctx.state.clock.year += duration / GAME_HOURS_PER_YEAR;
+    processContinuousFleetCombat(ctx, duration, duration / 24, { laboratory: options.laboratory, onProjectilesResolved });
+    elapsedHours += duration;
+    steps += 1;
+    owners.clear();
+    const living = new Set(ctx.state.ships.filter((s) => s.hull > 0).map((s) => s.fleetId));
+    for (const fleet of ctx.state.fleets) {
+      if (inScope(fleet.currentStarId) && living.has(fleet.id)) owners.add(fleet.ownerId);
     }
+    // A surviving station can continue to fight after its platforms fall.
+    for (const base of ctx.state.starbases) {
+      if (inScope(base.starId) && base.status === "online" && base.hull > 0) owners.add(base.ownerId);
+    }
+    if (owners.size <= 1 && ctx.state.combatProjectiles.length === 0) break;
   }
-  const survivingOwners = Array.from(new Set(ctx.state.fleets
-    .filter((fleet) => options.starId === undefined || fleet.currentStarId === options.starId)
-    .filter((fleet) => fleet.shipIds.some((id) => ctx.state.ships.some((ship) => ship.id === id && ship.hull > 0)))
-    .map((fleet) => fleet.ownerId))).sort((a, b) => a - b);
+  const survivingOwners = [...owners].sort((a, b) => a - b);
   return {
     elapsedHours,
     steps,
